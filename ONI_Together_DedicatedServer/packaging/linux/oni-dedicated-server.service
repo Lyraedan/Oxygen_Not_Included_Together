@@ -1,0 +1,16 @@
+[Unit]
+Description=ONI Together Dedicated Server
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/opt/oni-server/ONI_Together_DedicatedServer --non-interactive
+DynamicUser=yes
+StateDirectory=oni-server
+Environment=DOTNET_BUNDLE_EXTRACT_BASE_DIR=%C/oni-server
+CacheDirectory=oni-server
+Restart=on-failure
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

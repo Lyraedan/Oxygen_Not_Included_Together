@@ -29,7 +29,7 @@ The master stores the downloaded colony as `<name> (Dedicated)` so it does not o
 
 ## First start
 
-The server needs a colony. Put a `.sav` into the server's saves directory and start once with `--save "My Colony.sav"`. From then on the stored colony wins over `--save`, also after a restart.
+The server needs a colony. Put a `.sav` into the server's saves directory (without `--save` the newest one is used), or pass `--save "Colony Name"` to take it from the saves directory or from the game's own save folders. From then on the stored colony wins, also after a restart.
 
 ## Limits that disconnect
 

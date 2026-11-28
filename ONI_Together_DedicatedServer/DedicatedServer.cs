@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading;
 using ONI_Together_DedicatedServer;
 using ONI_Together_DedicatedServer.Logging;
@@ -56,6 +57,7 @@ namespace ONI_Together.DedicatedServer
         internal static SaveStore? _saveStore;
         internal static volatile bool _stopRequested;
         private static readonly ManualResetEventSlim _shutdownCompleted = new(false);
+        private static readonly List<PosixSignalRegistration> _signals = new();
 
         private static readonly Dictionary<string, Command> _commands = new();
         private static readonly Dictionary<string, string> _whatisDictionary = new(StringComparer.OrdinalIgnoreCase)
@@ -316,15 +318,17 @@ namespace ONI_Together.DedicatedServer
                 RequestStop();
             };
 
-            AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+            foreach (var signal in new[] { PosixSignal.SIGTERM, PosixSignal.SIGHUP })
             {
-                if (!_stopRequested)
+                _signals.Add(PosixSignalRegistration.Create(signal, context =>
                 {
-                    Console.WriteLine("[DedicatedServer] Received process exit signal (SIGTERM), shutting down...");
+                    context.Cancel = true;
+                    ServerLogger.Current.Info($"[DedicatedServer] Received {context.Signal}, shutting down...");
                     RequestStop();
-                    _shutdownCompleted.Wait(TimeSpan.FromSeconds(5));
-                }
-            };
+                    if (OperatingSystem.IsWindows())
+                        _shutdownCompleted.Wait(TimeSpan.FromSeconds(4));
+                }));
+            }
         }
 
         private static void RequestStop()
@@ -335,10 +339,27 @@ namespace ONI_Together.DedicatedServer
         private static void LoadConfiguredSave(string? saveFileName)
         {
             string? resolvedPath = ServerConfiguration.ResolveSaveFilePath(saveFileName);
+
+            if (string.IsNullOrWhiteSpace(saveFileName))
+            {
+                resolvedPath = ServerPaths.FindNewestSave(ServerConfiguration.SavesDirectory);
+                if (resolvedPath != null)
+                    ServerLogger.Current.Info($"[SaveFile] Using the newest save in the saves directory: {Path.GetFileName(resolvedPath)}");
+            }
+            else if (resolvedPath == null || !File.Exists(resolvedPath))
+            {
+                string? found = ServerPaths.FindSave(saveFileName, ServerPaths.GameSaveDirectories());
+                if (found != null)
+                {
+                    resolvedPath = found;
+                    ServerLogger.Current.Info($"[SaveFile] Found '{saveFileName}' in the game's saves: {found}");
+                }
+            }
+
             if (resolvedPath == null)
             {
                 _saveFile = null;
-                ServerLogger.Current.Warn("[SaveFile] No colony stored and no initial save configured. Pass --save <file.sav> once.");
+                ServerLogger.Current.Warn($"[SaveFile] No colony yet. Put a .sav into '{ServerConfiguration.SavesDirectory}' or pass --save <colony name> once.");
                 return;
             }
 
@@ -714,7 +735,7 @@ namespace ONI_Together.DedicatedServer
             Console.WriteLine("  --max-players <n>     Max connected players (default: 4)");
             Console.WriteLine("  --tick-rate <hz>      Server poll rate in Hz, 10-240 (default: 60)");
             Console.WriteLine("  --server-name <name>  Server name shown in LAN discovery");
-            Console.WriteLine("  --save <filename>     Initial .sav file name or path (sandboxed unless allowed)");
+            Console.WriteLine("  --save <filename>     First colony: name or .sav (default: newest in the saves dir)");
             Console.WriteLine("  --non-interactive     Disable interactive stdin console");
             Console.WriteLine("  --headless            Alias for --non-interactive");
             Console.WriteLine("  --verbose             Log relayed packets");

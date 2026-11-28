@@ -3,7 +3,8 @@
 set -eu
 
 CONFIG="${1:-Release}"
-OUT="${2:-$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)/artifacts/linux-x64}"
+RID="${3:-linux-x64}"
+OUT="${2:-$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)/artifacts/$RID}"
 PROJ="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)/ONI_Together_DedicatedServer.csproj"
 PKGDIR="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)/packaging"
 
@@ -12,7 +13,7 @@ mkdir -p "$OUT"
 
 dotnet publish "$PROJ" \
     -c "$CONFIG" \
-    -r linux-x64 \
+    -r "$RID" \
     --self-contained true \
     -p:PublishSingleFile=true \
     -p:IncludeNativeLibrariesForSelfExtract=true \
@@ -21,6 +22,9 @@ dotnet publish "$PROJ" \
 
 cp "$PKGDIR/linux/ONI_Together_DedicatedServer.sh" "$OUT/"
 cp "$PKGDIR/linux/make-appimage.sh" "$OUT/"
+cp "$PKGDIR/linux/oni-dedicated-server.service" "$OUT/"
 cp "$PKGDIR/../Assets/dedi-icon.png" "$OUT/"
 chmod +x "$OUT/ONI_Together_DedicatedServer" "$OUT/ONI_Together_DedicatedServer.sh" "$OUT/make-appimage.sh" 2>/dev/null || true
-echo "linux-x64 published to $OUT"
+tar --force-local --owner=0 --group=0 --mode=755 -czf "$OUT.tar.gz" -C "$OUT" . 2>/dev/null \
+    || tar -czf "$OUT.tar.gz" -C "$OUT" .
+echo "$RID published to $OUT and $OUT.tar.gz"

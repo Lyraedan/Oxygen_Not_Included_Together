@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 
 namespace ONI_Together_DedicatedServer.Security
 {
@@ -16,6 +17,9 @@ namespace ONI_Together_DedicatedServer.Security
         public static string? ResolveInsideRoot(string root, string candidate)
         {
             if (string.IsNullOrWhiteSpace(root) || string.IsNullOrWhiteSpace(candidate))
+                return null;
+
+            if (candidate.Split('/', '\\').Contains(".."))
                 return null;
 
             string fullRoot;
@@ -37,17 +41,11 @@ namespace ONI_Together_DedicatedServer.Security
             string rootWithSep = fullRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
                                  + Path.DirectorySeparatorChar;
 
-            bool inside = fullCandidate.Equals(fullRoot, StringComparison.OrdinalIgnoreCase)
-                          || fullCandidate.StartsWith(rootWithSep, StringComparison.OrdinalIgnoreCase);
-
-            // On Linux/macOS comparisons are case-sensitive; retry with ordinal.
-            if (!inside)
-            {
-                inside = fullCandidate.Equals(fullRoot, StringComparison.Ordinal)
-                         || fullCandidate.StartsWith(
-                             fullRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-                             + Path.DirectorySeparatorChar, StringComparison.Ordinal);
-            }
+            var comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
+            bool inside = fullCandidate.Equals(fullRoot, comparison)
+                          || fullCandidate.StartsWith(rootWithSep, comparison);
 
             return inside ? fullCandidate : null;
         }
@@ -59,7 +57,7 @@ namespace ONI_Together_DedicatedServer.Security
         {
             if (string.IsNullOrWhiteSpace(name))
                 return false;
-            if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.IndexOfAny("<>:\"|?*".ToCharArray()) >= 0)
                 return false;
             if (name.Contains("..", StringComparison.Ordinal))
                 return false;

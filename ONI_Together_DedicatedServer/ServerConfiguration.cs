@@ -26,16 +26,7 @@ namespace ONI_Together_DedicatedServer
                 if (!string.IsNullOrWhiteSpace(_configDirOverride))
                     return Path.GetFullPath(_configDirOverride);
 
-                string? envDir = Environment.GetEnvironmentVariable("ONI_SERVER_CONFIG_DIR")
-                                 ?? Environment.GetEnvironmentVariable("ONI_DATA_DIR");
-                if (!string.IsNullOrWhiteSpace(envDir))
-                    return Path.GetFullPath(envDir);
-
-                string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-                if (!string.IsNullOrWhiteSpace(appData))
-                    return Path.Combine(appData, "ONI_Together_DedicatedServer");
-
-                return Path.Combine(AppContext.BaseDirectory, "dedicated_server_config");
+                return ServerPaths.DefaultDataDirectory();
             }
         }
 
@@ -53,7 +44,7 @@ namespace ONI_Together_DedicatedServer
                     return Path.GetFullPath(envDir);
 
                 if (_instance != null && !string.IsNullOrWhiteSpace(_instance.Config.SavesDirectory))
-                    return Path.GetFullPath(_instance.Config.SavesDirectory);
+                    return Path.GetFullPath(_instance.Config.SavesDirectory, ConfigDirectory);
 
                 return Path.Combine(ConfigDirectory, "saves");
             }

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
 
 namespace ONI_Together_DedicatedServer.Oni
 {
@@ -31,7 +30,7 @@ namespace ONI_Together_DedicatedServer.Oni
         private static string? FindGameExecutable(string? root)
         {
             if (string.IsNullOrWhiteSpace(root)) return null;
-            string[] names = { "OxygenNotIncluded.exe", "Oxygen Not Included.exe", "OxygenNotIncluded", "Oxygen Not Included" };
+            string[] names = { "OxygenNotIncluded.exe", "Oxygen Not Included.exe", "OxygenNotIncluded.x86_64", "OxygenNotIncluded", "Oxygen Not Included" };
             foreach (var n in names)
             {
                 try { string p = Path.Combine(root, n); if (File.Exists(p)) return p; } catch { }
@@ -90,23 +89,9 @@ namespace ONI_Together_DedicatedServer.Oni
             // ONI game libs folder: <root>/OxygenNotIncluded_Data/Managed  (e.g. Directory.Build.props GameLibsFolder).
             string? gameLibs = Env("ONI_GAME_LIBS_FOLDER") ?? Env("GAME_LIBS_FOLDER") ?? Env("ONI_MANAGED_DIR");
             AddGameLibsFolder(gameLibs, list);
-            AddGameLibsFolder(ReadGameLibsFolderFromProps("Directory.Build.props.user"), list);
-            AddGameLibsFolder(ReadGameLibsFolderFromProps("Directory.Build.props.default"), list);
 
-            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-            string programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
-
-            // Steam common (Windows/Linux)
-            Add(Path.Combine(programFilesX86, "Steam", "steamapps", "common", "OxygenNotIncluded"), list);
-            Add(Path.Combine(programFiles, "Steam", "steamapps", "common", "OxygenNotIncluded"), list);
-            Add(Path.Combine(home, ".steam", "steam", "steamapps", "common", "OxygenNotIncluded"), list);
-            Add(Path.Combine(home, ".local", "share", "Steam", "steamapps", "common", "OxygenNotIncluded"), list);
-            // Klei
-            Add(Path.Combine(programFilesX86, "Klei", "Oxygen Not Included"), list);
-            Add(Path.Combine(programFiles, "Klei", "Oxygen Not Included"), list);
-            // macOS
-            Add(Path.Combine(home, "Library", "Application Support", "Steam", "steamapps", "common", "OxygenNotIncluded"), list);
+            foreach (string install in ServerPaths.GameInstallDirectories())
+                Add(install, list);
 
             return list;
         }
@@ -130,18 +115,6 @@ namespace ONI_Together_DedicatedServer.Oni
                 }
             }
             catch { /* ignore */ }
-        }
-
-        private static string? ReadGameLibsFolderFromProps(string fileName)
-        {
-            try
-            {
-                if (!File.Exists(fileName)) return null;
-                string text = File.ReadAllText(fileName);
-                var m = Regex.Match(text, "<GameLibsFolder>(.*?)</GameLibsFolder>", RegexOptions.IgnoreCase | RegexOptions.Singleline);
-                return m.Success ? m.Groups[1].Value.Trim() : null;
-            }
-            catch { return null; }
         }
     }
 }

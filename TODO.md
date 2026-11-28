@@ -13,7 +13,7 @@
 
 **Verified by commands (evidence in conversation):**
 - `dotnet build ONI_Together_DedicatedServer/ONI_Together_DedicatedServer.csproj -c Release` → **0 warnings / 0 errors**.
-- `dotnet test ONI_Together_DedicatedServer.Tests/ONI_Together_DedicatedServer.Tests.csproj` → **89 passed / 0 failed**. Includes the real relay over loopback UDP with stand-in peers.
+- `dotnet test ONI_Together_DedicatedServer.Tests/ONI_Together_DedicatedServer.Tests.csproj` → **102 passed / 0 failed** on Windows. Includes the real relay over loopback UDP with stand-in peers.
 - **In the game (2026-11-28):** one instance hosting through the relay: colony download, load, hosting, upload, existing duplicants visible after the client-session fix. **Two players not tested yet.**
 - `dotnet build ONI_Together/ONI_Together.csproj` → **0 errors**.
 - Earlier headless smoke test on the self-contained `win-x64` exe (before the relay rework). The `artifacts/` builds predate the rework and need republishing.
@@ -27,7 +27,8 @@
 - Relay rework (see `ONI_Together_DedicatedServer/docs/RELAY.md`): the mod can now host through the relay (`Networking/Transport/Relay/`); joining players use the unchanged direct-LAN flow; the mod sends its DLC lists; the host's game saves are uploaded to the server; reliable packets are no longer dropped by limits; unchanged saves no longer rotate away backups. Live master migration was removed: when the host leaves, the session ends and the next player hosts from the stored colony.
 - Packaging: self-contained `win-x64` + `linux-x64` artifacts; `.bat`/`.sh`/`.command`; mac `.app` script; Linux `make-appimage.sh`; `publish-*` scripts; `Dockerfile`; `docker-compose.yml`; `.dockerignore`; **GitHub Actions workflows disabled in PR** (no active `.github/workflows/dedicated-server.yml`).
 - Docs: `ONI_Together_DedicatedServer/README.md`, `docs/SETUP.md`, `docs/WINDOWS.md`, `docs/LINUX.md`, `docs/MACOS.md`, `docs/DOCKER.md`, `docs/SECURITY.md`.
-- Tests: 89 xUnit tests.
+- Tests: 102 xUnit tests.
+- Paths are detected (`ServerPaths.cs`): data directory, newest save, colonies in the game's save folders, Steam libraries. Data no longer lands next to the program on a fresh Linux account; no ICU needed; SIGTERM/SIGHUP stop cleanly; path checks follow the platform's case rules; `linux-arm64`, `.tar.gz` and a systemd unit.
 
 **Not complete / blocked (honest):**
 - **Relay is not yet tested with real game instances.** Test steps: `docs/RELAY.md`.
@@ -104,7 +105,7 @@ Relay model: the first client is the **master** and hosts; the relay gives joini
 - [ ] No TLS; no per-client auth beyond key + DLC.
 - [ ] No ONI version check; DLC checks are declared, not Klei-verified.
 - [ ] `MaxMessageSize` == `MaxPacketSize` cap; LiteNetLib has own MTU limits.
-- [ ] mac/Linux default config paths need per-platform verification in CI.
+- [ ] mac/Linux default paths: covered by tests, need a run on the real systems.
 - [ ] LAN discovery optional token added; still not fully authenticated.
 
 ---
