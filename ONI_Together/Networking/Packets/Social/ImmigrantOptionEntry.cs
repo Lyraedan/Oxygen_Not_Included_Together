@@ -169,7 +169,8 @@ namespace ONI_Together.Networking.Packets.Social
 		{
 			using var _ = Profiler.Scope();
 
-			DebugConsole.Log("FromGameDeliverable type: " + (deliverable.GetType()));
+			if (deliverable == null)
+				return INVALID;
 
 			if (deliverable is CarePackageInfo ci)
 			{
@@ -209,6 +210,53 @@ namespace ONI_Together.Networking.Packets.Social
 			}
 			return INVALID;
 		}
+		/// <summary>
+		/// Compares the meaningful payload of two options. Used to tell whether the cards
+		/// currently shown by a screen already represent a given option set.
+		/// </summary>
+		internal bool ContentEquals(ImmigrantOptionEntry other)
+		{
+			if (EntryType != other.EntryType)
+				return false;
+			if (EntryType == 1)
+				return CarePackageId == other.CarePackageId
+				       && Quantity.Equals(other.Quantity)
+				       && CarePackageFacadeId == other.CarePackageFacadeId;
+			if (EntryType != 0)
+				return false;
+
+			return Name == other.Name
+			       && PersonalityId == other.PersonalityId
+			       && StressTraitId == other.StressTraitId
+			       && JoyTraitId == other.JoyTraitId
+			       && VoiceIdx == other.VoiceIdx
+			       && StickerType == other.StickerType
+			       && ListsEqual(TraitIds, other.TraitIds)
+			       && DictionariesEqual(SkillAptitudes, other.SkillAptitudes)
+			       && DictionariesEqual(StartingLevels, other.StartingLevels);
+		}
+
+		private static bool ListsEqual<T>(IReadOnlyList<T> left, IReadOnlyList<T> right)
+		{
+			if (ReferenceEquals(left, right)) return true;
+			if (left == null || right == null || left.Count != right.Count) return false;
+			for (int i = 0; i < left.Count; i++)
+				if (!EqualityComparer<T>.Default.Equals(left[i], right[i])) return false;
+			return true;
+		}
+
+		private static bool DictionariesEqual<TKey, TValue>(
+			IReadOnlyDictionary<TKey, TValue> left,
+			IReadOnlyDictionary<TKey, TValue> right)
+		{
+			if (ReferenceEquals(left, right)) return true;
+			if (left == null || right == null || left.Count != right.Count) return false;
+			foreach (KeyValuePair<TKey, TValue> pair in left)
+				if (!right.TryGetValue(pair.Key, out TValue value)
+				    || !EqualityComparer<TValue>.Default.Equals(pair.Value, value)) return false;
+			return true;
+		}
+
 		public static void ListAllFieldValues(object s)
 		{
 			using var _ = Profiler.Scope();
