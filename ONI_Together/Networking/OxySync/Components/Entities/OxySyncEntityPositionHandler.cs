@@ -36,12 +36,6 @@ namespace ONI_Together.Networking.OxySync.Components
         public override void OnSpawn()
         {
             _isMinion = TryGetComponent<MinionIdentity>(out _);
-            if (kbac == null)
-                kbac = GetComponent<KBatchedAnimController>();
-            if (navigator == null)
-                navigator = GetComponent<Navigator>();
-            if (facing == null)
-                facing = GetComponent<Facing>();
             if (_isMinion)
                 InterestGroup = -1; // Always broadcast duplicant transforms so chunk-edge dropouts never trigger 0.5s resync teleports
             base.OnSpawn();
