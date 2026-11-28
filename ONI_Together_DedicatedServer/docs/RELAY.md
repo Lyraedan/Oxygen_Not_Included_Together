@@ -11,7 +11,7 @@ The server does **not** simulate the colony. One player's game does: the **maste
 
 Players get the id `peer.Id + 2`, the same a direct host assigns and the same the mod derives from `RemoteId + 2`. Only the master link is framed (`Shared/Networking/Dedicated/RelayProtocol.cs`, compiled into both sides). The framing is not an `IPacket`, so it does not change the packet registry fingerprint.
 
-The connect request is the key `ONI_TOGETHER` followed by an instance token, the relay protocol version and the active and owned DLC ids. A direct LAN host reads only the key.
+The connect request is the key `ONI_TOGETHER` followed by an instance token, the relay protocol version, the active and owned DLC ids and the PC's performance score. A direct LAN host reads only the key.
 
 ## Session flow
 
@@ -47,8 +47,8 @@ A reliable packet is never dropped silently, because the game would desync. A pl
 
 ## Testing with the real game
 
-1. Build the mod and start the server with `--save` as above.
+1. Build the mod and start the server with a colony as above.
 2. Game 1: join by LAN with the server's address and port. It should download the colony, load it, and report "server started".
 3. Game 2: join the same address. Check that dig and build orders from both sides show up.
 4. Save in game 1; the server log should report the received colony.
-5. Quit game 1; game 2 should be disconnected. Reconnect game 2: it should now host from the saved state.
+5. Quit game 1; game 2 should take over, reload and host from the saved state.

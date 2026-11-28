@@ -1,75 +1,109 @@
 # ONI Together Dedicated Server
 
-.NET 8 standalone **LiteNetLib 1.3.1 relay** server for ONI Together. It is **not yet a headless, server-authoritative ONI simulation**; the first player to connect (the **master**) runs the game simulation. How it works and how to start: `docs/RELAY.md`. See also `TODO.md` at repo root (final milestone) and `docs/SECURITY.md`.
+A small standalone server that players join instead of joining each other. It keeps the colony, decides which player hosts it, and keeps the session going when that player leaves or crashes.
+
+## Does the server need the game installed?
+
+**No.** The server needs no game files, no Steam and no DLC. It does **not** simulate the colony: one connected player's game does (the **master**). So the colony only runs while at least one player is connected, and every player needs the game and the mod.
+
+## What it does
+
+- **Joining:** players join through the LAN screen with the server's IP and port. The first one downloads the server's colony and hosts it, the others join as in a normal LAN game.
+- **Host takeover:** when the master leaves or crashes, another connected player takes over from the stored colony and everyone else reloads into it.
+- **Fastest PC hosts:** every mod measures its PC. A clearly faster player who joins later takes over hosting.
+- **Colony storage:** every save made by the master is stored on the server, written atomically, with rotated backups. The last player to leave saves, the next one to join continues there.
+- **DLC match:** players whose game cannot load the colony are refused with the reason, before they can take the host slot.
+- **Path detection:** data folder, newest save, colonies in the game's save folders and Steam libraries are found automatically.
+
+Details: [docs/RELAY.md](docs/RELAY.md)
+
+## Quick start
+
+1. Get or build the server (see [Build](#build)).
+2. Put a colony (`.sav`) into the server's `saves` folder. If the game is installed on the same PC, `--save "Colony Name"` finds it there.
+3. Start it and open **UDP 7777** in the firewall. For players outside your network, forward UDP 7777 in the router.
+4. In the game: multiplayer, LAN, the server's IP, port `7777`.
+
+After the first start the server continues its own stored colony. All players need the same mod build, and the server must use the same relay protocol version.
+
+| Platform | Guide | State |
+|---|---|---|
+| Windows | [docs/WINDOWS.md](docs/WINDOWS.md) | built and run |
+| Linux x64 / arm64 | [docs/LINUX.md](docs/LINUX.md) | built on Windows, not run yet |
+| Docker / ZimaOS | [docs/DOCKER.md](docs/DOCKER.md) | not built yet |
+| macOS | [docs/MACOS.md](docs/MACOS.md) | scripts only |
+
+More: [setup](docs/SETUP.md), [security](docs/SECURITY.md)
+
+## Where data is stored
+
+The first match wins:
+
+1. `--config-dir` and `--save-dir`
+2. `ONI_SERVER_CONFIG_DIR`, then `ONI_DATA_DIR` (saves: `ONI_SERVER_SAVE_DIR`)
+3. Linux: systemd's `STATE_DIRECTORY`
+4. a `data` folder next to the program that contains `saves/` or `multiplayer_settings.json`
+5. the user's application data folder, `ONI_Together_DedicatedServer` (Windows: `%AppData%`, Linux: `~/.config`, macOS: `~/Library/Application Support`)
+
+Do not put the `data` folder inside the mod folder, mod updates replace it.
+
+## Command line
+
+| Option | Meaning |
+|---|---|
+| `--config-dir <path>` (`--data-dir`) | Config and data directory |
+| `--save-dir <path>` | Saves directory |
+| `--save <name or file>` | First colony (default: newest in the saves directory) |
+| `--ip <address>`, `--port <n>` | Default `0.0.0.0`, UDP `7777` |
+| `--max-players <n>` | Default 4 |
+| `--tick-rate <hz>` | Poll rate while nobody is connected, 10-240 (default 60) |
+| `--server-name <name>` (`--name`) | Name shown in LAN discovery |
+| `--non-interactive` (`--headless`) | No console input |
+| `--verbose` | Log relayed packets |
+| `--health-check` | Exit 0 if a server using the same data directory is running, otherwise 1 |
+| `--version`, `--help` | |
+
+Console commands: `help`, `status`, `players`, `save`, `saves`, `backup`, `reloadconfig`, `whatis`, `quit`.
+
+## Settings
+
+Stored in `multiplayer_settings.json`, created on the first start. The most useful ones can also be set by environment variable:
+
+| Setting | Variable | Default |
+|---|---|---|
+| `Port` | `ONI_PORT` | 7777 |
+| `MaxLobbySize` | `ONI_MAX_PLAYERS` | 4 |
+| `SaveFile` | `ONI_SAVE_FILE` | newest save |
+| `TimeoutSeconds` (how fast a crash is noticed) | `ONI_TIMEOUT_SECONDS` | 10 |
+| `PreferFastestHost` | `ONI_PREFER_FASTEST_HOST` | true |
+| `MatchColonyDlc` | `ONI_MATCH_COLONY_DLC` | true |
+| `SaveBackupCount` | `ONI_SAVE_BACKUP_COUNT` | 5 |
+| `RateLimitMessagesPerSecond` | `ONI_RATE_LIMIT_MESSAGES_PER_SECOND` | 600 |
+| `DiscoveryEnabled` | `ONI_DISCOVERY_ENABLED` | true |
+| `LogToFile`, `LogLevel` | `ONI_LOG_TO_FILE`, `ONI_LOG_LEVEL` | false, Info |
 
 ## Build
 
 ```sh
 dotnet build ONI_Together_DedicatedServer/ONI_Together_DedicatedServer.csproj -c Release
-```
-
-## Test
-
-```sh
 dotnet test ONI_Together_DedicatedServer.Tests/ONI_Together_DedicatedServer.Tests.csproj -c Release
 ```
 
-## Run
+Self-contained packages, from the `ONI_Together_DedicatedServer` folder (no .NET needed on the target):
 
 ```sh
-dotnet run --project ONI_Together_DedicatedServer -- --non-interactive --port 7777
-```
-
-or a published self-contained binary. See platform guides:
-
-- Windows: `docs/WINDOWS.md`, launcher `packaging/windows/ONI_Together_DedicatedServer.bat`
-- Linux: `docs/LINUX.md`, launcher `packaging/linux/ONI_Together_DedicatedServer.sh`, `packaging/linux/make-appimage.sh`
-- macOS: `docs/MACOS.md`, launcher `packaging/macos/ONI_Together_DedicatedServer.command`, `packaging/macos/make-app.sh`
-- Docker/ZimaOS: `docs/DOCKER.md`, `Dockerfile`, `docker-compose.yml`
-- Security: `docs/SECURITY.md`
-- Full setup: `docs/SETUP.md`
-
-## Publish (self-contained)
-
-```powershell
-# Windows
-./scripts/publish-windows.ps1
-```
-```sh
-# Linux (cross-publish works)
-sh ./scripts/publish-linux.sh Release
-```
-```sh
-# macOS (run on a Mac; builds not available on Windows/Linux)
+pwsh ./scripts/publish-windows.ps1
+sh ./scripts/publish-linux.sh Release ./artifacts/linux-x64 linux-x64
 bash ./scripts/publish-macos.command osx-arm64 Release
 ```
 
-## CLI
+`publish-windows.ps1` empties its output folder first. Keep server data somewhere else.
 
-```
---config-dir <path>   persistent config/data dir (alias --data-dir)
---save-dir <path>     saves dir
---ip <address>        bind IP (default 0.0.0.0)
---port <n>            UDP port (default 7777, 1-65535)
---max-players <n>     lobby size (1-1000)
---tick-rate <hz>      10-240 (default 60)
---save <name|path>    initial .sav (sandboxed to saves dir unless ONI_ALLOW_EXTERNAL_SAVE_PATHS=true)
---server-name <name>
---non-interactive / --headless
---verbose
---health-check        print 'ok', exit 0
---version
--h / --help
-```
+## Limitations
 
-## Console commands
-
-`help`, `quit`, `stop`, `players`/`listplayers`, `status`, `whatis`, `reloadconfig`, `save`, `saves`, `backup`.
-
-## Persistent data
-
-Config `multiplayer_settings.json` + `saves/` are **outside** the app/mod directory. Defaults per-OS app-data; override with `ONI_DATA_DIR` / `ONI_SERVER_CONFIG_DIR` / `ONI_SERVER_SAVE_DIR`. Mod updates cannot wipe these. Saves are written **atomically** with rotated backups; server-owned `current.sav` + `backups/`.
-
-## Environment overrides
-
-See `docs/SETUP.md` and `TODO.md`. Container-friendly names include `ONI_*`.
+- A takeover reloads the world and leaves the game paused. With a small colony, players were back after about 20 to 30 seconds.
+- After a crash, progress since the last stored save is lost. While others are connected and the game runs, the master saves every five minutes, which causes a short hitch.
+- Tested with up to three instances on one Windows PC, not on separate PCs or over the internet.
+- No encryption and no player authentication. Whoever joins first while nobody hosts can replace the stored colony (backups are kept), so only let people you trust reach the port.
+- DLC ownership is declared by the player's game. The game's own check is what enforces it.
+- Server-side simulation, mod support and the ONI Together API are not part of this yet, see [TODO.md](../TODO.md).

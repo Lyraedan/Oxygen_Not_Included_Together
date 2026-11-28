@@ -81,6 +81,12 @@ To get started with building the mod, follow these steps:
 
 ---
 
+## Dedicated server (experimental)
+
+A standalone server that keeps the colony and lets another player take over when the host leaves. See [ONI_Together_DedicatedServer](ONI_Together_DedicatedServer/README.md).
+
+---
+
 ## Debugging the Game
 
 To attach a managed debugger (e.g. Visual Studio) directly to a running ONI instance:

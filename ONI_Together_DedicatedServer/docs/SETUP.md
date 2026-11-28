@@ -18,7 +18,7 @@ A standalone .NET 8 process. **Current relay model:** it does NOT simulate ONI. 
 
 ## 2. Choose persistent directories
 
-Pick a data folder, e.g. `ONIServer/data`. Set:
+Found automatically (order in `../README.md`). To choose it yourself, set:
 - `ONI_DATA_DIR` (or `--config-dir`) → config root
 - `ONI_SERVER_CONFIG_DIR` (or `--config-dir`) → where `multiplayer_settings.json` lives
 - `ONI_SERVER_SAVE_DIR` (or `--save-dir`) → saves
@@ -33,8 +33,8 @@ Never store these inside the mod directory.
 
 ## 4. Saves
 
-- `ONI_SAVE_FILE` / `--save`: initial `.sav`. Relative names resolve inside saves dir; absolute paths rejected unless `ONI_ALLOW_EXTERNAL_SAVE_PATHS=true`.
-- Server-owned `current.sav` + `backups/`; atomic writes; `ONI_SAVE_BACKUP_COUNT`, `ONI_SAVE_AUTOSAVE_SECONDS`, `ONI_MAX_SAVE_BYTES`, `ONI_SAVE_FILE_NAME`.
+- `ONI_SAVE_FILE` / `--save`: initial `.sav`. Without it the newest save in the saves dir is used. Names are looked up in the saves dir, then in the game's own save folders; absolute paths outside the saves dir are rejected unless `ONI_ALLOW_EXTERNAL_SAVE_PATHS=true`.
+- Server-owned `current.sav` + `backups/`; atomic writes; `ONI_SAVE_BACKUP_COUNT`, `ONI_SAVE_AUTOSAVE_SECONDS`, `ONI_MAX_SAVE_BYTES`; file name: `SaveFileName` in the config.
 - Console: `save`, `saves`, `backup`.
 - The master uploads each of its game saves, which replaces `current.sav`. The stored colony wins over `--save` after the first start. Progress since the last game save is only on the master's machine.
 
@@ -45,8 +45,8 @@ Never store these inside the mod directory.
 ## 6. Logs & troubleshooting
 
 - Console output. `ONI_VERBOSE_PACKETS=true` logs packet types/sizes. `ONI_LOG_TO_FILE`, `ONI_LOG_LEVEL`.
-- `status`, `players`, `health-check`.
-- Common issues: port already in use; firewall blocking UDP; config path not writable; server has no colony yet; mod version or DLC mismatch (see the server log); the master leaving ends the session for everyone.
+- `status`, `players` in the console, `--health-check` on the command line.
+- Common issues: port already in use; firewall blocking UDP; config path not writable; server has no colony yet; mod version or DLC mismatch (see the server log); players not on the same mod build. When the master leaves, another player takes over; see `RELAY.md`.
 
 ## 7. Security
 
