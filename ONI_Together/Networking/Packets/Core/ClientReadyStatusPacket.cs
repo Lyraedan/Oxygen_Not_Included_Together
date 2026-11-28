@@ -1,17 +1,17 @@
 using ONI_Together.DebugTools;
 using ONI_Together.Misc;
 using ONI_Together.Networking.Packets.Architecture;
+using ONI_Together.Networking.Packets.World;
 using ONI_Together.Networking.States;
 using ONI_Together.Networking.Transport.Lan;
 using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.UI;
-using Steamworks;
 using System.IO;
 using Shared.Profiling;
 
 namespace ONI_Together.Networking.Packets.Core
 {
-	class ClientReadyStatusPacket : IPacket, IAllowedWithoutWorldPacket
+	class ClientReadyStatusPacket : IPacket, IPriorityPacket, IAllowedWithoutWorldPacket
 	{
 		public ulong SenderId;
 		public ClientReadyState Status = ClientReadyState.Unready;
@@ -66,7 +66,7 @@ namespace ONI_Together.Networking.Packets.Core
 				}
 				else
 				{
-					var client = NetworkConfig.TransportClient as LiteNetLibClient;
+					var client = NetworkConfig.TransportClient;
 					bool isLoading = client != null && SenderId == MultiplayerSession.LocalUserID && client.IsLoadingReconnect;
 					if (isLoading)
 					{
@@ -92,8 +92,10 @@ namespace ONI_Together.Networking.Packets.Core
 
 			if (Status == ClientReadyState.Loading)
 			{
-				var server = NetworkConfig.TransportServer as LiteNetLibServer;
-				server?.MarkClientLoading(SenderId);
+				ReadyManager.SetPlayerReadyState(player, ClientReadyState.Loading);
+				NetworkConfig.TransportServer?.MarkClientLoading(SenderId, player.PlayerName);
+				ReadyManager.RefreshScreen();
+				ReadyManager.SendStatusUpdatePacketToClients();
 				return;
 			}
 
@@ -101,15 +103,24 @@ namespace ONI_Together.Networking.Packets.Core
 			if (nameChanged)
 			{
 				player.PlayerName = PlayerName;
+				MultiplayerSession.KnownPlayerNames[SenderId] = PlayerName;
 			}
 
-            ReadyManager.SetPlayerReadyState(player, Status);
+			ReadyManager.SetPlayerReadyState(player, Status);
 			DebugConsole.Log($"[ClientReadyStatusPacket] {SenderId} marked as {Status}");
 
-			if (NetworkConfig.IsLanConfig() && nameChanged)
+			bool consumedLoadingReconnect = false;
+			if (Status == ClientReadyState.Ready)
 			{
-				var server = NetworkConfig.TransportServer as LiteNetLibServer;
-				bool isLoadingReconnect = server != null && server.ConsumeReconnectFromLoad(SenderId);
+				SyncProgressPacket.RemoveClientProgress(SenderId, closeOverlay: false);
+				if (NetworkConfig.TransportServer != null)
+					consumedLoadingReconnect = NetworkConfig.TransportServer.ConsumeReconnectFromLoad(SenderId, player.PlayerName);
+			}
+
+			if (nameChanged)
+			{
+				bool isLoadingReconnect = consumedLoadingReconnect ||
+					(NetworkConfig.TransportServer != null && NetworkConfig.TransportServer.ConsumeReconnectFromLoad(SenderId, player.PlayerName));
 
 				if (!isLoadingReconnect)
 				{
@@ -130,9 +141,12 @@ namespace ONI_Together.Networking.Packets.Core
 				});
 			}
 
-			ReadyManager.RefreshScreen();
 			bool allReady = ReadyManager.IsEveryoneReady();
-            DebugConsole.Log($"[ClientReadyStatusPacket] Is everyone ready? {allReady}");
+			DebugConsole.Log($"[ClientReadyStatusPacket] Is everyone ready? {allReady}");
+			if (!allReady)
+			{
+				ReadyManager.RefreshScreen();
+			}
 			ReadyManager.RefreshReadyState();
 		}
 	}

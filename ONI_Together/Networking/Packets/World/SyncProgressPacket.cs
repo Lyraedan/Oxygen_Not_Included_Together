@@ -1,8 +1,8 @@
 using ONI_Together.DebugTools;
+using ONI_Together.Misc;
 using ONI_Together.Networking.Packets.Architecture;
 using ONI_Together.Networking.Components;
 using ONI_Together.Menus;
-using Steamworks;
 using System.Collections.Generic;
 using System.IO;
 using Shared.Profiling;
@@ -13,7 +13,7 @@ namespace ONI_Together.Networking.Packets.World
     /// Client sends sync progress for host to visualize
     /// Host can monitor in real time how the save file download is progressing
     /// </summary>
-    public class SyncProgressPacket : IPacket, IAllowedWithoutWorldPacket
+    public class SyncProgressPacket : IPacket, IPriorityPacket, IAllowedWithoutWorldPacket
     {
         // Tracks progress of all clients for host UI
         private static readonly Dictionary<ulong, ClientSyncInfo> ClientProgress = new Dictionary<ulong, ClientSyncInfo>();
@@ -100,13 +100,9 @@ namespace ONI_Together.Networking.Packets.World
 
                     // Show visual progress bar with player name
                     string progressBar = CreateProgressBar(info.ProgressPercent);
-                    string clientName = info.ClientName;
-                    bool isFriends = SteamFriends.HasFriend(client.AsCSteamID(), EFriendFlags.k_EFriendFlagImmediate);
-                    if(isFriends)
-                    {
-                        // Display the friends name as we have them on our friends list
-                        clientName = SteamFriends.GetFriendPersonaName(client.AsCSteamID());
-                    }
+                    string clientName = string.IsNullOrWhiteSpace(info.ClientName)
+                        ? Utils.GetPlayerDisplayName(client)
+                        : info.ClientName;
 
                     string clientLine = string.Format(STRINGS.UI.MP_OVERLAY.SYNC.CLIENT_PROGRESS, clientName, progressBar, info.ProgressPercent);
 
@@ -171,14 +167,14 @@ namespace ONI_Together.Networking.Packets.World
         }
 
         /// <summary>
-        /// Remove client from progress tracking (when client disconnects)
+        /// Remove client from progress tracking (when client disconnects or finishes loading)
         /// </summary>
-        public static void RemoveClientProgress(ulong clientId)
+        public static void RemoveClientProgress(ulong clientId, bool closeOverlay = true)
         {
             using var _ = Profiler.Scope();
 
             ClientProgress.Remove(clientId);
-            if (ClientProgress.Count == 0)
+            if (closeOverlay && ClientProgress.Count == 0 && ReadyManager.IsEveryoneReady())
             {
                 MultiplayerOverlay.Close();
             }

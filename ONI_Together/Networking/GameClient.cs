@@ -120,11 +120,19 @@ namespace ONI_Together.Networking
 
 			if (showLoadingScreen)
 			{
-				string hostName = "uknown host";
+				string hostName = "unknown host";
 				if (NetworkConfig.IsSteamConfig())
 				{
-					hostName = SteamFriends.GetFriendPersonaName(MultiplayerSession.HostUserID.AsCSteamID());
+					hostName = SteamLobby.GetHostName(SteamLobby.CurrentLobby);
+					if (hostName == "Unknown Host")
+						hostName = Utils.GetPlayerDisplayName(MultiplayerSession.HostUserID);
                 }
+				else if (NetworkConfig.IsCustomConfig)
+				{
+					hostName = Utils.GetPlayerDisplayName(MultiplayerSession.HostUserID);
+					if (hostName == "Player")
+						hostName = NetworkConfig.ActiveExternalProvider?.DisplayName ?? "custom host";
+				}
 				else if (NetworkConfig.IsLanConfig())
 				{
 					hostName = $"{ip}:{port}";
@@ -220,8 +228,8 @@ namespace ONI_Together.Networking
 					STRINGS.UI.MP_OVERLAY.SYNC.MODSYNC.DENY_SYNC,
 					ContinueConnectionFlow);
 					DebugConsole.Log("mods not synced!");
+					return;
 				}
-				return;
 			}
 
 			ContinueConnectionFlow();
@@ -304,7 +312,22 @@ namespace ONI_Together.Networking
 				DebugConsole.Log("[GameClient] PacketHandler.readyToProcess = true (menu)");
 
 				// Show overlay with localized message
-				MultiplayerOverlay.Show(string.Format(STRINGS.UI.MP_OVERLAY.CLIENT.WAITING_FOR_PLAYER, SteamFriends.GetFriendPersonaName(MultiplayerSession.HostUserID.AsCSteamID())));
+				string hostName;
+				if (NetworkConfig.IsSteamConfig())
+				{
+					hostName = SteamLobby.GetHostName(SteamLobby.CurrentLobby);
+					if (hostName == "Unknown Host")
+						hostName = Utils.GetPlayerDisplayName(MultiplayerSession.HostUserID);
+				}
+				else
+				{
+					hostName = Utils.GetPlayerDisplayName(MultiplayerSession.HostUserID);
+					if (hostName == "Player")
+						hostName = NetworkConfig.IsLanConfig()
+							? $"{MultiplayerSession.ServerIp}:{MultiplayerSession.ServerPort}"
+							: (NetworkConfig.ActiveExternalProvider?.DisplayName ?? "host");
+				}
+				MultiplayerOverlay.Show(string.Format(STRINGS.UI.MP_OVERLAY.CLIENT.WAITING_FOR_PLAYER, hostName));
 				if (!IsHardSyncInProgress)
 				{
 					DebugConsole.Log("[GameClient] Requesting save file from host");
@@ -339,14 +362,14 @@ namespace ONI_Together.Networking
 				}
 
 				Game.Instance?.Trigger(MP_HASHES.GameClient_OnConnectedInGame);
-                ReadyManager.SendReadyStatusPacket(ClientReadyState.Ready);
+				ReadyManager.SendReadyStatusPacket(ClientReadyState.Ready);
 				MultiplayerSession.CreateConnectedPlayerCursors();
 
 				//CursorManager.Instance.AssignColor();
 				SelectToolPatch.UpdateColor();
 
-				// Fechar overlay se reconectou com sucesso
-				MultiplayerOverlay.Close();
+				// Keep the connecting/waiting overlay open until the host confirms
+				// everyone is ready via AllClientsReadyPacket.
 
 				// Reset reconnect state on successful connection
 				ResetReconnectState();
@@ -399,16 +422,22 @@ namespace ONI_Together.Networking
 
 		private static IEnumerator ShowMessageAndReturnToTitle(string reason = "", string message = "")
 		{
-			// Auto-reconnect if still in game and under max attempts
-			//if (Utils.IsInGame() && _reconnectAttempt < MAX_RECONNECT_ATTEMPTS)
-			//{
-			//	CoroutineRunner.RunOne(AutoReconnectCoroutine());
-			//	yield break;
-			//}
+			// Auto-reconnect on transient network drops while in game (not on host close, kick, or protocol mismatch)
+			bool isTransientDrop =
+				string.IsNullOrEmpty(reason)
+				|| reason == STRINGS.UI.MP_OVERLAY.CLIENT.STEAMWORKS.LOCAL_PROBLEM
+				|| reason == STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.CONNECTION_TIMED_OUT;
+
+			if (isTransientDrop && Utils.IsInGame() && !MultiplayerSession.IsHost && _reconnectAttempt < 3)
+			{
+				CoroutineRunner.RunOne(AutoReconnectCoroutine());
+				yield break;
+			}
 
 			// Reset on final failure
 			_reconnectAttempt = 0;
 			_autoReconnecting = false;
+			MultiplayerSession.InActiveSession = false;
 
 			string displayText;
 			if (string.IsNullOrEmpty(reason) && string.IsNullOrEmpty(message))
@@ -463,6 +492,10 @@ namespace ONI_Together.Networking
                     MultiplayerSession.ServerPort
                 );
             }
+			else if (NetworkConfig.IsCustomConfig)
+			{
+				_cachedConnectionInfo = new CachedConnectionInfo(string.Empty, 0);
+			}
 		}
 
 		public static void ReconnectFromCache()
@@ -477,16 +510,21 @@ namespace ONI_Together.Networking
                     var hostId = _cachedConnectionInfo.Value.HostSteamID;
                     _cachedConnectionInfo = null; // Clear cache to prevent re-triggering
                     MultiplayerSession.HostUserID = hostId;
-                    ConnectToHost(false);
+                    ConnectToHost(true);
                 }
 				else if(NetworkConfig.IsLanConfig())
 				{
-                    DebugConsole.Log($"[GameClient] Reconnecting to cached server: {_cachedConnectionInfo.Value.ServerPort}:{_cachedConnectionInfo.Value.ServerPort}");
+                    DebugConsole.Log($"[GameClient] Reconnecting to cached server: {_cachedConnectionInfo.Value.ServerIp}:{_cachedConnectionInfo.Value.ServerPort}");
                     var ip = _cachedConnectionInfo.Value.ServerIp;
                     var port = _cachedConnectionInfo.Value.ServerPort;
                     _cachedConnectionInfo = null; // Clear cache to prevent re-triggering
-                    ConnectToHost(false, ip, port);
+                    ConnectToHost(true, ip, port);
                 }
+				else if (NetworkConfig.IsCustomConfig)
+				{
+					_cachedConnectionInfo = null;
+					ConnectToHost(false);
+				}
 			}
 		}
 	}

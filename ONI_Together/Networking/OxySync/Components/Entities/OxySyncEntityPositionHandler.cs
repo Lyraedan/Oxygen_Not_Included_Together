@@ -13,6 +13,8 @@ namespace ONI_Together.Networking.OxySync.Components
         private KBatchedAnimController kbac;
         [MyCmpGet]
         private Navigator navigator;
+        [MyCmpGet]
+        private Facing facing;
 
         [SyncVar]
         private bool _netFlipX;
@@ -29,13 +31,25 @@ namespace ONI_Together.Networking.OxySync.Components
         private float _lastHeartbeatTime;
         private Vector3 _lastPosition;
 
+        private bool _isMinion;
+
         public override void OnSpawn()
         {
+            _isMinion = TryGetComponent<MinionIdentity>(out _);
+            if (_isMinion)
+                InterestGroup = -1; // Always broadcast duplicant transforms so chunk-edge dropouts never trigger 0.5s resync teleports
             base.OnSpawn();
             syncRotation = false;
             syncScale = false;
             useSnapshotInterpolation = true;
+            updateMethod = UpdateMethod.LateUpdate;
+            if (_isMinion)
+            {
+                SyncInterval = 0.033f; // 30 Hz for duplicants
+                InterestGroup = -1;
+            }
             _lastHeartbeatTime = Time.unscaledTime;
+            _lastSyncReceivedTime = Time.unscaledTime;
             _lastPosition = transform.position;
         }
 
@@ -44,7 +58,13 @@ namespace ONI_Together.Networking.OxySync.Components
         {
             base.ServerUpdate();
 
-            if (kbac != null)
+            if (facing != null)
+            {
+                _netFlipX = facing.GetFacing();
+                if (kbac != null)
+                    _netFlipY = kbac.FlipY;
+            }
+            else if (kbac != null)
             {
                 _netFlipX = kbac.FlipX;
                 _netFlipY = kbac.FlipY;
@@ -78,6 +98,10 @@ namespace ONI_Together.Networking.OxySync.Components
         {
             base.ClientUpdate();
 
+            if (facing != null)
+            {
+                facing.SetFacing(_netFlipX);
+            }
             if (kbac != null)
             {
                 kbac.FlipX = _netFlipX;
@@ -107,8 +131,19 @@ namespace ONI_Together.Networking.OxySync.Components
         [TargetRpc]
         private void TargetRpcReceiveFullState(Vector3 position, bool flipX, bool flipY, NavType navType)
         {
-            // Clients can not set sync vars, just teleport the dupe
+            // Keep cached sync fields and snapshot buffer in sync so ClientUpdate
+            // does not snap the entity right back to the stale pre-resync position.
+            _netPosition = position;
+            _netFlipX = flipX;
+            _netFlipY = flipY;
+            _netNavType = navType;
+            ResetSnapshots(position, _netRotation, _netScale);
+
             transform.SetPosition(position);
+            if (facing != null)
+            {
+                facing.SetFacing(flipX);
+            }
             if (kbac != null)
             {
                 kbac.FlipX = flipX;

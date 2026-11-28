@@ -392,21 +392,41 @@ namespace ONI_Together.Misc
         {
 	        using var _ = Profiler.Scope();
 
-            string name;
-            if (NetworkConfig.IsLanConfig())
-            {
-                string displayName = Configuration.Instance.Host.LanSettings.DisplayName;
-                name = !string.IsNullOrWhiteSpace(displayName) ? displayName : $"Player {NetworkConfig.GetLocalID()}";
-            }
-            else if (SteamManager.Initialized)
-            {
-                name = Steamworks.SteamFriends.GetPersonaName();
-            }
-            else
-            {
-                name = $"Player {NetworkConfig.GetLocalID()}";
-            }
-            return TruncateLocalPlayerName(name);
+            string displayName = Configuration.Instance.Host.LanSettings.DisplayName;
+            if (!string.IsNullOrWhiteSpace(displayName))
+                return TruncateLocalPlayerName(displayName);
+
+            ulong localId = NetworkConfig.GetLocalID();
+            return TruncateLocalPlayerName(
+                localId > 0 && localId <= byte.MaxValue ? $"Player {localId}" : "Player");
+        }
+
+        /// <summary>
+        /// Resolves the display name for a player without consulting Steam
+        /// persona names. Remote names arrive through the ready/cursor/chat
+        /// packets and are cached in MultiplayerSession.KnownPlayerNames.
+        /// </summary>
+        public static string GetPlayerDisplayName(ulong playerId)
+        {
+            using var _ = Profiler.Scope();
+
+            if (playerId == 0)
+                return "Player";
+
+            if (playerId == NetworkConfig.GetLocalID())
+                return GetLocalPlayerName();
+
+            if (MultiplayerSession.KnownPlayerNames.TryGetValue(playerId, out string known)
+                && !string.IsNullOrWhiteSpace(known))
+                return TruncateLocalPlayerName(known);
+
+            MultiplayerPlayer player = MultiplayerSession.GetPlayer(playerId);
+            if (player != null && !string.IsNullOrWhiteSpace(player.PlayerName))
+                return TruncateLocalPlayerName(player.PlayerName);
+
+            // Steam ids are large enough to be unreadable; use the generic
+            // fallback until the real display name arrives.
+            return playerId <= byte.MaxValue ? $"Player {playerId}" : "Player";
         }
 
         public static string TruncateLocalPlayerName(string name)

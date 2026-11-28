@@ -1,7 +1,6 @@
 ﻿using ONI_Together.DebugTools;
 using ONI_Together.Misc;
 using ONI_Together.Networking.States;
-using Steamworks;
 using System.Collections.Generic;
 using ONI_Together.Networking.OxySync;
 using Shared.Profiling;
@@ -116,7 +115,7 @@ namespace ONI_Together.Networking
 			cursor.transform.SetParent(transform, false);
 			gameObject.SetLayerRecursively(LayerMask.NameToLayer("UI"));
 
-			string defaultName = NetworkConfig.IsLanConfig() ? (MultiplayerSession.GetPlayer(assignedPlayer)?.PlayerName ?? $"Player {assignedPlayer}") : SteamFriends.GetFriendPersonaName(assignedPlayer.AsCSteamID());
+			string defaultName = Utils.GetPlayerDisplayName(assignedPlayer);
 			SetPlayerName(defaultName);
 			
 			OnCursorStateChanged += () => UpdateActionImage();
@@ -204,7 +203,8 @@ namespace ONI_Together.Networking
 			textComponent.font = Localization.FontAsset;
 			textComponent.color = Color.white;
 			textComponent.raycastTarget = false;
-			textComponent.textWrappingMode = TextWrappingModes.Normal;
+			textComponent.textWrappingMode = TextWrappingModes.NoWrap;
+			textComponent.overflowMode = TextOverflowModes.Overflow;
 
 			return textComponent;
 		}

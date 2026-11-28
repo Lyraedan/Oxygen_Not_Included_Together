@@ -1,4 +1,5 @@
 using DiscordRPC;
+using DiscordRPC.Exceptions;
 using DiscordRPC.Message;
 using ONI_Together.DebugTools;
 using ONI_Together.Misc;
@@ -27,6 +28,7 @@ namespace ONI_Together
         
         private ClusterIcons.Entry? _cachedAstroidData;
         private bool _hasCachedAstroidData;
+        private string _lastPresenceError;
 
         private int _activeWorldChangedHandle;
 
@@ -116,6 +118,8 @@ namespace ONI_Together
                 return;
             }
 
+            var info = PresenceInfo.Capture();
+
             var presence = new RichPresence
             {
                 Assets = new DiscordRPC.Assets
@@ -129,33 +133,31 @@ namespace ONI_Together
                 }
             };
 
-            if (Utils.IsInGame())
+            // Cluster data is only valid once a save is loaded. Resolving it on the
+            // frontend throws inside Klei's GetCurrentQualitySetting (see ClusterIcons).
+            if (info.InGame)
             {
-                var entry = GetAstroidData();
-                if (entry.HasValue)
+                var asteroid = GetAstroidData();
+                if (asteroid.HasValue)
                 {
-                    presence.Assets.SmallImageKey = entry.Value.IconUrl;
-                    presence.Assets.SmallImageText = entry.Value.Name;
+                    presence.Assets.SmallImageKey = asteroid.Value.IconUrl;
+                    presence.Assets.SmallImageText = asteroid.Value.Name;
                 }
             }
 
-            if (MultiplayerSession.InActiveSession)
+            if (!string.IsNullOrEmpty(info.Details))
+                presence.Details = info.Details;
+
+            if (!string.IsNullOrEmpty(info.State))
+                presence.State = info.State;
+
+            if (info.InSession)
             {
-                int cycle = GameClock.Instance != null ? (GameClock.Instance.GetCycle() + 1) : 1;
-                int dupeCount = global::Components.LiveMinionIdentities?.Count ?? 0;
-                string baseName = SaveGame.Instance?.BaseName ?? "";
-                presence.Details = string.IsNullOrEmpty(baseName)
-                    ? $"Cycle {cycle} with {dupeCount} dupes"
-                    : $"{baseName} — Cycle {cycle} with {dupeCount} dupes";
-
-                string role = MultiplayerSession.IsHost ? "Hosting" : "Playing";
-                string transport = NetworkConfig.IsSteamConfig() ? "Steam" : "LAN";
-                presence.State = $"{role} over {transport}";
-
                 string party_id = "oni_together_session";
                 bool isPublic = false;
+                NetworkConfig.GetPartySizes(out int partySize, out int partyMax);
                 
-                if (_client.HasRegisteredUriScheme && NetworkConfig.IsSteamConfig() && SteamLobby.InLobby)
+                if (_client.HasRegisteredUriScheme && info.SteamTransport && SteamLobby.InLobby)
                 {
                     party_id = $"{SteamLobby.CurrentLobby.m_SteamID}";
                     string visibility = SteamMatchmaking.GetLobbyData(SteamLobby.CurrentLobby, "visibility");
@@ -172,30 +174,34 @@ namespace ONI_Together
                 presence.Party = new DiscordRPC.Party
                 {
                     ID = party_id,
-                    Size = NetworkConfig.GetConnectedClients().Count,
-                    Max = NetworkConfig.GetMaxServerCapacity(),
+                    Size = partySize,
+                    Max = partyMax,
                     Privacy = isPublic ? Party.PrivacySetting.Public : Party.PrivacySetting.Private,
                 };
             }
-            else
+
+            try
             {
-                if (Utils.IsInMenu())
+                _client.SetPresence(presence);
+                _lastPresenceError = null;
+            }
+            catch (BadPresenceException ex)
+            {
+                // Never let a rejected presence escape into Update and repeat every tick.
+                if (_lastPresenceError != ex.Message)
                 {
-                    presence.Details = "At main menu";
-                }
-                else if(Utils.IsInGame())
-                {
-                    int cycle = GameClock.Instance != null ? (GameClock.Instance.GetCycle() + 1) : 1;
-                    int dupeCount = global::Components.LiveMinionIdentities?.Count ?? 0;
-                    string baseName = SaveGame.Instance?.BaseName ?? "";
-                    presence.Details = string.IsNullOrEmpty(baseName)
-                        ? $"Cycle {cycle} with {dupeCount} dupes"
-                        : $"{baseName} — Cycle {cycle} with {dupeCount} dupes";
-                    presence.State = "Playing singleplayer";
+                    _lastPresenceError = ex.Message;
+                    DebugConsole.LogWarning($"[DiscordRichPresence] Discord rejected presence: {ex.Message}");
                 }
             }
-
-            _client.SetPresence(presence);
+            catch (Exception ex)
+            {
+                if (_lastPresenceError != ex.Message)
+                {
+                    _lastPresenceError = ex.Message;
+                    DebugConsole.LogWarning($"[DiscordRichPresence] Failed to update presence: {ex.Message}");
+                }
+            }
         }
 
         private void OnDiscordReady(object sender, ReadyMessage msg)
