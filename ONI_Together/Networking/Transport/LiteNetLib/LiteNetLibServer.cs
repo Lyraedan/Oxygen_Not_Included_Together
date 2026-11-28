@@ -3,6 +3,7 @@ using LiteNetLib.Utils;
 using ONI_Together.DebugTools;
 using ONI_Together.Misc;
 using ONI_Together.Misc.World;
+using ONI_Together.Networking;
 using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.Packets.Architecture;
 using ONI_Together.Networking.States;
@@ -31,6 +32,14 @@ namespace ONI_Together.Networking.Transport.Lan
 
         public static NetManager ServerInstance => _server;
         public static ulong CLIENT_ID { get; private set; } = 1;
+
+        /// <summary>
+        /// MaxLobbySize is the total player count, including the host.
+        /// </summary>
+        private static int GetMaxPlayerCapacity()
+        {
+            return Math.Max(NetworkConfig.LOBBY_SIZE_MIN, Configuration.Instance.Host.MaxLobbySize);
+        }
 
         public bool IsRunning => _server != null && _server.IsRunning;
         public int ConnectedClientCount => _server != null ? _server.ConnectedPeersCount : 0;
@@ -177,7 +186,6 @@ namespace ONI_Together.Networking.Transport.Lan
 
             string ip = Configuration.Instance.Host.LanSettings.Ip;
             int port = Configuration.Instance.Host.LanSettings.Port;
-            int maxClients = Configuration.Instance.Host.MaxLobbySize;
 
             _listener = new EventBasedNetListener();
             _listener.ConnectionRequestEvent += OnConnectionRequest;
@@ -248,7 +256,8 @@ namespace ONI_Together.Networking.Transport.Lan
 
         private void OnConnectionRequest(ConnectionRequest request)
         {
-            if (_server.ConnectedPeersCount < Configuration.Instance.Host.MaxLobbySize)
+            int maxPlayers = GetMaxPlayerCapacity();
+            if (_server.ConnectedPeersCount < maxPlayers - 1)
             {
                 try
                 {

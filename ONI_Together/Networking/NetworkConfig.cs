@@ -333,17 +333,55 @@ namespace ONI_Together.Networking
 
         public static int GetMaxServerCapacity()
         {
+            int configuredCapacity = Math.Max(1, Configuration.Instance.Host.MaxLobbySize);
+
             switch (transport)
             {
                 case NetworkTransport.STEAMWORKS:
                     if (SteamLobby.InLobby)
-                        return SteamMatchmaking.GetLobbyMemberLimit(SteamLobby.CurrentLobby);
+                    {
+                        // Steam returns 0 for an unlimited lobby and can briefly do so
+                        // before the lobby data has synced. Fall back to our own limit.
+                        int lobbyLimit = SteamMatchmaking.GetLobbyMemberLimit(SteamLobby.CurrentLobby);
+                        if (lobbyLimit > 0)
+                            return lobbyLimit;
+                    }
                     break;
                 case NetworkTransport.LITENETLIB:
                 case NetworkTransport.CUSTOM:
-                    return Configuration.Instance.Host.MaxLobbySize;
+                    return configuredCapacity;
             }
-            return Configuration.Instance.Host.MaxLobbySize;
+            return configuredCapacity;
+        }
+
+        private static string _lastPartySizeWarning;
+
+        /// <summary>
+        /// Returns party sizes that are safe to publish to rich presence backends.
+        /// Discord rejects a presence whose maximum party size is smaller than its
+        /// current size, so both backends must use these validated values.
+        /// </summary>
+        public static void GetPartySizes(out int current, out int max)
+        {
+            using var _ = Profiler.Scope();
+
+            current = Math.Max(1, GetConnectedClients().Count);
+            max = GetMaxServerCapacity();
+
+            if (max >= current)
+            {
+                _lastPartySizeWarning = null;
+                return;
+            }
+
+            string warning = $"[NetworkConfig] Party size {current} exceeds {transport} capacity {max}; clamping max to {current}.";
+            if (_lastPartySizeWarning != warning)
+            {
+                _lastPartySizeWarning = warning;
+                DebugConsole.LogWarning(warning);
+            }
+
+            max = current;
         }
 
         public static List<ulong> GetConnectedClients()

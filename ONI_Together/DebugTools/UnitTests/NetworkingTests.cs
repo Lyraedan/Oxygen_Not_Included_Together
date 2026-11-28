@@ -42,6 +42,20 @@ namespace ONI_Together.DebugTools.UnitTests
             return UnitTestResult.Pass("Transport is LiteNetLib");
         }
 
+        [UnitTest(name: "Rich presence party sizes are valid", category: "Networking")]
+        public static UnitTestResult RichPresencePartySizesAreValid()
+        {
+            NetworkConfig.GetPartySizes(out int current, out int max);
+
+            if (current < 1)
+                return UnitTestResult.Fail($"Current party size is {current}; expected at least 1");
+
+            if (max < current)
+                return UnitTestResult.Fail($"Party max {max} is smaller than current size {current}");
+
+            return UnitTestResult.Pass($"Party size {current}/{max} is valid");
+        }
+
         [UnitTest(name: "Check for duplicate network identities", category: "Networking")]
         public static UnitTestResult CheckForDuplicateNetworkIdentities()
         {
