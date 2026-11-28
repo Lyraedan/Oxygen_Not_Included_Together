@@ -1,8 +1,8 @@
 using ONI_Together.DebugTools;
+using ONI_Together.Misc;
 using ONI_Together.Networking.Packets.Architecture;
 using ONI_Together.Networking.Components;
 using ONI_Together.Menus;
-using Steamworks;
 using System.Collections.Generic;
 using System.IO;
 using Shared.Profiling;
@@ -100,14 +100,9 @@ namespace ONI_Together.Networking.Packets.World
 
                     // Show visual progress bar with player name
                     string progressBar = CreateProgressBar(info.ProgressPercent);
-                    string clientName = info.ClientName;
-                    bool isFriends = NetworkConfig.IsSteamConfig()
-                        && SteamFriends.HasFriend(client.AsCSteamID(), EFriendFlags.k_EFriendFlagImmediate);
-                    if(isFriends)
-                    {
-                        // Display the friends name as we have them on our friends list
-                        clientName = SteamFriends.GetFriendPersonaName(client.AsCSteamID());
-                    }
+                    string clientName = string.IsNullOrWhiteSpace(info.ClientName)
+                        ? Utils.GetPlayerDisplayName(client)
+                        : info.ClientName;
 
                     string clientLine = string.Format(STRINGS.UI.MP_OVERLAY.SYNC.CLIENT_PROGRESS, clientName, progressBar, info.ProgressPercent);
 

@@ -6,7 +6,6 @@ using ONI_Together.Networking.Components;
 using ONI_Together.UI;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
-using Steamworks;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -129,13 +128,6 @@ public class OxySyncChat : NetworkBehaviour
             return;
 
         string senderName = playerName;
-        if (NetworkConfig.IsSteamConfig())
-        {
-            CSteamID cSteamId = playerId.AsCSteamID();
-            if (SteamFriends.HasFriend(cSteamId, EFriendFlags.k_EFriendFlagImmediate))
-                senderName = SteamFriends.GetFriendPersonaName(cSteamId);
-        }
-
         AddMessageToChatbox(senderName, message, timestamp, playerColor);
     }
 

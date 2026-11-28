@@ -36,7 +36,8 @@ namespace ONI_Together.Networking.Transport.External
         NotStarted = 0,
         LoggingIn = 1,
         Ready = 2,
-        Failed = 3
+        Failed = 3,
+        LoggingOut = 4
     }
 
     public enum ExternalTransportLobbyVisibility

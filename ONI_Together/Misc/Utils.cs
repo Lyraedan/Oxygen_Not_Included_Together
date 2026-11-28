@@ -393,21 +393,40 @@ namespace ONI_Together.Misc
 	        using var _ = Profiler.Scope();
 
             string displayName = Configuration.Instance.Host.LanSettings.DisplayName;
+            if (!string.IsNullOrWhiteSpace(displayName))
+                return TruncateLocalPlayerName(displayName);
 
-            string name;
-            if (!string.IsNullOrWhiteSpace(displayName) && !NetworkConfig.IsSteamConfig())
-            {
-                name = displayName;
-            }
-            else if (SteamManager.Initialized)
-            {
-                name = Steamworks.SteamFriends.GetPersonaName();
-            }
-            else
-            {
-                name = $"Player {NetworkConfig.GetLocalID()}";
-            }
-            return TruncateLocalPlayerName(name);
+            ulong localId = NetworkConfig.GetLocalID();
+            return TruncateLocalPlayerName(
+                localId > 0 && localId <= byte.MaxValue ? $"Player {localId}" : "Player");
+        }
+
+        /// <summary>
+        /// Resolves the display name for a player without consulting Steam
+        /// persona names. Remote names arrive through the ready/cursor/chat
+        /// packets and are cached in MultiplayerSession.KnownPlayerNames.
+        /// </summary>
+        public static string GetPlayerDisplayName(ulong playerId)
+        {
+            using var _ = Profiler.Scope();
+
+            if (playerId == 0)
+                return "Player";
+
+            if (playerId == NetworkConfig.GetLocalID())
+                return GetLocalPlayerName();
+
+            if (MultiplayerSession.KnownPlayerNames.TryGetValue(playerId, out string known)
+                && !string.IsNullOrWhiteSpace(known))
+                return TruncateLocalPlayerName(known);
+
+            MultiplayerPlayer player = MultiplayerSession.GetPlayer(playerId);
+            if (player != null && !string.IsNullOrWhiteSpace(player.PlayerName))
+                return TruncateLocalPlayerName(player.PlayerName);
+
+            // Steam ids are large enough to be unreadable; use the generic
+            // fallback until the real display name arrives.
+            return playerId <= byte.MaxValue ? $"Player {playerId}" : "Player";
         }
 
         public static string TruncateLocalPlayerName(string name)

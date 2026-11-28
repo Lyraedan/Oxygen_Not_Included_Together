@@ -6,7 +6,6 @@ using ONI_Together.Networking.States;
 using ONI_Together.Networking.Transport.Lan;
 using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.UI;
-using Steamworks;
 using System.IO;
 using Shared.Profiling;
 
@@ -104,6 +103,7 @@ namespace ONI_Together.Networking.Packets.Core
 			if (nameChanged)
 			{
 				player.PlayerName = PlayerName;
+				MultiplayerSession.KnownPlayerNames[SenderId] = PlayerName;
 			}
 
 			ReadyManager.SetPlayerReadyState(player, Status);
@@ -117,7 +117,7 @@ namespace ONI_Together.Networking.Packets.Core
 					consumedLoadingReconnect = NetworkConfig.TransportServer.ConsumeReconnectFromLoad(SenderId, player.PlayerName);
 			}
 
-			if (!NetworkConfig.IsSteamConfig() && nameChanged)
+			if (nameChanged)
 			{
 				bool isLoadingReconnect = consumedLoadingReconnect ||
 					(NetworkConfig.TransportServer != null && NetworkConfig.TransportServer.ConsumeReconnectFromLoad(SenderId, player.PlayerName));

@@ -19,6 +19,9 @@ namespace ONI_Together_API.Transport
         Ready = 2,
 
         /// <summary>Login failed; <see cref="TransportProviderBase.LoginMessage"/> has details.</summary>
-        Failed = 3
+        Failed = 3,
+
+        /// <summary>The transport is ending the current login session.</summary>
+        LoggingOut = 4
     }
 }

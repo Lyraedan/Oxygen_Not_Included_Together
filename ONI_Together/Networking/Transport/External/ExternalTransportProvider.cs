@@ -23,9 +23,14 @@ namespace ONI_Together.Networking.Transport.External
         private readonly MethodInfo _createServer;
         private readonly MethodInfo _createClient;
         private readonly MethodInfo _getSettings;
+        private readonly MethodInfo _getSettingsWithScope;
+        private readonly MethodInfo _onSettingsChanged;
+        private readonly Func<bool> _persistsSettings;
+        private readonly MethodInfo _hasPersistedSettings;
         private readonly Func<bool> _requiresLogin;
         private readonly Func<string> _loginMessage;
         private readonly MethodInfo _beginLogin;
+        private readonly MethodInfo _endLogin;
         private readonly PropertyInfo _loginState;
         private readonly Func<bool> _supportsLobbyBrowser;
         private readonly Func<bool> _supportsLobbyVisibility;
@@ -41,9 +46,11 @@ namespace ONI_Together.Networking.Transport.External
         private ExternalTransportProvider(object provider, string id, string displayName, int apiVersion,
             ExternalTransportCapabilities capabilities, MethodInfo createServer, MethodInfo createClient,
             MethodInfo getSettings, Func<bool> requiresLogin, Func<string> loginMessage,
-            MethodInfo beginLogin, PropertyInfo loginState, Func<bool> supportsLobbyBrowser,
+            MethodInfo beginLogin, MethodInfo endLogin, PropertyInfo loginState, Func<bool> supportsLobbyBrowser,
             Func<bool> supportsLobbyVisibility, MethodInfo setLobbyAdvertisement,
-            MethodInfo setLobbyVisibility, MethodInfo refreshLobbyList, MethodInfo getLobbyList)
+            MethodInfo setLobbyVisibility, MethodInfo refreshLobbyList, MethodInfo getLobbyList,
+            MethodInfo getSettingsWithScope, MethodInfo onSettingsChanged, Func<bool> persistsSettings,
+            MethodInfo hasPersistedSettings)
         {
             ProviderObject = provider;
             Id = id;
@@ -53,9 +60,14 @@ namespace ONI_Together.Networking.Transport.External
             _createServer = createServer;
             _createClient = createClient;
             _getSettings = getSettings;
+            _getSettingsWithScope = getSettingsWithScope;
+            _onSettingsChanged = onSettingsChanged;
+            _persistsSettings = persistsSettings;
+            _hasPersistedSettings = hasPersistedSettings;
             _requiresLogin = requiresLogin;
             _loginMessage = loginMessage;
             _beginLogin = beginLogin;
+            _endLogin = endLogin;
             _loginState = loginState;
             _supportsLobbyBrowser = supportsLobbyBrowser;
             _supportsLobbyVisibility = supportsLobbyVisibility;
@@ -118,10 +130,15 @@ namespace ONI_Together.Networking.Transport.External
                 }
 
                 ExternalApiBinder.TryGetMethod(provider, "GetSettings", Type.EmptyTypes, out var getSettings);
+                MethodInfo getSettingsWithScope = FindMethod(provider, "GetSettings", 1);
+                MethodInfo onSettingsChanged = FindMethod(provider, "OnSettingsChanged", 2);
+                MethodInfo hasPersistedSettings = FindMethod(provider, "HasPersistedSettings", 1);
+                ExternalApiBinder.TryGetPropertyGetter(provider, "PersistsSettings", out Func<bool> persistsSettings);
 
                 ExternalApiBinder.TryGetPropertyGetter(provider, "RequiresLogin", out Func<bool> requiresLogin);
                 ExternalApiBinder.TryGetPropertyGetter(provider, "LoginMessage", out Func<string> loginMessage);
                 ExternalApiBinder.TryGetMethod(provider, "BeginLogin", Type.EmptyTypes, out MethodInfo beginLogin);
+                ExternalApiBinder.TryGetMethod(provider, "EndLogin", Type.EmptyTypes, out MethodInfo endLogin);
                 ExternalApiBinder.TryGetProperty(provider, "LoginState", out PropertyInfo loginState);
                 ExternalApiBinder.TryGetPropertyGetter(provider, "SupportsLobbyBrowser", out Func<bool> supportsLobbyBrowser);
                 ExternalApiBinder.TryGetPropertyGetter(provider, "SupportsLobbyVisibility", out Func<bool> supportsLobbyVisibility);
@@ -131,9 +148,10 @@ namespace ONI_Together.Networking.Transport.External
                 MethodInfo getLobbyList = FindMethod(provider, "GetLobbyList", 0);
 
                 result = new ExternalTransportProvider(provider, id, displayName, apiVersion, capabilities,
-                    createServer, createClient, getSettings, requiresLogin, loginMessage, beginLogin, loginState,
+                    createServer, createClient, getSettings, requiresLogin, loginMessage, beginLogin, endLogin, loginState,
                     supportsLobbyBrowser, supportsLobbyVisibility, setLobbyAdvertisement, setLobbyVisibility,
-                    refreshLobbyList, getLobbyList);
+                    refreshLobbyList, getLobbyList, getSettingsWithScope, onSettingsChanged, persistsSettings,
+                    hasPersistedSettings);
                 return true;
             }
             catch (Exception ex)
@@ -241,6 +259,23 @@ namespace ONI_Together.Networking.Transport.External
             catch (Exception ex)
             {
                 DebugConsole.LogError($"[Transport-API] Provider '{Id}' BeginLogin failed: {ex.Message}");
+            }
+        }
+
+        public bool SupportsLogout => _endLogin != null;
+
+        public void EndLogin()
+        {
+            if (_endLogin == null)
+                return;
+
+            try
+            {
+                _endLogin.Invoke(ProviderObject, null);
+            }
+            catch (Exception ex)
+            {
+                DebugConsole.LogError($"[Transport-API] Provider '{Id}' EndLogin failed: {ex.Message}");
             }
         }
 
@@ -445,47 +480,130 @@ namespace ONI_Together.Networking.Transport.External
                 property.SetValue(instance, Enum.ToObject(property.PropertyType, value), null);
         }
 
+        public bool PersistsSettings
+        {
+            get
+            {
+                try
+                {
+                    return _persistsSettings != null && _persistsSettings();
+                }
+                catch
+                {
+                    return false;
+                }
+            }
+        }
+
+        public void PersistSettings(bool host, Dictionary<string, string> settings)
+        {
+            if (_onSettingsChanged == null || settings == null)
+                return;
+
+            try
+            {
+                ParameterInfo[] parameters = _onSettingsChanged.GetParameters();
+                object scope = parameters.Length > 0
+                    ? Enum.ToObject(parameters[0].ParameterType, host ? 1 : 2)
+                    : null;
+
+                var copy = new Dictionary<string, string>(settings);
+                object[] arguments = parameters.Length >= 2
+                    ? new[] { scope, (object)copy }
+                    : new[] { scope };
+
+                _onSettingsChanged.Invoke(ProviderObject, arguments);
+            }
+            catch (Exception ex)
+            {
+                DebugConsole.LogError($"[Transport-API] Provider '{Id}' OnSettingsChanged failed: {ex.Message}");
+            }
+        }
+
+        public bool HasPersistedSettings(bool host)
+        {
+            if (_hasPersistedSettings == null)
+                return false;
+
+            try
+            {
+                ParameterInfo[] parameters = _hasPersistedSettings.GetParameters();
+                object scope = Enum.ToObject(parameters[0].ParameterType, host ? 1 : 2);
+                object result = _hasPersistedSettings.Invoke(ProviderObject, new[] { scope });
+                return result != null && Convert.ToBoolean(result);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public List<ExternalTransportSetting> GetSettings(bool host)
+        {
+            if (_getSettingsWithScope != null)
+            {
+                try
+                {
+                    ParameterInfo[] parameters = _getSettingsWithScope.GetParameters();
+                    object scope = Enum.ToObject(parameters[0].ParameterType, host ? 1 : 2);
+                    object raw = _getSettingsWithScope.Invoke(ProviderObject, new[] { scope });
+                    return ConvertSettings(raw);
+                }
+                catch (Exception ex)
+                {
+                    DebugConsole.LogError($"[Transport-API] Provider '{Id}' failed to return scoped settings: {ex}");
+                }
+            }
+
+            return GetSettings();
+        }
+
         public List<ExternalTransportSetting> GetSettings()
         {
-            var result = new List<ExternalTransportSetting>();
             if (_getSettings == null)
-                return result;
+                return new List<ExternalTransportSetting>();
 
             try
             {
                 object raw = _getSettings.Invoke(ProviderObject, null);
-                if (raw is not Array array)
-                    return result;
-
-                foreach (object item in array)
-                {
-                    if (item == null)
-                        continue;
-
-                    string key = (ExternalApiBinder.GetMemberValue(item, "Key") as string)?.Trim();
-                    if (string.IsNullOrEmpty(key))
-                        continue;
-
-                    var setting = new ExternalTransportSetting
-                    {
-                        Key = key,
-                        Label = (ExternalApiBinder.GetMemberValue(item, "Label") as string) ?? key,
-                        Tooltip = (ExternalApiBinder.GetMemberValue(item, "Tooltip") as string) ?? string.Empty,
-                        Placeholder = (ExternalApiBinder.GetMemberValue(item, "Placeholder") as string) ?? string.Empty,
-                        Kind = (ExternalTransportSettingKind)Convert.ToInt32(
-                            ExternalApiBinder.GetMemberValue(item, "Kind") ?? 0),
-                        Scope = (ExternalTransportSettingScope)Convert.ToInt32(
-                            ExternalApiBinder.GetMemberValue(item, "Scope") ?? (int)ExternalTransportSettingScope.Both),
-                        DefaultValue = (ExternalApiBinder.GetMemberValue(item, "DefaultValue") as string) ?? string.Empty,
-                        Required = Convert.ToBoolean(ExternalApiBinder.GetMemberValue(item, "Required") ?? false)
-                    };
-
-                    result.Add(setting);
-                }
+                return ConvertSettings(raw);
             }
             catch (Exception ex)
             {
                 DebugConsole.LogError($"[Transport-API] Provider '{Id}' failed to return settings: {ex}");
+            }
+
+            return new List<ExternalTransportSetting>();
+        }
+
+        private static List<ExternalTransportSetting> ConvertSettings(object raw)
+        {
+            var result = new List<ExternalTransportSetting>();
+            if (raw is not Array array)
+                return result;
+
+            foreach (object item in array)
+            {
+                if (item == null)
+                    continue;
+
+                string key = (ExternalApiBinder.GetMemberValue(item, "Key") as string)?.Trim();
+                if (string.IsNullOrEmpty(key))
+                    continue;
+
+                result.Add(new ExternalTransportSetting
+                {
+                    Key = key,
+                    Label = (ExternalApiBinder.GetMemberValue(item, "Label") as string) ?? key,
+                    Tooltip = (ExternalApiBinder.GetMemberValue(item, "Tooltip") as string) ?? string.Empty,
+                    Placeholder = (ExternalApiBinder.GetMemberValue(item, "Placeholder") as string) ?? string.Empty,
+                    Kind = (ExternalTransportSettingKind)Convert.ToInt32(
+                        ExternalApiBinder.GetMemberValue(item, "Kind") ?? 0),
+                    Scope = (ExternalTransportSettingScope)Convert.ToInt32(
+                        ExternalApiBinder.GetMemberValue(item, "Scope") ?? (int)ExternalTransportSettingScope.Both),
+                    DefaultValue = (ExternalApiBinder.GetMemberValue(item, "DefaultValue") as string) ?? string.Empty,
+                    Required = Convert.ToBoolean(ExternalApiBinder.GetMemberValue(item, "Required") ?? false)
+                });
             }
 
             return result;

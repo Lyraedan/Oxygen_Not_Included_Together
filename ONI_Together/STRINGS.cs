@@ -67,7 +67,7 @@ namespace ONI_Together
                     public class LAN_SETTINGS
                     {
                         public static LocString LAN_TRANSPORT = "Lan Transport";
-                        public static LocString LAN_DISPLAY_NAME = "Lan Display Name";
+                        public static LocString LAN_DISPLAY_NAME = "Display Name";
                     }
                 }
 
@@ -118,7 +118,7 @@ namespace ONI_Together
                     public class LAN_SETTINGS
                     {
                         public static LocString LAN_TRANSPORT = "Which network library is used for LAN games.\n\nLiteNetLib is the modern default transport. Other transports can be installed as separate custom transport mods.";
-                        public static LocString LAN_DISPLAY_NAME = "The name shown to other players when hosting a LAN or Custom transport.\nLeave empty to default to 'Player <id>'.";
+                        public static LocString LAN_DISPLAY_NAME = "The name shown to other players in chat, on your cursor, and in lobby listings.\nUsed by every transport. Leave empty to default to 'Player <id>'.";
                     }
                 }
             }
@@ -406,6 +406,8 @@ namespace ONI_Together
                     }
 
 					public static LocString MISSING_SAVE_FILE = "Downloaded save file not found.";
+					public static LocString LOAD_FAILED_TITLE = "Could not join game";
+					public static LocString SAVE_LOAD_FAILED = "The host's save could not be loaded. Make sure you and the host are on the same game build.";
 					public static LocString CONNECTING_TO_HOST = "Connecting to {0}!";
 					public static LocString WAITING_FOR_PLAYER = "Waiting for {0}...";
 

@@ -3,7 +3,6 @@ using ONI_Together.Networking.Components;
 using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.Packets.Architecture;
 using ONI_Together.UI;
-using Steamworks;
 using System;
 using System.Globalization;
 using System.IO;
@@ -72,11 +71,6 @@ namespace ONI_Together.Networking.Packets.Social
 				return;
 
             string senderName = SenderName;
-            if (NetworkConfig.IsSteamConfig() && SteamFriends.HasFriend(SenderId.AsCSteamID(), EFriendFlags.k_EFriendFlagImmediate))
-			{
-				// Update the sender name to what we have them named as on our friends list
-                senderName = SteamFriends.GetFriendPersonaName(SenderId.AsCSteamID());
-            }
 			//string colorHex = ColorUtility.ToHtmlStringRGB(PlayerColor);
 			string timestampString = DateTimeOffset.FromUnixTimeMilliseconds(Timestamp).DateTime.ToString("HH:mm", CultureInfo.InvariantCulture);
 			UnityChatBoxUI.Instance?.SendNewChatMessage(senderName, timestampString, Message, PlayerColor);

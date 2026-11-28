@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using JetBrains.Annotations;
 
 namespace ONI_Together_API.Transport
@@ -32,6 +33,12 @@ namespace ONI_Together_API.Transport
         /// <summary>Starts or retries the login flow. Safe to call repeatedly.</summary>
         public virtual void BeginLogin() { }
 
+        /// <summary>
+        /// Ends the current login session and forgets any saved credentials.
+        /// Providers that support logout should override this.
+        /// </summary>
+        public virtual void EndLogin() { }
+
         /// <summary>True when this provider can list lobbies in the server browser.</summary>
         public virtual bool SupportsLobbyBrowser => false;
 
@@ -51,6 +58,34 @@ namespace ONI_Together_API.Transport
         public virtual TransportLobbyInfo[] GetLobbyList() => Array.Empty<TransportLobbyInfo>();
 
         public virtual TransportSetting[] GetSettings() => Array.Empty<TransportSetting>();
+
+        /// <summary>
+        /// Role-aware settings for providers that persist their own values. The
+        /// default implementation returns <see cref="GetSettings()"/> unchanged.
+        /// </summary>
+        public virtual TransportSetting[] GetSettings(TransportSettingScope scope) => GetSettings();
+
+        /// <summary>
+        /// True when this provider stores its own settings and the main mod should
+        /// use the provider's values instead of its fallback configuration.
+        /// </summary>
+        public virtual bool PersistsSettings => false;
+
+        /// <summary>
+        /// True when this provider already has saved values for the given role.
+        /// Used once to migrate values from an older main-mod configuration.
+        /// </summary>
+        public virtual bool HasPersistedSettings(TransportSettingScope scope) => false;
+
+        /// <summary>
+        /// Called while the player edits settings in the Custom tab. Providers that
+        /// persist their own values can save them here, before Start/Connect.
+        /// </summary>
+        public virtual void OnSettingsChanged(
+            TransportSettingScope scope,
+            Dictionary<string, string> settings)
+        {
+        }
 
         public abstract ITransportServer CreateServer();
 

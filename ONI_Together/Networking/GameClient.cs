@@ -120,14 +120,18 @@ namespace ONI_Together.Networking
 
 			if (showLoadingScreen)
 			{
-				string hostName = "uknown host";
+				string hostName = "unknown host";
 				if (NetworkConfig.IsSteamConfig())
 				{
-					hostName = SteamFriends.GetFriendPersonaName(MultiplayerSession.HostUserID.AsCSteamID());
+					hostName = SteamLobby.GetHostName(SteamLobby.CurrentLobby);
+					if (hostName == "Unknown Host")
+						hostName = Utils.GetPlayerDisplayName(MultiplayerSession.HostUserID);
                 }
 				else if (NetworkConfig.IsCustomConfig)
 				{
-					hostName = NetworkConfig.ActiveExternalProvider?.DisplayName ?? "custom host";
+					hostName = Utils.GetPlayerDisplayName(MultiplayerSession.HostUserID);
+					if (hostName == "Player")
+						hostName = NetworkConfig.ActiveExternalProvider?.DisplayName ?? "custom host";
 				}
 				else if (NetworkConfig.IsLanConfig())
 				{
@@ -308,9 +312,21 @@ namespace ONI_Together.Networking
 				DebugConsole.Log("[GameClient] PacketHandler.readyToProcess = true (menu)");
 
 				// Show overlay with localized message
-				string hostName = NetworkConfig.IsSteamConfig()
-					? SteamFriends.GetFriendPersonaName(MultiplayerSession.HostUserID.AsCSteamID())
-					: (NetworkConfig.ActiveExternalProvider?.DisplayName ?? "host");
+				string hostName;
+				if (NetworkConfig.IsSteamConfig())
+				{
+					hostName = SteamLobby.GetHostName(SteamLobby.CurrentLobby);
+					if (hostName == "Unknown Host")
+						hostName = Utils.GetPlayerDisplayName(MultiplayerSession.HostUserID);
+				}
+				else
+				{
+					hostName = Utils.GetPlayerDisplayName(MultiplayerSession.HostUserID);
+					if (hostName == "Player")
+						hostName = NetworkConfig.IsLanConfig()
+							? $"{MultiplayerSession.ServerIp}:{MultiplayerSession.ServerPort}"
+							: (NetworkConfig.ActiveExternalProvider?.DisplayName ?? "host");
+				}
 				MultiplayerOverlay.Show(string.Format(STRINGS.UI.MP_OVERLAY.CLIENT.WAITING_FOR_PLAYER, hostName));
 				if (!IsHardSyncInProgress)
 				{

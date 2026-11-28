@@ -91,7 +91,7 @@ namespace ONI_Together.UI
 		FInputField2 LobbyCodeInput;
 		FButton JoinViaCode;
 		//LanTab:
-		FInputField2 JoinDisplayNameInput, JoinIPInput, JoinPortInput;
+		FInputField2 JoinIPInput, JoinPortInput;
 		FButton JoinViaLan;
 
 		//HostStartLobbySegment:
@@ -235,6 +235,9 @@ namespace ONI_Together.UI
 				JoinPortInput.Text = Configuration.Instance.Client.LanSettings.Port.ToString();
 			}
 
+			JoinIPInput.AddListener(_ => SaveLanJoinSettings());
+			JoinPortInput.AddListener(_ => SaveLanJoinSettings());
+
 			HostSteamTab = transform.Find("HostMenu/SteamHosting").gameObject;
 			HostLanTab = transform.Find("HostMenu/LanHosting").gameObject;
 			HostSteamToggle = transform.Find("HostMenu/HostViaButtons/Steam").gameObject.AddOrGet<FToggleButton>();
@@ -252,6 +255,9 @@ namespace ONI_Together.UI
 				HostIPInput.Text = Configuration.Instance.Host.LanSettings.Ip;
 				HostPortInput.Text = Configuration.Instance.Host.LanSettings.Port.ToString();
 			}
+
+			HostIPInput.AddListener(_ => SaveLanHostSettings());
+			HostPortInput.AddListener(_ => SaveLanHostSettings());
 
 
 			LobbySize = transform.Find("HostMenu/LobbySize/LobbySizeInput").gameObject.AddOrGet<FInputField2>();
@@ -274,9 +280,10 @@ namespace ONI_Together.UI
 			FriendsOnlyStateInfo = transform.Find("HostMenu/SteamHosting/FriendsOnly/State").gameObject.GetComponent<LocText>();
 			PrivateLobbyCheckbox = transform.Find("HostMenu/SteamHosting/FriendsOnly/Checkbox").gameObject.AddOrGet<FToggle>();
 			PrivateLobbyCheckbox.SetCheckmark("Checkmark");
-			PrivateLobbyCheckbox.SetOnFromCode(true);
-			TintLobbyState(true);
-			PrivateLobbyCheckbox.OnChange += (on) => TintLobbyState(on);
+			bool privateLobby = Configuration.Instance.Host.Lobby.IsPrivate;
+			PrivateLobbyCheckbox.SetOnFromCode(privateLobby);
+			TintLobbyState(privateLobby);
+			PrivateLobbyCheckbox.OnChange += OnPrivateLobbyChanged;
 
 			PasswortInput = transform.Find("HostMenu/SteamHosting/PasswordInput").gameObject.AddOrGet<FInputField2>();
 			PasswortInput.Text = string.Empty;
@@ -305,7 +312,7 @@ namespace ONI_Together.UI
 			NumberInputPrefab = transform.Find("AdditionalHostSettings/ScrollArea/Content/NumInputPrefab").gameObject;
 			NumberInputPrefab.SetActive(false);
 
-			InitializeLanJoinDisplayName();
+			InitializeJoinDisplayNameInputs();
 
 			var entryPrefabGO = transform.Find("LobbyList/ScrollArea/Content/EntryPrefab").gameObject;
 			entryPrefabGO.SetActive(false);
@@ -427,7 +434,17 @@ namespace ONI_Together.UI
 				LobbySize.SetTextFromData(lobbySize.ToString());
 			}
 			else
-				LobbySize.SetTextFromData(NetworkConfig.LOBBY_SIZE_DEFAULT.ToString());
+			{
+				lobbySize = NetworkConfig.LOBBY_SIZE_DEFAULT;
+				LobbySize.SetTextFromData(lobbySize.ToString());
+			}
+
+			if (Configuration.Instance.Host.MaxLobbySize != lobbySize)
+			{
+				Configuration.Instance.Host.MaxLobbySize = lobbySize;
+				Configuration.Instance.Save();
+			}
+
 			RefreshLobbySizeButtons();
 		}
 
@@ -540,6 +557,56 @@ namespace ONI_Together.UI
 			Instance.ShowLobbySegment(false);
 			Instance.ShowHostSegment(true);
 			Instance.ShowAdditionalHostSettingsSegment(false);
+		}
+
+		void SaveLanJoinSettings()
+		{
+			var lan = Configuration.Instance.Client.LanSettings;
+			bool changed = false;
+
+			string ip = JoinIPInput?.Text ?? string.Empty;
+			if (lan.Ip != ip)
+			{
+				lan.Ip = ip;
+				changed = true;
+			}
+
+			if (int.TryParse(JoinPortInput?.Text, out int port)
+				&& port > 0
+				&& port <= ushort.MaxValue
+				&& lan.Port != port)
+			{
+				lan.Port = port;
+				changed = true;
+			}
+
+			if (changed)
+				Configuration.Instance.Save();
+		}
+
+		void SaveLanHostSettings()
+		{
+			var lan = Configuration.Instance.Host.LanSettings;
+			bool changed = false;
+
+			string ip = HostIPInput?.Text ?? string.Empty;
+			if (lan.Ip != ip)
+			{
+				lan.Ip = ip;
+				changed = true;
+			}
+
+			if (int.TryParse(HostPortInput?.Text, out int port)
+				&& port > 0
+				&& port <= ushort.MaxValue
+				&& lan.Port != port)
+			{
+				lan.Port = port;
+				changed = true;
+			}
+
+			if (changed)
+				Configuration.Instance.Save();
 		}
 
 		void JoinLanLobby()
@@ -708,10 +775,21 @@ namespace ONI_Together.UI
 
 		static Color PublicLobbyTint = new Color(0.4f, 1f, 0.6f), PrivateLobbyTint = new Color(1f, 0.8f, 0.4f);
 
+		void OnPrivateLobbyChanged(bool isPrivate)
+		{
+			TintLobbyState(isPrivate);
+
+			var lobby = Configuration.Instance.Host.Lobby;
+			if (lobby.IsPrivate != isPrivate)
+			{
+				lobby.IsPrivate = isPrivate;
+				Configuration.Instance.Save();
+			}
+		}
+
 		void TintLobbyState(bool isPrivate)
 		{
 			using var _ = Profiler.Scope();
-
 			//string text = isPrivate ? STRINGS.UI.MP_SCREEN.HOSTMENU.FRIENDSONLY.LOBBY_VISIBILITY_FRIENDSONLY : STRINGS.UI.MP_SCREEN.HOSTMENU.FRIENDSONLY.LOBBY_VISIBILITY_PUBLIC;
 			//LobbyStateInfo.SetText(Utils.ColorText(text, isPrivate ? PrivateLobbyTint : PublicLobbyTint));
 			string text = isPrivate ? STRINGS.UI.FRIENDSONLYMODE.LOBBY_VISIBILITY_FRIENDSONLY : STRINGS.UI.FRIENDSONLYMODE.LOBBY_VISIBILITY_PUBLIC;
@@ -920,13 +998,12 @@ namespace ONI_Together.UI
 				STRINGS.UI.CONFIGURATION.TOOLTIPS.HOST_SETTINGS.SERVER_SETTINGS.SERVER_TICK_RATE)
 				.SetValueById(Configuration.Instance.Host.Server.TickRate.ToString());
 
-			var lanDisplayNameInput = AddOrGetLobbySettingsEntry_TextInput("LanDisplayName", OnLanDisplayNameChanged,
+			AddOrGetLobbySettingsEntry_TextInput("LanDisplayName", OnLanDisplayNameChanged,
 				STRINGS.UI.CONFIGURATION.TITLES.LAN_SETTINGS.LAN_DISPLAY_NAME,
 				STRINGS.UI.CONFIGURATION.TOOLTIPS.LAN_SETTINGS.LAN_DISPLAY_NAME,
 				placeholder: "Player <id>",
 				value: Configuration.Instance.Host.LanSettings.DisplayName,
 				characterLimit: Utils.MaxLocalPlayerNameLength);
-			lanDisplayNameInput.transform.parent.gameObject.SetActive(CurrentHostMode != HostMode.Steam);
 		}
 
 		void OnHardSyncIntervalChanged(int value)
@@ -963,11 +1040,8 @@ namespace ONI_Together.UI
 
 		void OnLanDisplayNameChanged(string text)
 		{
-			var config = Configuration.Instance;
-			config.Host.LanSettings.DisplayName = text;
-			config.Save();
-
-			JoinDisplayNameInput?.SetTextFromData(text ?? string.Empty);
+			SettingsTextInputs.TryGetValue("LanDisplayName", out var source);
+			SetPlayerDisplayName(text, source);
 		}
 
 		public FToggle AddOrGetLobbySettingsEntry_Toggle(string id, System.Action<bool> onToggleChange, string label, string tooltip = "")
@@ -1113,6 +1187,8 @@ namespace ONI_Together.UI
 			settings["transportId"] = provider.Id;
 			settings["displayName"] = displayName;
 			settings["isHost"] = "0";
+
+			provider.PersistSettings(false, settings);
 
 			Configuration.Instance.Client.CustomTransportId = provider.Id;
 			Configuration.Instance.Save();
