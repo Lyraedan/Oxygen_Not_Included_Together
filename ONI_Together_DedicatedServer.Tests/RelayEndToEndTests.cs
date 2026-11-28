@@ -161,17 +161,182 @@ public sealed class RelayEndToEndTests : IDisposable
     }
 
     [Fact]
-    public void When_the_host_leaves_the_session_ends_and_the_next_peer_hosts()
+    public void When_the_host_leaves_a_connected_player_takes_over_and_the_others_wait()
     {
-        var (master, client, _) = HostWithOneClient();
+        var (master, first, firstId) = HostWithOneClient();
+        var second = Join(token: 3);
+        ulong secondId = PeerIdIn(master.WaitFrame(this, RelayFrameType.PeerJoined));
 
         master.Server!.Disconnect();
-        Pump(() => client.Disconnected);
-        Pump(() => _server.GetPlayers().Count == 0);
+        Pump(() => first.Has(RelayFrameType.MasterAssigned) || second.Has(RelayFrameType.MasterAssigned));
+        bool firstTakesOver = first.Has(RelayFrameType.MasterAssigned);
+        var heir = firstTakesOver ? first : second;
+        var other = firstTakesOver ? second : first;
+        ulong otherId = firstTakesOver ? secondId : firstId;
 
-        var successor = Join(token: 5);
-        successor.WaitFrame(this, RelayFrameType.MasterAssigned);
+        other.WaitFrame(this, RelayFrameType.HostLost);
+        Assert.False(other.Disconnected);
         Assert.False(_server.HostReady);
+
+        heir.Received.Clear();
+        heir.Send(RelayProtocol.Signal(RelayFrameType.SaveRequest));
+        Assert.Equal(_colony!.Data, ReceiveSave(heir).data);
+        heir.Server!.Disconnect();
+        Pump(() => _server.GetPlayers().Count == 1);
+        Assert.False(other.Disconnected);
+
+        var back = Join(firstTakesOver ? 2UL : 3UL);
+        back.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Ready(back);
+
+        Assert.Equal(otherId, PeerIdIn(back.WaitFrame(this, RelayFrameType.PeerJoined)));
+        other.WaitFrame(this, RelayFrameType.HostChanged);
+
+        other.Send(new byte[] { 1, 2, 3, 4, 5 });
+        RelayProtocol.TryReadPeerData(back.WaitFrame(this, RelayFrameType.FromPeer), out ulong sender, out _);
+        Assert.Equal(otherId, sender);
+        back.Send(RelayProtocol.PeerData(RelayFrameType.ToPeer, otherId, new byte[] { 9, 9, 9, 9 }));
+        Pump(() => other.Received.Any(d => d.Length == 4));
+    }
+
+    [Fact]
+    public void A_crashed_host_is_replaced_too()
+    {
+        var (master, client, _) = HostWithOneClient();
+        _config.TimeoutSeconds = 5;
+        _server.ReloadConfiguration();
+
+        _peers.Remove(master);
+        master.Net.Stop(false);
+        Pump(() => client.Has(RelayFrameType.MasterAssigned), 12000);
+    }
+
+    [Fact]
+    public void If_the_new_host_fails_the_next_player_takes_over()
+    {
+        var (master, first, _) = HostWithOneClient();
+        var second = Join(token: 3);
+        master.WaitFrame(this, RelayFrameType.PeerJoined);
+
+        master.Server!.Disconnect();
+        Pump(() => first.Has(RelayFrameType.MasterAssigned) || second.Has(RelayFrameType.MasterAssigned));
+        var heir = first.Has(RelayFrameType.MasterAssigned) ? first : second;
+        var other = heir == first ? second : first;
+
+        heir.Server!.Disconnect(RelayProtocol.Signal(RelayFrameType.HostAborted));
+        Pump(() => other.Has(RelayFrameType.MasterAssigned));
+    }
+
+    [Fact]
+    public void A_new_host_that_never_returns_from_loading_is_replaced()
+    {
+        _server.TakeoverTime = TimeSpan.FromMilliseconds(700);
+        var (master, first, _) = HostWithOneClient();
+        var second = Join(token: 3);
+        master.WaitFrame(this, RelayFrameType.PeerJoined);
+
+        master.Server!.Disconnect();
+        Pump(() => first.Has(RelayFrameType.MasterAssigned) || second.Has(RelayFrameType.MasterAssigned));
+        var heir = first.Has(RelayFrameType.MasterAssigned) ? first : second;
+        var other = heir == first ? second : first;
+        heir.Send(RelayProtocol.Signal(RelayFrameType.SaveRequest));
+        PumpFor(150);
+        heir.Server!.Disconnect();
+
+        Pump(() => other.Has(RelayFrameType.MasterAssigned));
+    }
+
+    [Fact]
+    public void A_new_host_that_hangs_is_replaced()
+    {
+        _server.TakeoverTime = TimeSpan.FromMilliseconds(700);
+        var (master, first, _) = HostWithOneClient();
+        var second = Join(token: 3);
+        master.WaitFrame(this, RelayFrameType.PeerJoined);
+
+        master.Server!.Disconnect();
+        Pump(() => first.Has(RelayFrameType.MasterAssigned) && second.Has(RelayFrameType.MasterAssigned));
+    }
+
+    [Fact]
+    public void The_fastest_player_takes_over()
+    {
+        var master = Join(token: 1, score: 100);
+        master.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Ready(master);
+        var slow = Join(token: 2, score: 50);
+        var fast = Join(token: 3, score: 200);
+        Pump(() => _server.GetPlayers().Count == 3);
+
+        master.Server!.Disconnect();
+        Pump(() => fast.Has(RelayFrameType.MasterAssigned));
+        Assert.False(slow.Has(RelayFrameType.MasterAssigned));
+        slow.WaitFrame(this, RelayFrameType.HostLost);
+    }
+
+    [Fact]
+    public void A_faster_player_who_joins_later_becomes_the_host_and_the_old_host_stays()
+    {
+        _server.HandoverDelay = TimeSpan.FromMilliseconds(200);
+        var old = Join(token: 1, score: 100);
+        old.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Ready(old);
+        var fast = Join(token: 2, score: 160);
+
+        old.WaitFrame(this, RelayFrameType.HandOver);
+        old.Send(RelayProtocol.Signal(RelayFrameType.HandedOver));
+
+        fast.WaitFrame(this, RelayFrameType.MasterAssigned);
+        old.WaitFrame(this, RelayFrameType.HostLost);
+        Assert.False(old.Disconnected);
+
+        Ready(fast);
+        ulong oldId = (ulong)old.Server!.RemoteId + 2;
+        Assert.Equal(oldId, PeerIdIn(fast.WaitFrame(this, RelayFrameType.PeerJoined)));
+        old.WaitFrame(this, RelayFrameType.HostChanged);
+
+        old.Send(new byte[] { 1, 2, 3, 4, 5 });
+        RelayProtocol.TryReadPeerData(fast.WaitFrame(this, RelayFrameType.FromPeer), out ulong sender, out _);
+        Assert.Equal(oldId, sender);
+    }
+
+    [Theory]
+    [InlineData(115, true)]
+    [InlineData(500, false)]
+    public void No_handover_for_a_small_advantage_or_when_switched_off(int score, bool enabled)
+    {
+        _config.PreferFastestHost = enabled;
+        _server.HandoverDelay = TimeSpan.FromMilliseconds(100);
+        var master = Join(token: 1, score: 100);
+        master.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Ready(master);
+        Join(token: 2, score: score);
+
+        PumpFor(600);
+        Assert.False(master.Has(RelayFrameType.HandOver));
+    }
+
+    [Fact]
+    public void The_old_default_timeout_is_replaced_once()
+    {
+        var old = new DedicatedConfig { TimeoutSeconds = 30 };
+        old.Upgrade();
+        Assert.Equal(10, old.TimeoutSeconds);
+
+        old.TimeoutSeconds = 30;
+        old.Upgrade();
+        Assert.Equal(30, old.TimeoutSeconds);
+    }
+
+    [Fact]
+    public void A_stored_upload_is_confirmed_to_the_host()
+    {
+        var (master, _, _) = HostWithOneClient();
+
+        foreach (byte[] frame in RelayProtocol.SaveFrames("My Base", MakeBytes(100_000)))
+            master.Send(frame, channel: RelayProtocol.SaveChannel);
+
+        master.WaitFrame(this, RelayFrameType.SaveStored);
     }
 
     [Fact]
@@ -323,9 +488,11 @@ public sealed class RelayEndToEndTests : IDisposable
         return peer;
     }
 
-    private FakePeer Connect(ulong token, params string[] dlc)
+    private FakePeer Connect(ulong token, params string[] dlc) => Connect(token, 0, dlc);
+
+    private FakePeer Connect(ulong token, int score, string[] dlc)
     {
-        var hello = new RelayProtocol.Hello { InstanceToken = token };
+        var hello = new RelayProtocol.Hello { InstanceToken = token, Score = score };
         hello.ActiveDlcIds.AddRange(dlc);
         hello.OwnedDlcIds.AddRange(dlc);
 
@@ -338,9 +505,9 @@ public sealed class RelayEndToEndTests : IDisposable
         return peer;
     }
 
-    private FakePeer Join(ulong token)
+    private FakePeer Join(ulong token, int score = 0)
     {
-        var peer = Connect(token);
+        var peer = Connect(token, score, Array.Empty<string>());
         Pump(() => peer.Connected);
         return peer;
     }
@@ -351,10 +518,10 @@ public sealed class RelayEndToEndTests : IDisposable
         Assert.False(peer.Connected);
     }
 
-    private void Pump(Func<bool> done)
+    private void Pump(Func<bool> done, int timeout = 8000)
     {
         var watch = Stopwatch.StartNew();
-        while (watch.ElapsedMilliseconds < 8000)
+        while (watch.ElapsedMilliseconds < timeout)
         {
             Tick();
             if (done())
@@ -427,6 +594,8 @@ public sealed class RelayEndToEndTests : IDisposable
         {
             Server!.Send(data, channel, method);
         }
+
+        public bool Has(RelayFrameType type) => Received.Any(d => RelayProtocol.IsFrame(d) && RelayProtocol.TypeOf(d) == type);
 
         public byte[] WaitFrame(RelayEndToEndTests test, RelayFrameType type)
         {

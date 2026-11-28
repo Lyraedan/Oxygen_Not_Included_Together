@@ -181,6 +181,7 @@ namespace ONI_Together.Networking.Transport.Lan
             {
                 AutoRecycle = true,
                 DisconnectTimeout = Configuration.Instance.Client.TimeoutSeconds * 1000,
+                UpdateTime = 5,
                 UnsyncedEvents = false,
                 ChannelsCount = 4,
                 EnableStatistics = true
@@ -359,7 +360,8 @@ namespace ONI_Together.Networking.Transport.Lan
         private void OnNetworkReceive(NetPeer peer, NetPacketReader reader, byte channelNumber, DeliveryMethod deliveryMethod)
         {
             byte[] rawData = reader.GetRemainingBytes();
-            _incomingPackets.Enqueue(rawData);
+            if (!RelaySession.TryHandleImmediately(rawData))
+                _incomingPackets.Enqueue(rawData);
         }
 
         private void OnNetworkError(IPEndPoint endPoint, SocketError socketError)
@@ -379,6 +381,20 @@ namespace ONI_Together.Networking.Transport.Lan
             _client = null;
 
             while (_incomingPackets.TryDequeue(out var _)) { }
+        }
+
+        internal static void ResumeAsClient()
+        {
+            while (_incomingPackets.TryDequeue(out var _)) { }
+
+            CLIENT_ID = (ulong)_serverPeer.RemoteId + 2;
+            MultiplayerSession.Clear();
+            MultiplayerSession.SetHost(1);
+            MultiplayerSession.InActiveSession = true;
+            MultiplayerSession.ConnectedPlayers[1] = new MultiplayerPlayer(1) { Connection = _serverPeer };
+            MultiplayerSession.KnownPlayerNames[CLIENT_ID] = Utils.GetLocalPlayerName();
+            PacketHandler.readyToProcess = true;
+            GameClient.SetState(ONI_Together.Networking.States.ClientState.Connected);
         }
 
         public override void ReconnectToSession()

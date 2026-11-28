@@ -19,6 +19,8 @@ namespace ONI_Together.Networking.OxySync.Components
 
         private bool _pendingTimeUpdate;
 
+        public static float ClientAhead { get; set; }
+
         public override void OnSpawn()
         {
             // Set NetId and InterestGroup BEFORE base.OnSpawn() so OxySyncManager registers
@@ -66,6 +68,13 @@ namespace ONI_Together.Networking.OxySync.Components
             float hostTotalTime = _cycle * 600f + _cycleTime;
             float clientTime = GameClock.Instance.GetTime();
             float diff = hostTotalTime - clientTime;
+
+            ClientAhead = 0f;
+            if (diff < -0.05f && MultiplayerSession.IsClient)
+            {
+                ClientAhead = -diff;
+                return;
+            }
 
             // If time is significantly off (> 1.0s) or cycle differs, snap time
             if (UnityEngine.Mathf.Abs(diff) > 1.0f || GameClock.Instance.GetCycle() != _cycle)

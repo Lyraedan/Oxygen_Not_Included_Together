@@ -66,6 +66,7 @@ namespace ONI_Together_DedicatedServer
             if (!File.Exists(ConfigPath))
             {
                 result = new ServerConfiguration();
+                result.Config.Upgrade();
                 result.Save();
             }
             else
@@ -73,6 +74,11 @@ namespace ONI_Together_DedicatedServer
                 string existingJson = File.ReadAllText(ConfigPath);
                 result = JsonConvert.DeserializeObject<ServerConfiguration>(existingJson) ?? new ServerConfiguration();
                 result.Config ??= new DedicatedConfig();
+                if (result.Config.ConfigVersion < 1)
+                {
+                    result.Config.Upgrade();
+                    result.Save();
+                }
             }
 
             if (!Directory.Exists(SavesDirectory))
@@ -175,6 +181,8 @@ namespace ONI_Together_DedicatedServer
                 Config.RequireDlcDeclaration = requireDlc;
             if (TryGetEnvBool("ONI_MATCH_COLONY_DLC", out bool matchColonyDlc))
                 Config.MatchColonyDlc = matchColonyDlc;
+            if (TryGetEnvBool("ONI_PREFER_FASTEST_HOST", out bool preferFastest))
+                Config.PreferFastestHost = preferFastest;
             if (TryGetEnvBool("ONI_LOG_TO_FILE", out bool logToFile))
                 Config.LogToFile = logToFile;
             if (TryGetEnv("ONI_LOG_LEVEL", out string? logLevel))
@@ -240,12 +248,16 @@ namespace ONI_Together_DedicatedServer
     public class DedicatedConfig
     {
         // --- Existing ---
+        public const int DefaultTimeoutSeconds = 10;
+        private const int OldDefaultTimeoutSeconds = 30;
+
+        public int ConfigVersion { get; set; }
         public int Transport { get; set; } = 0;
         public string ServerName { get; set; } = "ONI Together Dedicated Server";
         public string Ip { get; set; } = "0.0.0.0";
         public int Port { get; set; } = 7777;
         public int MaxLobbySize { get; set; } = 4;
-        public int TimeoutSeconds { get; set; } = 30;
+        public int TimeoutSeconds { get; set; } = DefaultTimeoutSeconds;
         public int TickRate { get; set; } = 60;
         public int MaxMessagesPerPoll { get; set; } = 128;
         public string SaveFile { get; set; } = "";
@@ -283,6 +295,17 @@ namespace ONI_Together_DedicatedServer
 
         public bool MatchColonyDlc { get; set; } = true;
 
+        public bool PreferFastestHost { get; set; } = true;
+
+        public void Upgrade()
+        {
+            if (ConfigVersion >= 1)
+                return;
+            if (TimeoutSeconds == OldDefaultTimeoutSeconds)
+                TimeoutSeconds = DefaultTimeoutSeconds;
+            ConfigVersion = 1;
+        }
+
         /// <summary>Clamp/validate values into safe ranges. Call after load + env overrides.</summary>
         public void Sanitize()
         {
@@ -299,7 +322,7 @@ namespace ONI_Together_DedicatedServer
 
             Port = Clamp(Port, 1, 65535, 7777);
             MaxLobbySize = Clamp(MaxLobbySize, 1, 1000, 4);
-            TimeoutSeconds = Clamp(TimeoutSeconds, 5, 3600, 30);
+            TimeoutSeconds = Clamp(TimeoutSeconds, 5, 3600, DefaultTimeoutSeconds);
             TickRate = Clamp(TickRate, 10, 240, 60);
             MaxMessagesPerPoll = Clamp(MaxMessagesPerPoll, 1, 100_000, 128);
             MaxPacketSize = Clamp(MaxPacketSize, 1024, 16 * 1024 * 1024, 256 * 1024);

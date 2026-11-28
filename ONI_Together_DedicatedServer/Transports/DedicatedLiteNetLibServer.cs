@@ -45,6 +45,18 @@ namespace ONI_Together_DedicatedServer.Transports
         private ulong _reservedToken;
         private DateTime _reservedUntilUtc;
         private RelaySaveAssembler _upload = new(1);
+        private const double HandoverAdvantage = 1.25;
+
+        private readonly Dictionary<int, ulong> _tokenByPeerId = new();
+        private readonly Dictionary<int, int> _scoreByPeerId = new();
+        private DateTime _hostReadySinceUtc = DateTime.MaxValue;
+        private DateTime _nextHandoverUtc = DateTime.MinValue;
+
+        internal TimeSpan HandoverDelay { get; set; } = TimeSpan.FromSeconds(30);
+        internal TimeSpan HandoverPause { get; set; } = TimeSpan.FromMinutes(5);
+        private DateTime _takeoverDeadlineUtc = DateTime.MaxValue;
+
+        internal TimeSpan TakeoverTime { get; set; } = TimeSpan.FromMinutes(5);
 
         public Func<SaveFile?>? ColonyProvider { get; set; }
 
@@ -90,6 +102,7 @@ namespace ONI_Together_DedicatedServer.Transports
                 AutoRecycle = true,
                 DisconnectTimeout = timeoutMs,
                 UnsyncedEvents = false,
+                UpdateTime = 2,
                 ChannelsCount = 4,
                 BroadcastReceiveEnabled = config.DiscoveryEnabled,
                 UnconnectedMessagesEnabled = config.DiscoveryEnabled,
@@ -223,6 +236,8 @@ namespace ONI_Together_DedicatedServer.Transports
                 }
 
                 _clientIdByPeerId[peer.Id] = becomesMaster ? MasterClientId : (ulong)peer.Id + 2;
+                _tokenByPeerId[peer.Id] = hello.InstanceToken;
+                _scoreByPeerId[peer.Id] = hello.Score;
                 return;
             }
             catch (Exception ex)
@@ -263,7 +278,7 @@ namespace ONI_Together_DedicatedServer.Transports
             }
 
             bool isMaster = clientId == MasterClientId;
-            _connectedPlayers[clientId] = new Player(peer, isMaster, clientId);
+            _connectedPlayers[clientId] = NewPlayer(peer, isMaster, clientId);
             // Resume immediately on join so packets in the same PollEvents aren't dropped.
             _paused = false;
 
@@ -275,6 +290,11 @@ namespace ONI_Together_DedicatedServer.Transports
                 return;
             }
 
+            AssignMaster();
+        }
+
+        private void AssignMaster()
+        {
             var colony = ColonyProvider?.Invoke();
             SendToMaster(RelayProtocol.MasterAssigned(
                 colony != null,
@@ -293,6 +313,8 @@ namespace ONI_Together_DedicatedServer.Transports
                 return;
 
             _clientIdByPeerId.Remove(peer.Id);
+            _tokenByPeerId.Remove(peer.Id);
+            _scoreByPeerId.Remove(peer.Id);
             _unreliableLimiter.Reset(peer.Id.ToString());
             _floodLimiter.Reset(peer.Id.ToString());
             _connectedPlayers.Remove(clientId);
@@ -317,22 +339,119 @@ namespace ONI_Together_DedicatedServer.Transports
 
         private void ReleaseMaster()
         {
-            if (!_hostReady && _masterFetchedColony)
-            {
-                _reservedToken = _masterToken;
-                _reservedUntilUtc = DateTime.UtcNow + ReservationTime;
-                ServerLogger.Current.Info("[DedicatedServer] Host is loading the colony; its slot is reserved.");
-            }
+            bool loading = !_hostReady && _masterFetchedColony;
 
             _masterPeer = null;
             _hostReady = false;
+            _masterFetchedColony = false;
             _upload.Reset();
 
-            foreach (var player in _connectedPlayers.Values.ToList())
+            if (loading)
             {
-                _connectedPlayers.Remove(player.ClientID);
-                _clientIdByPeerId.Remove(player.Connection.Id);
-                player.Connection.Disconnect();
+                _reservedToken = _masterToken;
+                _reservedUntilUtc = DateTime.UtcNow + (_connectedPlayers.Count > 0 ? TakeoverTime : ReservationTime);
+                ServerLogger.Current.Info("[DedicatedServer] Host is loading the colony; its slot is reserved.");
+                return;
+            }
+
+            ElectHost();
+        }
+
+        private void ElectHost(NetPeer? except = null)
+        {
+            _reservedToken = 0;
+            _takeoverDeadlineUtc = DateTime.MaxValue;
+
+            if (ColonyProvider?.Invoke() == null)
+            {
+                foreach (var player in _connectedPlayers.Values.ToList())
+                    player.Connection.Disconnect();
+                return;
+            }
+
+            var successor = _connectedPlayers.Values
+                .Where(p => p.Connection != except && p.Connection.ConnectionState == ConnectionState.Connected)
+                .OrderByDescending(p => p.Rank)
+                .ThenBy(p => p.PingMs)
+                .ThenBy(p => p.ClientID)
+                .FirstOrDefault();
+            if (successor == null)
+                return;
+
+            var peer = successor.Connection;
+            _connectedPlayers.Remove(successor.ClientID);
+            _connectedPlayers[MasterClientId] = NewPlayer(peer, true, MasterClientId);
+            _clientIdByPeerId[peer.Id] = MasterClientId;
+            _masterPeer = peer;
+            _masterToken = _tokenByPeerId.GetValueOrDefault(peer.Id);
+            _masterFetchedColony = false;
+            _upload = new RelaySaveAssembler((int)Math.Min(ServerConfiguration.Instance.Config.MaxSaveBytes, int.MaxValue / 2));
+            _takeoverDeadlineUtc = DateTime.UtcNow + TakeoverTime;
+
+            ServerLogger.Current.Info($"[DedicatedServer] Host left; player {successor.ClientID} takes over (score {successor.Score}), {_connectedPlayers.Count - 1} waiting.");
+
+            foreach (var player in Waiting())
+                Forward(player.Connection, RelayProtocol.Signal(RelayFrameType.HostLost), 0, DeliveryMethod.ReliableOrdered);
+            AssignMaster();
+        }
+
+        private Player NewPlayer(NetPeer peer, bool isMaster, ulong clientId) =>
+            new(peer, isMaster, clientId) { Score = _scoreByPeerId.GetValueOrDefault(peer.Id) };
+
+        private void CheckHandover()
+        {
+            var now = DateTime.UtcNow;
+            if (!ServerConfiguration.Instance.Config.PreferFastestHost || !_hostReady || _masterPeer == null
+                || now < _nextHandoverUtc || now - _hostReadySinceUtc < HandoverDelay
+                || !_connectedPlayers.TryGetValue(MasterClientId, out var master) || master.Score <= 0)
+                return;
+
+            var best = Waiting()
+                .Where(p => now - p.ConnectedAtUtc >= HandoverDelay && p.Connection.ConnectionState == ConnectionState.Connected)
+                .OrderByDescending(p => p.Rank)
+                .FirstOrDefault();
+            if (best == null || best.Rank < master.Rank * HandoverAdvantage)
+                return;
+
+            _nextHandoverUtc = now + HandoverPause;
+            ServerLogger.Current.Info($"[DedicatedServer] Player {best.ClientID} is faster (score {best.Score}, host {master.Score}); asking the host to hand over.");
+            SendToMaster(RelayProtocol.Signal(RelayFrameType.HandOver));
+        }
+
+        private void OnHandedOver()
+        {
+            var peer = _masterPeer;
+            if (peer == null || !_hostReady || _connectedPlayers.Count < 2)
+                return;
+
+            ulong clientId = (ulong)peer.Id + 2;
+            _connectedPlayers.Remove(MasterClientId);
+            _clientIdByPeerId[peer.Id] = clientId;
+            _connectedPlayers[clientId] = NewPlayer(peer, false, clientId);
+            _masterPeer = null;
+            _hostReady = false;
+            _upload.Reset();
+            ElectHost(peer);
+        }
+
+        private IEnumerable<Player> Waiting() => _connectedPlayers.Values.Where(p => p.ClientID != MasterClientId).ToList();
+
+        private void CheckTakeover()
+        {
+            if (_connectedPlayers.Count == 0)
+                return;
+
+            if (_masterPeer == null)
+            {
+                if (_reservedToken == 0 || DateTime.UtcNow >= _reservedUntilUtc)
+                    ElectHost();
+            }
+            else if (!_hostReady && DateTime.UtcNow >= _takeoverDeadlineUtc && _connectedPlayers.Count > 1)
+            {
+                ServerLogger.Current.Warn("[DedicatedServer] The new host did not become ready in time.");
+                _takeoverDeadlineUtc = DateTime.MaxValue;
+                _masterFetchedColony = false;
+                _masterPeer.Disconnect();
             }
         }
 
@@ -417,7 +536,18 @@ namespace ONI_Together_DedicatedServer.Transports
                 case RelayFrameType.HostReady:
                     _hostReady = true;
                     _reservedToken = 0;
+                    _takeoverDeadlineUtc = DateTime.MaxValue;
+                    _hostReadySinceUtc = DateTime.UtcNow;
+                    foreach (var waiting in Waiting())
+                    {
+                        SendToMaster(RelayProtocol.PeerEvent(RelayFrameType.PeerJoined, waiting.ClientID));
+                        Forward(waiting.Connection, RelayProtocol.Signal(RelayFrameType.HostChanged), 0, DeliveryMethod.ReliableOrdered);
+                    }
                     ServerLogger.Current.Info("[DedicatedServer] Host is ready; players can join.");
+                    break;
+
+                case RelayFrameType.HandedOver:
+                    OnHandedOver();
                     break;
 
                 case RelayFrameType.SaveRequest:
@@ -430,6 +560,7 @@ namespace ONI_Together_DedicatedServer.Transports
                     {
                         ServerLogger.Current.Info($"[DedicatedServer] Received colony '{name}' from the host ({save.Length} bytes).");
                         ColonyReceived?.Invoke(new SaveFile(name + ".sav", save));
+                        SendToMaster(RelayProtocol.Signal(RelayFrameType.SaveStored));
                     }
                     break;
 
@@ -521,7 +652,13 @@ namespace ONI_Together_DedicatedServer.Transports
 
         public override void Update()
         {
-            _server?.PollEvents();
+            if (_server == null)
+                return;
+
+            _server.PollEvents();
+            _server.TriggerUpdate();
+            CheckTakeover();
+            CheckHandover();
         }
 
         public override void Stop()
@@ -535,6 +672,8 @@ namespace ONI_Together_DedicatedServer.Transports
             _listener = null;
             _connectedPlayers.Clear();
             _clientIdByPeerId.Clear();
+            _tokenByPeerId.Clear();
+            _scoreByPeerId.Clear();
             _masterPeer = null;
             _hostReady = false;
             _reservedToken = 0;

@@ -27,6 +27,7 @@ namespace ONI_Together.Patches
 			if (!MultiplayerSession.InActiveSession)
 				return;
 
+			Networking.Transport.Relay.RelaySession.SaveBeforeLeaving();
 			MultiplayerSession.IsQuitting = true;
 
 			NetworkConfig.Stop();

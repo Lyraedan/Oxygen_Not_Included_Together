@@ -90,6 +90,14 @@ namespace ONI_Together.Networking
 			SetState(ServerState.Started);
 		}
 
+		public static void StopForHandover()
+		{
+			using var _ = Profiler.Scope();
+
+			SetState(ServerState.Stopped);
+			MultiplayerSession.IsHost = false;
+		}
+
 		public static void Shutdown()
 		{
 			using var _ = Profiler.Scope();

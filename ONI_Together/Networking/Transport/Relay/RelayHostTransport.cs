@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using LiteNetLib;
 using ONI_Together.DebugTools;
 using ONI_Together.Misc;
@@ -93,6 +92,7 @@ namespace ONI_Together.Networking.Transport.Relay
 			using var _ = Profiler.Scope();
 
 			_link.Update();
+			RelaySession.Checkpoint();
 		}
 
 		public override void OnMessageRecieved()
@@ -116,8 +116,7 @@ namespace ONI_Together.Networking.Transport.Relay
 		{
 			using var _ = Profiler.Scope();
 
-			foreach (ulong clientId in ClientList.Where(id => id != 1).ToList())
-				KickClient(clientId);
+			ClientList.Clear();
 		}
 
 		public override void Stop()

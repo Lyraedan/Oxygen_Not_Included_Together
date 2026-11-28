@@ -11,7 +11,7 @@ namespace Shared.Networking.Dedicated
 		public const string ConnectionKey = "ONI_TOGETHER";
 
 		public const string RejectKey = "ONI_RELAY_REJECT";
-		public const int Version = 1;
+		public const int Version = 2;
 
 		public const int Magic = 0x52594C52;
 
@@ -128,6 +128,7 @@ namespace Shared.Networking.Dedicated
 		{
 			public ulong InstanceToken;
 			public int ProtocolVersion = Version;
+			public int Score;
 			public List<string> ActiveDlcIds = new List<string>();
 			public List<string> OwnedDlcIds = new List<string>();
 
@@ -140,6 +141,7 @@ namespace Shared.Networking.Dedicated
 					writer.Write(ProtocolVersion);
 					WriteList(writer, ActiveDlcIds);
 					WriteList(writer, OwnedDlcIds);
+					writer.Write(Score);
 				}
 				return ms.ToArray();
 			}
@@ -152,7 +154,10 @@ namespace Shared.Networking.Dedicated
 					using var reader = new BinaryReader(new MemoryStream(bytes, false), Encoding.UTF8);
 					hello.InstanceToken = reader.ReadUInt64();
 					hello.ProtocolVersion = reader.ReadInt32();
-					return TryReadList(reader, hello.ActiveDlcIds) && TryReadList(reader, hello.OwnedDlcIds);
+					if (!TryReadList(reader, hello.ActiveDlcIds) || !TryReadList(reader, hello.OwnedDlcIds))
+						return false;
+					hello.Score = Math.Max(0, Math.Min(reader.ReadInt32(), 10_000_000));
+					return true;
 				}
 				catch (IOException)
 				{
@@ -209,6 +214,11 @@ namespace Shared.Networking.Dedicated
 		SaveBegin = 9,
 		SaveData = 10,
 		HostAborted = 11,
+		SaveStored = 12,
+		HostLost = 13,
+		HostChanged = 14,
+		HandOver = 15,
+		HandedOver = 16,
 	}
 
 	public sealed class RelaySaveAssembler

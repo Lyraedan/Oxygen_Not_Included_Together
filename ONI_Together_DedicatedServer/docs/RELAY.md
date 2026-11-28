@@ -21,9 +21,11 @@ The connect request is the key `ONI_TOGETHER` followed by an instance token, the
 3. The master sends `HostReady`. Other players are refused until then.
 4. Players join with the normal flow: state request, save from the master's live world, load, reconnect.
 5. Every game save by the master (autosave, manual, or the one made for a joining player) is uploaded and replaces the server's `current.sav`.
-6. When the master leaves, everyone is disconnected. The next player to connect hosts, starting from the stored colony.
+6. When the master leaves or crashes, the fastest connected player takes over: it loads the stored colony and hosts. Everyone else stays connected, waits, and then loads the world from the new host. If the new host fails, the next player is tried. A leaving host saves to the server first; after a crash, progress since the last save is lost (at most five minutes of play with others connected, otherwise since the last game save).
+7. When the last player leaves, the colony is saved; the next player to join hosts from it.
+8. Every mod measures its PC (CPU, reduced for little memory or few threads) and sends the score. If a player at least 25% faster has been connected for 30 seconds, the host hands over and stays as a player. At most once every five minutes. `PreferFastestHost` / `ONI_PREFER_FASTEST_HOST=false` turns this off. A player with a high ping is ranked lower.
 
-There is no live host migration: a client's world is not an authoritative one. **Progress since the master's last save is not on the server.** If the server connection drops while hosting, the mod saves the colony on the master's machine.
+A takeover reloads the world (about 10 to 25 seconds with a small colony); it does not continue a client's own copy. If the server connection drops while hosting, the mod saves the colony on the master's machine.
 
 The master stores the downloaded colony as `<name> (Dedicated)` so it does not overwrite that player's own save of the same colony.
 
@@ -37,7 +39,7 @@ A reliable packet is never dropped silently, because the game would desync. A pl
 
 ## Known limitations
 
-- Not yet tested with real game instances.
+- Tested with three instances on one PC (leave, crash, handover, last player). Not yet tested on separate PCs or over the internet.
 - Loading another save while hosting through the relay ends the relay session; that world is then played alone, not hosted.
 - No TCP save transfer behind the relay; joining uses the chunked UDP transfer.
 - Refusals show their reason in the game. A mod from before the relay rework shows its generic "connection rejected" message.

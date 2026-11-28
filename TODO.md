@@ -13,8 +13,8 @@
 
 **Verified by commands (evidence in conversation):**
 - `dotnet build ONI_Together_DedicatedServer/ONI_Together_DedicatedServer.csproj -c Release` → **0 warnings / 0 errors**.
-- `dotnet test ONI_Together_DedicatedServer.Tests/ONI_Together_DedicatedServer.Tests.csproj` → **102 passed / 0 failed** on Windows. Includes the real relay over loopback UDP with stand-in peers.
-- **In the game (2026-11-28):** one instance hosting through the relay: colony download, load, hosting, upload, existing duplicants visible after the client-session fix. **Two players not tested yet.**
+- `dotnet test ONI_Together_DedicatedServer.Tests/ONI_Together_DedicatedServer.Tests.csproj` → **112 passed / 0 failed** on Windows. Includes the real relay over loopback UDP with stand-in peers.
+- **In the game (2026-11-28, three instances on one PC):** join, dig, pause, hard sync, leave, crash, handover to a faster player, last player leaves and the next one continues.
 - `dotnet build ONI_Together/ONI_Together.csproj` → **0 errors**.
 - Earlier headless smoke test on the self-contained `win-x64` exe (before the relay rework). The `artifacts/` builds predate the rework and need republishing.
 - Knowledge graph: `graphify-out/` (gitignored).
@@ -27,7 +27,7 @@
 - Relay rework (see `ONI_Together_DedicatedServer/docs/RELAY.md`): the mod can now host through the relay (`Networking/Transport/Relay/`); joining players use the unchanged direct-LAN flow; the mod sends its DLC lists; the host's game saves are uploaded to the server; reliable packets are no longer dropped by limits; unchanged saves no longer rotate away backups. Live master migration was removed: when the host leaves, the session ends and the next player hosts from the stored colony.
 - Packaging: self-contained `win-x64` + `linux-x64` artifacts; `.bat`/`.sh`/`.command`; mac `.app` script; Linux `make-appimage.sh`; `publish-*` scripts; `Dockerfile`; `docker-compose.yml`; `.dockerignore`; **GitHub Actions workflows disabled in PR** (no active `.github/workflows/dedicated-server.yml`).
 - Docs: `ONI_Together_DedicatedServer/README.md`, `docs/SETUP.md`, `docs/WINDOWS.md`, `docs/LINUX.md`, `docs/MACOS.md`, `docs/DOCKER.md`, `docs/SECURITY.md`.
-- Tests: 102 xUnit tests.
+- Tests: 112 xUnit tests.
 - Paths are detected (`ServerPaths.cs`): data directory, newest save, colonies in the game's save folders, Steam libraries. Data no longer lands next to the program on a fresh Linux account; no ICU needed; SIGTERM/SIGHUP stop cleanly; path checks follow the platform's case rules; `linux-arm64`, `.tar.gz` and a systemd unit.
 
 **Not complete / blocked (honest):**
@@ -97,8 +97,9 @@ Relay model: the first client is the **master** and hosts; the relay gives joini
 
 ## 2. Known gaps / correctness notes
 
-- [x] Live master migration removed; the session ends with the host.
-- [ ] Test the relay with two real game instances.
+- [x] Host takeover: on leave, crash and to a faster player; last player saves for the next. See `docs/RELAY.md`.
+- [x] Relay tested with three real game instances on one PC.
+- [ ] Test on separate PCs and over the internet.
 - [x] `reloadconfig` preserves players/master; no transport restart. (`Ip`/`Port`/`Transport` need manual restart.)
 - [x] `PauseWhenEmpty` applied to relay packet processing; **not applied to any ONI simulation** (none).
 - [x] `ServerLogger` structured console+file sink; transport routed; console commands/save not fully file-routed.

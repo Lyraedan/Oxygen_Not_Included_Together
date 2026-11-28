@@ -301,6 +301,12 @@ namespace ONI_Together.Networking
 
 			ReadyManager.SendReadyStatusPacket(ClientReadyState.Unready);
 
+			if (Transport.Relay.RelaySession.MustReloadWorld && Utils.IsInGame())
+			{
+				Transport.Relay.RelaySession.RequestReloadFromHost();
+				return;
+			}
+
 			if (Utils.IsInMenu())
 			{
 				DebugConsole.Log("[GameClient] Client is in menu - requesting save file or sending ready status");

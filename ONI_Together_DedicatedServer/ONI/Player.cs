@@ -8,6 +8,9 @@ namespace ONI_Together_DedicatedServer.ONI
         public NetPeer Connection { get; private set; }
         public bool IsMaster { get; private set; }
         public ulong ClientID { get; private set; }
+        public int Score { get; init; }
+
+        public double Rank => Score * (PingMs > 300 ? 0.4 : PingMs > 150 ? 0.7 : 1.0);
         public DateTime ConnectedAtUtc { get; }
 
         /// <summary>

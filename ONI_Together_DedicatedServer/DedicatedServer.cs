@@ -62,7 +62,7 @@ namespace ONI_Together.DedicatedServer
         private static readonly Dictionary<string, Command> _commands = new();
         private static readonly Dictionary<string, string> _whatisDictionary = new(StringComparer.OrdinalIgnoreCase)
         {
-            { "master", "The master is the first player to connect. Their game hosts and simulates the colony; when they leave, the session ends and the next player hosts from the stored save." },
+            { "master", "The master is the player whose game hosts and simulates the colony. When they leave, another connected player takes over from the stored save." },
             { "player", "A player is any connected client." },
             { "savefile", "The save file contains the current state of the game world." }
         };
@@ -195,8 +195,14 @@ namespace ONI_Together.DedicatedServer
             }
         }
 
+        [DllImport("winmm.dll")]
+        private static extern uint timeBeginPeriod(uint milliseconds);
+
         internal static void RunTickLoop()
         {
+            if (OperatingSystem.IsWindows())
+                timeBeginPeriod(1);
+
             var stopwatch = Stopwatch.StartNew();
             long lastAutosaveMs = 0;
             long lastHeartbeatMs = -(long)HeartbeatInterval.TotalMilliseconds;
@@ -245,7 +251,9 @@ namespace ONI_Together.DedicatedServer
 
                 int elapsedMs = (int)(stopwatch.ElapsedMilliseconds - tickStartMs);
                 int sleepMs = targetFrameMs - elapsedMs;
-                if (sleepMs > 0)
+                if (playerCount > 0)
+                    Thread.Sleep(1);
+                else if (sleepMs > 0)
                     Thread.Sleep(sleepMs);
 
                 // Server-owned autosave (only persists server-held bytes; not authoritative ONI sim).
@@ -479,7 +487,7 @@ namespace ONI_Together.DedicatedServer
 
                     Console.WriteLine($"Connected players ({players.Count}):");
                     foreach (var player in players.Values)
-                        Console.WriteLine($" - [{player.ClientID}{(player.IsMaster ? "/Master" : string.Empty)}] {player.PingMs}ms");
+                        Console.WriteLine($" - [{player.ClientID}{(player.IsMaster ? "/Master" : string.Empty)}] {player.PingMs}ms, performance {player.Score}");
                 }
             });
 

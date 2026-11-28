@@ -179,3 +179,8 @@ msgstr "Die Kolonie dieses Servers ist eine Kolonie des Grundspiels.\nDeaktivier
 msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.REJECT.MISSING_DLC"
 msgid "This server's colony needs DLC your game does not own:\n{0}"
 msgstr "Die Kolonie dieses Servers braucht DLCs, die dein Spiel nicht besitzt:\n{0}"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.HOST_LOST
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.HOST_LOST"
+msgid "The host left.\nAnother player is taking over, please wait..."
+msgstr "Der Host ist gegangen.\nEin anderer Spieler übernimmt, bitte warten..."

@@ -239,6 +239,15 @@ namespace ONI_Together.DebugTools
 				}
 				case "log":
 					return "logged";
+				case "leave":
+					PauseScreen.Instance.OnQuitConfirm(false);
+					return "leaving";
+				case "savetime":
+				{
+					var watch = System.Diagnostics.Stopwatch.StartNew();
+					SaveHelper.CaptureWorldSnapshot();
+					return $"saved in {watch.ElapsedMilliseconds} ms";
+				}
 				case "quit":
 					App.Quit();
 					return "quitting";

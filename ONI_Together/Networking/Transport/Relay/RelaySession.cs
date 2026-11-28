@@ -30,7 +30,18 @@ namespace ONI_Together.Networking.Transport.Relay
 
 		private static RelaySaveAssembler _download;
 
+		private const float CheckpointSeconds = 300f;
+		private const float LeaveTimeoutSeconds = 5f;
+
+		private static int _uploadsSent;
+		private static int _uploadsStored;
+		private static float _lastUpload;
+		private static bool _leaving;
+		private static bool _quitHooked;
+
 		public static bool IsMaster { get; private set; }
+
+		public static bool MustReloadWorld { get; private set; }
 		public static bool IsHosting { get; private set; }
 
 		public static bool HostAfterLoad { get; private set; }
@@ -77,7 +88,7 @@ namespace ONI_Together.Networking.Transport.Relay
 		{
 			using var _ = Profiler.Scope();
 
-			var hello = new RelayProtocol.Hello { InstanceToken = InstanceToken };
+			var hello = new RelayProtocol.Hello { InstanceToken = InstanceToken, Score = RelayBenchmark.Score };
 			hello.ActiveDlcIds.AddRange(DlcManager.GetActiveDLCIds());
 			hello.OwnedDlcIds.AddRange(DlcManager.GetOwnedDLCIds());
 			return hello.ToBytes();
@@ -87,7 +98,77 @@ namespace ONI_Together.Networking.Transport.Relay
 		{
 			IsMaster = false;
 			IsHosting = false;
+			MustReloadWorld = false;
 			_download = null;
+		}
+
+		private static bool OnWantsToQuit()
+		{
+			SaveBeforeLeaving();
+			return true;
+		}
+
+		public static void SaveBeforeLeaving()
+		{
+			using var _ = Profiler.Scope();
+
+			if (!IsHosting || _leaving || !Utils.IsInGame())
+				return;
+
+			_leaving = true;
+			try
+			{
+				SaveHelper.CaptureWorldSnapshot();
+
+				float deadline = Time.realtimeSinceStartup + LeaveTimeoutSeconds;
+				while (_uploadsStored < _uploadsSent && Time.realtimeSinceStartup < deadline && LiteNetLibClient.Client != null)
+				{
+					LiteNetLibClient.Client.PollEvents();
+					System.Threading.Thread.Sleep(5);
+				}
+				DebugConsole.Log($"[Relay] Saved before leaving. Stored by the server: {_uploadsStored >= _uploadsSent}");
+			}
+			catch (Exception ex)
+			{
+				DebugConsole.LogError($"[Relay] Could not save before leaving: {ex}");
+			}
+			finally
+			{
+				if (SpeedControlScreen.Instance != null && !SpeedControlScreen.Instance.IsPaused)
+					SpeedControlScreen.Instance.Pause(false);
+				_leaving = false;
+			}
+		}
+
+		public static void Checkpoint()
+		{
+			if (!IsHosting || _leaving || MultiplayerSession.ConnectedPlayers.Count < 2)
+				return;
+			if (SpeedControlScreen.Instance == null || SpeedControlScreen.Instance.IsPaused)
+				return;
+			if (Time.realtimeSinceStartup - _lastUpload < CheckpointSeconds || GameServerHardSync.IsHardSyncInProgress)
+				return;
+
+			_lastUpload = Time.realtimeSinceStartup;
+			SaveHelper.CaptureWorldSnapshot();
+		}
+
+		public static bool TryHandleImmediately(byte[] frame)
+		{
+			if (!RelayProtocol.IsFrame(frame) || RelayProtocol.TypeOf(frame) != RelayFrameType.SaveStored)
+				return false;
+
+			_uploadsStored++;
+			return true;
+		}
+
+		public static void RequestReloadFromHost()
+		{
+			using var _ = Profiler.Scope();
+
+			DebugConsole.Log("[Relay] Requesting the world from the new host.");
+			Packets.Architecture.PacketHandler.readyToProcess = true;
+			PacketSender.SendToHost(new Packets.World.SaveFileRequestPacket { Requester = MultiplayerSession.LocalUserID });
 		}
 
 		public static void OnConnectionLost()
@@ -178,6 +259,21 @@ namespace ONI_Together.Networking.Transport.Relay
 					}
 					break;
 
+				case RelayFrameType.HostLost:
+					DebugConsole.Log("[Relay] The host left; waiting for the new one.");
+					WaitForNewHost();
+					break;
+
+				case RelayFrameType.HandOver:
+					HandOver();
+					break;
+
+				case RelayFrameType.HostChanged:
+					DebugConsole.Log("[Relay] The new host is ready.");
+					MustReloadWorld = true;
+					NetworkConfig.TransportClient.OnRequestStateOrReturn?.Invoke();
+					break;
+
 				case RelayFrameType.FromPeer:
 					if (host != null && RelayProtocol.TryReadPeerData(frame, out ulong _, out byte[] payload))
 						Packets.Architecture.PacketHandler.HandleIncoming(payload);
@@ -187,6 +283,38 @@ namespace ONI_Together.Networking.Transport.Relay
 					DebugConsole.LogWarning($"[Relay] Unexpected frame: {RelayProtocol.TypeOf(frame)}");
 					break;
 			}
+		}
+
+		private static void WaitForNewHost()
+		{
+			MustReloadWorld = true;
+			MP_Timer.Instance.Abort();
+			if (Utils.IsInGame() && !SpeedControlScreen.Instance.IsPaused)
+				SpeedControlScreen.Instance.Pause(false);
+			MultiplayerOverlay.Show(STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.HOST_LOST);
+		}
+
+		private static void HandOver()
+		{
+			using var _ = Profiler.Scope();
+
+			if (!IsHosting || !Utils.IsInGame() || GameServerHardSync.IsHardSyncInProgress)
+				return;
+
+			DebugConsole.Log("[Relay] A faster player takes over hosting.");
+			SaveBeforeLeaving();
+			if (_uploadsStored < _uploadsSent || LiteNetLibClient.ServerPeer == null)
+			{
+				DebugConsole.LogWarning("[Relay] The server did not confirm the save; keeping the host role.");
+				return;
+			}
+
+			GameServer.StopForHandover();
+			NetworkConfig.RestoreDirectLanHost();
+			Reset();
+			LiteNetLibClient.ResumeAsClient();
+			SendFrame(RelayProtocol.Signal(RelayFrameType.HandedOver));
+			WaitForNewHost();
 		}
 
 		private static void OnMasterAssigned(byte[] frame)
@@ -208,6 +336,7 @@ namespace ONI_Together.Networking.Transport.Relay
 			}
 
 			IsMaster = true;
+			MustReloadWorld = false;
 			DebugConsole.Log($"[Relay] This game hosts for the dedicated server. In game: {Utils.IsInGame()}, server has a colony: {hasSave}.");
 
 			if (Utils.IsInGame() && HostAfterLoad)
@@ -254,6 +383,13 @@ namespace ONI_Together.Networking.Transport.Relay
 			GameServer.Start();
 			IsHosting = true;
 			HostAfterLoad = false;
+			_uploadsSent = _uploadsStored = 0;
+			_lastUpload = Time.realtimeSinceStartup;
+			if (!_quitHooked)
+			{
+				_quitHooked = true;
+				Application.wantsToQuit += OnWantsToQuit;
+			}
 
 			SelectToolPatch.UpdateColor();
 			Game.Instance.Trigger(MP_HASHES.OnMultiplayerGameSessionInitialized);
@@ -285,6 +421,8 @@ namespace ONI_Together.Networking.Transport.Relay
 					return;
 			}
 
+			_uploadsSent++;
+			_lastUpload = Time.realtimeSinceStartup;
 			DebugConsole.Log($"[Relay] Sent the colony '{colonyName}' to the dedicated server ({Utils.FormatBytes(data.Length)}).");
 		}
 

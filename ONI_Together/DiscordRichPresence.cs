@@ -168,11 +168,12 @@ namespace ONI_Together
                     }
                 }
 
+                int partySize = NetworkConfig.GetConnectedClients().Count;
                 presence.Party = new DiscordRPC.Party
                 {
                     ID = party_id,
-                    Size = NetworkConfig.GetConnectedClients().Count,
-                    Max = NetworkConfig.GetMaxServerCapacity(),
+                    Size = partySize,
+                    Max = Math.Max(partySize, NetworkConfig.GetMaxServerCapacity()),
                     Privacy = isPublic ? Party.PrivacySetting.Public : Party.PrivacySetting.Private,
                 };
             }
