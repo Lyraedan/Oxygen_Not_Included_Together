@@ -59,7 +59,7 @@ namespace ONI_Together.Networking.Packets.World
 
 			DebugConsole.Log($"[TcpTransferStart] Starting TCP download from {hostIp}:{TcpPort}, file '{FileName}' ({FileSize} bytes), clientId={ClientId}");
 
-			MultiplayerOverlay.Show("Connecting for save download...");
+			MultiplayerOverlay.ShowTransferStatus("Connecting for save download...");
 
 			TcpFileTransferClient.Download(hostIp, TcpPort, ClientId, Token,
 				(fileName, data) =>
@@ -71,7 +71,7 @@ namespace ONI_Together.Networking.Packets.World
 				(error) =>
 				{
 					DebugConsole.LogWarning($"[TcpTransferStart] TCP download failed: {error}. Requesting UDP fallback.");
-					MultiplayerOverlay.Show("TCP connection failed. Downloading save via UDP...");
+					MultiplayerOverlay.ShowTransferStatus("TCP connection failed. Downloading save via UDP...");
 
 					var fallback = new TcpFallbackRequestPacket { Requester = ClientId };
 					PacketSender.SendToHost(fallback);

@@ -1,4 +1,5 @@
 ﻿using ONI_Together.DebugTools;
+using ONI_Together.Networking;
 using ONI_Together.Patches.LoadingOverlayPatch;
 using System;
 using Shared.Profiling;
@@ -123,6 +124,24 @@ namespace ONI_Together.Menus
 				overlay = new MultiplayerOverlay();
 			}
 			Text = text;
+		}
+
+		/// <summary>
+		/// Shows a save-transfer / loading status without hiding the fact that a
+		/// hard sync is still in progress.
+		/// </summary>
+		public static void ShowTransferStatus(string detail)
+		{
+			using var _ = Profiler.Scope();
+
+			if (GameClient.IsHardSyncInProgress)
+			{
+				string prefix = STRINGS.UI.MP_OVERLAY.SYNC.HARDSYNC_INPROGRESS;
+				Show(string.IsNullOrEmpty(detail) ? prefix : $"{prefix}\n\n{detail}");
+				return;
+			}
+
+			Show(detail);
 		}
 
 		public static void Close()

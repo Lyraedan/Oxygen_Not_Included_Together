@@ -96,7 +96,7 @@ namespace ONI_Together.Networking.Transfer
                                     percent,
                                     FormatTime(timeRemaining)
                                 );
-                                MultiplayerOverlay.Show(message);
+                                MultiplayerOverlay.ShowTransferStatus(message);
                             });
                         }
                     }

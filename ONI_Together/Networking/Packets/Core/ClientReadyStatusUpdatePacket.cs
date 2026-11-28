@@ -45,7 +45,7 @@ namespace ONI_Together.Networking.Packets.Core
 			if (SaveChunkAssembler.isDownloading)
 				return;
 
-			MultiplayerOverlay.Show(Message);
+			MultiplayerOverlay.ShowTransferStatus(Message);
 		}
 	}
 }
