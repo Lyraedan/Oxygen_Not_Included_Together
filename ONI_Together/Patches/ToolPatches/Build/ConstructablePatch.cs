@@ -9,9 +9,13 @@ using ONI_Together.Misc;
 [HarmonyPatch(typeof(Constructable), nameof(Constructable.FinishConstruction))]
 public static class ConstructablePatch
 {
+	public static bool IsFinishingConstruction { get; private set; }
+
 	public static void Prefix(Constructable __instance, WorkerBase workerForGameplayEvent)
 	{
 		using var _ = Profiler.Scope();
+
+		IsFinishingConstruction = true;
 
 		try
 		{
@@ -77,6 +81,11 @@ public static class ConstructablePatch
 		{
 			DebugConsole.LogError($"[ConstructablePatch.Prefix] Failed to sync finished building: {ex}");
 		}
+	}
+
+	public static void Finalizer()
+	{
+		IsFinishingConstruction = false;
 	}
 }
 

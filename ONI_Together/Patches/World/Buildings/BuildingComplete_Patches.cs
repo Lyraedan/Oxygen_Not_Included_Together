@@ -51,6 +51,11 @@ namespace ONI_Together.Patches.World.Buildings
                         return;
                     if (App.IsExiting || Game.IsQuitting() || GameServerHardSync.IsHardSyncInProgress)
                         return;
+                    // When Constructable.FinishConstruction replaces an existing building,
+                    // ConstructablePatch already sent BuildCompletePacket which handles replacing it.
+                    // Sending DeconstructCompletePacket afterward would delete the newly built building on clients.
+                    if (ConstructablePatch.IsFinishingConstruction)
+                        return;
                     if (__instance == null || __instance.Def == null)
                         return;
 
