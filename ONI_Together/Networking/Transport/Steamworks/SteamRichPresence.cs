@@ -1,5 +1,6 @@
 ﻿using ONI_Together.DebugTools;
 using ONI_Together.Misc;
+using ONI_Together.Networking;
 using Shared.Profiling;
 using Steamworks;
 using System;
@@ -18,6 +19,7 @@ namespace ONI_Together.Networking.Transport.Steamworks
 		private static readonly Dictionary<string, string> LastValues = new Dictionary<string, string>();
 		private static string _asteroidName = "";
 		private static bool _cleared = true;
+		private static string _lastCapacityWarning;
 
 		/// <summary>
 		/// Cached asteroid name, supplied by <see cref="SteamPresenceUpdater"/>.
@@ -33,7 +35,7 @@ namespace ONI_Together.Networking.Transport.Steamworks
 		/// </summary>
 		public static void Refresh(bool force = false)
 		{
-			using var _ = Profiler.Scope();
+			using var profilerScope = Profiler.Scope();
 
 			try
 			{
@@ -59,7 +61,26 @@ namespace ONI_Together.Networking.Transport.Steamworks
 					// Standard Steam join string: "+connect_lobby <steamID>".
 					connect = "+connect_lobby " + SteamLobby.CurrentLobby.m_SteamID.ToString();
 					group = SteamLobby.CurrentLobby.m_SteamID.ToString();
-					groupSize = SteamMatchmaking.GetNumLobbyMembers(SteamLobby.CurrentLobby).ToString();
+
+					int lobbyLimit = SteamMatchmaking.GetLobbyMemberLimit(SteamLobby.CurrentLobby);
+					int memberCount = SteamMatchmaking.GetNumLobbyMembers(SteamLobby.CurrentLobby);
+					if (lobbyLimit > 0 && memberCount > lobbyLimit)
+					{
+						string warning = $"[SteamRichPresence] Lobby has {memberCount} members but a limit of {lobbyLimit}.";
+						if (_lastCapacityWarning != warning)
+						{
+							_lastCapacityWarning = warning;
+							DebugConsole.LogWarning(warning);
+						}
+					}
+					else
+					{
+						_lastCapacityWarning = null;
+					}
+
+					// Use the same validated count as Discord so both backends agree.
+					NetworkConfig.GetPartySizes(out int partySize, out _);
+					groupSize = partySize.ToString();
 				}
 
 				Write("status", status, force);

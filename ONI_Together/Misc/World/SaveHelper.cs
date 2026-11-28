@@ -23,6 +23,20 @@ using UnityEngine;
 
 public static class SaveHelper
 {
+	public static bool IsLoadingMultiplayerSave { get; private set; }
+
+	private static string _pendingLoadError;
+
+	public static void ClearMultiplayerSaveLoad() => IsLoadingMultiplayerSave = false;
+
+	public static void QueueLoadError(string message) => _pendingLoadError = message;
+
+	public static bool TryConsumeLoadError(out string message)
+	{
+		message = _pendingLoadError;
+		_pendingLoadError = null;
+		return !string.IsNullOrEmpty(message);
+	}
 
 	public static int SAVEFILE_CHUNKSIZE_KB
 	{
@@ -97,7 +111,16 @@ public static class SaveHelper
 		MultiplayerOverlay.ShowTransferStatus(global::STRINGS.UI.FRONTEND.LOADING);
 
 		CloseWorldUiBeforeReload();
-		LoadScreen.DoLoad(path);
+		IsLoadingMultiplayerSave = true;
+		try
+		{
+			LoadScreen.DoLoad(path);
+		}
+		catch
+		{
+			IsLoadingMultiplayerSave = false;
+			throw;
+		}
 	}
 
 	/// <summary>
@@ -471,7 +494,16 @@ public static class SaveHelper
 		MultiplayerOverlay.ShowTransferStatus(global::STRINGS.UI.FRONTEND.LOADING);
 
 		CloseWorldUiBeforeReload();
-		LoadScreen.DoLoad(targetFile); // use the correct variable
+		IsLoadingMultiplayerSave = true;
+		try
+		{
+			LoadScreen.DoLoad(targetFile); // use the correct variable
+		}
+		catch
+		{
+			IsLoadingMultiplayerSave = false;
+			throw;
+		}
 	}
 
 }

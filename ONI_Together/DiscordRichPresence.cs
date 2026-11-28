@@ -1,4 +1,5 @@
 using DiscordRPC;
+using DiscordRPC.Exceptions;
 using DiscordRPC.Message;
 using ONI_Together.DebugTools;
 using ONI_Together.Misc;
@@ -27,6 +28,7 @@ namespace ONI_Together
         
         private ClusterIcons.Entry? _cachedAstroidData;
         private bool _hasCachedAstroidData;
+        private string _lastPresenceError;
 
         private int _activeWorldChangedHandle;
 
@@ -153,6 +155,7 @@ namespace ONI_Together
             {
                 string party_id = "oni_together_session";
                 bool isPublic = false;
+                NetworkConfig.GetPartySizes(out int partySize, out int partyMax);
                 
                 if (_client.HasRegisteredUriScheme && info.SteamTransport && SteamLobby.InLobby)
                 {
@@ -168,17 +171,37 @@ namespace ONI_Together
                     }
                 }
 
-                int partySize = NetworkConfig.GetConnectedClients().Count;
                 presence.Party = new DiscordRPC.Party
                 {
                     ID = party_id,
                     Size = partySize,
-                    Max = Math.Max(partySize, NetworkConfig.GetMaxServerCapacity()),
+                    Max = partyMax,
                     Privacy = isPublic ? Party.PrivacySetting.Public : Party.PrivacySetting.Private,
                 };
             }
 
-            _client.SetPresence(presence);
+            try
+            {
+                _client.SetPresence(presence);
+                _lastPresenceError = null;
+            }
+            catch (BadPresenceException ex)
+            {
+                // Never let a rejected presence escape into Update and repeat every tick.
+                if (_lastPresenceError != ex.Message)
+                {
+                    _lastPresenceError = ex.Message;
+                    DebugConsole.LogWarning($"[DiscordRichPresence] Discord rejected presence: {ex.Message}");
+                }
+            }
+            catch (Exception ex)
+            {
+                if (_lastPresenceError != ex.Message)
+                {
+                    _lastPresenceError = ex.Message;
+                    DebugConsole.LogWarning($"[DiscordRichPresence] Failed to update presence: {ex.Message}");
+                }
+            }
         }
 
         private void OnDiscordReady(object sender, ReadyMessage msg)

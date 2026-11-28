@@ -282,14 +282,7 @@ namespace ONI_Together.Networking.Components
 		{
 			using var _ = Profiler.Scope();
 
-			if (NetworkConfig.IsSteamConfig() && SteamFriends.HasFriend(playerID.AsCSteamID(), EFriendFlags.k_EFriendFlagImmediate))
-				return SteamFriends.GetFriendPersonaName(playerID.AsCSteamID());
-
-			var player = MultiplayerSession.GetPlayer(playerID);
-			if (player != null)
-				return player.PlayerName;
-
-			return $"Player {playerID}";
+			return Utils.GetPlayerDisplayName(playerID);
 		}
 
 		private Vector3 GetWorldMousePosition()

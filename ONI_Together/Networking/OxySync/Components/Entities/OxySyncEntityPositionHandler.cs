@@ -13,6 +13,8 @@ namespace ONI_Together.Networking.OxySync.Components
         private KBatchedAnimController kbac;
         [MyCmpGet]
         private Navigator navigator;
+        [MyCmpGet]
+        private Facing facing;
 
         [SyncVar]
         private bool _netFlipX;
@@ -56,7 +58,13 @@ namespace ONI_Together.Networking.OxySync.Components
         {
             base.ServerUpdate();
 
-            if (kbac != null)
+            if (facing != null)
+            {
+                _netFlipX = facing.GetFacing();
+                if (kbac != null)
+                    _netFlipY = kbac.FlipY;
+            }
+            else if (kbac != null)
             {
                 _netFlipX = kbac.FlipX;
                 _netFlipY = kbac.FlipY;
@@ -90,6 +98,10 @@ namespace ONI_Together.Networking.OxySync.Components
         {
             base.ClientUpdate();
 
+            if (facing != null)
+            {
+                facing.SetFacing(_netFlipX);
+            }
             if (kbac != null)
             {
                 kbac.FlipX = _netFlipX;
@@ -128,6 +140,10 @@ namespace ONI_Together.Networking.OxySync.Components
             ResetSnapshots(position, _netRotation, _netScale);
 
             transform.SetPosition(position);
+            if (facing != null)
+            {
+                facing.SetFacing(flipX);
+            }
             if (kbac != null)
             {
                 kbac.FlipX = flipX;

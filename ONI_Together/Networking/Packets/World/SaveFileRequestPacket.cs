@@ -42,6 +42,7 @@ namespace ONI_Together.Networking.Packets.World
 				return;
 
 			DebugConsole.Log($"[Packets/SaveFileRequest] Received request from {Requester}");
+			SpeedControlScreen.Instance?.Pause(false);
 			MultiplayerOverlay.Show(STRINGS.UI.MP_OVERLAY.HOST.SEND_SAVE_FILE);
 			SendSaveFile(Requester);
 		}
@@ -52,6 +53,12 @@ namespace ONI_Together.Networking.Packets.World
 
 			if (!MultiplayerSession.IsHost)
 				return;
+
+			if (MultiplayerSession.ConnectedPlayers.TryGetValue(requester, out var player))
+			{
+				ReadyManager.SetPlayerReadyState(player, Networking.States.ClientReadyState.Loading);
+				NetworkConfig.TransportServer?.MarkClientLoading(requester, player.PlayerName);
+			}
 
 			try
 			{

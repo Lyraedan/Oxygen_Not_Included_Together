@@ -35,6 +35,18 @@ namespace ONI_Together.Networking.Transport.External
         private string _lastReportedError = string.Empty;
         private bool _stopping;
 
+        private const float LOADING_CLIENT_TIMEOUT_SECONDS = 180f;
+
+        private struct LoadingClientEntry
+        {
+            public ulong ClientId;
+            public string PlayerName;
+            public float MarkedAt;
+        }
+
+        private readonly List<LoadingClientEntry> _loadingClients = new();
+        private float _lastLoadingPruneTime;
+
         public Dictionary<string, string> Settings { get; set; } = new();
 
         public ExternalTransportProvider Provider => _provider;
@@ -111,6 +123,7 @@ namespace ONI_Together.Networking.Transport.External
             _stopping = false;
             _lastReportedError = string.Empty;
             _knownPlayers.Clear();
+            _loadingClients.Clear();
             StopFileTransfer();
 
             try
@@ -190,6 +203,116 @@ namespace ONI_Together.Networking.Transport.External
 
             ReportErrorIfChanged();
             ReconcilePlayers(initial: false);
+
+            float now = Time.realtimeSinceStartup;
+            if (now - _lastLoadingPruneTime >= 1f)
+            {
+                _lastLoadingPruneTime = now;
+                PruneExpiredLoadingClients(now, notifyReadyManager: true);
+            }
+        }
+
+        public override void MarkClientLoading(ulong clientId, string playerName)
+        {
+            string resolvedName = !string.IsNullOrEmpty(playerName)
+                ? playerName
+                : (MultiplayerSession.ConnectedPlayers.TryGetValue(clientId, out var p) ? p.PlayerName : $"Player {clientId}");
+
+            float now = Time.realtimeSinceStartup;
+            for (int i = 0; i < _loadingClients.Count; i++)
+            {
+                if (_loadingClients[i].ClientId == clientId ||
+                    (!string.IsNullOrEmpty(resolvedName) && _loadingClients[i].PlayerName == resolvedName))
+                {
+                    _loadingClients[i] = new LoadingClientEntry
+                    {
+                        ClientId = clientId,
+                        PlayerName = resolvedName,
+                        MarkedAt = now
+                    };
+                    return;
+                }
+            }
+
+            _loadingClients.Add(new LoadingClientEntry
+            {
+                ClientId = clientId,
+                PlayerName = resolvedName,
+                MarkedAt = now
+            });
+        }
+
+        public override bool ConsumeReconnectFromLoad(ulong clientId, string playerName)
+        {
+            for (int i = 0; i < _loadingClients.Count; i++)
+            {
+                if (_loadingClients[i].ClientId == clientId ||
+                    (!string.IsNullOrEmpty(playerName) && _loadingClients[i].PlayerName == playerName))
+                {
+                    _loadingClients.RemoveAt(i);
+                    return true;
+                }
+            }
+
+            for (int i = 0; i < _loadingClients.Count; i++)
+            {
+                if (!MultiplayerSession.ConnectedPlayers.ContainsKey(_loadingClients[i].ClientId))
+                {
+                    _loadingClients.RemoveAt(i);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public override bool HasPendingLoadingClients()
+        {
+            PruneExpiredLoadingClients(Time.realtimeSinceStartup, notifyReadyManager: false);
+            return _loadingClients.Count > 0;
+        }
+
+        public override List<string> GetPendingLoadingClientNames()
+        {
+            PruneExpiredLoadingClients(Time.realtimeSinceStartup, notifyReadyManager: false);
+            var names = new List<string>(_loadingClients.Count);
+            foreach (var entry in _loadingClients)
+            {
+                if (!MultiplayerSession.ConnectedPlayers.ContainsKey(entry.ClientId))
+                {
+                    names.Add(entry.PlayerName);
+                }
+            }
+            return names;
+        }
+
+        private bool IsClientMarkedLoading(ulong clientId)
+        {
+            for (int i = 0; i < _loadingClients.Count; i++)
+            {
+                if (_loadingClients[i].ClientId == clientId)
+                    return true;
+            }
+            return false;
+        }
+
+        private void PruneExpiredLoadingClients(float now, bool notifyReadyManager)
+        {
+            bool removedAny = false;
+            for (int i = _loadingClients.Count - 1; i >= 0; i--)
+            {
+                if (now - _loadingClients[i].MarkedAt > LOADING_CLIENT_TIMEOUT_SECONDS)
+                {
+                    DebugConsole.LogWarning($"[Transport-API] '{_provider.Id}' timed out waiting for loading client '{_loadingClients[i].PlayerName}' to reconnect.");
+                    _loadingClients.RemoveAt(i);
+                    removedAny = true;
+                }
+            }
+
+            if (removedAny && notifyReadyManager)
+            {
+                ReadyManager.RefreshReadyState();
+            }
         }
 
         public override void OnMessageRecieved()
@@ -348,11 +471,14 @@ namespace ONI_Together.Networking.Transport.External
                 if (initial)
                     continue;
 
-                string name = MultiplayerSession.KnownPlayerNames.TryGetValue(id, out var cached)
-                    ? cached
-                    : $"Player {id}";
-                TryAddChatMessage(string.Format(STRINGS.UI.MP_CHATWINDOW.CHAT_CLIENT_LEFT, name));
-                Utils.PauseSimOnPlayerLeft();
+                if (!IsClientMarkedLoading(id))
+                {
+                    string name = MultiplayerSession.KnownPlayerNames.TryGetValue(id, out var cached)
+                        ? cached
+                        : $"Player {id}";
+                    TryAddChatMessage(string.Format(STRINGS.UI.MP_CHATWINDOW.CHAT_CLIENT_LEFT, name));
+                    Utils.PauseSimOnPlayerLeft();
+                }
 
                 var boxedId = Boxed<ulong>.Get(id);
                 Game.Instance?.Trigger(MP_HASHES.OnPlayerLeft, boxedId);

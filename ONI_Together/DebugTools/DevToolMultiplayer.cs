@@ -631,33 +631,34 @@ namespace ONI_Together.DebugTools
             using var _ = Profiler.Scope();
 
             var players = SteamLobby.GetAllLobbyMembers();
-            string self = $"[You] {SteamFriends.GetPersonaName()} | {MultiplayerSession.LocalUserID}";
+            string self = $"[You] {Utils.GetLocalPlayerName()} | {MultiplayerSession.LocalUserID}";
 
             TransportServer server = null;
 
             foreach (CSteamID player in players)
             {
                 bool isTheHost = player.m_SteamID == MultiplayerSession.HostUserID;
+                string playerName = Utils.GetPlayerDisplayName(player.m_SteamID);
 
                 string displayName;
                 Vector4 color = new Vector4(1f, 1f, 1f, 1f); // default white
                 if (MultiplayerSession.IsHost && isTheHost)
                 {
-                    displayName = $"[Host/You] {SteamFriends.GetPersonaName()}";
+                    displayName = $"[Host/You] {playerName}";
                     color = new Vector4(0.3f, 1f, 0.3f, 1f);
                 }
                 else if (MultiplayerSession.IsClient && isTheHost)
                 {
-                    displayName = $"[Host] {SteamFriends.GetFriendPersonaName(player)}";
+                    displayName = $"[Host] {playerName}";
                     color = new Vector4(1f, 1f, 0f, 1f);
                 }
                 else if (player.m_SteamID == MultiplayerSession.LocalUserID)
                 {
-                    displayName = $"[You] {SteamFriends.GetPersonaName()}";
+                    displayName = $"[You] {playerName}";
                 }
                 else
                 {
-                    displayName = SteamFriends.GetFriendPersonaName(player);
+                    displayName = playerName;
                 }
 
                 if (ImGui.Selectable(displayName))

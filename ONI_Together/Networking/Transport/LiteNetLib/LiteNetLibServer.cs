@@ -3,6 +3,7 @@ using LiteNetLib.Utils;
 using ONI_Together.DebugTools;
 using ONI_Together.Misc;
 using ONI_Together.Misc.World;
+using ONI_Together.Networking;
 using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.Packets.Architecture;
 using ONI_Together.Networking.States;
@@ -34,6 +35,14 @@ namespace ONI_Together.Networking.Transport.Lan
 
         protected static void UseHostId() => CLIENT_ID = 1;
 
+        /// <summary>
+        /// MaxLobbySize is the total player count, including the host.
+        /// </summary>
+        private static int GetMaxPlayerCapacity()
+        {
+            return Math.Max(NetworkConfig.LOBBY_SIZE_MIN, Configuration.Instance.Host.MaxLobbySize);
+        }
+
         public bool IsRunning => _server != null && _server.IsRunning;
         public int ConnectedClientCount => _server != null ? _server.ConnectedPeersCount : 0;
         public TcpFileTransferServer TcpTransfer => _tcpTransfer;
@@ -42,8 +51,112 @@ namespace ONI_Together.Networking.Transport.Lan
 
         public override IReadOnlyList<ulong> GetConnectedPlayerIds() => ClientList;
 
-        public override void MarkClientLoading(ulong clientId) { }
-        public override bool ConsumeReconnectFromLoad(ulong clientId) { return false; }
+        private const float LOADING_CLIENT_TIMEOUT_SECONDS = 180f;
+
+        private struct LoadingClientEntry
+        {
+            public ulong ClientId;
+            public string PlayerName;
+            public float MarkedAt;
+        }
+
+        private readonly List<LoadingClientEntry> _loadingClients = new List<LoadingClientEntry>();
+
+        public override void MarkClientLoading(ulong clientId, string playerName)
+        {
+            string resolvedName = !string.IsNullOrEmpty(playerName)
+                ? playerName
+                : (MultiplayerSession.ConnectedPlayers.TryGetValue(clientId, out var p) ? p.PlayerName : $"Player {clientId}");
+
+            float now = Time.realtimeSinceStartup;
+            for (int i = 0; i < _loadingClients.Count; i++)
+            {
+                if (_loadingClients[i].ClientId == clientId ||
+                    (!string.IsNullOrEmpty(resolvedName) && _loadingClients[i].PlayerName == resolvedName))
+                {
+                    _loadingClients[i] = new LoadingClientEntry
+                    {
+                        ClientId = clientId,
+                        PlayerName = resolvedName,
+                        MarkedAt = now
+                    };
+                    return;
+                }
+            }
+
+            _loadingClients.Add(new LoadingClientEntry
+            {
+                ClientId = clientId,
+                PlayerName = resolvedName,
+                MarkedAt = now
+            });
+        }
+
+        public override bool ConsumeReconnectFromLoad(ulong clientId, string playerName)
+        {
+            for (int i = 0; i < _loadingClients.Count; i++)
+            {
+                if (_loadingClients[i].ClientId == clientId ||
+                    (!string.IsNullOrEmpty(playerName) && _loadingClients[i].PlayerName == playerName))
+                {
+                    _loadingClients.RemoveAt(i);
+                    return true;
+                }
+            }
+
+            // Fallback for clients using the default "Player <id>" LAN name: on reconnect
+            // the peer gets a new ID (e.g. 2 -> 3) so neither ID nor name matches.
+            // Consume the oldest pending entry whose previous client ID is no longer connected.
+            for (int i = 0; i < _loadingClients.Count; i++)
+            {
+                if (!MultiplayerSession.ConnectedPlayers.ContainsKey(_loadingClients[i].ClientId))
+                {
+                    _loadingClients.RemoveAt(i);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public override bool HasPendingLoadingClients()
+        {
+            PruneExpiredLoadingClients(Time.realtimeSinceStartup, notifyReadyManager: false);
+            return _loadingClients.Count > 0;
+        }
+
+        public override List<string> GetPendingLoadingClientNames()
+        {
+            PruneExpiredLoadingClients(Time.realtimeSinceStartup, notifyReadyManager: false);
+            var names = new List<string>(_loadingClients.Count);
+            foreach (var entry in _loadingClients)
+            {
+                if (!MultiplayerSession.ConnectedPlayers.ContainsKey(entry.ClientId))
+                {
+                    names.Add(entry.PlayerName);
+                }
+            }
+            return names;
+        }
+
+        protected void PruneExpiredLoadingClients(float now, bool notifyReadyManager)
+        {
+            bool removedAny = false;
+            for (int i = _loadingClients.Count - 1; i >= 0; i--)
+            {
+                if (now - _loadingClients[i].MarkedAt > LOADING_CLIENT_TIMEOUT_SECONDS)
+                {
+                    DebugConsole.LogWarning($"[LiteNetLibServer] Timed out waiting for loading client '{_loadingClients[i].PlayerName}' to reconnect.");
+                    _loadingClients.RemoveAt(i);
+                    removedAny = true;
+                }
+            }
+
+            if (removedAny && notifyReadyManager)
+            {
+                ReadyManager.RefreshReadyState();
+            }
+        }
 
         public List<ulong> ClientList { get; internal set; } = new List<ulong>();
 
@@ -75,7 +188,6 @@ namespace ONI_Together.Networking.Transport.Lan
 
             string ip = Configuration.Instance.Host.LanSettings.Ip;
             int port = Configuration.Instance.Host.LanSettings.Port;
-            int maxClients = Configuration.Instance.Host.MaxLobbySize;
 
             _listener = new EventBasedNetListener();
             _listener.ConnectionRequestEvent += OnConnectionRequest;
@@ -146,7 +258,8 @@ namespace ONI_Together.Networking.Transport.Lan
 
         private void OnConnectionRequest(ConnectionRequest request)
         {
-            if (_server.ConnectedPeersCount < Configuration.Instance.Host.MaxLobbySize)
+            int maxPlayers = GetMaxPlayerCapacity();
+            if (_server.ConnectedPeersCount < maxPlayers - 1)
             {
                 try
                 {
@@ -277,6 +390,7 @@ namespace ONI_Together.Networking.Transport.Lan
             _peersByClientId.Clear();
             _clientIdByPeerId.Clear();
             ClientList.Clear();
+            _loadingClients.Clear();
 
             while (_incomingPackets.TryDequeue(out var _)) { }
 
@@ -298,6 +412,7 @@ namespace ONI_Together.Networking.Transport.Lan
             _peersByClientId.Clear();
             _clientIdByPeerId.Clear();
             ClientList.Clear();
+            _loadingClients.Clear();
             ClientList.Add(1);
         }
 
@@ -354,6 +469,8 @@ namespace ONI_Together.Networking.Transport.Lan
             float dt = now - _srvLastBwPollTime;
             if (dt < 1f)
                 return;
+
+            PruneExpiredLoadingClients(now, notifyReadyManager: true);
 
             long totalBytesIn = _server.Statistics.BytesReceived;
             long totalBytesOut = _server.Statistics.BytesSent;

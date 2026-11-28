@@ -44,6 +44,7 @@ namespace ONI_Together.UI
         private string SelectedCustomJoinProviderId = string.Empty;
         private Dictionary<string, string> ActiveHostSettings = new();
         private Dictionary<string, string> ActiveJoinSettings = new();
+        private readonly Dictionary<string, FInputField2> JoinDisplayNameInputs = new();
 
         private GameObject HostLoginStatusRow;
         private GameObject JoinLoginStatusRow;
@@ -116,20 +117,35 @@ namespace ONI_Together.UI
             outline.useGraphicAlpha = true;
         }
 
-        private void InitializeLanJoinDisplayName()
+        private void InitializeJoinDisplayNameInputs()
         {
-            if (NumberInputPrefab == null || LanTab == null)
-                return;
+            CreateJoinDisplayNameInput(LanTab.transform, "lan", "DisplayName");
+            CreateJoinDisplayNameInput(SteamTab.transform, "steam", "SteamDisplayName");
+        }
 
-            var go = Util.KInstantiateUI(NumberInputPrefab, LanTab, true);
-            go.name = "DisplayName";
+        private FInputField2 CreateJoinDisplayNameInput(Transform parent, string key, string objectName)
+        {
+            if (NumberInputPrefab == null || parent == null)
+                return null;
+
+            var go = Util.KInstantiateUI(NumberInputPrefab, parent.gameObject, true);
+            go.name = objectName;
+
+            var rect = go.GetComponent<RectTransform>();
+            if (rect != null)
+            {
+                rect.anchorMin = new Vector2(0f, 0.5f);
+                rect.anchorMax = new Vector2(1f, 0.5f);
+                rect.pivot = new Vector2(0.5f, 0.5f);
+                rect.sizeDelta = new Vector2(0f, 50f);
+            }
 
             var label = go.transform.Find("Label")?.gameObject.GetComponent<LocText>();
             label?.SetText(STRINGS.UI.CONFIGURATION.TITLES.LAN_SETTINGS.LAN_DISPLAY_NAME);
 
             var input = go.transform.Find("Input")?.gameObject.AddOrGet<FInputField2>();
             if (input == null)
-                return;
+                return null;
 
             input.inputField.contentType = TMP_InputField.ContentType.Standard;
             input.inputField.characterValidation = TMP_InputField.CharacterValidation.None;
@@ -139,24 +155,46 @@ namespace ONI_Together.UI
             var placeholder = input.transform.Find("TextArea/Placeholder")?.gameObject.GetComponent<LocText>();
             placeholder?.SetText("Player");
 
-            input.AddListener(text =>
-            {
-                Configuration.Instance.Host.LanSettings.DisplayName = text ?? string.Empty;
-                Configuration.Instance.Save();
-
-                if (SettingsTextInputs.TryGetValue("LanDisplayName", out var hostInput))
-                    hostInput.SetTextFromData(text ?? string.Empty);
-            });
+            input.AddListener(text => SetPlayerDisplayName(text, input));
 
             var element = go.AddOrGet<LayoutElement>();
             element.minHeight = 50f;
             element.preferredHeight = 50f;
             element.flexibleHeight = 0f;
 
-            var inputs = LanTab.transform.Find("Inputs");
+            var inputs = parent.Find("Inputs");
             go.transform.SetSiblingIndex(inputs != null ? inputs.GetSiblingIndex() : 0);
 
-            JoinDisplayNameInput = input;
+            JoinDisplayNameInputs[key] = input;
+            return input;
+        }
+
+        private void SetPlayerDisplayName(string text, FInputField2 source)
+        {
+            string displayName = Utils.TruncateLocalPlayerName(text ?? string.Empty);
+            var config = Configuration.Instance;
+
+            if (config.Host.LanSettings.DisplayName != displayName)
+            {
+                config.Host.LanSettings.DisplayName = displayName;
+                config.Save();
+            }
+
+            if (source != null && source.Text != displayName)
+                source.SetTextFromData(displayName);
+
+            if (SettingsTextInputs.TryGetValue("LanDisplayName", out var hostInput)
+                && hostInput != null
+                && hostInput != source)
+            {
+                hostInput.SetTextFromData(displayName);
+            }
+
+            foreach (var pair in JoinDisplayNameInputs)
+            {
+                if (pair.Value != null && pair.Value != source)
+                    pair.Value.SetTextFromData(displayName);
+            }
         }
 
         private static GameObject CreateHostCustomTab(GameObject hostMenu)
@@ -330,7 +368,9 @@ namespace ONI_Together.UI
                 Destroy(JoinCustomContent.gameObject);
             }
 
+            JoinDisplayNameInputs.Remove("custom");
             JoinCustomContent = CreateCustomContent(JoinCustomTab, "CustomJoinContent");
+            CreateJoinDisplayNameInput(JoinCustomContent, "custom", "DisplayName");
 
             var providers = TransportRegistry.GetAllExternalProviders();
             if (providers.Count == 0)
@@ -633,11 +673,11 @@ namespace ONI_Together.UI
                 layout.flexibleHeight = 0f;
 
                 var buttonLabel = buttonGo.GetComponentInChildren<LocText>(true);
-                buttonLabel?.SetText("Log In");
+                buttonLabel?.SetText("Login");
 
                 button = buttonGo.GetComponent<FButton>();
                 if (button != null)
-                    button.OnClick += () => BeginLoginFor(host);
+                    button.OnClick += () => ToggleLoginFor(host);
             }
 
             if (host)
@@ -654,14 +694,18 @@ namespace ONI_Together.UI
             }
         }
 
-        private void BeginLoginFor(bool host)
+        private void ToggleLoginFor(bool host)
         {
             var provider = TransportRegistry.GetExternalProvider(
                 host ? SelectedCustomHostProviderId : SelectedCustomJoinProviderId);
             if (provider == null || !provider.RequiresLogin)
                 return;
 
-            provider.BeginLogin();
+            if (provider.LoginState == ExternalTransportLoginState.Ready && provider.SupportsLogout)
+                provider.EndLogin();
+            else
+                provider.BeginLogin();
+
             RefreshCustomLoginStatus(host);
         }
 
@@ -728,11 +772,6 @@ namespace ONI_Together.UI
             }
 
             var state = provider.LoginState;
-            if (state == ExternalTransportLoginState.NotStarted)
-            {
-                provider.BeginLogin();
-                state = provider.LoginState;
-            }
 
             string text = provider.LoginMessage;
             if (string.IsNullOrWhiteSpace(text))
@@ -740,10 +779,13 @@ namespace ONI_Together.UI
                 switch (state)
                 {
                     case ExternalTransportLoginState.NotStarted:
-                        text = "Login required.";
+                        text = "Not logged in.";
                         break;
                     case ExternalTransportLoginState.LoggingIn:
                         text = "Logging in...";
+                        break;
+                    case ExternalTransportLoginState.LoggingOut:
+                        text = "Logging out...";
                         break;
                     case ExternalTransportLoginState.Ready:
                         text = "Logged in.";
@@ -758,7 +800,8 @@ namespace ONI_Together.UI
 
             if (button != null)
             {
-                bool showButton = state != ExternalTransportLoginState.Ready;
+                bool showButton = state != ExternalTransportLoginState.Ready
+                                  || provider.SupportsLogout;
                 if (button.gameObject.activeSelf != showButton)
                 {
                     button.gameObject.SetActive(showButton);
@@ -768,12 +811,28 @@ namespace ONI_Together.UI
                 if (showButton)
                 {
                     var buttonLabel = button.GetComponentInChildren<LocText>(true);
-                    buttonLabel?.SetText(
-                        state == ExternalTransportLoginState.Failed ? "Retry Login"
-                        : state == ExternalTransportLoginState.LoggingIn ? "Logging in..."
-                        : "Log In");
+                    switch (state)
+                    {
+                        case ExternalTransportLoginState.Ready:
+                            buttonLabel?.SetText("Logout");
+                            break;
+                        case ExternalTransportLoginState.Failed:
+                            buttonLabel?.SetText("Retry Login");
+                            break;
+                        case ExternalTransportLoginState.LoggingIn:
+                            buttonLabel?.SetText("Logging in...");
+                            break;
+                        case ExternalTransportLoginState.LoggingOut:
+                            buttonLabel?.SetText("Logging out...");
+                            break;
+                        default:
+                            buttonLabel?.SetText("Login");
+                            break;
+                    }
 
-                    button.SetInteractable(state != ExternalTransportLoginState.LoggingIn);
+                    button.SetInteractable(
+                        state != ExternalTransportLoginState.LoggingIn
+                        && state != ExternalTransportLoginState.LoggingOut);
                 }
             }
 
@@ -969,6 +1028,28 @@ namespace ONI_Together.UI
             RefreshCustomLoginStatus(false);
         }
 
+        private static void MigrateLegacyCustomSettings(
+            bool host,
+            string providerId,
+            ExternalTransportProvider provider)
+        {
+            var config = Configuration.Instance;
+            var allSettings = host
+                ? config.Host.CustomTransportSettings
+                : config.Client.CustomTransportSettings;
+
+            if (allSettings == null
+                || !allSettings.TryGetValue(providerId, out var legacy)
+                || legacy == null
+                || legacy.Count == 0)
+                return;
+
+            provider.PersistSettings(host, new Dictionary<string, string>(legacy));
+            DebugConsole.Log(
+                $"[Custom Transport] Migrated saved settings for '{providerId}' " +
+                (host ? "(host)." : "(client)."));
+        }
+
         private void BuildSettingsForProvider(bool host, string providerId)
         {
             using var _ = Profiler.Scope();
@@ -980,24 +1061,39 @@ namespace ONI_Together.UI
 
             ClearChildren(root);
 
-            var config = Configuration.Instance;
-            var allSettings = host
-                ? config.Host.CustomTransportSettings
-                : config.Client.CustomTransportSettings;
+            bool persistsSettings = provider.PersistsSettings;
+            Dictionary<string, string> values;
 
-            if (allSettings == null)
+            if (persistsSettings)
             {
-                allSettings = new Dictionary<string, Dictionary<string, string>>();
-                if (host)
-                    config.Host.CustomTransportSettings = allSettings;
-                else
-                    config.Client.CustomTransportSettings = allSettings;
-            }
+                if (!provider.HasPersistedSettings(host))
+                    MigrateLegacyCustomSettings(host, providerId, provider);
 
-            if (!allSettings.TryGetValue(providerId, out var values) || values == null)
-            {
+                // Transport-owned settings live in the provider. This dictionary is
+                // only the current session's view.
                 values = new Dictionary<string, string>();
-                allSettings[providerId] = values;
+            }
+            else
+            {
+                var config = Configuration.Instance;
+                var allSettings = host
+                    ? config.Host.CustomTransportSettings
+                    : config.Client.CustomTransportSettings;
+
+                if (allSettings == null)
+                {
+                    allSettings = new Dictionary<string, Dictionary<string, string>>();
+                    if (host)
+                        config.Host.CustomTransportSettings = allSettings;
+                    else
+                        config.Client.CustomTransportSettings = allSettings;
+                }
+
+                if (!allSettings.TryGetValue(providerId, out values) || values == null)
+                {
+                    values = new Dictionary<string, string>();
+                    allSettings[providerId] = values;
+                }
             }
 
             if (host)
@@ -1005,7 +1101,7 @@ namespace ONI_Together.UI
             else
                 ActiveJoinSettings = values;
 
-            var settings = provider.GetSettings()
+            var settings = provider.GetSettings(host)
                 .Where(setting => SettingApplies(setting.Scope, host))
                 .ToList();
 
@@ -1024,7 +1120,11 @@ namespace ONI_Together.UI
             void SetValue(ExternalTransportSetting setting, string value)
             {
                 values[setting.Key] = value ?? string.Empty;
-                SaveCustomSettings(host);
+
+                if (persistsSettings)
+                    provider.PersistSettings(host, values);
+                else
+                    SaveCustomSettings(host);
             }
 
             // Address and port are the common pair; put them on one row so the
@@ -1234,7 +1334,17 @@ namespace ONI_Together.UI
 
             provider.SetLobbyAdvertisement(ExternalLobbyMetadata.BuildAdvertisement());
 
-            SaveCustomSettings(true);
+            if (provider.PersistsSettings)
+            {
+                provider.PersistSettings(true, settings);
+                Configuration.Instance.Host.CustomTransportId = provider.Id;
+                Configuration.Instance.Save();
+            }
+            else
+            {
+                SaveCustomSettings(true);
+            }
+
             if (!NetworkConfig.PrepareCustomServer(provider.Id, settings))
             {
                 ShowCustomTransportError("Failed to prepare the custom transport.");
@@ -1301,7 +1411,17 @@ namespace ONI_Together.UI
             if (!ValidateSettings(provider, settings, host: false))
                 return;
 
-            SaveCustomSettings(false);
+            if (provider.PersistsSettings)
+            {
+                provider.PersistSettings(false, settings);
+                Configuration.Instance.Client.CustomTransportId = provider.Id;
+                Configuration.Instance.Save();
+            }
+            else
+            {
+                SaveCustomSettings(false);
+            }
+
             if (!NetworkConfig.ConnectCustom(provider.Id, settings))
             {
                 ShowCustomTransportError("Failed to start the custom transport.");
@@ -1312,12 +1432,14 @@ namespace ONI_Together.UI
 
         private bool ValidateSettings(ExternalTransportProvider provider, Dictionary<string, string> values, bool host)
         {
-            foreach (var setting in provider.GetSettings())
+            foreach (var setting in provider.GetSettings(host))
             {
                 if (!SettingApplies(setting.Scope, host))
                     continue;
 
                 values.TryGetValue(setting.Key, out var value);
+                if (string.IsNullOrWhiteSpace(value))
+                    value = setting.DefaultValue;
 
                 if (setting.Required && string.IsNullOrWhiteSpace(value))
                 {

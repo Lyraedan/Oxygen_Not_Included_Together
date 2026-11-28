@@ -11,6 +11,7 @@ using ONI_Together.Networking.Packets.Architecture;
 using ONI_Together.Networking.Packets.Handshake;
 using Shared.Profiling;
 using ONI_Together.Networking.States;
+using ONI_Together.Networking.Transport.Steamworks;
 using Shared;
 using Steamworks;
 using UnityEngine;
@@ -257,6 +258,10 @@ namespace ONI_Together.Networking.Transport.Steam
             if (!MultiplayerSession.ConnectedPlayers.ContainsKey(hostId))
             {
                 var hostPlayer = new MultiplayerPlayer(hostId);
+                string hostName = SteamLobby.GetHostName(SteamLobby.CurrentLobby);
+                if (!string.IsNullOrWhiteSpace(hostName) && hostName != "Unknown Host")
+                    hostPlayer.PlayerName = hostName;
+
                 MultiplayerSession.ConnectedPlayers[hostId] = hostPlayer;
             }
 

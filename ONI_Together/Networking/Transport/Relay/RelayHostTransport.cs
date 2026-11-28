@@ -93,6 +93,7 @@ namespace ONI_Together.Networking.Transport.Relay
 
 			_link.Update();
 			RelaySession.Checkpoint();
+			PruneExpiredLoadingClients(UnityEngine.Time.realtimeSinceStartup, notifyReadyManager: true);
 		}
 
 		public override void OnMessageRecieved()
