@@ -1232,17 +1232,7 @@ namespace ONI_Together.UI
             if (!ValidateSettings(provider, settings, host: true))
                 return;
 
-            provider.SetLobbyAdvertisement(new ExternalTransportLobbyAdvertisement
-            {
-                Name = string.IsNullOrWhiteSpace(Configuration.Instance.Host.Lobby.LobbyName)
-                    ? $"{displayName}'s Lobby"
-                    : Configuration.Instance.Host.Lobby.LobbyName,
-                HostName = displayName,
-                Visibility = ToExternalVisibility(Configuration.Instance.Host.Lobby.EffectiveVisibility),
-                HasPassword = false,
-                PasswordHash = string.Empty,
-                MaxPlayers = Configuration.Instance.Host.MaxLobbySize
-            });
+            provider.SetLobbyAdvertisement(ExternalLobbyMetadata.BuildAdvertisement());
 
             SaveCustomSettings(true);
             if (!NetworkConfig.PrepareCustomServer(provider.Id, settings))

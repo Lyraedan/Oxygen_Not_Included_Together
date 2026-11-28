@@ -136,6 +136,7 @@ namespace ONI_Together.Networking.Transport.External
             MultiplayerSession.InActiveSession = true;
             ReconcilePlayers(initial: true);
             TryStartFileTransfer();
+            ExternalLobbyMetadata.UpdateGameInfo();
 
             TryAddChatMessage(string.Format(
                 STRINGS.UI.MP_CHATWINDOW.CHAT_SERVER_STARTED,

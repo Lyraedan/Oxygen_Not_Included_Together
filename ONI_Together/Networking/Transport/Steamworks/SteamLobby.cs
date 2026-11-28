@@ -554,7 +554,7 @@ namespace ONI_Together.Networking.Transport.Steamworks
 				SteamMatchmaking.SetLobbyData(CurrentLobby, "colony_name", colonyName);
 
 				// Get current cycle
-				int cycle = GameClock.Instance != null ? GameClock.Instance.GetCycle() : 0;
+				int cycle = GameClock.Instance != null ? GameClock.Instance.GetCycle() + 1 : 0;
 				SteamMatchmaking.SetLobbyData(CurrentLobby, "cycle", cycle.ToString());
 
 				// Get duplicant counts (alive vs total)
