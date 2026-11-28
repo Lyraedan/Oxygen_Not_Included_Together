@@ -34,13 +34,14 @@ namespace ONI_Together.Networking
 
 			if (go.TryGetComponent<NetworkIdentity>(out var identity))
 			{
-				if (identity.NetId == 0)
+				if (identity.NetId == 0 && identity.isSpawned)
 					identity.RegisterIdentity();
 				return identity;
 			}
 
 			var newIdentity = go.AddComponent<NetworkIdentity>();
-			newIdentity.RegisterIdentity();
+			if (newIdentity.isSpawned)
+				newIdentity.RegisterIdentity();
 			return newIdentity;
 		}
 

@@ -127,6 +127,24 @@ namespace ONI_Together.Networking.Packets.Animation
 				return false;
 			}
 
+			if (!worker.isSpawned || !workable.isSpawned)
+			{
+				if (logFailure)
+				{
+					DebugConsole.LogWarning($"[StandardWorker_WorkingState_Packet] Workable {WorkableType} for worker {worker.name} is not spawned yet");
+				}
+				return false;
+			}
+
+			if (workable is Diggable diggable && diggable.originalDigElement == null)
+			{
+				if (logFailure)
+				{
+					DebugConsole.LogWarning($"[StandardWorker_WorkingState_Packet] Diggable at cell {Grid.PosToCell(workableGO)} has no originalDigElement (OnSpawn has not run)");
+				}
+				return false;
+			}
+
 			try
 			{
 				if (!worker.state.Equals(StandardWorker.State.Idle))

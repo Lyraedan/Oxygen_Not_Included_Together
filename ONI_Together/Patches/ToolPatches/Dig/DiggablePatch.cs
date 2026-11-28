@@ -33,4 +33,19 @@ namespace ONI_Together.Patches.ToolPatches.Dig
 			PacketSender.SendToAllClients(packet);
 		}
 	}
+
+	[HarmonyPatch(typeof(Diggable), nameof(Diggable.GetConversationTopic))]
+	public static class Diggable_GetConversationTopic_Patch
+	{
+		public static bool Prefix(Diggable __instance, ref string __result)
+		{
+			using var _ = Profiler.Scope();
+
+			if (__instance.originalDigElement != null)
+				return true;
+
+			__result = null;
+			return false;
+		}
+	}
 }
