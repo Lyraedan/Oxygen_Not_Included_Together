@@ -13,7 +13,7 @@ namespace ONI_Together.Networking.Packets.World
     /// Client sends sync progress for host to visualize
     /// Host can monitor in real time how the save file download is progressing
     /// </summary>
-    public class SyncProgressPacket : IPacket, IAllowedWithoutWorldPacket
+    public class SyncProgressPacket : IPacket, IPriorityPacket, IAllowedWithoutWorldPacket
     {
         // Tracks progress of all clients for host UI
         private static readonly Dictionary<ulong, ClientSyncInfo> ClientProgress = new Dictionary<ulong, ClientSyncInfo>();
@@ -101,7 +101,8 @@ namespace ONI_Together.Networking.Packets.World
                     // Show visual progress bar with player name
                     string progressBar = CreateProgressBar(info.ProgressPercent);
                     string clientName = info.ClientName;
-                    bool isFriends = SteamFriends.HasFriend(client.AsCSteamID(), EFriendFlags.k_EFriendFlagImmediate);
+                    bool isFriends = NetworkConfig.IsSteamConfig()
+                        && SteamFriends.HasFriend(client.AsCSteamID(), EFriendFlags.k_EFriendFlagImmediate);
                     if(isFriends)
                     {
                         // Display the friends name as we have them on our friends list

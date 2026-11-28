@@ -19,6 +19,8 @@ namespace ONI_Together.Patches.World
 			if (!MultiplayerSession.InActiveSession) return;
 			if (__instance == null || __instance.gameObject == null) return;
 
+			if (!__instance.isSpawned) return;
+
 			// Find or register NetId
 			var identity = __instance.gameObject.GetNetIdentity();
 			int netId = identity != null ? identity.NetId : 0;
