@@ -46,12 +46,12 @@ namespace ONI_Together
             set => Host.TimeoutSeconds = Mathf.Max(value, 30);
         }
 
-        [Option("STRINGS.UI.CONFIGURATION.TITLES.HOST_SETTINGS.SERVER_SETTINGS.HARD_SYNC_AT_CYCLE_START", "STRINGS.UI.CONFIGURATION.TOOLTIPS.HOST_SETTINGS.SERVER_SETTINGS.HARD_SYNC_AT_CYCLE_START", "STRINGS.UI.CONFIGURATION.HEADERS.A_HOST_SETTINGS")]
+        [Option("STRINGS.UI.CONFIGURATION.TITLES.HOST_SETTINGS.SERVER_SETTINGS.HARD_SYNC_CYCLE_INTERVAL", "STRINGS.UI.CONFIGURATION.TOOLTIPS.HOST_SETTINGS.SERVER_SETTINGS.HARD_SYNC_CYCLE_INTERVAL", "STRINGS.UI.CONFIGURATION.HEADERS.A_HOST_SETTINGS")]
         [JsonIgnore]
-        public bool HardSyncOnCycleStart
+        public int HardSyncCycleInterval
         {
-            get => Host.Server.HardSyncAtCycleStart;
-            set => Host.Server.HardSyncAtCycleStart = value;
+            get => Host.Server.GetHardSyncCycleInterval();
+            set => Host.Server.SetHardSyncCycleInterval(value);
         }
 
         [Option("STRINGS.UI.CONFIGURATION.TITLES.HOST_SETTINGS.SERVER_SETTINGS.PAUSE_SIM_ON_PLAYER_DISCONNECT", "STRINGS.UI.CONFIGURATION.TOOLTIPS.HOST_SETTINGS.SERVER_SETTINGS.PAUSE_SIM_ON_PLAYER_DISCONNECT", "STRINGS.UI.CONFIGURATION.HEADERS.A_HOST_SETTINGS")]
@@ -250,6 +250,8 @@ namespace ONI_Together
         [JsonProperty] public int MaxMessagesPerPoll { get; set; } = 256;
         [JsonProperty] public int SaveFileTransferChunkKB { get; set; } = 256;
         [JsonProperty] public int TimeoutSeconds { get; set; } = 30;
+        [JsonProperty] public string CustomTransportId { get; set; } = string.Empty;
+        [JsonProperty] public Dictionary<string, Dictionary<string, string>> CustomTransportSettings { get; set; } = new();
 
         [JsonProperty] public LanSettings LanSettings { get; set; } = new LanSettings();
         [JsonProperty] public LobbySettings Lobby { get; set; } = new LobbySettings();
@@ -261,6 +263,8 @@ namespace ONI_Together
     public class ClientSettings
     {
         [JsonProperty] public int MaxMessagesPerPoll { get; set; } = 256;
+        [JsonProperty] public string CustomTransportId { get; set; } = string.Empty;
+        [JsonProperty] public Dictionary<string, Dictionary<string, string>> CustomTransportSettings { get; set; } = new();
         [JsonProperty] public bool UseRandomPlayerColor { get; set; } = true;
         [JsonProperty] public ColorRGB PlayerColor { get; set; } = new ColorRGB(255, 255, 255);
         [JsonProperty] public LanSettings LanSettings { get; set; } = new LanSettings();
@@ -294,9 +298,26 @@ namespace ONI_Together
     [Serializable]
     public class ServerSettings
     {
-        [JsonProperty] public bool HardSyncAtCycleStart { get; set; } = false;
+        // Legacy setting from before the interval option. Only read to migrate old configs.
+        [JsonProperty("HardSyncAtCycleStart")] public bool LegacyHardSyncAtCycleStart { get; set; } = false;
+        [JsonProperty] public int HardSyncCycleInterval { get; set; } = 0;
         [JsonProperty] public bool PauseSimOnPlayerDisconnect { get; set; } = false;
         [JsonProperty] public ServerTickRate TickRate { get; set; } = ServerTickRate.TPS_60;
+
+        public int GetHardSyncCycleInterval()
+        {
+            int value = HardSyncCycleInterval > 0
+                ? HardSyncCycleInterval
+                : (LegacyHardSyncAtCycleStart ? 1 : 0);
+
+            return Mathf.Max(value, 0);
+        }
+
+        public void SetHardSyncCycleInterval(int value)
+        {
+            HardSyncCycleInterval = Mathf.Max(value, 0);
+            LegacyHardSyncAtCycleStart = false;
+        }
     }
 
     public enum ServerTickRate
@@ -318,9 +339,22 @@ namespace ONI_Together
     }
 
     [Serializable]
+    public enum LobbyVisibility
+    {
+        Public = 0,
+        FriendsOnly = 1,
+        Private = 2
+    }
+
     public class LobbySettings
     {
         [JsonProperty] public bool IsPrivate { get; set; } = false;
+        [JsonProperty] public LobbyVisibility Visibility { get; set; } = LobbyVisibility.Public;
+
+        public LobbyVisibility EffectiveVisibility =>
+            Visibility == LobbyVisibility.Public && IsPrivate
+                ? LobbyVisibility.FriendsOnly
+                : Visibility;
         [JsonProperty] public bool RequirePassword { get; set; } = false;
         [JsonProperty] public string PasswordHash { get; set; } = "";
         [JsonProperty] public string LobbyName { get; set; } = "";
@@ -329,8 +363,7 @@ namespace ONI_Together
 
     public enum LanTransportType
     {
-        LiteNetLib = 1,
-        Riptide = 2
+        LiteNetLib = 1
     }
 
     [Serializable]

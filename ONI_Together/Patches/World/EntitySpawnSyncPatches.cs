@@ -243,6 +243,40 @@ namespace ONI_Together.Patches.World
 
 		// --- Plant seed drops (including digging up wild plants / buried seeds) ---
 
+		// ProduceSeed returns null on clients, but vanilla callers such as
+		// CropPickedInternal and DropSeed assume a non-null result and immediately
+		// call EventExtensions.Trigger on it. Skip those callers before they can run.
+		[HarmonyPatch(typeof(SeedProducer), nameof(SeedProducer.CropPickedInternal),
+			new[] { typeof(WorkerBase), typeof(bool) })]
+		internal static class SeedProducer_CropPickedInternal_Patch
+		{
+			public static bool Prefix()
+			{
+				if (!MultiplayerSession.InActiveSession)
+					return true;
+
+				return !MultiplayerSession.IsClient;
+			}
+		}
+
+		[HarmonyPatch(typeof(SeedProducer), nameof(SeedProducer.DropSeed))]
+		internal static class SeedProducer_DropSeed_Patch
+		{
+			public static bool Prefix(SeedProducer __instance)
+			{
+				if (!MultiplayerSession.InActiveSession)
+					return true;
+
+				if (!MultiplayerSession.IsClient)
+					return true;
+
+				if (__instance != null)
+					__instance.droppedSeedAlready = true;
+
+				return false;
+			}
+		}
+
 		[HarmonyPatch(typeof(SeedProducer), nameof(SeedProducer.ProduceSeed))]
 		internal static class SeedProducer_ProduceSeed_Patch
 		{

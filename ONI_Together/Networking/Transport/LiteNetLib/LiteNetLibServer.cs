@@ -36,6 +36,10 @@ namespace ONI_Together.Networking.Transport.Lan
         public int ConnectedClientCount => _server != null ? _server.ConnectedPeersCount : 0;
         public TcpFileTransferServer TcpTransfer => _tcpTransfer;
 
+        public override ulong LocalPlayerId => CLIENT_ID;
+
+        public override IReadOnlyList<ulong> GetConnectedPlayerIds() => ClientList;
+
         private const float LOADING_CLIENT_TIMEOUT_SECONDS = 180f;
 
         private struct LoadingClientEntry
@@ -47,7 +51,7 @@ namespace ONI_Together.Networking.Transport.Lan
 
         private readonly List<LoadingClientEntry> _loadingClients = new List<LoadingClientEntry>();
 
-        public override void MarkClientLoading(ulong clientId, string playerName = null)
+        public override void MarkClientLoading(ulong clientId, string playerName)
         {
             string resolvedName = !string.IsNullOrEmpty(playerName)
                 ? playerName
@@ -77,7 +81,7 @@ namespace ONI_Together.Networking.Transport.Lan
             });
         }
 
-        public override bool ConsumeReconnectFromLoad(ulong clientId, string playerName = null)
+        public override bool ConsumeReconnectFromLoad(ulong clientId, string playerName)
         {
             for (int i = 0; i < _loadingClients.Count; i++)
             {

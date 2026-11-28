@@ -22,7 +22,7 @@ public class MultiplayerPlayer
 		PlayerId = playerId;
 		ProtocolVerified = IsLocal;
 		readyState = IsLocal ? ClientReadyState.Ready : ClientReadyState.Unready;
-		if(NetworkConfig.IsLanConfig())
+		if (!NetworkConfig.IsSteamConfig())
 		{
             PlayerName = $"Player {playerId}";
             return;

@@ -12,7 +12,7 @@ using Shared.Profiling;
 
 namespace ONI_Together.Networking.Packets.Core
 {
-	class ClientReadyStatusPacket : IPacket, IAllowedWithoutWorldPacket
+	class ClientReadyStatusPacket : IPacket, IPriorityPacket, IAllowedWithoutWorldPacket
 	{
 		public ulong SenderId;
 		public ClientReadyState Status = ClientReadyState.Unready;
@@ -67,7 +67,7 @@ namespace ONI_Together.Networking.Packets.Core
 				}
 				else
 				{
-					var client = NetworkConfig.TransportClient as LiteNetLibClient;
+					var client = NetworkConfig.TransportClient;
 					bool isLoading = client != null && SenderId == MultiplayerSession.LocalUserID && client.IsLoadingReconnect;
 					if (isLoading)
 					{
@@ -117,7 +117,7 @@ namespace ONI_Together.Networking.Packets.Core
 					consumedLoadingReconnect = NetworkConfig.TransportServer.ConsumeReconnectFromLoad(SenderId, player.PlayerName);
 			}
 
-			if (NetworkConfig.IsLanConfig() && nameChanged)
+			if (!NetworkConfig.IsSteamConfig() && nameChanged)
 			{
 				bool isLoadingReconnect = consumedLoadingReconnect ||
 					(NetworkConfig.TransportServer != null && NetworkConfig.TransportServer.ConsumeReconnectFromLoad(SenderId, player.PlayerName));
