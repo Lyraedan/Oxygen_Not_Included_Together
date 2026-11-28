@@ -6,6 +6,7 @@ using ONI_Together.Networking.Packets.World;
 using ONI_Together.Networking.Packets.World.Handlers;
 using ONI_Together.Networking.Components;
 using ONI_Together.Patches.Critters;
+using ONI_Together.Patches.GamePatches;
 using ONI_Together.Patches.World;
 using ONI_Together.Patches.World.Buildings;
 using ONI_Together.Patches.OxySync;
@@ -76,6 +77,44 @@ namespace ONI_Together.DebugTools.UnitTests
 				return runOriginal
 					? UnitTestResult.Fail("Client would still execute the local WorldDamage spawn path")
 					: UnitTestResult.Pass("Client WorldDamage spawn path is suppressed");
+			}
+			finally
+			{
+				MultiplayerSession.InActiveSession = oldInSession;
+				MultiplayerSession.IsHost = oldIsHost;
+			}
+		}
+
+		[UnitTest(name: "Known issues: client seed drops are suppressed", category: "KnownIssues")]
+		public static UnitTestResult ClientSeedDropsSuppressed()
+		{
+			bool oldInSession = MultiplayerSession.InActiveSession;
+			bool oldIsHost = MultiplayerSession.IsHost;
+			try
+			{
+				MultiplayerSession.InActiveSession = true;
+				MultiplayerSession.IsHost = false;
+				bool runHarvest = EntitySpawnSyncPatches.SeedProducer_CropPickedInternal_Patch.Prefix();
+				bool runDrop = EntitySpawnSyncPatches.SeedProducer_DropSeed_Patch.Prefix(null);
+				bool runNullTrigger = EventExtensionsPatch.Prefix(null);
+
+				MultiplayerSession.IsHost = true;
+				bool runHostHarvest = EntitySpawnSyncPatches.SeedProducer_CropPickedInternal_Patch.Prefix();
+				bool runHostDrop = EntitySpawnSyncPatches.SeedProducer_DropSeed_Patch.Prefix(null);
+
+				MultiplayerSession.InActiveSession = false;
+				bool runSinglePlayerHarvest = EntitySpawnSyncPatches.SeedProducer_CropPickedInternal_Patch.Prefix();
+				bool runSinglePlayerDrop = EntitySpawnSyncPatches.SeedProducer_DropSeed_Patch.Prefix(null);
+
+				if (runHarvest || runDrop || runNullTrigger || !runHostHarvest || !runHostDrop ||
+					!runSinglePlayerHarvest || !runSinglePlayerDrop)
+				{
+					return UnitTestResult.Fail(
+						"Client seed-drop guards do not match host/single-player behaviour");
+				}
+
+				return UnitTestResult.Pass(
+					"Client harvest/uproot seed drops and null event triggers are suppressed");
 			}
 			finally
 			{

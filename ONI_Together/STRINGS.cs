@@ -30,7 +30,7 @@ namespace ONI_Together
 
 						public class SERVER_SETTINGS
 						{
-							public static LocString HARD_SYNC_AT_CYCLE_START = "Hard Sync On Cycle Start";
+							public static LocString HARD_SYNC_CYCLE_INTERVAL = "Hard Sync Interval (Cycles)";
 							public static LocString TIMEOUT_SECONDS = "Connection Timeout (seconds)";
 							public static LocString PAUSE_SIM_ON_PLAYER_DISCONNECT = "Pause Simulation On Player Disconnect";
 							public static LocString SERVER_TICK_RATE = "Server Tick Rate";
@@ -80,7 +80,7 @@ namespace ONI_Together
 
                         public class SERVER_SETTINGS
                         {
-                            public static LocString HARD_SYNC_AT_CYCLE_START = "Perform a hard sync at the start of every new cycle\n\nDoes not use up your one hard sync per cycle";
+                            public static LocString HARD_SYNC_CYCLE_INTERVAL = "How often the host automatically performs a hard sync, measured in cycles.\n0 disables automatic hard syncs, 1 means every cycle, and 3 means every third cycle.\n\nAny hard sync, including a manual one, resets the countdown.\nAutomatic hard syncs do not use up your one manual hard sync per cycle.";
                             public static LocString TIMEOUT_SECONDS = "How long the server waits (in seconds) for a response from a connecting or loading client before timing out.\nIncrease this if your friends take a long time to load into the game.\n\nMinimum: 30. (default: 30)";
                             public static LocString PAUSE_SIM_ON_PLAYER_DISCONNECT = "Automatically pauses the simulation when a player disconnects from the server.";
                             public static LocString SERVER_TICK_RATE = "How many times per second the server processes incoming network messages.\nHigher values reduce latency but increase CPU and bandwidth usage.\n\nRange: 20–128 TPS (default: 60)";
@@ -117,8 +117,8 @@ namespace ONI_Together
 
                     public class LAN_SETTINGS
                     {
-                        public static LocString LAN_TRANSPORT = "Which network library is used for LAN games.\n\nLiteNetLib is the modern default transport. Riptide is the legacy LAN transport.";
-                        public static LocString LAN_DISPLAY_NAME = "The name shown to other players when they discover or join your LAN game.\nLeave empty to default to 'Player <id>'.";
+                        public static LocString LAN_TRANSPORT = "Which network library is used for LAN games.\n\nLiteNetLib is the modern default transport. Other transports can be installed as separate custom transport mods.";
+                        public static LocString LAN_DISPLAY_NAME = "The name shown to other players when hosting a LAN or Custom transport.\nLeave empty to default to 'Player <id>'.";
                     }
                 }
             }
@@ -401,33 +401,6 @@ namespace ONI_Together
                         public static LocString UNKNOWN_DESC = "An unknown network error occurred.";
                     }
 
-                    public class RIPTIDE
-					{
-                        public static LocString CONNECTION_FAILED = "Connection failed";
-                        public static LocString CONNECTION_FAILED_DESC = "Could not establish a connection to the server.";
-
-                        public static LocString CONNECTION_REJECTED = "Connection rejected";
-                        public static LocString CONNECTION_REJECTED_DESC = "The server refused the connection.";
-
-                        public static LocString NETWORK_ERROR = "Network error";
-                        public static LocString NETWORK_ERROR_DESC = "A network error occurred.";
-
-                        public static LocString CONNECTION_TIMED_OUT = "Connection timed out";
-                        public static LocString CONNECTION_TIMED_OUT_DESC = "The server did not respond in time.";
-
-                        public static LocString KICKED = "Kicked from server";
-                        public static LocString KICKED_DESC = "You were removed from the session.";
-
-                        public static LocString SERVER_CLOSED = "Server closed";
-                        public static LocString SERVER_CLOSED_DESC = "The host has stopped the server.";
-
-                        public static LocString CONNECTION_UNSTABLE = "Connection unstable";
-                        public static LocString CONNECTION_UNSTABLE_DESC = "The connection quality was too poor to continue.";
-
-                        public static LocString UNKNOWN = "Disconnected";
-                        public static LocString UNKNOWN_DESC = "An unknown network error occurred.";
-                    }
-
                     public class LITENETLIB
                     {
                         public static LocString CONNECTION_FAILED = "Connection failed";
@@ -623,6 +596,10 @@ namespace ONI_Together
 					}
 					public class LANJOIN
 					{
+						public class DISPLAYNAME
+						{
+							public static LocString TEXT = "Display Name";
+						}
 						public class INPUTS
 						{
 							public class IPINPUT
@@ -659,11 +636,11 @@ namespace ONI_Together
 					{
 						public class STEAM
 						{
-							public static LocString TEXT = "Steam Session";
+							public static LocString TEXT = "Steam";
 						}
 						public class LAN
 						{
-							public static LocString TEXT = "LAN Session";
+							public static LocString TEXT = "LAN";
 						}
 					}
 					public class LOBBYSIZE

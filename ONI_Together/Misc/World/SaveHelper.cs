@@ -94,7 +94,7 @@ public static class SaveHelper
 		PacketHandler.readyToProcess = false;
 		NetworkIdentityRegistry.Clear();
 		MultiplayerSession.PlayerCursors.Clear();
-		MultiplayerOverlay.Show(global::STRINGS.UI.FRONTEND.LOADING);
+		MultiplayerOverlay.ShowTransferStatus(global::STRINGS.UI.FRONTEND.LOADING);
 
 		CloseWorldUiBeforeReload();
 		LoadScreen.DoLoad(path);
@@ -468,7 +468,7 @@ public static class SaveHelper
 		GameClient.CacheCurrentServer();
 		GameClient.Disconnect();
 		PacketHandler.readyToProcess = false;
-		MultiplayerOverlay.Show(global::STRINGS.UI.FRONTEND.LOADING);
+		MultiplayerOverlay.ShowTransferStatus(global::STRINGS.UI.FRONTEND.LOADING);
 
 		CloseWorldUiBeforeReload();
 		LoadScreen.DoLoad(targetFile); // use the correct variable

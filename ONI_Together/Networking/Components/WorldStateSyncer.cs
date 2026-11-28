@@ -2,6 +2,7 @@ using ONI_Together.DebugTools;
 using ONI_Together.Networking.Packets.World;
 using ONI_Together.Networking.Trackers;
 using ONI_Together.Networking.Transport.Steamworks;
+using ONI_Together.Networking.Transport.External;
 using System.Collections.Generic;
 using Shared.Profiling;
 using UnityEngine;
@@ -237,6 +238,7 @@ namespace ONI_Together.Networking.Components
 			{
 				_lastGameInfoTime = Time.unscaledTime;
 				SteamLobby.UpdateGameInfo();
+				ExternalLobbyMetadata.UpdateGameInfo();
 			}
 
 			// Skip other syncs if no clients connected
