@@ -54,7 +54,11 @@ namespace ONI_Together.Networking.OxySync.Packets
             if (!SyncBehaviourResolver.TryResolve(NetId, BehaviourId, out var behaviour))
                 return;
 
-            behaviour.InvokeClientRpc(MethodHash, Args);
+            // CallTargetRpc sends this packet with TargetPlayerId set; its method is in the TargetRpc table
+            if (TargetPlayerId != ulong.MaxValue)
+                behaviour.InvokeTargetRpc(MethodHash, Args);
+            else
+                behaviour.InvokeClientRpc(MethodHash, Args);
         }
     }
 }
