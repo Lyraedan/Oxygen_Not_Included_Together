@@ -69,6 +69,20 @@ namespace ONI_Together.Patches.Navigation
 		}
 	}
 
+	// The game still removes that gravity when the entity leaves its falling state (FallMonitor's
+	// ToggleGravity), and removing one that was never added logs an error: the client's crash screen.
+	[HarmonyPatch(typeof(KGameObjectComponentManager<GravityComponent>), nameof(KGameObjectComponentManager<GravityComponent>.Remove))]
+	public static class GravityComponents_Remove_Patch
+	{
+		static bool Prefix(KGameObjectComponentManager<GravityComponent> __instance, UnityEngine.GameObject go)
+		{
+			if (!MultiplayerSession.InActiveSession || MultiplayerSession.IsHost || go == null)
+				return true;
+
+			return __instance.GetHandle(go).IsValid();
+		}
+	}
+
 	/*
 
 	[HarmonyPatch(typeof(Navigator), nameof(Navigator.BeginTransition))]
