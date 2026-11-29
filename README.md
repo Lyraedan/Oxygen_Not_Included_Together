@@ -145,6 +145,8 @@ Please make sure your changes are clear and well-documented where necessary.
 Some contributors use AI in their contributions. These models vary from ChatGPT, Gemini etc
 > Personally I am not against the use of AI, I believe AI is a tool not a solution. If you're a contributor who uses AI thats fine. I will however personally review them.
 
+AI is basically an intern who knows everything about everything, but without proper oversight, it'll take the most overcomplicated route imaginable when an obvious shortcut is sitting right there. You have to use it like a tool, not fall for that "make no mistakes" nonesense.
+
 > Full AI PRs will be ignored.
 
 ---
