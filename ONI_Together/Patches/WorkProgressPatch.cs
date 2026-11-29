@@ -61,7 +61,6 @@ public static class WorkProgressPatch
 	private static bool ShouldSkip(Workable workable)
 	{
 		return workable is DefragmentationZone
-			|| workable.GetType().Name == "RancherWorkable"
 			|| workable is LiquidPumpingStation;
 	}
 
