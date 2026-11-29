@@ -78,6 +78,8 @@ namespace ONI_Together.DebugTools
 		{
 			if (!Enabled) return;
 			RedirectActive = !string.IsNullOrEmpty(KleiRoot);
+			if (RedirectActive)
+				AccessTools.Field(typeof(KPlayerPrefs), nameof(KPlayerPrefs.PATH))?.SetValue(null, Path.Combine(KleiRoot, "OxygenNotIncluded", "kplayerprefs.yaml"));
 			if (_autoDone || string.IsNullOrEmpty(Auto)) return;
 			_autoDone = true;
 			try
@@ -251,6 +253,9 @@ namespace ONI_Together.DebugTools
 					else if (a.Length > 1 && a[1] == "open") UI.DedicatedServerScreen.Open();
 					else if (a.Length > 1) Networking.Transport.Relay.RelayAdminClient.Request(a[1], a.Length > 2 ? a[2] : "", a.Length > 3 ? string.Join(" ", a.Skip(3)) : "");
 					return $"loggedIn={Networking.Transport.Relay.RelayAdminClient.LoggedIn} {Networking.Transport.Relay.RelayAdminClient.State?.ToString(Newtonsoft.Json.Formatting.None)}";
+				case "crash":
+					UnityEngine.Debug.LogException(new System.Exception("Test crash"));
+					return "crashed";
 				case "presence":
 					NetworkConfig.GetPartySizes(out int partySize, out int partyMax);
 					return $"{PresenceInfo.Capture().Details} | {PresenceInfo.Capture().State} | {partySize}/{partyMax}";

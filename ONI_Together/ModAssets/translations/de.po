@@ -255,6 +255,11 @@ msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.PASSWORD_TITLE"
 msgid "Admin password"
 msgstr "Admin-Passwort"
 
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.PASSWORD_HINT
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.PASSWORD_HINT"
+msgid "Enter the admin password..."
+msgstr "Admin-Passwort eingeben..."
+
 #. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.LOGIN
 msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.LOGIN"
 msgid "Log in"

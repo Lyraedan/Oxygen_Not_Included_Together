@@ -53,6 +53,7 @@ namespace ONI_Together.UI
 
 			_password = transform.Find("HostMenu/PasswordInput").FindOrAddComponent<FInputField2>();
 			_password.Text = string.Empty;
+			_password.inputField.placeholder?.GetComponent<LocText>()?.SetText(AdminText.PASSWORD_HINT);
 			_visibility = transform.Find("HostMenu/PasswordInput/TogglePasswordVis").gameObject.AddOrGet<PasswordInputToggle>();
 			_visibility.InitEyeToggle(_password);
 			_status = transform.Find("HostMenu/PasswordTitle").gameObject.GetComponent<LocText>();
@@ -175,6 +176,10 @@ namespace ONI_Together.UI
 			foreach (GameObject prefab in new[] { _togglePrefab, _cyclePrefab, _inputPrefab })
 				prefab.SetActive(false);
 
+			ScrollRect scroll = transform.Find("AdditionalHostSettings/ScrollArea").GetComponentInChildren<ScrollRect>(true);
+			if (scroll != null)
+				scroll.scrollSensitivity = 40f;
+
 			RelayAdminClient.OnState += OnState;
 			RelayAdminClient.OnLogin += OnLogin;
 		}
@@ -213,7 +218,7 @@ namespace ONI_Together.UI
 			if (result != "ok")
 			{
 				string text = result == "nohost" ? AdminText.NO_HOST : result == "failed" ? AdminText.FAILED : AdminText.INVALID;
-				DialogUtil.CreateConfirmDialog(AdminText.TITLE, text);
+				Ask(text);
 			}
 
 			var stable = (JObject)state.DeepClone();
@@ -300,9 +305,15 @@ namespace ONI_Together.UI
 
 		private static void Set(string key, bool value) => RelayAdminClient.Request("set", key, value ? "true" : "false");
 
-		private static void Confirm(string question, string command, string value)
+		private void Confirm(string question, string command, string value)
 		{
-			DialogUtil.CreateConfirmDialog(AdminText.TITLE, question, AdminText.CONFIRM, () => RelayAdminClient.Request(command, value: value), AdminText.CANCEL, () => { });
+			Ask(question, AdminText.CONFIRM, () => RelayAdminClient.Request(command, value: value), AdminText.CANCEL, () => { });
+		}
+
+		private void Ask(string text, string confirm = null, System.Action onConfirm = null, string cancel = null, System.Action onCancel = null)
+		{
+			ConfirmDialogScreen dialog = DialogUtil.CreateConfirmDialog(AdminText.TITLE, text, confirm, onConfirm, cancel, onCancel, parent: transform.parent.gameObject);
+			dialog.transform.SetAsLastSibling();
 		}
 
 		private GameObject NewRow(GameObject prefab, string label)

@@ -209,7 +209,10 @@ public sealed class RelayEndToEndTests : IDisposable
 
         _peers.Remove(master);
         master.Net.Stop(false);
+        var watch = Stopwatch.StartNew();
+        _config.HostTimeoutSeconds = 2;
         Pump(() => client.Has(RelayFrameType.MasterAssigned), 12000);
+        Assert.InRange(watch.ElapsedMilliseconds, 1000, 4500);
     }
 
     [Fact]
@@ -715,6 +718,69 @@ public sealed class RelayEndToEndTests : IDisposable
         var (master, _, clientId) = HostWithOneClient();
         master.Send(RelayProtocol.DeliverSave(clientId, 1));
         Assert.Equal(clientId, PeerIdIn(master.WaitFrame(this, RelayFrameType.DeliverFailed)));
+    }
+
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, false)]
+    public void Players_keep_their_world_if_the_host_saved_and_left(bool saved, bool enabled, bool keeps)
+    {
+        _config.KeepWorldOnTakeover = enabled;
+        var master = Join(1);
+        master.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Ready(master);
+        var heir = Join(2, 900);
+        master.WaitFrame(this, RelayFrameType.PeerJoined);
+        var other = Join(3, 1);
+        master.WaitFrame(this, RelayFrameType.PeerJoined);
+        if (saved)
+        {
+            SendSave(master, MakeBytes(50_000), 1);
+            master.WaitFrame(this, RelayFrameType.SaveStored);
+        }
+        master.Server!.Disconnect();
+        heir.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Assert.Equal(keeps, RelayProtocol.KeepsWorld(other.WaitFrame(this, RelayFrameType.HostLost)));
+        PumpFor(200);
+        Assert.Equal(!keeps, other.Has(RelayFrameType.SaveData));
+        if (!keeps)
+            return;
+        Ready(heir);
+        heir.WaitFrame(this, RelayFrameType.PlayersBack);
+        other.WaitFrame(this, RelayFrameType.HostChanged);
+    }
+
+    [Fact]
+    public void A_reported_crash_is_handled_at_once_and_everyone_reloads()
+    {
+        var (master, client, _) = HostWithOneClient();
+        SendSave(master, MakeBytes(50_000), 1);
+        master.WaitFrame(this, RelayFrameType.SaveStored);
+        master.Send(RelayProtocol.Signal(RelayFrameType.HostCrashed));
+        var watch = Stopwatch.StartNew();
+        client.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Assert.InRange(watch.ElapsedMilliseconds, 0, 800);
+        Pump(() => master.Disconnected);
+    }
+
+    [Fact]
+    public void After_a_handover_only_the_old_host_reloads()
+    {
+        var master = Join(1);
+        master.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Ready(master);
+        var heir = Join(2, 900);
+        master.WaitFrame(this, RelayFrameType.PeerJoined);
+        var other = Join(3, 1);
+        master.WaitFrame(this, RelayFrameType.PeerJoined);
+        SendSave(master, MakeBytes(50_000), 1);
+        master.WaitFrame(this, RelayFrameType.SaveStored);
+        master.Send(RelayProtocol.Signal(RelayFrameType.HandedOver));
+        heir.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Assert.True(RelayProtocol.KeepsWorld(other.WaitFrame(this, RelayFrameType.HostLost)));
+        Assert.False(RelayProtocol.KeepsWorld(master.WaitFrame(this, RelayFrameType.HostLost)));
+        Assert.Equal(RelaySaveKind.ForTakeover, ReceiveDelivery(master).kind);
     }
 
     private (FakePeer host, FakePeer waiting, ulong token) TakeOverWithPreload()

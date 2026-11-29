@@ -59,6 +59,9 @@ namespace ONI_Together_DedicatedServer.Transports
         private readonly HashSet<ulong> _preloading = new();
         private readonly HashSet<ulong> _late = new();
         private bool _waitForPlayers;
+        private DateTime _storedUtc = DateTime.MinValue;
+
+        internal TimeSpan FreshSave { get; set; } = TimeSpan.FromSeconds(3);
 
         internal TimeSpan DeliveryTimeout { get; set; } = TimeSpan.FromSeconds(10);
         internal TimeSpan PreloadTime { get; set; } = TimeSpan.FromSeconds(15);
@@ -134,6 +137,7 @@ namespace ONI_Together_DedicatedServer.Transports
                 UpdateTime = 2,
                 ChannelsCount = RelayProtocol.ChannelCount,
                 MtuDiscovery = true,
+                PingInterval = 500,
                 BroadcastReceiveEnabled = config.DiscoveryEnabled,
                 UnconnectedMessagesEnabled = config.DiscoveryEnabled,
                 EnableStatistics = true
@@ -386,7 +390,7 @@ namespace ONI_Together_DedicatedServer.Transports
             if (!_hostReady)
             {
                 _preloading.Remove(_tokenByPeerId.GetValueOrDefault(peer.Id));
-                Forward(peer, RelayProtocol.Signal(RelayFrameType.HostLost), 0, DeliveryMethod.ReliableOrdered);
+                Forward(peer, RelayProtocol.HostLost(false), 0, DeliveryMethod.ReliableOrdered);
                 return;
             }
 
@@ -475,11 +479,12 @@ namespace ONI_Together_DedicatedServer.Transports
                 _masterFetchedColony = false;
             }
 
-            ReleaseMaster();
+            ReleaseMaster(disconnectInfo.Reason == DisconnectReason.RemoteConnectionClose && DateTime.UtcNow - _storedUtc < FreshSave);
         }
 
-        private void ReleaseMaster()
+        private void ReleaseMaster(bool savedBefore)
         {
+            savedBefore &= _hostReady;
             bool loading = !_hostReady && _masterFetchedColony;
 
             _masterPeer = null;
@@ -495,10 +500,10 @@ namespace ONI_Together_DedicatedServer.Transports
                 return;
             }
 
-            ElectHost();
+            ElectHost(null, savedBefore);
         }
 
-        private void ElectHost(NetPeer? except = null)
+        private void ElectHost(NetPeer? except = null, bool savedBefore = false)
         {
             _reservedToken = 0;
             _takeoverDeadlineUtc = DateTime.MaxValue;
@@ -539,13 +544,16 @@ namespace ONI_Together_DedicatedServer.Transports
 
             _preloading.Clear();
             _late.Clear();
+            bool keepWorld = savedBefore && ServerConfiguration.Instance.Config.KeepWorldOnTakeover;
+            bool keep(Player player) => keepWorld && player.Connection != except;
             foreach (var player in Waiting())
             {
-                _preloading.Add(_tokenByPeerId.GetValueOrDefault(player.Connection.Id));
-                Forward(player.Connection, RelayProtocol.Signal(RelayFrameType.HostLost), 0, DeliveryMethod.ReliableOrdered);
+                if (!keep(player))
+                    _preloading.Add(_tokenByPeerId.GetValueOrDefault(player.Connection.Id));
+                Forward(player.Connection, RelayProtocol.HostLost(keep(player)), 0, DeliveryMethod.ReliableOrdered);
             }
             AssignMaster();
-            foreach (var player in Waiting())
+            foreach (var player in Waiting().Where(p => !keep(p)))
                 SendColony(player.Connection, RelaySaveKind.ForTakeover);
         }
 
@@ -596,7 +604,7 @@ namespace ONI_Together_DedicatedServer.Transports
             _masterPeer = null;
             _hostReady = false;
             _upload.Reset();
-            ElectHost(peer);
+            ElectHost(peer, DateTime.UtcNow - _storedUtc < FreshSave);
         }
 
         private IEnumerable<Player> Waiting() => _connectedPlayers.Values.Where(p => p.ClientID != MasterClientId && HasArrived(p.Connection)).ToList();
@@ -806,6 +814,12 @@ namespace ONI_Together_DedicatedServer.Transports
                     ServerLogger.Current.Info("[DedicatedServer] Host is ready; players can join.");
                     break;
 
+                case RelayFrameType.HostCrashed:
+                    ServerLogger.Current.Warn("[DedicatedServer] The host's game crashed.");
+                    _storedUtc = DateTime.MinValue;
+                    _masterPeer?.Disconnect();
+                    break;
+
                 case RelayFrameType.HandedOver:
                     OnHandedOver();
                     break;
@@ -822,6 +836,7 @@ namespace ONI_Together_DedicatedServer.Transports
                         ColonyReceived?.Invoke(new SaveFile(name + ".sav", save));
                         SendToMaster(RelayProtocol.SaveStored(_upload.Id));
                         _storedUpload = _upload.Id;
+                        _storedUtc = DateTime.UtcNow;
                         foreach (ulong waiting in _deliveries.Keys.ToList())
                             Deliver(waiting);
                     }
@@ -876,6 +891,19 @@ namespace ONI_Together_DedicatedServer.Transports
             _deliveries.Remove(clientId);
             if (clientId != MasterClientId && _connectedPlayers.TryGetValue(clientId, out var player))
                 SendColony(player.Connection, RelaySaveKind.FromHost);
+        }
+
+        private void CheckHostAlive()
+        {
+            if (_masterPeer == null || !_hostReady)
+                return;
+
+            int limit = ServerConfiguration.Instance.Config.HostTimeoutSeconds * 1000;
+            if (_masterPeer.TimeSinceLastPacket < limit)
+                return;
+
+            ServerLogger.Current.Warn($"[DedicatedServer] No sign of life from the host for {_masterPeer.TimeSinceLastPacket / 1000:0.0} s.");
+            _masterPeer.Disconnect();
         }
 
         private void CheckDeliveries()
@@ -980,6 +1008,7 @@ namespace ONI_Together_DedicatedServer.Transports
             _server.TriggerUpdate();
             CheckArrivals();
             AnnounceServerInfo();
+            CheckHostAlive();
             CheckDeliveries();
             CheckTakeover();
             CheckHandover();

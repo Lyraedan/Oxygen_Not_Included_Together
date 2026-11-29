@@ -398,6 +398,7 @@ namespace ONI_Together
 							public static LocString TITLE = "Dedicated Server";
 							public static LocString SETTINGS_TITLE = "Manage the server";
 							public static LocString PASSWORD_TITLE = "Admin password";
+							public static LocString PASSWORD_HINT = "Enter the admin password...";
 							public static LocString LOGIN = "Log in";
 							public static LocString CHECKING = "Checking the password...";
 							public static LocString WRONG_PASSWORD = "Wrong password";

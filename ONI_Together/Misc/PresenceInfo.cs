@@ -54,7 +54,7 @@ namespace ONI_Together.Misc
 		{
 			get
 			{
-				if (!InSession && !InGame)
+				if (!InGame)
 					return InMenu ? "At main menu" : "";
 
 				string prefix = string.IsNullOrEmpty(Colony) ? "" : Colony + " — ";
@@ -93,13 +93,13 @@ namespace ONI_Together.Misc
 				dupes,
 				Utils.IsInMenu(),
 				Utils.IsInGame(),
-				MultiplayerSession.InActiveSession,
+				MultiplayerSession.InActiveSession && Utils.IsInGame(),
 				MultiplayerSession.IsHost,
 				NetworkConfig.IsSteamConfig(),
 				transportName,
 				asteroid,
 				RelaySession.OnDedicatedServer,
-				RelaySession.MustReloadWorld);
+				RelaySession.WaitingForHost);
 		}
 
 		private static string GetTransportName()

@@ -83,6 +83,10 @@ namespace Shared.Networking.Dedicated
 			return players > 0 && maxPlayers > 0;
 		}
 
+		public static byte[] HostLost(bool keepWorld) => Build(RelayFrameType.HostLost, w => w.Write(keepWorld));
+
+		public static bool KeepsWorld(byte[] frame) => frame.Length > HeaderSize && frame[HeaderSize] == 1;
+
 		public static byte[] SaveStored(int id) => Build(RelayFrameType.SaveStored, w => w.Write(id));
 
 		public static byte[] DeliverSave(ulong peerId, int id) => Build(RelayFrameType.DeliverSave, w =>
@@ -288,6 +292,7 @@ namespace Shared.Networking.Dedicated
 		DeliverFailed = 28,
 		PlayersBack = 29,
 		ReloadRequired = 30,
+		HostCrashed = 31,
 	}
 
 	public enum RelaySaveKind : byte

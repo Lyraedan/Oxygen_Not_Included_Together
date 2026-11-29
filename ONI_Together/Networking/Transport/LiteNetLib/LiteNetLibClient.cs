@@ -185,6 +185,7 @@ namespace ONI_Together.Networking.Transport.Lan
                 UnsyncedEvents = false,
                 ChannelsCount = RelayProtocol.ChannelCount,
                 MtuDiscovery = true,
+                PingInterval = 500,
                 EnableStatistics = true
             };
 
@@ -291,7 +292,8 @@ namespace ONI_Together.Networking.Transport.Lan
 
             var (reason, message) = GetDisconnectInfo(disconnectInfo);
             DebugConsole.Log($"[LiteNetLibClient] Disconnected from server. Reason: {disconnectInfo.Reason} ({reason})");
-            OnReturnToMenu?.Invoke(reason, message);
+            if (!RelaySession.Crashed)
+                OnReturnToMenu?.Invoke(reason, message);
         }
 
         private (string reason, string message) GetDisconnectInfo(DisconnectInfo info)

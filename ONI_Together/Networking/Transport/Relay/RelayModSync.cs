@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using HarmonyLib;
 using Klei;
 using ONI_Together.DebugTools;
 using ONI_Together.Menus;
@@ -30,6 +31,24 @@ namespace ONI_Together.Networking.Transport.Relay
 		public static System.Action PendingJoin { get; private set; }
 
 		internal static void Reset() => _colony = null;
+
+		private static bool _skipGameQuestion;
+
+		internal static void BeforeLoad() => _skipGameQuestion = _colony != null && _colony.Mode != ModCheckMode.Off;
+
+		[HarmonyPatch(typeof(KMod.Manager), nameof(KMod.Manager.MatchFootprint))]
+		private static class Manager_MatchFootprint_Patch
+		{
+			private static void Postfix(KMod.Manager __instance)
+			{
+				if (!_skipGameQuestion)
+					return;
+
+				_skipGameQuestion = false;
+				__instance.events.RemoveAll(e => e.event_type is KMod.EventType.NotFound or KMod.EventType.OutOfOrder
+					or KMod.EventType.ExpectedActive or KMod.EventType.ExpectedInactive or KMod.EventType.AvailableContentChanged);
+			}
+		}
 
 		public static bool IsOwn(KMod.Mod mod) => mod.staticID == OwnStaticId || mod.label.id == SaveHelper.OwnWorkshopId.ToString();
 

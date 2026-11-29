@@ -151,6 +151,8 @@ namespace ONI_Together_DedicatedServer
                 Config.Port = port;
             if (TryGetEnvInt("ONI_MAX_PLAYERS", out int maxPlayers))
                 Config.MaxLobbySize = maxPlayers;
+            if (TryGetEnvInt("ONI_HOST_TIMEOUT_SECONDS", out int hostTimeout))
+                Config.HostTimeoutSeconds = hostTimeout;
             if (TryGetEnvInt("ONI_TIMEOUT_SECONDS", out int timeout))
                 Config.TimeoutSeconds = timeout;
             if (TryGetEnvInt("ONI_TICK_RATE", out int tickRate))
@@ -205,6 +207,8 @@ namespace ONI_Together_DedicatedServer
                 Config.ModCheck = modMode;
             if (TryGetEnv("ONI_IGNORED_MODS", out string? ignoredMods))
                 Config.IgnoredMods = SplitCsv(ignoredMods);
+            if (TryGetEnvBool("ONI_KEEP_WORLD_ON_TAKEOVER", out bool keepWorld))
+                Config.KeepWorldOnTakeover = keepWorld;
             if (TryGetEnvBool("ONI_PREFER_FASTEST_HOST", out bool preferFastest))
                 Config.PreferFastestHost = preferFastest;
             if (TryGetEnvBool("ONI_LOG_TO_FILE", out bool logToFile))
@@ -323,6 +327,8 @@ namespace ONI_Together_DedicatedServer
         public string[] IgnoredMods { get; set; } = Array.Empty<string>();
 
         public bool PreferFastestHost { get; set; } = true;
+        public int HostTimeoutSeconds { get; set; } = 3;
+        public bool KeepWorldOnTakeover { get; set; } = true;
 
         public string AdminSalt { get; set; } = "";
         public string AdminKey { get; set; } = "";
@@ -355,6 +361,7 @@ namespace ONI_Together_DedicatedServer
             Port = Clamp(Port, 1, 65535, 7777);
             MaxLobbySize = Clamp(MaxLobbySize, 1, 1000, 4);
             TimeoutSeconds = Clamp(TimeoutSeconds, 5, 3600, DefaultTimeoutSeconds);
+            HostTimeoutSeconds = Clamp(HostTimeoutSeconds, 2, 3600, 3);
             TickRate = Clamp(TickRate, 10, 240, 60);
             MaxMessagesPerPoll = Clamp(MaxMessagesPerPoll, 1, 100_000, 128);
             MaxPacketSize = Clamp(MaxPacketSize, 1024, 16 * 1024 * 1024, 256 * 1024);

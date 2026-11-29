@@ -31,6 +31,10 @@ namespace ONI_Together.Networking.Transport.Relay
 		private static RelaySaveAssembler _download;
 		private static RelaySaveAssembler _delivery;
 		private static bool _preloaded;
+		private static bool _keepWorld;
+		private static bool _waiting;
+
+		public static bool WaitingForHost => _waiting;
 		private static bool _waitingForPlayers;
 		private static int _lastUploadFrame = -1;
 
@@ -56,6 +60,23 @@ namespace ONI_Together.Networking.Transport.Relay
 		public static bool HostAfterLoad { get; private set; }
 
 		internal static void ForgetPendingHost() => HostAfterLoad = _preloaded = false;
+
+		public static bool Crashed { get; private set; }
+
+		[HarmonyPatch(typeof(KCrashReporter), nameof(KCrashReporter.ShowDialog))]
+		private static class KCrashReporter_ShowDialog_Patch
+		{
+			private static void Postfix(bool __result)
+			{
+				if (!__result || !IsHosting || !KCrashReporter.terminateOnError)
+					return;
+
+				Crashed = true;
+				IsHosting = false;
+				SendFrame(RelayProtocol.Signal(RelayFrameType.HostCrashed));
+				LiteNetLibClient.Client?.TriggerUpdate();
+			}
+		}
 
 		internal static void ForgetPreload() => _preloaded = false;
 
@@ -116,7 +137,7 @@ namespace ONI_Together.Networking.Transport.Relay
 			IsHosting = false;
 			MustReloadWorld = false;
 			_download = _delivery = null;
-			_waitingForPlayers = false;
+			_waitingForPlayers = _keepWorld = _waiting = false;
 			ServerSessionId = 0;
 			RelayModSync.Reset();
 			RelayAdminClient.Reset();
@@ -271,6 +292,7 @@ namespace ONI_Together.Networking.Transport.Relay
 						if (!RelayModSync.MayLoad(data))
 							break;
 
+						RelayModSync.BeforeLoad();
 						HostAfterLoad = true;
 						MultiplayerSession.InActiveSession = false;
 						SaveHelper.RequestWorldLoad(new WorldSave(HostedSaveName(name) + ".sav", data));
@@ -317,6 +339,7 @@ namespace ONI_Together.Networking.Transport.Relay
 
 				case RelayFrameType.HostLost:
 					DebugConsole.Log("[Relay] The host left; waiting for the new one.");
+					_keepWorld = RelayProtocol.KeepsWorld(frame) && Utils.IsInGame() && GameClient.State == ClientState.InGame;
 					WaitForNewHost();
 					break;
 
@@ -341,8 +364,9 @@ namespace ONI_Together.Networking.Transport.Relay
 
 				case RelayFrameType.HostChanged:
 					DebugConsole.Log("[Relay] The new host is ready.");
-					MustReloadWorld = !_preloaded;
-					_preloaded = false;
+					_waiting = false;
+					MustReloadWorld = !_preloaded && !_keepWorld;
+					_preloaded = _keepWorld = false;
 					NetworkConfig.TransportClient.OnRequestStateOrReturn?.Invoke();
 					break;
 
@@ -382,16 +406,18 @@ namespace ONI_Together.Networking.Transport.Relay
 				return;
 
 			DebugConsole.Log($"[Relay] Received the colony '{name}' ({Utils.FormatBytes(data.Length)}, {kind}). Loading it.");
+			RelayModSync.BeforeLoad();
 			_preloaded = kind == RelaySaveKind.ForTakeover;
 			SaveHelper.RequestWorldLoad(new WorldSave(HostedSaveName(name) + ".sav", data));
 		}
 
 		private static void WaitForNewHost()
 		{
-			MustReloadWorld = !_preloaded;
+			MustReloadWorld = !_preloaded && !_keepWorld;
 			MP_Timer.Instance.Abort();
 			if (Utils.IsInGame() && !SpeedControlScreen.Instance.IsPaused)
 				SpeedControlScreen.Instance.Pause(false);
+			_waiting = true;
 			MultiplayerOverlay.Show(STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.HOST_LOST);
 		}
 
@@ -415,6 +441,7 @@ namespace ONI_Together.Networking.Transport.Relay
 			IsMaster = IsHosting = MustReloadWorld = false;
 			_download = null;
 			LiteNetLibClient.ResumeAsClient();
+			_keepWorld = false;
 			SendFrame(RelayProtocol.Signal(RelayFrameType.HandedOver));
 			WaitForNewHost();
 		}
@@ -438,6 +465,7 @@ namespace ONI_Together.Networking.Transport.Relay
 			}
 
 			IsMaster = true;
+			_waiting = _keepWorld = false;
 			MustReloadWorld = _preloaded = false;
 			DebugConsole.Log($"[Relay] This game hosts for the dedicated server. In game: {Utils.IsInGame()}, server has a colony: {hasSave}.");
 
