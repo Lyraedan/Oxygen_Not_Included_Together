@@ -46,6 +46,8 @@ Never store these inside the mod directory.
 
 - Console output. `ONI_VERBOSE_PACKETS=true` logs packet types/sizes. `ONI_LOG_TO_FILE`, `ONI_LOG_LEVEL`.
 - `status`, `players` in the console, `--health-check` on the command line.
+- Mods: `ONI_MOD_CHECK=Off|Warn|Strict`, `ONI_IGNORED_MODS=id,id`. Console: `mods` lists the colony's mods, `mods clear` forgets the list.
+- Managing the server in the game: set a password of at least 8 characters with `adminpassword <password>` in the console or with `ONI_ADMIN_PASSWORD`, then use pause menu, *Dedicated Server*.
 - Common issues: port already in use; firewall blocking UDP; config path not writable; server has no colony yet; mod version or DLC mismatch (see the server log); players not on the same mod build. When the master leaves, another player takes over; see `RELAY.md`.
 
 ## 7. Security

@@ -11,7 +11,7 @@ The server does **not** simulate the colony. One player's game does: the **maste
 
 Players get the id `peer.Id + 2`, the same a direct host assigns and the same the mod derives from `RemoteId + 2`. Only the master link is framed (`Shared/Networking/Dedicated/RelayProtocol.cs`, compiled into both sides). The framing is not an `IPacket`, so it does not change the packet registry fingerprint.
 
-The connect request is the key `ONI_TOGETHER` followed by an instance token, the relay protocol version, the active and owned DLC ids and the PC's performance score. A direct LAN host reads only the key.
+The connect request is the key `ONI_TOGETHER` followed by an instance token, the relay protocol version, the active and owned DLC ids, the PC's performance score and the player's name. A direct LAN host reads only the key.
 
 ## Session flow
 
@@ -21,13 +21,33 @@ The connect request is the key `ONI_TOGETHER` followed by an instance token, the
 3. The master sends `HostReady`. Other players are refused until then.
 4. Players join with the normal flow: state request, save from the master's live world, load, reconnect.
 5. Every game save by the master (autosave, manual, or the one made for a joining player) is uploaded and replaces the server's `current.sav`.
-6. When the master leaves or crashes, the fastest connected player takes over: it loads the stored colony and hosts. Everyone else stays connected, waits, and then loads the world from the new host. If the new host fails, the next player is tried. A leaving host saves to the server first; after a crash, progress since the last save is lost (at most five minutes of play with others connected, otherwise since the last game save).
+6. When the master leaves or crashes, the fastest connected player takes over: it loads the stored colony and hosts. The server sends the same colony to everyone else at once, so they load it at the same time. The new host stays paused until they are back (at most 15 seconds); whoever is later loads the world from the new host. If the new host fails, the next player is tried. A leaving host saves to the server first; after a crash, progress since the last save is lost (at most five minutes of play with others connected, otherwise since the last game save).
 7. When the last player leaves, the colony is saved; the next player to join hosts from it.
 8. Every mod measures its PC (CPU, reduced for little memory or few threads) and sends the score. If a player at least 25% faster has been connected for 30 seconds, the host hands over and stays as a player. At most once every five minutes. `PreferFastestHost` / `ONI_PREFER_FASTEST_HOST=false` turns this off. A player with a high ping is ranked lower.
 
-A takeover reloads the world (about 10 to 25 seconds with a small colony); it does not continue a client's own copy. If the server connection drops while hosting, the mod saves the colony on the master's machine.
+A takeover reloads the world; it does not continue a client's own copy. If the server connection drops while hosting, the mod saves the colony on the master's machine.
 
 The master stores the downloaded colony as `<name> (Dedicated)` so it does not overwrite that player's own save of the same colony.
+
+## Mods
+
+Right after connecting, the server sends `ColonyMods` and the player answers with its own active mods. Everything else it sends is held back until then. In the menu the mod compares both lists, leaves on a difference and asks: synchronize and restart, or join anyway.
+
+| `ModCheck` | May join | May host |
+|---|---|---|
+| `Off` | everyone | everyone |
+| `Warn` | everyone, after a question | players with all mods |
+| `Strict` | exactly the same mods | exactly the same mods |
+
+Mods match by Workshop id or static id. ONI Together itself and pure translations are left out. Versions are stored but not compared. If nobody connected may host, the remaining players are disconnected with the reason. The list is stored in `current.mods.json` and follows the host; when it changes, the previous save is kept in `saves/before-mod-change`. Without a list, the first host's game compares the mods stored in the save itself.
+
+Packets of mods that use the ONI Together API are forwarded like any other. Joining anyway without such a mod fails at the packet check of the host.
+
+## Save transfer
+
+A save is split into 32 KB parts on eight channels, so the send window of one channel does not limit it, and parts may arrive in any order. For a joining player and a hard sync the host uploads its save once and the server sends it to the players. If no upload arrives within 10 seconds, the host sends the save itself.
+
+Measured with 8 MB over a simulated connection without a bandwidth limit: 80 ms ping 11.1 s before, 1.0 s now; with 1% packet loss 21.7 s before, 2.9 s now.
 
 ## First start
 
@@ -41,7 +61,7 @@ A reliable packet is never dropped silently, because the game would desync. A pl
 
 - Tested with three instances on one PC (leave, crash, handover, last player). Not yet tested on separate PCs or over the internet.
 - Loading another save while hosting through the relay ends the relay session; that world is then played alone, not hosted.
-- No TCP save transfer behind the relay; joining uses the chunked UDP transfer.
+- No TCP save transfer behind the relay.
 - Refusals show their reason in the game. A mod from before the relay rework shows its generic "connection rejected" message.
 - The master needs the LiteNetLib LAN transport.
 

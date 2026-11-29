@@ -500,6 +500,11 @@ msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.REJECT.SERVER_STOPPED"
 msgid "The server was stopped."
 msgstr "Der Server wurde beendet."
 
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.WAITING_FOR_PLAYERS
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.WAITING_FOR_PLAYERS"
+msgid "Waiting for the other players to load the world..."
+msgstr "Warte, bis die anderen Spieler die Welt geladen haben..."
+
 #. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.HOST_LOST
 msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.HOST_LOST"
 msgid "The host left.\nAnother player is taking over, please wait..."

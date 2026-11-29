@@ -167,6 +167,7 @@ namespace ONI_Together.DedicatedServer
                         Stop = StopAfterSave
                     };
                     relay.AdminCommand = admin.Execute;
+                    relay.HostStarted += () => UpdateMods(relay.HostMods);
                     relay.ColonyReceived += colony =>
                     {
                         UpdateMods(relay.HostMods);

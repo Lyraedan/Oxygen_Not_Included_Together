@@ -53,6 +53,17 @@ namespace ONI_Together_DedicatedServer.Transports
         private int _chosenHostPeerId = -1;
         private readonly ulong _sessionId = BitConverter.ToUInt64(RelayAdmin.RandomBytes(8)) | 1UL;
         private string _announced = string.Empty;
+        private int _sentSaves;
+        private int _storedUpload;
+        private readonly Dictionary<ulong, (int id, DateTime sinceUtc)> _deliveries = new();
+        private readonly HashSet<ulong> _preloading = new();
+        private readonly HashSet<ulong> _late = new();
+        private bool _waitForPlayers;
+
+        internal TimeSpan DeliveryTimeout { get; set; } = TimeSpan.FromSeconds(10);
+        internal TimeSpan PreloadTime { get; set; } = TimeSpan.FromSeconds(15);
+
+        public event Action? HostStarted;
 
         public AdminAccess Admin { get; } = new();
         public Func<ulong, string, string>? AdminCommand { get; set; }
@@ -121,7 +132,8 @@ namespace ONI_Together_DedicatedServer.Transports
                 DisconnectTimeout = timeoutMs,
                 UnsyncedEvents = false,
                 UpdateTime = 2,
-                ChannelsCount = 4,
+                ChannelsCount = RelayProtocol.ChannelCount,
+                MtuDiscovery = true,
                 BroadcastReceiveEnabled = config.DiscoveryEnabled,
                 UnconnectedMessagesEnabled = config.DiscoveryEnabled,
                 EnableStatistics = true
@@ -224,7 +236,8 @@ namespace ONI_Together_DedicatedServer.Transports
                     }
                 }
 
-                bool becomesMaster = _masterPeer == null;
+                bool preloading = _preloading.Contains(hello.InstanceToken);
+                bool becomesMaster = _masterPeer == null && !(preloading && IsReservedForSomeoneElse(hello.InstanceToken));
                 if (becomesMaster && IsReservedForSomeoneElse(hello.InstanceToken))
                 {
                     ServerLogger.Current.Info("[DedicatedServer] Connection rejected: the host is still loading the colony.");
@@ -232,7 +245,7 @@ namespace ONI_Together_DedicatedServer.Transports
                     return;
                 }
 
-                if (!becomesMaster && !_hostReady)
+                if (!becomesMaster && !_hostReady && !preloading)
                 {
                     ServerLogger.Current.Info("[DedicatedServer] Connection rejected: the host has not loaded the colony yet.");
                     Refuse(request, RelayRejectCode.HostLoading, "The host is loading the colony. Try again in a minute.");
@@ -250,7 +263,7 @@ namespace ONI_Together_DedicatedServer.Transports
                     _hostReady = false;
                     _masterFetchedColony = false;
                     _reservedToken = 0;
-                    _upload = new RelaySaveAssembler((int)Math.Min(config.MaxSaveBytes, int.MaxValue / 2));
+                    NewUpload();
                 }
 
                 _clientIdByPeerId[peer.Id] = becomesMaster ? MasterClientId : (ulong)peer.Id + 2;
@@ -372,9 +385,15 @@ namespace ONI_Together_DedicatedServer.Transports
 
             if (!_hostReady)
             {
+                _preloading.Remove(_tokenByPeerId.GetValueOrDefault(peer.Id));
                 Forward(peer, RelayProtocol.Signal(RelayFrameType.HostLost), 0, DeliveryMethod.ReliableOrdered);
                 return;
             }
+
+            ulong token = _tokenByPeerId.GetValueOrDefault(peer.Id);
+            _preloading.Remove(token);
+            if (_late.Remove(token))
+                Forward(peer, RelayProtocol.Signal(RelayFrameType.ReloadRequired), 0, DeliveryMethod.ReliableOrdered);
 
             SendToMaster(RelayProtocol.PeerEvent(RelayFrameType.PeerJoined, clientId));
             foreach (var (packet, channel, method) in arriving.packets)
@@ -513,14 +532,21 @@ namespace ONI_Together_DedicatedServer.Transports
             _masterPeer = peer;
             _masterToken = _tokenByPeerId.GetValueOrDefault(peer.Id);
             _masterFetchedColony = false;
-            _upload = new RelaySaveAssembler((int)Math.Min(ServerConfiguration.Instance.Config.MaxSaveBytes, int.MaxValue / 2));
+            NewUpload();
             _takeoverDeadlineUtc = DateTime.UtcNow + TakeoverTime;
 
             ServerLogger.Current.Info($"[DedicatedServer] Host left; player {successor.ClientID} takes over (score {successor.Score}), {_connectedPlayers.Count - 1} waiting.");
 
+            _preloading.Clear();
+            _late.Clear();
             foreach (var player in Waiting())
+            {
+                _preloading.Add(_tokenByPeerId.GetValueOrDefault(player.Connection.Id));
                 Forward(player.Connection, RelayProtocol.Signal(RelayFrameType.HostLost), 0, DeliveryMethod.ReliableOrdered);
+            }
             AssignMaster();
+            foreach (var player in Waiting())
+                SendColony(player.Connection, RelaySaveKind.ForTakeover);
         }
 
         private void ReleasePlayersWhoCannotHost()
@@ -769,10 +795,13 @@ namespace ONI_Together_DedicatedServer.Transports
                     _reservedToken = 0;
                     _takeoverDeadlineUtc = DateTime.MaxValue;
                     _hostReadySinceUtc = DateTime.UtcNow;
+                    _waitForPlayers = true;
+                    HostStarted?.Invoke();
                     foreach (var waiting in Waiting())
                     {
+                        if (!_preloading.Contains(_tokenByPeerId.GetValueOrDefault(waiting.Connection.Id)))
+                            Forward(waiting.Connection, RelayProtocol.Signal(RelayFrameType.HostChanged), 0, DeliveryMethod.ReliableOrdered);
                         SendToMaster(RelayProtocol.PeerEvent(RelayFrameType.PeerJoined, waiting.ClientID));
-                        Forward(waiting.Connection, RelayProtocol.Signal(RelayFrameType.HostChanged), 0, DeliveryMethod.ReliableOrdered);
                     }
                     ServerLogger.Current.Info("[DedicatedServer] Host is ready; players can join.");
                     break;
@@ -791,7 +820,21 @@ namespace ONI_Together_DedicatedServer.Transports
                     {
                         ServerLogger.Current.Info($"[DedicatedServer] Received colony '{name}' from the host ({save.Length} bytes).");
                         ColonyReceived?.Invoke(new SaveFile(name + ".sav", save));
-                        SendToMaster(RelayProtocol.Signal(RelayFrameType.SaveStored));
+                        SendToMaster(RelayProtocol.SaveStored(_upload.Id));
+                        _storedUpload = _upload.Id;
+                        foreach (ulong waiting in _deliveries.Keys.ToList())
+                            Deliver(waiting);
+                    }
+                    break;
+
+                case RelayFrameType.DeliverSave:
+                    if (data.Length == RelayProtocol.PeerHeaderSize + 4)
+                    {
+                        ulong receiver = BitConverter.ToUInt64(data, RelayProtocol.HeaderSize);
+                        int id = BitConverter.ToInt32(data, RelayProtocol.PeerHeaderSize);
+                        _deliveries[receiver] = (id, DateTime.UtcNow);
+                        if (_storedUpload >= id)
+                            Deliver(receiver);
                     }
                     break;
 
@@ -801,18 +844,65 @@ namespace ONI_Together_DedicatedServer.Transports
             }
         }
 
+        private void NewUpload()
+        {
+            _upload = new RelaySaveAssembler((int)Math.Min(ServerConfiguration.Instance.Config.MaxSaveBytes, int.MaxValue / 2));
+            _storedUpload = 0;
+            _deliveries.Clear();
+        }
+
         private void SendColonyToMaster()
         {
+            if (_masterPeer == null || !SendColony(_masterPeer, RelaySaveKind.Colony))
+                return;
+            _masterFetchedColony = true;
+            ServerLogger.Current.Info("[DedicatedServer] Sending the colony to the host.");
+        }
+
+        private bool SendColony(NetPeer peer, RelaySaveKind kind)
+        {
             var colony = ColonyProvider?.Invoke();
-            if (colony == null || _masterPeer == null)
+            if (colony == null || peer.ConnectionState != ConnectionState.Connected)
+                return false;
+
+            int index = 0;
+            foreach (byte[] frame in RelayProtocol.SaveFrames(Path.GetFileNameWithoutExtension(colony.Name), colony.Data, ++_sentSaves, kind))
+                peer.Send(frame, RelayProtocol.SaveChannel(index++), DeliveryMethod.ReliableOrdered);
+            return true;
+        }
+
+        private void Deliver(ulong clientId)
+        {
+            _deliveries.Remove(clientId);
+            if (clientId != MasterClientId && _connectedPlayers.TryGetValue(clientId, out var player))
+                SendColony(player.Connection, RelaySaveKind.FromHost);
+        }
+
+        private void CheckDeliveries()
+        {
+            var now = DateTime.UtcNow;
+            foreach (var (clientId, entry) in _deliveries.ToList())
+            {
+                if (now - entry.sinceUtc < DeliveryTimeout || (_upload.InProgress && now - _upload.LastProgressUtc < DeliveryTimeout))
+                    continue;
+                _deliveries.Remove(clientId);
+                ServerLogger.Current.Warn($"[DedicatedServer] No save arrived for player {clientId}; the host sends it directly.");
+                SendToMaster(RelayProtocol.PeerEvent(RelayFrameType.DeliverFailed, clientId));
+            }
+
+            if (!_waitForPlayers || !_hostReady)
+                return;
+            bool timeUp = now - _hostReadySinceUtc >= PreloadTime;
+            if (_preloading.Count > 0 && !timeUp)
                 return;
 
-            _masterFetchedColony = true;
-            ServerLogger.Current.Info($"[DedicatedServer] Sending colony '{colony.Name}' to the host.");
-
-            string name = Path.GetFileNameWithoutExtension(colony.Name);
-            foreach (byte[] frame in RelayProtocol.SaveFrames(name, colony.Data))
-                _masterPeer.Send(frame, RelayProtocol.SaveChannel, DeliveryMethod.ReliableOrdered);
+            _waitForPlayers = false;
+            foreach (var player in Waiting())
+                if (_preloading.Remove(_tokenByPeerId.GetValueOrDefault(player.Connection.Id)))
+                    Forward(player.Connection, RelayProtocol.Signal(RelayFrameType.HostChanged), 0, DeliveryMethod.ReliableOrdered);
+            _late.UnionWith(_preloading);
+            _preloading.Clear();
+            SendToMaster(RelayProtocol.Signal(RelayFrameType.PlayersBack));
         }
 
         private void SendToMaster(byte[] frame)
@@ -890,6 +980,7 @@ namespace ONI_Together_DedicatedServer.Transports
             _server.TriggerUpdate();
             CheckArrivals();
             AnnounceServerInfo();
+            CheckDeliveries();
             CheckTakeover();
             CheckHandover();
         }
@@ -909,6 +1000,9 @@ namespace ONI_Together_DedicatedServer.Transports
             _scoreByPeerId.Clear();
             _modsByPeerId.Clear();
             _nameByPeerId.Clear();
+            _deliveries.Clear();
+            _preloading.Clear();
+            _late.Clear();
             _arriving.Clear();
             _masterPeer = null;
             _hostReady = false;

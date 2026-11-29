@@ -22,6 +22,42 @@ public sealed class RelayCustodyTests : IDisposable
     }
 
     [Fact]
+    public void Parts_may_arrive_in_any_order_and_twice_and_a_newer_transfer_wins()
+    {
+        var data = new byte[RelayProtocol.SaveChunkBytes * 5 + 17];
+        new Random(3).NextBytes(data);
+        var assembler = new RelaySaveAssembler(1_000_000);
+        foreach (byte[] old in RelayProtocol.SaveFrames("Old", new byte[70_000], 1).Take(2))
+            Assert.False(assembler.Accept(old, out _, out _));
+
+        byte[]? result = null;
+        foreach (byte[] frame in RelayProtocol.SaveFrames("Base", data, 2, RelaySaveKind.FromHost).Reverse())
+        {
+            if (assembler.Accept(frame, out string name, out byte[] whole))
+            {
+                Assert.Equal("Base", name);
+                result = whole;
+            }
+            Assert.False(assembler.Accept(frame, out _, out _));
+        }
+        Assert.Equal(data, result);
+        Assert.Equal(RelaySaveKind.FromHost, assembler.Kind);
+        Assert.DoesNotContain(true, RelayProtocol.SaveFrames("Old", new byte[70_000], 1).Select(f => assembler.Accept(f, out _, out _)));
+    }
+
+    [Fact]
+    public void Broken_save_frames_are_ignored()
+    {
+        var good = RelayProtocol.SaveFrames("Base", new byte[40_000]).ToList();
+        for (int length = RelayProtocol.HeaderSize; length < 40; length++)
+            foreach (byte[] frame in good)
+                Assert.False(new RelaySaveAssembler(1_000_000).Accept(frame.Take(length).ToArray(), out _, out _));
+        byte[] shifted = (byte[])good[1].Clone();
+        shifted[RelayProtocol.HeaderSize + 8] = 1;
+        Assert.False(new RelaySaveAssembler(1_000_000).Accept(shifted, out _, out _));
+    }
+
+    [Fact]
     public void An_oversized_announcement_is_ignored()
     {
         var assembler = new RelaySaveAssembler(1000);

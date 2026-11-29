@@ -13,6 +13,9 @@ A small standalone server that players join instead of joining each other. It ke
 - **Fastest PC hosts:** every mod measures its PC. A clearly faster player who joins later takes over hosting.
 - **Colony storage:** every save made by the master is stored on the server, written atomically, with rotated backups. The last player to leave saves, the next one to join continues there.
 - **DLC match:** players whose game cannot load the colony are refused with the reason, before they can take the host slot.
+- **Mod match:** the server remembers the colony's mods and tells every player before the world loads. The game offers to enable or download (Steam Workshop) what is missing. Only players with all mods can host.
+- **ONI Together API:** packets of mods that use the API pass through the server unchanged.
+- **Managing it in the game:** pause menu, *Dedicated Server*, with the admin password: settings, players, host, mods, saves, stop.
 - **Path detection:** data folder, newest save, colonies in the game's save folders and Steam libraries are found automatically.
 
 Details: [docs/RELAY.md](docs/RELAY.md)
@@ -63,7 +66,7 @@ Do not put the `data` folder inside the mod folder, mod updates replace it.
 | `--health-check` | Exit 0 if a server using the same data directory is running, otherwise 1 |
 | `--version`, `--help` | |
 
-Console commands: `help`, `status`, `players`, `save`, `saves`, `backup`, `reloadconfig`, `whatis`, `quit`.
+Console commands: `help`, `status`, `players`, `mods`, `adminpassword`, `save`, `saves`, `backup`, `reloadconfig`, `whatis`, `quit`.
 
 ## Settings
 
@@ -77,6 +80,9 @@ Stored in `multiplayer_settings.json`, created on the first start. The most usef
 | `TimeoutSeconds` (how fast a crash is noticed) | `ONI_TIMEOUT_SECONDS` | 10 |
 | `PreferFastestHost` | `ONI_PREFER_FASTEST_HOST` | true |
 | `MatchColonyDlc` | `ONI_MATCH_COLONY_DLC` | true |
+| `ModCheck` (`Off`, `Warn`, `Strict`) | `ONI_MOD_CHECK` | Warn |
+| `IgnoredMods` (static or Workshop ids) | `ONI_IGNORED_MODS` | none |
+| admin password, stored only as a derived key | `ONI_ADMIN_PASSWORD` | none (off) |
 | `SaveBackupCount` | `ONI_SAVE_BACKUP_COUNT` | 5 |
 | `RateLimitMessagesPerSecond` | `ONI_RATE_LIMIT_MESSAGES_PER_SECOND` | 600 |
 | `DiscoveryEnabled` | `ONI_DISCOVERY_ENABLED` | true |
@@ -101,9 +107,10 @@ bash ./scripts/publish-macos.command osx-arm64 Release
 
 ## Limitations
 
-- A takeover reloads the world and leaves the game paused. With a small colony, players were back after about 20 to 30 seconds.
+- A takeover reloads the world and leaves the game paused. Everyone loads at the same time.
 - After a crash, progress since the last stored save is lost. While others are connected and the game runs, the master saves every five minutes, which causes a short hitch.
 - Tested with up to three instances on one Windows PC, not on separate PCs or over the internet.
 - No encryption and no player authentication. Whoever joins first while nobody hosts can replace the stored colony (backups are kept), so only let people you trust reach the port.
 - DLC ownership is declared by the player's game. The game's own check is what enforces it.
-- Server-side simulation, mod support and the ONI Together API are not part of this yet, see [TODO.md](../TODO.md).
+- The server cannot load mods itself and sends no mod files. Mods that are not in the Workshop have to be installed by hand.
+- Server-side simulation is not part of this yet, see [TODO.md](../TODO.md).

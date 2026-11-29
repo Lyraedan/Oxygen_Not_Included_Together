@@ -20,7 +20,11 @@ namespace Shared.Networking.Dedicated
 
 		public const int SaveChunkBytes = 32 * 1024;
 
-		public const byte SaveChannel = 2;
+		public const byte FirstSaveChannel = 4;
+		public const int SaveChannelCount = 8;
+		public const byte ChannelCount = FirstSaveChannel + SaveChannelCount;
+
+		public static byte SaveChannel(int frame) => (byte)(FirstSaveChannel + frame % SaveChannelCount);
 
 		private const int MaxDlcEntries = 64;
 		private const int MaxNameLength = 128;
@@ -79,6 +83,14 @@ namespace Shared.Networking.Dedicated
 			return players > 0 && maxPlayers > 0;
 		}
 
+		public static byte[] SaveStored(int id) => Build(RelayFrameType.SaveStored, w => w.Write(id));
+
+		public static byte[] DeliverSave(ulong peerId, int id) => Build(RelayFrameType.DeliverSave, w =>
+		{
+			w.Write(peerId);
+			w.Write(id);
+		});
+
 		public static byte[] Signal(RelayFrameType type) => Build(type);
 
 		public static byte[] PeerEvent(RelayFrameType type, ulong peerId) => Build(type, w => w.Write(peerId));
@@ -107,12 +119,14 @@ namespace Shared.Networking.Dedicated
 			return true;
 		}
 
-		public static IEnumerable<byte[]> SaveFrames(string name, byte[] data)
+		public static IEnumerable<byte[]> SaveFrames(string name, byte[] data, int id = 1, RelaySaveKind kind = RelaySaveKind.Colony)
 		{
 			yield return Build(RelayFrameType.SaveBegin, w =>
 			{
-				w.Write(name ?? string.Empty);
+				w.Write(id);
 				w.Write(data.Length);
+				w.Write((byte)kind);
+				w.Write(name ?? string.Empty);
 			});
 
 			for (int offset = 0; offset < data.Length; offset += SaveChunkBytes)
@@ -121,6 +135,8 @@ namespace Shared.Networking.Dedicated
 				int length = Math.Min(SaveChunkBytes, data.Length - start);
 				yield return Build(RelayFrameType.SaveData, w =>
 				{
+					w.Write(id);
+					w.Write(data.Length);
 					w.Write(start);
 					w.Write(data, start, length);
 				});
@@ -268,14 +284,28 @@ namespace Shared.Networking.Dedicated
 		AdminReply = 24,
 		SaveNow = 25,
 		ServerInfo = 26,
+		DeliverSave = 27,
+		DeliverFailed = 28,
+		PlayersBack = 29,
+		ReloadRequired = 30,
+	}
+
+	public enum RelaySaveKind : byte
+	{
+		Colony = 0,
+		FromHost = 1,
+		ForTakeover = 2,
 	}
 
 	public sealed class RelaySaveAssembler
 	{
 		private readonly int _maxBytes;
 		private byte[]? _buffer;
+		private bool[] _parts = Array.Empty<bool>();
 		private string _name = string.Empty;
+		private bool _begun;
 		private int _received;
+		private int _done;
 
 		public RelaySaveAssembler(int maxBytes)
 		{
@@ -283,11 +313,16 @@ namespace Shared.Networking.Dedicated
 		}
 
 		public bool InProgress => _buffer != null;
+		public int Id { get; private set; }
+		public RelaySaveKind Kind { get; private set; }
+		public System.DateTime LastProgressUtc { get; private set; }
 
 		public void Reset()
 		{
 			_buffer = null;
+			_parts = Array.Empty<bool>();
 			_name = string.Empty;
+			_begun = false;
 			_received = 0;
 		}
 
@@ -298,45 +333,64 @@ namespace Shared.Networking.Dedicated
 
 			try
 			{
-				using var reader = RelayProtocol.ReadBody(frame);
+				RelayFrameType type = RelayProtocol.TypeOf(frame);
+				if (type != RelayFrameType.SaveBegin && type != RelayFrameType.SaveData)
+					return false;
 
-				if (RelayProtocol.TypeOf(frame) == RelayFrameType.SaveBegin)
+				using var reader = RelayProtocol.ReadBody(frame);
+				int id = reader.ReadInt32();
+				int size = reader.ReadInt32();
+				if (id <= _done || id < Id || size <= 0 || size > _maxBytes)
+					return false;
+
+				if (id != Id || _buffer == null)
 				{
 					Reset();
-					string announced = reader.ReadString();
-					int size = reader.ReadInt32();
-					if (size <= 0 || size > _maxBytes)
+					Id = id;
+					_buffer = new byte[size];
+					_parts = new bool[(size + RelayProtocol.SaveChunkBytes - 1) / RelayProtocol.SaveChunkBytes];
+				}
+				else if (_buffer.Length != size)
+				{
+					return false;
+				}
+
+				if (type == RelayFrameType.SaveBegin)
+				{
+					Kind = (RelaySaveKind)reader.ReadByte();
+					_name = RelayProtocol.SanitizeColonyName(reader.ReadString());
+					_begun = true;
+				}
+				else
+				{
+					int offset = reader.ReadInt32();
+					int length = (int)(reader.BaseStream.Length - reader.BaseStream.Position);
+					int part = offset / RelayProtocol.SaveChunkBytes;
+					if (offset < 0 || offset % RelayProtocol.SaveChunkBytes != 0 || part >= _parts.Length || _parts[part]
+						|| length != Math.Min(RelayProtocol.SaveChunkBytes, size - offset))
 						return false;
 
-					_name = RelayProtocol.SanitizeColonyName(announced);
-					_buffer = new byte[size];
-					return false;
+					reader.Read(_buffer, offset, length);
+					_parts[part] = true;
+					_received += length;
 				}
 
-				if (RelayProtocol.TypeOf(frame) != RelayFrameType.SaveData || _buffer == null)
-					return false;
-
-				int offset = reader.ReadInt32();
-				int length = (int)(reader.BaseStream.Length - reader.BaseStream.Position);
-				if (offset != _received || length <= 0 || length > _buffer.Length - _received)
-				{
-					Reset();
-					return false;
-				}
-
-				reader.Read(_buffer, offset, length);
-				_received += length;
-				if (_received < _buffer.Length)
+				LastProgressUtc = System.DateTime.UtcNow;
+				if (!_begun || _received < size)
 					return false;
 
 				name = _name;
 				data = _buffer;
+				_done = id;
 				Reset();
 				return true;
 			}
 			catch (IOException)
 			{
-				Reset();
+				return false;
+			}
+			catch (FormatException)
+			{
 				return false;
 			}
 		}

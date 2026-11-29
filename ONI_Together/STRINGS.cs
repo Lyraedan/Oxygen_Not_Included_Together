@@ -373,6 +373,7 @@ namespace ONI_Together
 					{
 						public static LocString LOADING_COLONY = "You are hosting for the dedicated server.\nDownloading its colony...";
 						public static LocString HOST_LOST = "The host left.\nAnother player is taking over, please wait...";
+						public static LocString WAITING_FOR_PLAYERS = "Waiting for the other players to load the world...";
 						public static LocString NO_COLONY = "The dedicated server has no colony yet.\nStart the server once with --save <file.sav>.";
 						public static LocString VERSION_MISMATCH = "The dedicated server uses relay protocol {0}, this mod uses {1}.\nUpdate the older one.";
 

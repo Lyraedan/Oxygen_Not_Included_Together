@@ -87,7 +87,7 @@
 - [ ] **Self-contained Windows `.exe` built locally; not published to GitHub Releases.**
 - [ ] **Not headless/server-authoritative.** Relay; the master client simulates; the session ends when it leaves.
 - [ ] **No DLC Klei ownership verification.**
-- [ ] **No modding / ONI_Together API.**
+- [x] Mod match, API packets through the relay, in-game admin (not yet on separate PCs).
 - [x] `LogToFile`/`LogLevel` + `ServerLogger` sink (key events + transport; console commands/save not fully file-routed).
 - [x] `PauseWhenEmpty`: no packet processing while empty; persist server-owned state; resume on join. **No ONI sim to pause.** Integration test `PauseWhenEmptyIntegrationTests` proves `saves/current.sav`, no relay while empty, resume relay on join.
 
@@ -166,8 +166,8 @@ Relay model: the first client is the **master** and hosts; the relay gives joini
 ---
 
 ## 6. Modding & ONI_Together API
-- [ ] Server modding. (not done)
-- [ ] ONI_Together API compatibility. (not done; ItsLuke offered)
+- [x] Mods of the colony are stored, compared and synchronized (`docs/RELAY.md`). Loading mods on the server is not possible without the game.
+- [x] ONI_Together API packets pass through the relay (tested in the game with a test mod).
 - [ ] Not prerequisite for base game. (deferred)
 
 ---

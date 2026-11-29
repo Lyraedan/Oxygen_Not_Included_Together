@@ -18,6 +18,15 @@
 - Existing client-side DLC-mismatch checks help but server must still enforce.
 - `MatchColonyDlc` (default on, `ONI_MATCH_COLONY_DLC`): the server reads the stored colony's DLC list from the save header and refuses players whose declared DLC cannot load it, before they can take the host slot. The declaration can be faked; the game's own check on each player's copy is what enforces ownership. The server never runs or ships DLC content.
 
+## Admin access
+- Off unless a password is set. Stored is only a key derived with PBKDF2-SHA256 (100,000 rounds) and a random salt.
+- The password is never sent: the server sends a challenge, the game answers with an HMAC. Every request carries an HMAC and a counter, so it cannot be forged, changed or repeated. Contents are not encrypted. Someone who records a login can try passwords offline, so use a long one.
+- Five wrong passwords from one address lock it for five minutes. A new connection needs a new login.
+- Settings are limited to a fixed list and checked; only backups from the list can be restored. Paths, address, port and the password cannot be changed in the game.
+
+## Mods
+- The server sends no mod files. Missing mods come from the Steam Workshop after the player agreed. Mod lists are declared by the player's game and can be faked.
+
 ## Container
 Non-root `app`, no root, no package manager runtime, `/data` volume, `--health-check`. No secrets in image.
 

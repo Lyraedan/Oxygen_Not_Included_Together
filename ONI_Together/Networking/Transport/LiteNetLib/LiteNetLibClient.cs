@@ -183,7 +183,8 @@ namespace ONI_Together.Networking.Transport.Lan
                 DisconnectTimeout = Configuration.Instance.Client.TimeoutSeconds * 1000,
                 UpdateTime = 5,
                 UnsyncedEvents = false,
-                ChannelsCount = 4,
+                ChannelsCount = RelayProtocol.ChannelCount,
+                MtuDiscovery = true,
                 EnableStatistics = true
             };
 

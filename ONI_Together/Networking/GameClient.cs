@@ -357,6 +357,8 @@ namespace ONI_Together.Networking
 			{
 				DebugConsole.Log("[GameClient] Client is in game - treating as reconnection");
 
+				Transport.Relay.RelaySession.ForgetPreload();
+
 				// We're in game already. Consider this a reconnection
 				SetState(ClientState.InGame);
 
