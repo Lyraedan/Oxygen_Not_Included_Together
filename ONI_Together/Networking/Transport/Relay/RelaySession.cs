@@ -44,6 +44,11 @@ namespace ONI_Together.Networking.Transport.Relay
 		public static bool MustReloadWorld { get; private set; }
 		public static bool IsHosting { get; private set; }
 
+		public static ulong ServerSessionId { get; private set; }
+		public static int ServerPlayers { get; private set; }
+		public static int ServerMaxPlayers { get; private set; }
+		public static bool OnDedicatedServer => ServerSessionId != 0;
+
 		public static bool HostAfterLoad { get; private set; }
 
 		internal static void ForgetPendingHost() => HostAfterLoad = false;
@@ -66,6 +71,11 @@ namespace ONI_Together.Networking.Transport.Relay
 				case RelayRejectCode.MissingDlc:
 					string names = string.Join(", ", Array.ConvertAll(args ?? Array.Empty<string>(), DlcName));
 					return string.Format(RejectText.MISSING_DLC, names);
+				case RelayRejectCode.Mods:
+					return string.Format(RejectText.MODS, string.Join("\n", args ?? Array.Empty<string>()));
+				case RelayRejectCode.Kicked: return RejectText.KICKED;
+				case RelayRejectCode.Restored: return RejectText.RESTORED;
+				case RelayRejectCode.ServerStopped: return RejectText.SERVER_STOPPED;
 				default:
 					return english;
 			}
@@ -88,7 +98,7 @@ namespace ONI_Together.Networking.Transport.Relay
 		{
 			using var _ = Profiler.Scope();
 
-			var hello = new RelayProtocol.Hello { InstanceToken = InstanceToken, Score = RelayBenchmark.Score };
+			var hello = new RelayProtocol.Hello { InstanceToken = InstanceToken, Score = RelayBenchmark.Score, Name = Utils.GetLocalPlayerName() };
 			hello.ActiveDlcIds.AddRange(DlcManager.GetActiveDLCIds());
 			hello.OwnedDlcIds.AddRange(DlcManager.GetOwnedDLCIds());
 			return hello.ToBytes();
@@ -100,6 +110,9 @@ namespace ONI_Together.Networking.Transport.Relay
 			IsHosting = false;
 			MustReloadWorld = false;
 			_download = null;
+			ServerSessionId = 0;
+			RelayModSync.Reset();
+			RelayAdminClient.Reset();
 		}
 
 		private static bool OnWantsToQuit()
@@ -241,10 +254,39 @@ namespace ONI_Together.Networking.Transport.Relay
 							break;
 						}
 
+						if (!RelayModSync.MayLoad(data))
+							break;
+
 						HostAfterLoad = true;
 						MultiplayerSession.InActiveSession = false;
 						SaveHelper.RequestWorldLoad(new WorldSave(HostedSaveName(name) + ".sav", data));
 					}
+					break;
+
+				case RelayFrameType.ColonyMods:
+					RelayModSync.OnColonyMods(frame);
+					break;
+
+				case RelayFrameType.ServerInfo:
+					if (RelayProtocol.TryReadServerInfo(frame, out ulong sessionId, out int players, out int maxPlayers))
+						(ServerSessionId, ServerPlayers, ServerMaxPlayers) = (sessionId, players, Math.Max(players, maxPlayers));
+					break;
+
+				case RelayFrameType.AdminChallenge:
+					RelayAdminClient.OnChallenge(frame);
+					break;
+
+				case RelayFrameType.AdminResult:
+					RelayAdminClient.OnResult(frame);
+					break;
+
+				case RelayFrameType.AdminReply:
+					RelayAdminClient.OnReply(frame);
+					break;
+
+				case RelayFrameType.SaveNow:
+					if (IsHosting && Utils.IsInGame() && !GameServerHardSync.IsHardSyncInProgress)
+						SaveHelper.CaptureWorldSnapshot();
 					break;
 
 				case RelayFrameType.PeerJoined:
@@ -311,7 +353,8 @@ namespace ONI_Together.Networking.Transport.Relay
 
 			GameServer.StopForHandover();
 			NetworkConfig.RestoreDirectLanHost();
-			Reset();
+			IsMaster = IsHosting = MustReloadWorld = false;
+			_download = null;
 			LiteNetLibClient.ResumeAsClient();
 			SendFrame(RelayProtocol.Signal(RelayFrameType.HandedOver));
 			WaitForNewHost();

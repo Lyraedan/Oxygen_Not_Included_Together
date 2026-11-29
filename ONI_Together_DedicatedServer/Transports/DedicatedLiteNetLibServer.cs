@@ -49,6 +49,17 @@ namespace ONI_Together_DedicatedServer.Transports
 
         private readonly Dictionary<int, ulong> _tokenByPeerId = new();
         private readonly Dictionary<int, int> _scoreByPeerId = new();
+        private readonly Dictionary<int, string> _nameByPeerId = new();
+        private int _chosenHostPeerId = -1;
+        private readonly ulong _sessionId = BitConverter.ToUInt64(RelayAdmin.RandomBytes(8)) | 1UL;
+        private string _announced = string.Empty;
+
+        public AdminAccess Admin { get; } = new();
+        public Func<ulong, string, string>? AdminCommand { get; set; }
+        private const int MaxBufferedPackets = 256;
+
+        private readonly Dictionary<int, List<RelayMod>> _modsByPeerId = new();
+        private readonly Dictionary<int, (DateTime deadlineUtc, List<(byte[] data, byte channel, DeliveryMethod method)> packets)> _arriving = new();
         private DateTime _hostReadySinceUtc = DateTime.MaxValue;
         private DateTime _nextHandoverUtc = DateTime.MinValue;
 
@@ -61,6 +72,13 @@ namespace ONI_Together_DedicatedServer.Transports
         public Func<SaveFile?>? ColonyProvider { get; set; }
 
         public event Action<SaveFile>? ColonyReceived;
+
+        public Func<IReadOnlyList<RelayMod>?>? ModsProvider { get; set; }
+
+        internal TimeSpan ModsReplyTime { get; set; } = TimeSpan.FromSeconds(20);
+
+        public IReadOnlyList<RelayMod> HostMods =>
+            _masterPeer != null && _modsByPeerId.TryGetValue(_masterPeer.Id, out var mods) ? mods : Array.Empty<RelayMod>();
 
         internal bool HostReady => _hostReady;
 
@@ -238,6 +256,7 @@ namespace ONI_Together_DedicatedServer.Transports
                 _clientIdByPeerId[peer.Id] = becomesMaster ? MasterClientId : (ulong)peer.Id + 2;
                 _tokenByPeerId[peer.Id] = hello.InstanceToken;
                 _scoreByPeerId[peer.Id] = hello.Score;
+                _nameByPeerId[peer.Id] = hello.Name;
                 return;
             }
             catch (Exception ex)
@@ -250,12 +269,17 @@ namespace ONI_Together_DedicatedServer.Transports
 
         private static void Refuse(ConnectionRequest request, RelayRejectCode code, string englishReason, IReadOnlyList<string>? args = null)
         {
+            request.Reject(Refusal(code, englishReason, args));
+        }
+
+        private static NetDataWriter Refusal(RelayRejectCode code, string englishReason, IReadOnlyList<string>? args = null)
+        {
             var writer = new NetDataWriter();
             writer.Put(RelayProtocol.RejectKey);
             writer.Put((int)code);
             writer.Put(englishReason);
             writer.PutArray((args ?? Array.Empty<string>()).ToArray());
-            request.Reject(writer);
+            return writer;
         }
 
         internal IReadOnlyList<string>? ColonyDlcIds()
@@ -284,13 +308,104 @@ namespace ONI_Together_DedicatedServer.Transports
 
             ServerLogger.Current.Info($"[DedicatedServer] Player joined: ClientID={clientId}, Master={isMaster}, Endpoint={peer.Address}:{peer.Port}");
 
-            if (!isMaster)
+            _arriving[peer.Id] = (DateTime.UtcNow + ModsReplyTime, new());
+            var config = ServerConfiguration.Instance.Config;
+            var mods = ModsProvider?.Invoke();
+            Forward(peer, new ColonyModsFrame
             {
-                SendToMaster(RelayProtocol.PeerEvent(RelayFrameType.PeerJoined, clientId));
+                Mode = config.ModCheck,
+                MustHost = isMaster,
+                Known = mods != null,
+                Ignored = config.IgnoredMods.ToList(),
+                Mods = mods?.ToList() ?? new()
+            }.ToBytes(), 0, DeliveryMethod.ReliableOrdered);
+        }
+
+        private RelayModDiff CompareMods(NetPeer peer)
+        {
+            var required = ModsProvider?.Invoke();
+            if (required == null || !_modsByPeerId.TryGetValue(peer.Id, out var mods))
+                return new RelayModDiff();
+            return RelayMods.Compare(required, mods, ServerConfiguration.Instance.Config.IgnoredMods);
+        }
+
+        private bool MayHost(NetPeer peer) => CompareMods(peer).MayHost(ServerConfiguration.Instance.Config.ModCheck);
+
+        private bool HasArrived(NetPeer peer) => _modsByPeerId.ContainsKey(peer.Id);
+
+        private static void DisconnectForMods(NetPeer peer, string english, IEnumerable<RelayMod> mods)
+        {
+            var titles = mods.Take(8).Select(m => m.Title.Length <= 60 ? m.Title : m.Title[..60]).ToArray();
+            peer.Disconnect(Refusal(RelayRejectCode.Mods, english, titles));
+        }
+
+        private void OnModsReply(NetPeer peer, ulong clientId, byte[] data)
+        {
+            if (!ModsReplyFrame.TryParse(data, out var mods))
+            {
+                peer.Disconnect();
                 return;
             }
 
-            AssignMaster();
+            _modsByPeerId[peer.Id] = mods;
+            var diff = CompareMods(peer);
+            var mode = ServerConfiguration.Instance.Config.ModCheck;
+            bool isMaster = clientId == MasterClientId;
+            if (isMaster ? !diff.MayHost(mode) : !diff.MayJoin(mode))
+            {
+                string list = string.Join(", ", diff.Missing.Select(m => m.Title).Concat(diff.Extra.Select(m => "not allowed: " + m.Title)));
+                ServerLogger.Current.Warn($"[DedicatedServer] Player {clientId} refused (mods): {list}");
+                _modsByPeerId.Remove(peer.Id);
+                DisconnectForMods(peer, "Your mods differ from this server's colony.", diff.Missing.Concat(diff.Extra));
+                return;
+            }
+
+            if (mode != ModCheckMode.Off && !diff.IsEmpty)
+                ServerLogger.Current.Info($"[DedicatedServer] Player {clientId} plays with different mods ({diff.Missing.Count} missing, {diff.Extra.Count} additional).");
+
+            _arriving.Remove(peer.Id, out var arriving);
+            if (isMaster)
+            {
+                AssignMaster();
+                return;
+            }
+
+            if (!_hostReady)
+            {
+                Forward(peer, RelayProtocol.Signal(RelayFrameType.HostLost), 0, DeliveryMethod.ReliableOrdered);
+                return;
+            }
+
+            SendToMaster(RelayProtocol.PeerEvent(RelayFrameType.PeerJoined, clientId));
+            foreach (var (packet, channel, method) in arriving.packets)
+                Forward(_masterPeer!, RelayProtocol.PeerData(RelayFrameType.FromPeer, clientId, packet), channel, method);
+        }
+
+        private void AnnounceServerInfo()
+        {
+            var arrived = _connectedPlayers.Values.Where(p => HasArrived(p.Connection)).ToList();
+            int max = ServerConfiguration.Instance.Config.MaxLobbySize;
+            string current = $"{max}:{string.Join(",", arrived.Select(p => p.Connection.Id).OrderBy(id => id))}";
+            if (current == _announced)
+                return;
+
+            _announced = current;
+            foreach (var player in arrived)
+                Forward(player.Connection, RelayProtocol.ServerInfo(_sessionId, arrived.Count, max), 0, DeliveryMethod.ReliableOrdered);
+        }
+
+        private void CheckArrivals()
+        {
+            var now = DateTime.UtcNow;
+            foreach (var player in _connectedPlayers.Values.ToList())
+            {
+                if (_arriving.TryGetValue(player.Connection.Id, out var arriving) && now >= arriving.deadlineUtc)
+                {
+                    ServerLogger.Current.Warn($"[DedicatedServer] Player {player.ClientID} did not report its mods in time.");
+                    _arriving.Remove(player.Connection.Id);
+                    player.Connection.Disconnect();
+                }
+            }
         }
 
         private void AssignMaster()
@@ -315,6 +430,12 @@ namespace ONI_Together_DedicatedServer.Transports
             _clientIdByPeerId.Remove(peer.Id);
             _tokenByPeerId.Remove(peer.Id);
             _scoreByPeerId.Remove(peer.Id);
+            _nameByPeerId.Remove(peer.Id);
+            Admin.Forget(peer.Id);
+            if (_chosenHostPeerId == peer.Id)
+                _chosenHostPeerId = -1;
+            bool arrived = _modsByPeerId.Remove(peer.Id);
+            _arriving.Remove(peer.Id);
             _unreliableLimiter.Reset(peer.Id.ToString());
             _floodLimiter.Reset(peer.Id.ToString());
             _connectedPlayers.Remove(clientId);
@@ -323,7 +444,8 @@ namespace ONI_Together_DedicatedServer.Transports
 
             if (clientId != MasterClientId)
             {
-                SendToMaster(RelayProtocol.PeerEvent(RelayFrameType.PeerLeft, clientId));
+                if (arrived)
+                    SendToMaster(RelayProtocol.PeerEvent(RelayFrameType.PeerLeft, clientId));
                 return;
             }
 
@@ -370,15 +492,21 @@ namespace ONI_Together_DedicatedServer.Transports
             }
 
             var successor = _connectedPlayers.Values
-                .Where(p => p.Connection != except && p.Connection.ConnectionState == ConnectionState.Connected)
-                .OrderByDescending(p => p.Rank)
+                .Where(p => p.Connection != except && p.Connection.ConnectionState == ConnectionState.Connected && HasArrived(p.Connection) && MayHost(p.Connection))
+                .OrderByDescending(p => p.Connection.Id == _chosenHostPeerId)
+                .ThenByDescending(p => p.Rank)
                 .ThenBy(p => p.PingMs)
                 .ThenBy(p => p.ClientID)
                 .FirstOrDefault();
             if (successor == null)
+            {
+                if (except == null)
+                    ReleasePlayersWhoCannotHost();
                 return;
+            }
 
             var peer = successor.Connection;
+            _chosenHostPeerId = -1;
             _connectedPlayers.Remove(successor.ClientID);
             _connectedPlayers[MasterClientId] = NewPlayer(peer, true, MasterClientId);
             _clientIdByPeerId[peer.Id] = MasterClientId;
@@ -395,8 +523,19 @@ namespace ONI_Together_DedicatedServer.Transports
             AssignMaster();
         }
 
+        private void ReleasePlayersWhoCannotHost()
+        {
+            foreach (var player in _connectedPlayers.Values.ToList())
+            {
+                if (!HasArrived(player.Connection) || MayHost(player.Connection))
+                    continue;
+                ServerLogger.Current.Warn($"[DedicatedServer] The host left and player {player.ClientID} cannot take over: mods are missing.");
+                DisconnectForMods(player.Connection, "The host left and nobody has all mods of this colony.", CompareMods(player.Connection).Missing);
+            }
+        }
+
         private Player NewPlayer(NetPeer peer, bool isMaster, ulong clientId) =>
-            new(peer, isMaster, clientId) { Score = _scoreByPeerId.GetValueOrDefault(peer.Id) };
+            new(peer, isMaster, clientId) { Score = _scoreByPeerId.GetValueOrDefault(peer.Id), Name = _nameByPeerId.GetValueOrDefault(peer.Id) ?? string.Empty };
 
         private void CheckHandover()
         {
@@ -407,7 +546,7 @@ namespace ONI_Together_DedicatedServer.Transports
                 return;
 
             var best = Waiting()
-                .Where(p => now - p.ConnectedAtUtc >= HandoverDelay && p.Connection.ConnectionState == ConnectionState.Connected)
+                .Where(p => now - p.ConnectedAtUtc >= HandoverDelay && p.Connection.ConnectionState == ConnectionState.Connected && MayHost(p.Connection))
                 .OrderByDescending(p => p.Rank)
                 .FirstOrDefault();
             if (best == null || best.Rank < master.Rank * HandoverAdvantage)
@@ -434,7 +573,7 @@ namespace ONI_Together_DedicatedServer.Transports
             ElectHost(peer);
         }
 
-        private IEnumerable<Player> Waiting() => _connectedPlayers.Values.Where(p => p.ClientID != MasterClientId).ToList();
+        private IEnumerable<Player> Waiting() => _connectedPlayers.Values.Where(p => p.ClientID != MasterClientId && HasArrived(p.Connection)).ToList();
 
         private void CheckTakeover()
         {
@@ -484,7 +623,17 @@ namespace ONI_Together_DedicatedServer.Transports
             if (config.VerbosePacketLogging)
                 ServerLogger.Current.Info($"[DedicatedServer] Packet from {senderId}: Size={rawData.Length}B, Channel={channelNumber}, Method={deliveryMethod}");
 
-            if (fromMaster)
+            if (RelayProtocol.IsFrame(rawData) && RelayProtocol.TypeOf(rawData) == RelayFrameType.ModsReply)
+            {
+                if (_arriving.ContainsKey(peer.Id) && !HasArrived(peer))
+                    OnModsReply(peer, senderId, rawData);
+                return;
+            }
+
+            if (RelayProtocol.IsFrame(rawData) && HandleAdmin(peer, senderId, rawData))
+                return;
+
+            if (fromMaster && HasArrived(peer))
             {
                 HandleMasterMessage(rawData, channelNumber, deliveryMethod);
                 return;
@@ -502,10 +651,92 @@ namespace ONI_Together_DedicatedServer.Transports
                 return;
             }
 
+            if (!HasArrived(peer))
+            {
+                if (!fromMaster && _arriving.TryGetValue(peer.Id, out var arriving) && arriving.packets.Count < MaxBufferedPackets)
+                    arriving.packets.Add((rawData, channelNumber, deliveryMethod));
+                return;
+            }
+
             if (_masterPeer == null || !_hostReady)
                 return;
 
             Forward(_masterPeer, RelayProtocol.PeerData(RelayFrameType.FromPeer, senderId, rawData), channelNumber, deliveryMethod);
+        }
+
+        private bool HandleAdmin(NetPeer peer, ulong clientId, byte[] frame)
+        {
+            var type = RelayProtocol.TypeOf(frame);
+            if (type != RelayFrameType.AdminHello && type != RelayFrameType.AdminLogin && type != RelayFrameType.AdminRequest)
+                return false;
+            if (!HasArrived(peer) || !_floodLimiter.TryAcquire(peer.Id.ToString()))
+                return true;
+
+            switch (type)
+            {
+                case RelayFrameType.AdminHello:
+                    Reply(Admin.Challenge(peer.Id, peer.Address));
+                    break;
+
+                case RelayFrameType.AdminLogin:
+                    var result = Admin.Login(peer.Id, peer.Address, frame);
+                    ServerLogger.Current.Info($"[Admin] Login by player {clientId} from {peer.Address}: {result}");
+                    Reply(RelayAdmin.Result(result));
+                    break;
+
+                case RelayFrameType.AdminRequest:
+                    if (!Admin.TryOpen(peer.Id, frame, out string json))
+                    {
+                        ServerLogger.Current.Warn($"[Admin] Ignored an invalid request by player {clientId}.");
+                        Reply(RelayAdmin.Result(AdminLoginResult.WrongPassword));
+                        break;
+                    }
+                    if (Admin.Seal(peer.Id, AdminCommand?.Invoke(clientId, json) ?? "{}") is { } reply)
+                        Reply(reply);
+                    break;
+            }
+            return true;
+
+            void Reply(byte[] data) => Forward(peer, data, 0, DeliveryMethod.ReliableOrdered);
+        }
+
+        public bool Kick(ulong clientId)
+        {
+            if (clientId == MasterClientId || !_connectedPlayers.TryGetValue(clientId, out var player))
+                return false;
+            player.Connection.Disconnect(Refusal(RelayRejectCode.Kicked, "You were removed from the server."));
+            return true;
+        }
+
+        public bool RequestHandover(ulong clientId)
+        {
+            if (!_hostReady || clientId == MasterClientId || !_connectedPlayers.TryGetValue(clientId, out var player)
+                || !HasArrived(player.Connection) || !MayHost(player.Connection))
+                return false;
+
+            _chosenHostPeerId = player.Connection.Id;
+            _nextHandoverUtc = DateTime.UtcNow + HandoverPause;
+            SendToMaster(RelayProtocol.Signal(RelayFrameType.HandOver));
+            return true;
+        }
+
+        public bool RequestSave()
+        {
+            if (!_hostReady || _masterPeer == null)
+                return false;
+            SendToMaster(RelayProtocol.Signal(RelayFrameType.SaveNow));
+            return true;
+        }
+
+        public void DisconnectEveryone(RelayRejectCode code, string english)
+        {
+            _hostReady = false;
+            _masterFetchedColony = false;
+            foreach (var player in _connectedPlayers.Values.ToList())
+            {
+                _modsByPeerId.Remove(player.Connection.Id);
+                player.Connection.Disconnect(Refusal(code, english));
+            }
         }
 
         private void HandleMasterMessage(byte[] data, byte channelNumber, DeliveryMethod deliveryMethod)
@@ -657,6 +888,8 @@ namespace ONI_Together_DedicatedServer.Transports
 
             _server.PollEvents();
             _server.TriggerUpdate();
+            CheckArrivals();
+            AnnounceServerInfo();
             CheckTakeover();
             CheckHandover();
         }
@@ -674,6 +907,9 @@ namespace ONI_Together_DedicatedServer.Transports
             _clientIdByPeerId.Clear();
             _tokenByPeerId.Clear();
             _scoreByPeerId.Clear();
+            _modsByPeerId.Clear();
+            _nameByPeerId.Clear();
+            _arriving.Clear();
             _masterPeer = null;
             _hostReady = false;
             _reservedToken = 0;

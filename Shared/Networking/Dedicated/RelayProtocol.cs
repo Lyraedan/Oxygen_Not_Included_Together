@@ -11,7 +11,7 @@ namespace Shared.Networking.Dedicated
 		public const string ConnectionKey = "ONI_TOGETHER";
 
 		public const string RejectKey = "ONI_RELAY_REJECT";
-		public const int Version = 2;
+		public const int Version = 3;
 
 		public const int Magic = 0x52594C52;
 
@@ -32,7 +32,7 @@ namespace Shared.Networking.Dedicated
 
 		public static RelayFrameType TypeOf(byte[] frame) => (RelayFrameType)frame[4];
 
-		private static byte[] Build(RelayFrameType type, Action<BinaryWriter>? body = null)
+		internal static byte[] Build(RelayFrameType type, Action<BinaryWriter>? body = null)
 		{
 			using var ms = new MemoryStream();
 			using (var writer = new BinaryWriter(ms, Encoding.UTF8, true))
@@ -58,6 +58,25 @@ namespace Shared.Networking.Dedicated
 				w.Write(saveName ?? string.Empty);
 				w.Write(saveSize);
 			});
+		}
+
+		public static byte[] ServerInfo(ulong sessionId, int players, int maxPlayers) => Build(RelayFrameType.ServerInfo, w =>
+		{
+			w.Write(sessionId);
+			w.Write(players);
+			w.Write(maxPlayers);
+		});
+
+		public static bool TryReadServerInfo(byte[] frame, out ulong sessionId, out int players, out int maxPlayers)
+		{
+			sessionId = 0;
+			players = maxPlayers = 0;
+			if (frame.Length != HeaderSize + 16)
+				return false;
+			sessionId = BitConverter.ToUInt64(frame, HeaderSize);
+			players = BitConverter.ToInt32(frame, HeaderSize + 8);
+			maxPlayers = BitConverter.ToInt32(frame, HeaderSize + 12);
+			return players > 0 && maxPlayers > 0;
 		}
 
 		public static byte[] Signal(RelayFrameType type) => Build(type);
@@ -129,6 +148,7 @@ namespace Shared.Networking.Dedicated
 			public ulong InstanceToken;
 			public int ProtocolVersion = Version;
 			public int Score;
+			public string Name = string.Empty;
 			public List<string> ActiveDlcIds = new List<string>();
 			public List<string> OwnedDlcIds = new List<string>();
 
@@ -142,6 +162,7 @@ namespace Shared.Networking.Dedicated
 					WriteList(writer, ActiveDlcIds);
 					WriteList(writer, OwnedDlcIds);
 					writer.Write(Score);
+					writer.Write(CleanName(Name));
 				}
 				return ms.ToArray();
 			}
@@ -157,6 +178,7 @@ namespace Shared.Networking.Dedicated
 					if (!TryReadList(reader, hello.ActiveDlcIds) || !TryReadList(reader, hello.OwnedDlcIds))
 						return false;
 					hello.Score = Math.Max(0, Math.Min(reader.ReadInt32(), 10_000_000));
+					hello.Name = CleanName(reader.ReadString());
 					return true;
 				}
 				catch (IOException)
@@ -167,6 +189,19 @@ namespace Shared.Networking.Dedicated
 				{
 					return false;
 				}
+			}
+
+			private static string CleanName(string? name)
+			{
+				var cleaned = new StringBuilder();
+				foreach (char c in name ?? string.Empty)
+				{
+					if (!char.IsControl(c) && c != '<' && c != '>')
+						cleaned.Append(c);
+					if (cleaned.Length >= 48)
+						break;
+				}
+				return cleaned.ToString().Trim();
 			}
 
 			private static void WriteList(BinaryWriter writer, List<string> values)
@@ -199,6 +234,10 @@ namespace Shared.Networking.Dedicated
 		DisableSpacedOut = 5,
 		MissingDlc = 6,
 		DlcPolicy = 7,
+		Mods = 8,
+		Kicked = 9,
+		Restored = 10,
+		ServerStopped = 11,
 	}
 
 	public enum RelayFrameType : byte
@@ -219,6 +258,16 @@ namespace Shared.Networking.Dedicated
 		HostChanged = 14,
 		HandOver = 15,
 		HandedOver = 16,
+		ColonyMods = 17,
+		ModsReply = 18,
+		AdminHello = 19,
+		AdminChallenge = 20,
+		AdminLogin = 21,
+		AdminResult = 22,
+		AdminRequest = 23,
+		AdminReply = 24,
+		SaveNow = 25,
+		ServerInfo = 26,
 	}
 
 	public sealed class RelaySaveAssembler

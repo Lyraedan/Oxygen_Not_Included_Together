@@ -242,6 +242,21 @@ namespace ONI_Together.DebugTools
 				case "leave":
 					PauseScreen.Instance.OnQuitConfirm(false);
 					return "leaving";
+				case "mods":
+					if (a.Length > 1 && a[1] == "sync") Networking.Transport.Relay.RelayModSync.PendingSync?.Invoke();
+					if (a.Length > 1 && a[1] == "join") Networking.Transport.Relay.RelayModSync.PendingJoin?.Invoke();
+					return $"active=[{string.Join(", ", Networking.Transport.Relay.RelayModSync.ActiveMods().Select(m => m.StaticId))}] canSync={Networking.Transport.Relay.RelayModSync.PendingSync != null} canJoin={Networking.Transport.Relay.RelayModSync.PendingJoin != null}";
+				case "admin":
+					if (a.Length > 2 && a[1] == "login") Networking.Transport.Relay.RelayAdminClient.Login(a[2]);
+					else if (a.Length > 1 && a[1] == "open") UI.DedicatedServerScreen.Open();
+					else if (a.Length > 1) Networking.Transport.Relay.RelayAdminClient.Request(a[1], a.Length > 2 ? a[2] : "", a.Length > 3 ? string.Join(" ", a.Skip(3)) : "");
+					return $"loggedIn={Networking.Transport.Relay.RelayAdminClient.LoggedIn} {Networking.Transport.Relay.RelayAdminClient.State?.ToString(Newtonsoft.Json.Formatting.None)}";
+				case "presence":
+					NetworkConfig.GetPartySizes(out int partySize, out int partyMax);
+					return $"{PresenceInfo.Capture().Details} | {PresenceInfo.Capture().State} | {partySize}/{partyMax}";
+				case "pausemenu":
+					PauseScreen.Instance.Show(true);
+					return "buttons: " + string.Join(", ", PauseScreen.Instance.buttons.Select(b => b.text));
 				case "savetime":
 				{
 					var watch = System.Diagnostics.Stopwatch.StartNew();

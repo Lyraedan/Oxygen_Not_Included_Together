@@ -210,6 +210,9 @@ public static class SaveHelper
 	{
 		using var _ = Profiler.Scope();
 
+		if (MissingModIds.Count == 0)
+			return;
+
 		var mng = Global.Instance.modManager;
 		foreach (var mod in Global.Instance.modManager.mods)
 		{
@@ -228,6 +231,14 @@ public static class SaveHelper
 		{
 			App.instance.Restart();
 		}
+	}
+
+	internal const ulong OwnWorkshopId = 3630759126;
+
+	internal static void SubscribeAndRestart(IEnumerable<ulong> missingMods)
+	{
+		MissingModIds = [.. missingMods];
+		SubToAllMissing();
 	}
 
 	static HashSet<ulong> MissingModIds = [];
@@ -249,7 +260,10 @@ public static class SaveHelper
 		MissingModIds = missingMods;
 		mng.Save();
 		if (!MissingModIds.Any())
+		{
 			App.instance.Restart();
+			return;
+		}
 		SubToAllMissing();
 	}
 	public static void SubToAllMissing()
@@ -272,7 +286,7 @@ public static class SaveHelper
 		float modsToSub = MissingModIds.Count;
 		float waitingDelay = Mathf.Clamp(15f / modsToSub, 0.05f, 0.5f);
 
-		foreach (ulong id in MissingModIds)
+		foreach (ulong id in MissingModIds.ToList())
 		{
 			SubToMissing(id);
 			yield return new WaitForSeconds(waitingDelay);
@@ -290,6 +304,7 @@ public static class SaveHelper
 		sb.Clear();
 
 		HashSet<ulong> modsToBeActive = steamMods.ToHashSet();
+		modsToBeActive.Remove(OwnWorkshopId);
 		HashSet<ulong> currentlyActiveSteamMods = [];
 		toEnable = [];
 		toDisable = [];
@@ -300,6 +315,9 @@ public static class SaveHelper
 		{
 			if (mod.label.distribution_platform != KMod.Label.DistributionPlatform.Steam
 			|| !ulong.TryParse(mod.label.id, out var localId))
+				continue;
+
+			if (localId == OwnWorkshopId)
 				continue;
 
 			bool isCurrentlyActive = mod.IsEnabledForActiveDlc();
@@ -318,7 +336,7 @@ public static class SaveHelper
 		missingMods = [.. modsToBeActive];
 
 
-		return diffCount == 0;
+		return diffCount == 0 && missingMods.Count == 0;
 	}
 
 

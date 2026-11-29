@@ -12,6 +12,8 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\Networking\Dedicated\RelayProtocol.cs" Link="Shared\RelayProtocol.cs" />
+    <Compile Include="..\Shared\Networking\Dedicated\RelayMods.cs" Link="Shared\RelayMods.cs" />
+    <Compile Include="..\Shared\Networking\Dedicated\RelayAdmin.cs" Link="Shared\RelayAdmin.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,192 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using ONI_Together_DedicatedServer.Logging;
+using ONI_Together_DedicatedServer.ONI;
+using ONI_Together_DedicatedServer.Transports;
+using Shared.Networking.Dedicated;
+
+namespace ONI_Together_DedicatedServer
+{
+    internal sealed class AdminConsole
+    {
+        private readonly DedicatedLiteNetLibServer _server;
+        private readonly SaveStore _store;
+
+        public Func<SaveFile?> Colony { get; set; } = () => null;
+        public Func<IReadOnlyList<RelayMod>?> Mods { get; set; } = () => null;
+        public Action ClearMods { get; set; } = () => { };
+        public Action ConfigChanged { get; set; } = () => { };
+        public Func<string, bool> Restore { get; set; } = _ => false;
+        public Action Stop { get; set; } = () => { };
+
+        public AdminConsole(DedicatedLiteNetLibServer server, SaveStore store)
+        {
+            _server = server;
+            _store = store;
+        }
+
+        public string Execute(ulong adminId, string json)
+        {
+            string result;
+            try
+            {
+                var request = JObject.Parse(json);
+                result = Run(adminId, (string?)request["cmd"] ?? string.Empty, (string?)request["key"] ?? string.Empty, (string?)request["value"] ?? string.Empty);
+            }
+            catch (Exception ex) when (ex is JsonException || ex is InvalidCastException || ex is ArgumentException || ex is FormatException || ex is OverflowException)
+            {
+                result = "invalid";
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
+            {
+                ServerLogger.Current.Error($"[Admin] {ex.Message}");
+                result = "failed";
+            }
+
+            var state = State();
+            state["result"] = result;
+            return state.ToString(Formatting.None);
+        }
+
+        private string Run(ulong adminId, string command, string key, string value)
+        {
+            if (command != "refresh")
+                ServerLogger.Current.Info($"[Admin] Player {adminId}: {command} {key} {value}".TrimEnd());
+
+            switch (command)
+            {
+                case "refresh":
+                    return "ok";
+                case "set":
+                    return Set(key, value) ? "ok" : "invalid";
+                case "kick":
+                    return ulong.TryParse(value, out ulong kicked) && _server.Kick(kicked) ? "ok" : "invalid";
+                case "host":
+                    return ulong.TryParse(value, out ulong heir) && _server.RequestHandover(heir) ? "ok" : "invalid";
+                case "save":
+                    return _server.RequestSave() ? "ok" : "nohost";
+                case "clearmods":
+                    ClearMods();
+                    return "ok";
+                case "restore":
+                    return Restore(value) ? "ok" : "invalid";
+                case "stop":
+                    Stop();
+                    return "ok";
+                default:
+                    return "invalid";
+            }
+        }
+
+        private bool Set(string key, string value)
+        {
+            var config = ServerConfiguration.Instance.Config;
+            switch (key)
+            {
+                case "ServerName":
+                    if (string.IsNullOrWhiteSpace(value) || value.Length > 64)
+                        return false;
+                    config.ServerName = value;
+                    break;
+                case "MaxLobbySize":
+                    if (!InRange(value, 1, 64, out int players))
+                        return false;
+                    config.MaxLobbySize = players;
+                    break;
+                case "TimeoutSeconds":
+                    if (!InRange(value, 5, 120, out int timeout))
+                        return false;
+                    config.TimeoutSeconds = timeout;
+                    break;
+                case "SaveBackupCount":
+                    if (!InRange(value, 0, 100, out int backups))
+                        return false;
+                    config.SaveBackupCount = backups;
+                    break;
+                case "PreferFastestHost":
+                    config.PreferFastestHost = bool.Parse(value);
+                    break;
+                case "MatchColonyDlc":
+                    config.MatchColonyDlc = bool.Parse(value);
+                    break;
+                case "DiscoveryEnabled":
+                    config.DiscoveryEnabled = bool.Parse(value);
+                    break;
+                case "ModCheck":
+                    if (!Enum.TryParse(value, out ModCheckMode mode) || !Enum.IsDefined(mode))
+                        return false;
+                    config.ModCheck = mode;
+                    break;
+                case "IgnoreMod":
+                case "RequireMod":
+                    var mod = Mods()?.FirstOrDefault(m => m.StaticId == value);
+                    if (mod == null)
+                        return false;
+                    var ignored = config.IgnoredMods.Where(id => id != mod.StaticId && id != mod.SteamId.ToString());
+                    config.IgnoredMods = (key == "IgnoreMod" ? ignored.Append(mod.StaticId) : ignored).ToArray();
+                    break;
+                default:
+                    return false;
+            }
+
+            config.Sanitize();
+            ServerConfiguration.Instance.SaveValues(key == "IgnoreMod" || key == "RequireMod" ? "IgnoredMods" : key);
+            ConfigChanged();
+            return true;
+        }
+
+        private static bool InRange(string text, int min, int max, out int value) => int.TryParse(text, out value) && value >= min && value <= max;
+
+        private JObject State()
+        {
+            var config = ServerConfiguration.Instance.Config;
+            var colony = Colony();
+            var header = colony == null ? null : SaveHeader.TryRead(colony.Data);
+            var mods = Mods();
+
+            return new JObject
+            {
+                ["settings"] = new JObject
+                {
+                    ["ServerName"] = config.ServerName,
+                    ["MaxLobbySize"] = config.MaxLobbySize,
+                    ["TimeoutSeconds"] = config.TimeoutSeconds,
+                    ["SaveBackupCount"] = config.SaveBackupCount,
+                    ["PreferFastestHost"] = config.PreferFastestHost,
+                    ["MatchColonyDlc"] = config.MatchColonyDlc,
+                    ["DiscoveryEnabled"] = config.DiscoveryEnabled,
+                    ["ModCheck"] = config.ModCheck.ToString(),
+                },
+                ["colony"] = colony == null ? string.Empty : Path.GetFileNameWithoutExtension(colony.Name),
+                ["cycle"] = header?.DisplayCycle ?? 0,
+                ["duplicants"] = header?.Duplicants ?? 0,
+                ["players"] = new JArray(_server.GetPlayers().Values.OrderBy(p => p.ClientID).Select(p => new JObject
+                {
+                    ["id"] = p.ClientID.ToString(),
+                    ["name"] = p.Name,
+                    ["host"] = p.IsMaster,
+                    ["ping"] = p.PingMs,
+                    ["score"] = p.Score,
+                })),
+                ["modsKnown"] = mods != null,
+                ["mods"] = new JArray((mods ?? Array.Empty<RelayMod>()).Select(m => new JObject
+                {
+                    ["id"] = m.StaticId,
+                    ["title"] = m.Title,
+                    ["version"] = m.Version,
+                    ["ignored"] = config.IgnoredMods.Contains(m.StaticId) || (m.SteamId != 0 && config.IgnoredMods.Contains(m.SteamId.ToString())),
+                })),
+                ["backups"] = new JArray(_store.ListBackups().Take(50).Select(b => new JObject
+                {
+                    ["name"] = b.name,
+                    ["time"] = b.timeUtc.ToString("yyyy-MM-dd HH:mm:ss"),
+                    ["cycle"] = b.cycle,
+                })),
+            };
+        }
+    }
+}

@@ -210,7 +210,7 @@ namespace ONI_Together.Networking
 				return;
 			}
 
-			if (!SaveHelper.SteamModListSynced(packet.ActiveModIds, out var notEnabled, out var notDisabled, out var missingMods))
+			if (!Transport.Relay.RelayModSync.Checked && !SaveHelper.SteamModListSynced(packet.ActiveModIds, out var notEnabled, out var notDisabled, out var missingMods))
 			{
 				string text = STRINGS.UI.MP_OVERLAY.SYNC.MODSYNC.TEXT + "\n\n";
 				if (notEnabled.Any())

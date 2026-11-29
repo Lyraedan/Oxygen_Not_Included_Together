@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using ONI_Together_DedicatedServer;
@@ -10,6 +11,7 @@ using ONI_Together_DedicatedServer.Oni;
 using ONI_Together_DedicatedServer.ONI;
 using ONI_Together_DedicatedServer.Security;
 using ONI_Together_DedicatedServer.Transports;
+using Shared.Networking.Dedicated;
 
 namespace ONI_Together.DedicatedServer
 {
@@ -54,6 +56,10 @@ namespace ONI_Together.DedicatedServer
         private static ServerLogger _logger = new();
         internal static DedicatedTransportServer? _server;
         internal static SaveFile? _saveFile;
+        internal static List<RelayMod>? _colonyMods;
+        private static DedicatedLiteNetLibServer? _relay;
+        private static bool _stopAfterSave;
+        private static DateTime _stopAfterSaveUtc = DateTime.MaxValue;
         internal static SaveStore? _saveStore;
         internal static volatile bool _stopRequested;
         private static readonly ManualResetEventSlim _shutdownCompleted = new(false);
@@ -132,6 +138,9 @@ namespace ONI_Together.DedicatedServer
                 else
                     _logger.Info($"[SaveFile] Continuing stored colony '{_saveFile.Name}'.");
 
+                _colonyMods = _saveFile != null && _saveStore.HasColony(config.SaveFileName) ? _saveStore.TryReadMods(config.SaveFileName) : null;
+                _logger.Info($"[Config] Mod check: {config.ModCheck}. {(_colonyMods == null ? "The first host decides which mods the colony uses." : $"The colony uses {_colonyMods.Count} mods.")}");
+
                 if (_saveFile != null)
                 {
                     var header = SaveHeader.TryRead(_saveFile.Data);
@@ -145,11 +154,27 @@ namespace ONI_Together.DedicatedServer
                 if (_server is DedicatedLiteNetLibServer relay)
                 {
                     relay.ColonyProvider = () => _saveFile;
+                    relay.ModsProvider = () => _colonyMods;
+                    _relay = relay;
+                    ConfigureAdmin();
+                    var admin = new AdminConsole(relay, _saveStore)
+                    {
+                        Colony = () => _saveFile,
+                        Mods = () => _colonyMods,
+                        ClearMods = () => ShowMods(new[] { "clear" }),
+                        ConfigChanged = () => { relay.ReloadConfiguration(); _saveStore.BackupCount = ServerConfiguration.Instance.Config.SaveBackupCount; AnnounceColony(); },
+                        Restore = RestoreBackup,
+                        Stop = StopAfterSave
+                    };
+                    relay.AdminCommand = admin.Execute;
                     relay.ColonyReceived += colony =>
                     {
+                        UpdateMods(relay.HostMods);
                         _saveFile = colony;
                         TrySaveCurrent("upload from host");
                         AnnounceColony();
+                        if (_stopAfterSave)
+                            _stopAfterSaveUtc = DateTime.UtcNow.AddSeconds(1);
                     };
                 }
 
@@ -224,6 +249,16 @@ namespace ONI_Together.DedicatedServer
                 // PauseWhenEmpty: no packet processing while empty; still poll for joins. Resume on join.
                 _server.SetPaused(paused);
                 _server.Update();
+
+                if (DateTime.UtcNow >= _stopAfterSaveUtc)
+                {
+                    _stopAfterSaveUtc = DateTime.MaxValue;
+                    ServerLogger.Current.Info("[Admin] Stopping the server.");
+                    _relay?.DisconnectEveryone(RelayRejectCode.ServerStopped, "The server was stopped.");
+                    _server.Update();
+                    Thread.Sleep(200);
+                    RequestStop();
+                }
 
                 int tickRate = Math.Clamp(cfg.TickRate, 10, 240);
                 int targetFrameMs = Math.Max(1, 1000 / tickRate);
@@ -389,6 +424,115 @@ namespace ONI_Together.DedicatedServer
             }
         }
 
+        private static void ConfigureAdmin()
+        {
+            if (_relay == null)
+                return;
+
+            var config = ServerConfiguration.Instance.Config;
+            string? password = Environment.GetEnvironmentVariable("ONI_ADMIN_PASSWORD");
+            if (!string.IsNullOrEmpty(password) && !AdminAccess.IsAcceptable(password))
+                ServerLogger.Current.Error($"[Admin] ONI_ADMIN_PASSWORD needs at least {RelayAdmin.MinPasswordLength} characters.");
+
+            var (salt, key) = AdminAccess.IsAcceptable(password) ? AdminAccess.Create(password!) : (config.AdminSalt, config.AdminKey);
+            _relay.Admin.Configure(salt, key);
+            ServerLogger.Current.Info(_relay.Admin.Enabled
+                ? "[Admin] The server can be managed in the game with the admin password."
+                : "[Admin] No admin password set; managing the server in the game is off. Set one with 'adminpassword <password>' or ONI_ADMIN_PASSWORD.");
+        }
+
+        private static void SetAdminPassword(string[] args)
+        {
+            string password = string.Join(' ', args);
+            var config = ServerConfiguration.Instance.Config;
+            if (password == "off")
+            {
+                (config.AdminSalt, config.AdminKey) = (string.Empty, string.Empty);
+            }
+            else if (!AdminAccess.IsAcceptable(password))
+            {
+                Console.WriteLine($"Usage: adminpassword <at least {RelayAdmin.MinPasswordLength} characters>, adminpassword off");
+                return;
+            }
+            else
+            {
+                (config.AdminSalt, config.AdminKey) = AdminAccess.Create(password);
+            }
+
+            ServerConfiguration.Instance.SaveValues("AdminSalt", "AdminKey");
+            ConfigureAdmin();
+        }
+
+        private static bool RestoreBackup(string name)
+        {
+            byte[]? data = _saveStore?.ReadBackup(name);
+            if (data == null || SaveHeader.TryRead(data) == null || _saveFile == null)
+                return false;
+
+            _relay?.DisconnectEveryone(RelayRejectCode.Restored, "The colony was reset to an earlier save. Join again.");
+            _saveFile = new SaveFile(_saveFile.Name, data);
+            TrySaveCurrent("restored " + name);
+            AnnounceColony();
+            return true;
+        }
+
+        private static void StopAfterSave()
+        {
+            _stopAfterSave = true;
+            _stopAfterSaveUtc = DateTime.UtcNow.AddSeconds(_relay != null && _relay.RequestSave() ? 20 : 1);
+        }
+
+        private static void UpdateMods(IReadOnlyList<RelayMod> hostMods)
+        {
+            if (_saveStore == null)
+                return;
+
+            try
+            {
+                string name = ServerConfiguration.Instance.Config.SaveFileName;
+                var diff = _colonyMods == null ? null : RelayMods.Compare(_colonyMods, hostMods, Array.Empty<string>());
+                bool sameVersions = _colonyMods != null && hostMods.All(m => _colonyMods.Any(o => o.Matches(m) && o.Version == m.Version));
+                if (diff is { IsEmpty: true } && sameVersions)
+                    return;
+
+                if (diff is { IsEmpty: false })
+                {
+                    _saveStore.KeepBeforeModChange(name);
+                    ServerLogger.Current.Info($"[Mods] The host changed the colony's mods ({diff.Extra.Count} added, {diff.Missing.Count} removed). The last save was kept in 'before-mod-change'.");
+                }
+
+                _saveStore.WriteMods(name, hostMods);
+                _colonyMods = hostMods.ToList();
+                ServerLogger.Current.Info($"[Mods] The colony uses {_colonyMods.Count} mods.");
+            }
+            catch (Exception ex)
+            {
+                ServerLogger.Current.Error($"[Mods] Could not store the colony's mods: {ex.Message}");
+            }
+        }
+
+        private static void ShowMods(string[] args)
+        {
+            if (args.Length > 0 && string.Equals(args[0], "clear", StringComparison.OrdinalIgnoreCase))
+            {
+                _colonyMods = null;
+                _saveStore?.DeleteMods(ServerConfiguration.Instance.Config.SaveFileName);
+                Console.WriteLine("Mod list cleared. The next save by the host sets it again.");
+                return;
+            }
+
+            var mods = _colonyMods;
+            var config = ServerConfiguration.Instance.Config;
+            Console.WriteLine($"Mod check: {config.ModCheck}");
+            if (mods == null)
+                Console.WriteLine("No mod list yet. The next save by the host sets it.");
+            foreach (var mod in mods ?? new List<RelayMod>())
+            {
+                bool ignored = config.IgnoredMods.Contains(mod.StaticId) || (mod.SteamId != 0 && config.IgnoredMods.Contains(mod.SteamId.ToString()));
+                Console.WriteLine($" - {mod.Title} {mod.Version} [{mod.StaticId}{(mod.SteamId != 0 ? ", Workshop " + mod.SteamId : ", not from the Workshop")}]{(ignored ? " (ignored)" : "")}");
+            }
+        }
+
         internal static void TrySaveCurrent(string reason)
         {
             if (_saveFile == null || _saveStore == null) return;
@@ -519,6 +663,20 @@ namespace ONI_Together.DedicatedServer
 
             RegisterCommand(new Command
             {
+                Name = "adminpassword",
+                Description = "Sets the password for managing the server in the game. Usage: adminpassword <password>, adminpassword off",
+                Execute = SetAdminPassword
+            });
+
+            RegisterCommand(new Command
+            {
+                Name = "mods",
+                Description = "Lists the colony's mods. Usage: mods, mods clear",
+                Execute = ShowMods
+            });
+
+            RegisterCommand(new Command
+            {
                 Name = "whatis",
                 Description = "Displays information about a given thing. Usage: whatis <thing>",
                 Execute = args =>
@@ -565,6 +723,7 @@ namespace ONI_Together.DedicatedServer
 
                         // Re-read live config WITHOUT restarting transport or dropping connected players.
                         // Ip/Port/Transport changes require a manual restart (not applied here).
+                        ConfigureAdmin();
                         _transport = (Transports)cfg.Transport;
                         if (_server != null && _server.IsRunning())
                         {

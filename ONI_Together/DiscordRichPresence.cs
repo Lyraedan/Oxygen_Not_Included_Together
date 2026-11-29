@@ -4,6 +4,7 @@ using DiscordRPC.Message;
 using ONI_Together.DebugTools;
 using ONI_Together.Misc;
 using ONI_Together.Networking;
+using ONI_Together.Networking.Transport.Relay;
 using ONI_Together.Networking.Transport.Steamworks;
 using ONI_Together.UI;
 using Steamworks;
@@ -153,7 +154,7 @@ namespace ONI_Together
 
             if (info.InSession)
             {
-                string party_id = "oni_together_session";
+                string party_id = info.DedicatedServer ? $"oni_together_{RelaySession.ServerSessionId}" : "oni_together_session";
                 bool isPublic = false;
                 NetworkConfig.GetPartySizes(out int partySize, out int partyMax);
                 

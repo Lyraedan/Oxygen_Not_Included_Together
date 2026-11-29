@@ -376,6 +376,74 @@ namespace ONI_Together
 						public static LocString NO_COLONY = "The dedicated server has no colony yet.\nStart the server once with --save <file.sav>.";
 						public static LocString VERSION_MISMATCH = "The dedicated server uses relay protocol {0}, this mod uses {1}.\nUpdate the older one.";
 
+						public class MODS
+						{
+							public static LocString TITLE = "Mod Differences Detected!";
+							public static LocString TEXT = "The colony of this dedicated server uses different mods than you.";
+							public static LocString ENABLE = "Will be enabled:\n{0}";
+							public static LocString DOWNLOAD = "Will be downloaded from the Steam Workshop:\n{0}";
+							public static LocString UNAVAILABLE = "Not in the Workshop, install them yourself:\n{0}";
+							public static LocString DISABLE = "Will be disabled:\n{0}";
+							public static LocString MORE = "... and {0} more";
+							public static LocString SYNC = "Synchronize and restart";
+							public static LocString JOIN_ANYWAY = "Join anyway";
+							public static LocString CANCEL = "Cancel";
+							public static LocString DOWNLOADING = "Downloading {0} mods from the Steam Workshop.\nThe game restarts when they are installed.";
+						}
+
+						public class ADMIN
+						{
+							public static LocString BUTTON = "Dedicated Server";
+							public static LocString TITLE = "Dedicated Server";
+							public static LocString SETTINGS_TITLE = "Manage the server";
+							public static LocString PASSWORD_TITLE = "Admin password";
+							public static LocString LOGIN = "Log in";
+							public static LocString CHECKING = "Checking the password...";
+							public static LocString WRONG_PASSWORD = "Wrong password";
+							public static LocString LOCKED = "Too many attempts. Try again in five minutes.";
+							public static LocString DISABLED = "No admin password is set on the server.";
+							public static LocString COLONY = "{0}, cycle {1}, {2} duplicants";
+							public static LocString SETTINGS = "Settings";
+							public static LocString SERVER_NAME = "Server name";
+							public static LocString MAX_PLAYERS = "Maximum players";
+							public static LocString TIMEOUT = "Connection timeout (seconds)";
+							public static LocString BACKUPS_KEPT = "Backups kept";
+							public static LocString FASTEST_HOST = "Fastest PC hosts";
+							public static LocString MATCH_DLC = "Check DLC";
+							public static LocString DISCOVERY = "Visible on the local network";
+							public static LocString MOD_CHECK = "Mod check";
+							public static LocString MOD_CHECK_OFF = "Off";
+							public static LocString MOD_CHECK_WARN = "Warn";
+							public static LocString MOD_CHECK_STRICT = "Strict";
+							public static LocString MOD_CHECK_OFF_DESC = "Mods are not compared";
+							public static LocString MOD_CHECK_WARN_DESC = "Players may join anyway, hosts need all mods";
+							public static LocString MOD_CHECK_STRICT_DESC = "Everyone needs exactly the same mods";
+							public static LocString PLAYERS = "Players";
+							public static LocString PLAYER = "{0}  ({1} ms)";
+							public static LocString HOST = "{0}  (host)";
+							public static LocString KICK = "Kick";
+							public static LocString MAKE_HOST = "Make host";
+							public static LocString MODS_TITLE = "Required mods";
+							public static LocString MODS_UNKNOWN = "Set by the next save";
+							public static LocString MODS_NONE = "None";
+							public static LocString CLEAR_MODS = "Reset mod list";
+							public static LocString SAVES_TITLE = "Saves";
+							public static LocString SAVE_NOW = "Save now";
+							public static LocString BACKUP = "{0}  (cycle {1})";
+							public static LocString RESTORE = "Restore";
+							public static LocString STOP = "Save and stop the server";
+							public static LocString CONFIRM = "Yes";
+							public static LocString CANCEL = "Cancel";
+							public static LocString CONFIRM_KICK = "Remove {0} from the server?";
+							public static LocString CONFIRM_HOST = "Make {0} the host? The world reloads for everyone.";
+							public static LocString CONFIRM_RESTORE = "Reset the colony to the save of {0}?\nEveryone is disconnected and can join again.";
+							public static LocString CONFIRM_STOP = "Save the colony and stop the server?\nEveryone is disconnected. The server has to be started again by hand.";
+							public static LocString CONFIRM_CLEAR = "Reset the list of required mods?\nThe next save by the host sets it again.";
+							public static LocString INVALID = "The server did not accept this.";
+							public static LocString NO_HOST = "Nobody is hosting right now.";
+							public static LocString FAILED = "The server could not do this. See its log.";
+						}
+
 						public class REJECT
 						{
 							public static LocString SERVER_FULL = "The server is full.";
@@ -384,6 +452,10 @@ namespace ONI_Together
 							public static LocString NEEDS_SPACED_OUT = "This server's colony needs Spaced Out!, which your game does not own.";
 							public static LocString DISABLE_SPACED_OUT = "This server's colony is a base game colony.\nDisable Spaced Out! in the game's DLC settings, then join again.";
 							public static LocString MISSING_DLC = "This server's colony needs DLC your game does not own:\n{0}";
+							public static LocString MODS = "Your mods differ from this server's colony:\n{0}";
+							public static LocString KICKED = "You were removed from the server.";
+							public static LocString RESTORED = "The colony was reset to an earlier save.\nJoin again.";
+							public static LocString SERVER_STOPPED = "The server was stopped.";
 						}
 					}
 

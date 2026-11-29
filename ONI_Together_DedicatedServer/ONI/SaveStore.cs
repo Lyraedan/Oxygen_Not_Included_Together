@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using Newtonsoft.Json;
 using ONI_Together_DedicatedServer.Security;
 using Shared.Networking.Dedicated;
 
@@ -15,7 +16,7 @@ namespace ONI_Together_DedicatedServer.ONI
     public sealed class SaveStore
     {
         public string SavesDirectory { get; }
-        public int BackupCount { get; }
+        public int BackupCount { get; set; }
         public long MaxSaveBytes { get; }
 
         public SaveStore(string savesDirectory, int backupCount = 5, long maxSaveBytes = 256L * 1024 * 1024)
@@ -96,6 +97,77 @@ namespace ONI_Together_DedicatedServer.ONI
         {
             AtomicWrite(ColonyNamePath(baseName), Encoding.UTF8.GetBytes(colonyName));
         }
+
+        private string ModsPath(string baseName) => Path.ChangeExtension(ColonyNamePath(baseName), ".mods.json");
+
+        public void WriteMods(string baseName, IReadOnlyList<RelayMod> mods)
+        {
+            AtomicWrite(ModsPath(baseName), Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(mods, Formatting.Indented)));
+        }
+
+        public List<RelayMod>? TryReadMods(string baseName)
+        {
+            string path = ModsPath(baseName);
+            if (!File.Exists(path))
+                return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<List<RelayMod>>(File.ReadAllText(path, Encoding.UTF8))?.Where(m => m != null).ToList();
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+        }
+
+        public void DeleteMods(string baseName) => TryDelete(ModsPath(baseName));
+
+        public void KeepBeforeModChange(string baseName)
+        {
+            byte[]? current = TryReadSave(PathSandbox.IsSafeFileName(baseName) ? baseName : "current");
+            if (current == null)
+                return;
+
+            string folder = Path.Combine(SavesDirectory, "before-mod-change");
+            AtomicWrite(Path.Combine(folder, DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff") + ".sav"), current);
+            foreach (string old in Directory.GetFiles(folder, "*.sav").OrderByDescending(f => f, StringComparer.Ordinal).Skip(Math.Max(1, BackupCount)))
+                TryDelete(old);
+        }
+
+        public IEnumerable<(string name, DateTime timeUtc, int cycle)> ListBackups()
+        {
+            return new[] { BackupsDirectory, Path.Combine(SavesDirectory, "before-mod-change") }
+                .Where(Directory.Exists)
+                .SelectMany(dir => Directory.EnumerateFiles(dir, "*.sav"))
+                .OrderByDescending(File.GetLastWriteTimeUtc)
+                .Select(file => (Path.GetRelativePath(SavesDirectory, file).Replace('\\', '/'), File.GetLastWriteTimeUtc(file), ReadCycle(file)));
+        }
+
+        private static int ReadCycle(string file)
+        {
+            try
+            {
+                using var stream = File.OpenRead(file);
+                var head = new byte[Math.Min(stream.Length, 64 * 1024)];
+                stream.ReadExactly(head);
+                return SaveHeader.TryRead(head)?.DisplayCycle ?? 0;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return 0;
+            }
+        }
+
+        public byte[]? ReadBackup(string name)
+        {
+            if (!ListBackups().Any(b => b.name == name))
+                return null;
+            string path = Path.Combine(SavesDirectory, name);
+            return new FileInfo(path).Length > MaxSaveBytes ? null : File.ReadAllBytes(path);
+        }
+
+        public bool HasColony(string baseName) => TryReadSave(PathSandbox.IsSafeFileName(baseName) ? baseName : "current") is { Length: > 0 };
 
         public SaveFile? TryLoadColony(string baseName)
         {

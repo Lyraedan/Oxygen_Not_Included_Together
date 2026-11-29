@@ -180,6 +180,326 @@ msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.REJECT.MISSING_DLC"
 msgid "This server's colony needs DLC your game does not own:\n{0}"
 msgstr "Die Kolonie dieses Servers braucht DLCs, die dein Spiel nicht besitzt:\n{0}"
 
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.MODS.TITLE
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.MODS.TITLE"
+msgid "Mod Differences Detected!"
+msgstr "Unterschiedliche Mods!"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.MODS.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.MODS.TEXT"
+msgid "The colony of this dedicated server uses different mods than you."
+msgstr "Die Kolonie dieses dedizierten Servers nutzt andere Mods als du."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.MODS.ENABLE
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.MODS.ENABLE"
+msgid "Will be enabled:\n{0}"
+msgstr "Werden eingeschaltet:\n{0}"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.MODS.DOWNLOAD
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.MODS.DOWNLOAD"
+msgid "Will be downloaded from the Steam Workshop:\n{0}"
+msgstr "Werden aus dem Steam Workshop geladen:\n{0}"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.MODS.UNAVAILABLE
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.MODS.UNAVAILABLE"
+msgid "Not in the Workshop, install them yourself:\n{0}"
+msgstr "Nicht im Workshop, bitte selbst installieren:\n{0}"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.MODS.DISABLE
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.MODS.DISABLE"
+msgid "Will be disabled:\n{0}"
+msgstr "Werden ausgeschaltet:\n{0}"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.MODS.MORE
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.MODS.MORE"
+msgid "... and {0} more"
+msgstr "... und {0} weitere"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.MODS.SYNC
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.MODS.SYNC"
+msgid "Synchronize and restart"
+msgstr "Abgleichen und neu starten"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.MODS.JOIN_ANYWAY
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.MODS.JOIN_ANYWAY"
+msgid "Join anyway"
+msgstr "Trotzdem beitreten"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.MODS.CANCEL
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.MODS.CANCEL"
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.MODS.DOWNLOADING
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.MODS.DOWNLOADING"
+msgid "Downloading {0} mods from the Steam Workshop.\nThe game restarts when they are installed."
+msgstr "{0} Mods werden aus dem Steam Workshop geladen.\nDas Spiel startet neu, sobald sie installiert sind."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.BUTTON
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.BUTTON"
+msgid "Dedicated Server"
+msgstr "Dedizierter Server"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.TITLE
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.TITLE"
+msgid "Dedicated Server"
+msgstr "Dedizierter Server"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.SETTINGS_TITLE
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.SETTINGS_TITLE"
+msgid "Manage the server"
+msgstr "Server verwalten"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.PASSWORD_TITLE
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.PASSWORD_TITLE"
+msgid "Admin password"
+msgstr "Admin-Passwort"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.LOGIN
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.LOGIN"
+msgid "Log in"
+msgstr "Anmelden"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.CHECKING
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.CHECKING"
+msgid "Checking the password..."
+msgstr "Passwort wird geprüft..."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.WRONG_PASSWORD
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.WRONG_PASSWORD"
+msgid "Wrong password"
+msgstr "Falsches Passwort"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.LOCKED
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.LOCKED"
+msgid "Too many attempts. Try again in five minutes."
+msgstr "Zu viele Versuche. Versuch es in fünf Minuten noch einmal."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.DISABLED
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.DISABLED"
+msgid "No admin password is set on the server."
+msgstr "Auf dem Server ist kein Admin-Passwort gesetzt."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.COLONY
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.COLONY"
+msgid "{0}, cycle {1}, {2} duplicants"
+msgstr "{0}, Zyklus {1}, {2} Duplikanten"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.SETTINGS
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.SETTINGS"
+msgid "Settings"
+msgstr "Einstellungen"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.SERVER_NAME
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.SERVER_NAME"
+msgid "Server name"
+msgstr "Servername"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MAX_PLAYERS
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MAX_PLAYERS"
+msgid "Maximum players"
+msgstr "Maximale Spielerzahl"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.TIMEOUT
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.TIMEOUT"
+msgid "Connection timeout (seconds)"
+msgstr "Zeit bis Verbindungsabbruch (Sekunden)"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.BACKUPS_KEPT
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.BACKUPS_KEPT"
+msgid "Backups kept"
+msgstr "Behaltene Sicherungen"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.FASTEST_HOST
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.FASTEST_HOST"
+msgid "Fastest PC hosts"
+msgstr "Schnellster PC hostet"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MATCH_DLC
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MATCH_DLC"
+msgid "Check DLC"
+msgstr "DLCs prüfen"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.DISCOVERY
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.DISCOVERY"
+msgid "Visible on the local network"
+msgstr "Im lokalen Netz sichtbar"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MOD_CHECK
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MOD_CHECK"
+msgid "Mod check"
+msgstr "Mods prüfen"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MOD_CHECK_OFF
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MOD_CHECK_OFF"
+msgid "Off"
+msgstr "Aus"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MOD_CHECK_WARN
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MOD_CHECK_WARN"
+msgid "Warn"
+msgstr "Warnen"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MOD_CHECK_STRICT
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MOD_CHECK_STRICT"
+msgid "Strict"
+msgstr "Streng"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MOD_CHECK_OFF_DESC
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MOD_CHECK_OFF_DESC"
+msgid "Mods are not compared"
+msgstr "Mods werden nicht verglichen"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MOD_CHECK_WARN_DESC
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MOD_CHECK_WARN_DESC"
+msgid "Players may join anyway, hosts need all mods"
+msgstr "Spieler dürfen trotzdem beitreten, Hosts brauchen alle Mods"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MOD_CHECK_STRICT_DESC
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MOD_CHECK_STRICT_DESC"
+msgid "Everyone needs exactly the same mods"
+msgstr "Alle brauchen genau dieselben Mods"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.PLAYERS
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.PLAYERS"
+msgid "Players"
+msgstr "Spieler"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.PLAYER
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.PLAYER"
+msgid "{0}  ({1} ms)"
+msgstr "{0}  ({1} ms)"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.HOST
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.HOST"
+msgid "{0}  (host)"
+msgstr "{0}  (Host)"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.KICK
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.KICK"
+msgid "Kick"
+msgstr "Entfernen"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MAKE_HOST
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MAKE_HOST"
+msgid "Make host"
+msgstr "Zum Host machen"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MODS_TITLE
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MODS_TITLE"
+msgid "Required mods"
+msgstr "Benötigte Mods"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MODS_UNKNOWN
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MODS_UNKNOWN"
+msgid "Set by the next save"
+msgstr "Wird beim nächsten Speichern festgelegt"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MODS_NONE
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MODS_NONE"
+msgid "None"
+msgstr "Keine"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.CLEAR_MODS
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.CLEAR_MODS"
+msgid "Reset mod list"
+msgstr "Mod-Liste zurücksetzen"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.SAVES_TITLE
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.SAVES_TITLE"
+msgid "Saves"
+msgstr "Spielstände"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.SAVE_NOW
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.SAVE_NOW"
+msgid "Save now"
+msgstr "Jetzt speichern"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.BACKUP
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.BACKUP"
+msgid "{0}  (cycle {1})"
+msgstr "{0}  (Zyklus {1})"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.RESTORE
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.RESTORE"
+msgid "Restore"
+msgstr "Wiederherstellen"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.STOP
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.STOP"
+msgid "Save and stop the server"
+msgstr "Speichern und Server beenden"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.CONFIRM
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.CONFIRM"
+msgid "Yes"
+msgstr "Ja"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.CANCEL
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.CANCEL"
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.CONFIRM_KICK
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.CONFIRM_KICK"
+msgid "Remove {0} from the server?"
+msgstr "{0} vom Server entfernen?"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.CONFIRM_HOST
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.CONFIRM_HOST"
+msgid "Make {0} the host? The world reloads for everyone."
+msgstr "{0} zum Host machen? Die Welt wird bei allen neu geladen."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.CONFIRM_RESTORE
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.CONFIRM_RESTORE"
+msgid "Reset the colony to the save of {0}?\nEveryone is disconnected and can join again."
+msgstr "Die Kolonie auf den Stand von {0} zurücksetzen?\nAlle werden getrennt und können wieder beitreten."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.CONFIRM_STOP
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.CONFIRM_STOP"
+msgid "Save the colony and stop the server?\nEveryone is disconnected. The server has to be started again by hand."
+msgstr "Kolonie speichern und Server beenden?\nAlle werden getrennt. Der Server muss von Hand wieder gestartet werden."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.CONFIRM_CLEAR
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.CONFIRM_CLEAR"
+msgid "Reset the list of required mods?\nThe next save by the host sets it again."
+msgstr "Liste der benötigten Mods zurücksetzen?\nDer Host legt sie beim nächsten Speichern neu fest."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.INVALID
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.INVALID"
+msgid "The server did not accept this."
+msgstr "Der Server hat das nicht angenommen."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.NO_HOST
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.NO_HOST"
+msgid "Nobody is hosting right now."
+msgstr "Gerade hostet niemand."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.FAILED
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.FAILED"
+msgid "The server could not do this. See its log."
+msgstr "Der Server konnte das nicht ausführen. Siehe sein Protokoll."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.REJECT.MODS
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.REJECT.MODS"
+msgid "Your mods differ from this server's colony:\n{0}"
+msgstr "Deine Mods passen nicht zur Kolonie dieses Servers:\n{0}"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.REJECT.KICKED
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.REJECT.KICKED"
+msgid "You were removed from the server."
+msgstr "Du wurdest vom Server entfernt."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.REJECT.RESTORED
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.REJECT.RESTORED"
+msgid "The colony was reset to an earlier save.\nJoin again."
+msgstr "Die Kolonie wurde auf einen früheren Stand zurückgesetzt.\nTritt erneut bei."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.REJECT.SERVER_STOPPED
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.REJECT.SERVER_STOPPED"
+msgid "The server was stopped."
+msgstr "Der Server wurde beendet."
+
 #. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.HOST_LOST
 msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.HOST_LOST"
 msgid "The host left.\nAnother player is taking over, please wait..."

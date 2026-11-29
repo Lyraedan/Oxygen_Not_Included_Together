@@ -378,6 +378,13 @@ namespace ONI_Together.Networking
         {
             using var _ = Profiler.Scope();
 
+            if (Transport.Relay.RelaySession.OnDedicatedServer)
+            {
+                current = Transport.Relay.RelaySession.ServerPlayers;
+                max = Transport.Relay.RelaySession.ServerMaxPlayers;
+                return;
+            }
+
             current = Math.Max(1, GetConnectedClients().Count);
             max = GetMaxServerCapacity();
 

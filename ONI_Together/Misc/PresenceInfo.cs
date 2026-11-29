@@ -1,4 +1,5 @@
 using ONI_Together.Networking;
+using ONI_Together.Networking.Transport.Relay;
 
 namespace ONI_Together.Misc
 {
@@ -18,6 +19,8 @@ namespace ONI_Together.Misc
 		public readonly bool SteamTransport;
 		public readonly string TransportName;
 		public readonly string Asteroid;
+		public readonly bool DedicatedServer;
+		public readonly bool WaitingForHost;
 
 		public PresenceInfo(
 			string colony,
@@ -29,7 +32,9 @@ namespace ONI_Together.Misc
 			bool isHost,
 			bool steamTransport,
 			string transportName,
-			string asteroid)
+			string asteroid,
+			bool dedicatedServer = false,
+			bool waitingForHost = false)
 		{
 			Colony = colony ?? "";
 			Cycle = cycle;
@@ -41,6 +46,8 @@ namespace ONI_Together.Misc
 			SteamTransport = steamTransport;
 			TransportName = string.IsNullOrEmpty(transportName) ? "LAN" : transportName;
 			Asteroid = asteroid ?? "";
+			DedicatedServer = dedicatedServer;
+			WaitingForHost = waitingForHost;
 		}
 
 		public string Details
@@ -59,6 +66,13 @@ namespace ONI_Together.Misc
 		{
 			get
 			{
+				if (InSession && DedicatedServer)
+				{
+					if (WaitingForHost)
+						return "Waiting for the new host on a dedicated server";
+					return IsHost ? "Hosting for a dedicated server" : "Playing on a dedicated server";
+				}
+
 				if (InSession)
 					return $"{(IsHost ? "Hosting" : "Playing")} over {TransportName}";
 
@@ -83,7 +97,9 @@ namespace ONI_Together.Misc
 				MultiplayerSession.IsHost,
 				NetworkConfig.IsSteamConfig(),
 				transportName,
-				asteroid);
+				asteroid,
+				RelaySession.OnDedicatedServer,
+				RelaySession.MustReloadWorld);
 		}
 
 		private static string GetTransportName()

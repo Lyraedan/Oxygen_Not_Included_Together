@@ -1,7 +1,10 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using ONI_Together_DedicatedServer.Security;
+using Shared.Networking.Dedicated;
 
 namespace ONI_Together_DedicatedServer
 {
@@ -87,6 +90,22 @@ namespace ONI_Together_DedicatedServer
             result.ApplyEnvironmentOverrides();
             result.Config.Sanitize();
             return result;
+        }
+
+        public void SaveValues(params string[] names)
+        {
+            string path = ConfigPath;
+            var root = File.Exists(path) ? JObject.Parse(File.ReadAllText(path)) : JObject.FromObject(this);
+            if (root["Config"] is not JObject stored)
+                root["Config"] = stored = new JObject();
+
+            var current = JObject.FromObject(Config);
+            foreach (string name in names)
+                stored[name] = current[name];
+
+            string tmp = path + ".tmp-" + Guid.NewGuid().ToString("N");
+            File.WriteAllText(tmp, root.ToString(Formatting.Indented));
+            File.Move(tmp, path, overwrite: true);
         }
 
         public void Save()
@@ -181,6 +200,11 @@ namespace ONI_Together_DedicatedServer
                 Config.RequireDlcDeclaration = requireDlc;
             if (TryGetEnvBool("ONI_MATCH_COLONY_DLC", out bool matchColonyDlc))
                 Config.MatchColonyDlc = matchColonyDlc;
+            if (TryGetEnv("ONI_MOD_CHECK", out string? modCheck) &&
+                Enum.TryParse(modCheck, ignoreCase: true, out ModCheckMode modMode) && Enum.IsDefined(modMode))
+                Config.ModCheck = modMode;
+            if (TryGetEnv("ONI_IGNORED_MODS", out string? ignoredMods))
+                Config.IgnoredMods = SplitCsv(ignoredMods);
             if (TryGetEnvBool("ONI_PREFER_FASTEST_HOST", out bool preferFastest))
                 Config.PreferFastestHost = preferFastest;
             if (TryGetEnvBool("ONI_LOG_TO_FILE", out bool logToFile))
@@ -295,7 +319,13 @@ namespace ONI_Together_DedicatedServer
 
         public bool MatchColonyDlc { get; set; } = true;
 
+        public ModCheckMode ModCheck { get; set; } = ModCheckMode.Warn;
+        public string[] IgnoredMods { get; set; } = Array.Empty<string>();
+
         public bool PreferFastestHost { get; set; } = true;
+
+        public string AdminSalt { get; set; } = "";
+        public string AdminKey { get; set; } = "";
 
         public void Upgrade()
         {
@@ -315,6 +345,8 @@ namespace ONI_Together_DedicatedServer
             SaveFile = SaveFile?.Trim() ?? "";
             SavesDirectory = SavesDirectory?.Trim() ?? "";
             SaveFileName = string.IsNullOrWhiteSpace(SaveFileName) ? "current" : SaveFileName.Trim();
+            if (!Enum.IsDefined(ModCheck)) ModCheck = ModCheckMode.Warn;
+            IgnoredMods = (IgnoredMods ?? Array.Empty<string>()).Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id.Trim()).ToArray();
             LogLevel = string.IsNullOrWhiteSpace(LogLevel) ? "Info" : LogLevel.Trim();
 
             Ip = (Ip?.Trim() ?? "0.0.0.0");

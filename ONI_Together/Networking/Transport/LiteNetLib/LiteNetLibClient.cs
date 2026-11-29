@@ -202,12 +202,13 @@ namespace ONI_Together.Networking.Transport.Lan
 
         private IEnumerator WaitForConnectionSuccess(int timeoutSeconds)
         {
+            NetManager attempt = _client;
             float elapsed = 0f;
             float connectedWithoutEventSince = -1f;
 
             while (elapsed < timeoutSeconds)
             {
-                if (_connectedEventDelivered)
+                if (_connectedEventDelivered || _client != attempt)
                     yield break;
 
                 if (_serverPeer != null && _serverPeer.ConnectionState == ConnectionState.Connected)
@@ -229,7 +230,7 @@ namespace ONI_Together.Networking.Transport.Lan
                 elapsed += 0.5f;
             }
 
-            if (_serverPeer == null || _serverPeer.ConnectionState != ConnectionState.Connected)
+            if (_client == attempt && (_serverPeer == null || _serverPeer.ConnectionState != ConnectionState.Connected))
             {
                 DebugConsole.LogError("[LiteNetLibClient] Connection timed out.");
                 Disconnect();
@@ -301,6 +302,9 @@ namespace ONI_Together.Networking.Transport.Lan
                         STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.CONNECTION_TIMED_OUT,
                         STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.CONNECTION_TIMED_OUT_DESC
                     );
+
+                case DisconnectReason.RemoteConnectionClose when TryReadRejectReason(info, out string farewell):
+                    return (STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.HOST_DISCONNECTED, farewell);
 
                 case DisconnectReason.RemoteConnectionClose:
                 case DisconnectReason.DisconnectPeerCalled:

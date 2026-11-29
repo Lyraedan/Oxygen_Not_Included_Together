@@ -80,6 +80,19 @@ namespace ONI_Together.Patches
                     return;
 				}
 
+				if (Networking.Transport.Relay.RelayModSync.Checked)
+				{
+					AddButton(__instance, STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.BUTTON, () =>
+					{
+						PauseScreen.Instance.Show(false);
+						DedicatedServerScreen.Open();
+					});
+				}
+				else
+				{
+					__instance.buttons = __instance.buttons.Where(b => b.text != STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.BUTTON).ToArray();
+				}
+
 				// In multiplayer session - show single Multiplayer button
 				AddButton(__instance, STRINGS.UI.PAUSESCREEN.MULTIPLAYER.LABEL, () =>
 				{

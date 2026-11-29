@@ -266,7 +266,8 @@ public sealed class RelayEndToEndTests : IDisposable
         Ready(master);
         var slow = Join(token: 2, score: 50);
         var fast = Join(token: 3, score: 200);
-        Pump(() => _server.GetPlayers().Count == 3);
+        master.WaitFrame(this, RelayFrameType.PeerJoined);
+        master.WaitFrame(this, RelayFrameType.PeerJoined);
 
         master.Server!.Disconnect();
         Pump(() => fast.Has(RelayFrameType.MasterAssigned));
@@ -378,7 +379,6 @@ public sealed class RelayEndToEndTests : IDisposable
         Assert.Contains("Spaced Out!", baseGame.RejectReason);
 
         var owner = Connect(token: 2, "EXPANSION1_ID");
-        Pump(() => owner.Connected);
         owner.WaitFrame(this, RelayFrameType.MasterAssigned);
     }
 
@@ -505,11 +505,391 @@ public sealed class RelayEndToEndTests : IDisposable
         return peer;
     }
 
-    private FakePeer Join(ulong token, int score = 0)
+    private FakePeer Join(ulong token, int score = 0, params string[] mods)
     {
         var peer = Connect(token, score, Array.Empty<string>());
-        Pump(() => peer.Connected);
+        peer.Mods = mods.Select(Mod).ToList();
+        Pump(() => peer.Connected && peer.ColonyMods != null);
         return peer;
+    }
+
+    private static RelayMod Mod(string id) => new() { StaticId = id, Title = id + " title" };
+
+    private void Require(ModCheckMode mode, params string[] mods)
+    {
+        _config.ModCheck = mode;
+        _server.ModsProvider = () => mods.Select(Mod).ToList();
+    }
+
+    [Fact]
+    public void Players_are_told_the_colonys_mods_before_anything_else()
+    {
+        Require(ModCheckMode.Warn, "a", "b");
+        _config.IgnoredMods = new[] { "b" };
+        var master = Join(1, 0, "a");
+        Assert.True(master.ColonyMods!.Known);
+        Assert.True(master.ColonyMods.MustHost);
+        Assert.Equal(new[] { "a", "b" }, master.ColonyMods.Mods.Select(m => m.StaticId));
+        Assert.Equal(new[] { "b" }, master.ColonyMods.Ignored);
+        master.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Assert.Equal(new[] { "a" }, _server.HostMods.Select(m => m.StaticId));
+    }
+
+    [Fact]
+    public void Nobody_hosts_without_the_colonys_mods()
+    {
+        Require(ModCheckMode.Warn, "a");
+        var without = Join(1);
+        AssertModsRefused(without, "a title");
+        Join(2, 0, "a", "extra").WaitFrame(this, RelayFrameType.MasterAssigned);
+    }
+
+    [Fact]
+    public void With_warn_a_player_may_join_with_other_mods_but_never_takes_over()
+    {
+        Require(ModCheckMode.Warn, "a");
+        var master = Join(1, 0, "a");
+        master.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Ready(master);
+        var without = Join(2, 900);
+        master.WaitFrame(this, RelayFrameType.PeerJoined);
+        var with = Join(3, 10, "a");
+        master.WaitFrame(this, RelayFrameType.PeerJoined);
+
+        master.Server!.Disconnect();
+        with.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Assert.False(without.Has(RelayFrameType.MasterAssigned));
+
+        with.Server!.Disconnect(RelayProtocol.Signal(RelayFrameType.HostAborted));
+        AssertModsRefused(without, "a title");
+    }
+
+    [Fact]
+    public void No_handover_to_a_faster_player_without_the_mods()
+    {
+        Require(ModCheckMode.Warn, "a");
+        _server.HandoverDelay = TimeSpan.FromMilliseconds(100);
+        var master = Join(1, 100, "a");
+        master.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Ready(master);
+        Join(2, 900);
+        PumpFor(500);
+        Assert.False(master.Has(RelayFrameType.HandOver));
+    }
+
+    [Theory]
+    [InlineData("a", true)]
+    [InlineData("a b", false)]
+    [InlineData("", false)]
+    public void Strict_accepts_only_the_same_mods(string mods, bool accepted)
+    {
+        Require(ModCheckMode.Strict, "a");
+        var master = Join(1, 0, "a");
+        master.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Ready(master);
+
+        var peer = Join(2, 0, mods.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        if (accepted)
+            master.WaitFrame(this, RelayFrameType.PeerJoined);
+        else
+        {
+            AssertModsRefused(peer);
+            Assert.False(master.Has(RelayFrameType.PeerJoined));
+            Assert.False(master.Has(RelayFrameType.PeerLeft));
+        }
+    }
+
+    [Theory]
+    [InlineData(ModCheckMode.Off, "a", "")]
+    [InlineData(ModCheckMode.Strict, "a", "a")]
+    public void Off_and_ignored_mods_never_refuse(ModCheckMode mode, string required, string ignored)
+    {
+        Require(mode, required);
+        _config.IgnoredMods = new[] { ignored };
+        Join(1).WaitFrame(this, RelayFrameType.MasterAssigned);
+    }
+
+    [Fact]
+    public void Packets_sent_before_the_mod_check_are_kept_in_order()
+    {
+        var master = Join(1);
+        master.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Ready(master);
+
+        var peer = Connect(2, 0, Array.Empty<string>());
+        peer.AutoReply = false;
+        Pump(() => peer.ColonyMods != null);
+        peer.Send(new byte[] { 1, 2, 3, 4, 5 });
+        peer.Send(new byte[] { 6, 2, 3, 4, 5 });
+        PumpFor(150);
+        Assert.Empty(master.Received);
+
+        peer.Send(ModsReplyFrame.Build(new List<RelayMod>()));
+        Pump(() => master.Received.Count >= 3);
+        Assert.Equal(RelayFrameType.PeerJoined, RelayProtocol.TypeOf(master.Received.Dequeue()));
+        Assert.Equal(1, master.Received.Dequeue()[RelayProtocol.PeerHeaderSize]);
+        Assert.Equal(6, master.Received.Dequeue()[RelayProtocol.PeerHeaderSize]);
+    }
+
+    [Fact]
+    public void A_peer_that_never_reports_its_mods_frees_the_host_slot()
+    {
+        _server.ModsReplyTime = TimeSpan.FromMilliseconds(200);
+        var silent = Connect(1, 0, Array.Empty<string>());
+        silent.AutoReply = false;
+        Pump(() => silent.Disconnected);
+        Join(2).WaitFrame(this, RelayFrameType.MasterAssigned);
+    }
+
+    [Fact]
+    public void Large_mod_lists_arrive_completely()
+    {
+        var many = Enumerable.Range(0, 600).Select(i => "mod-with-a-long-static-id-" + i).ToArray();
+        Require(ModCheckMode.Strict, many);
+        Join(1, 0, many).WaitFrame(this, RelayFrameType.MasterAssigned);
+        Assert.Equal(600, _server.HostMods.Count);
+    }
+
+    [Fact]
+    public void Everyone_learns_how_many_players_are_on_the_server()
+    {
+        var (master, client, _) = HostWithOneClient();
+        Pump(() => master.Players == 2 && client.Players == 2 && master.MaxPlayers == 4);
+        Assert.NotEqual(0UL, master.SessionId);
+        Assert.Equal(master.SessionId, client.SessionId);
+
+        _config.MaxLobbySize = 6;
+        Pump(() => master.MaxPlayers == 6);
+        client.Server!.Disconnect();
+        Pump(() => master.Players == 1);
+    }
+
+    private void AssertModsRefused(FakePeer peer, params string[] titles)
+    {
+        Pump(() => peer.Disconnected);
+        Assert.Equal(RelayRejectCode.Mods, peer.RejectCode);
+        if (titles.Length > 0)
+            Assert.Equal(titles, peer.RejectArgs);
+    }
+
+    private const string Password = "only-for-tests-1";
+
+    private AdminLoginResult Login(FakePeer peer, string password)
+    {
+        peer.Send(RelayProtocol.Signal(RelayFrameType.AdminHello));
+        Pump(() => peer.Has(RelayFrameType.AdminChallenge) || peer.Has(RelayFrameType.AdminResult));
+        if (peer.Has(RelayFrameType.AdminChallenge))
+        {
+            Assert.True(RelayAdmin.TryReadChallenge(peer.WaitFrame(this, RelayFrameType.AdminChallenge), out var salt, out int iterations, out var nonce));
+            byte[] key = RelayAdmin.DeriveKey(password, salt, iterations);
+            byte[] mine = RelayAdmin.RandomBytes(RelayAdmin.NonceBytes);
+            peer.SessionKey = RelayAdmin.SessionKey(key, nonce, mine);
+            peer.LoginFrame = RelayAdmin.Login(mine, RelayAdmin.Proof(key, "login", nonce, mine));
+            peer.Send(peer.LoginFrame);
+        }
+        return RelayAdmin.ReadResult(peer.WaitFrame(this, RelayFrameType.AdminResult));
+    }
+
+    private void EnableAdmin()
+    {
+        var (salt, key) = AdminAccess.Create(Password);
+        _server.Admin.Configure(salt, key);
+        _server.AdminCommand = (id, json) => $"{id}:{json}";
+    }
+
+    [Fact]
+    public void Admin_login_and_commands_work_for_the_host_and_for_players()
+    {
+        EnableAdmin();
+        var (master, client, clientId) = HostWithOneClient();
+        foreach (var (peer, id) in new[] { (master, 1UL), (client, clientId) })
+        {
+            Assert.Equal(AdminLoginResult.Ok, Login(peer, Password));
+            peer.Send(RelayAdmin.Sealed(RelayFrameType.AdminRequest, peer.SessionKey, 1, "hello"));
+            Assert.True(RelayAdmin.TryOpen(peer.WaitFrame(this, RelayFrameType.AdminReply), peer.SessionKey, 0, out _, out string reply));
+            Assert.Equal($"{id}:hello", reply);
+        }
+        Assert.False(master.Has(RelayFrameType.FromPeer));
+    }
+
+    [Fact]
+    public void Without_login_or_with_a_wrong_password_nothing_is_executed()
+    {
+        EnableAdmin();
+        int executed = 0;
+        _server.AdminCommand = (_, _) => { executed++; return ""; };
+        var (_, client, _) = HostWithOneClient();
+
+        client.Send(RelayAdmin.Sealed(RelayFrameType.AdminRequest, new byte[32], 1, "x"));
+        client.WaitFrame(this, RelayFrameType.AdminResult);
+        Assert.Equal(AdminLoginResult.WrongPassword, Login(client, "another-password"));
+        client.Send(RelayAdmin.Sealed(RelayFrameType.AdminRequest, client.SessionKey, 1, "x"));
+        client.WaitFrame(this, RelayFrameType.AdminResult);
+        Assert.Equal(0, executed);
+    }
+
+    [Fact]
+    public void Repeated_or_changed_admin_frames_are_ignored()
+    {
+        EnableAdmin();
+        int executed = 0;
+        _server.AdminCommand = (_, _) => { executed++; return ""; };
+        var (_, client, _) = HostWithOneClient();
+        Assert.Equal(AdminLoginResult.Ok, Login(client, Password));
+
+        byte[] frame = RelayAdmin.Sealed(RelayFrameType.AdminRequest, client.SessionKey, 5, "x");
+        byte[] changed = RelayAdmin.Sealed(RelayFrameType.AdminRequest, client.SessionKey, 6, "x");
+        changed[^1] ^= 1;
+        client.Send(frame);
+        client.Send(frame);
+        client.Send(changed);
+        PumpFor(300);
+        Assert.Equal(1, executed);
+    }
+
+    [Fact]
+    public void Admin_login_locks_after_five_wrong_passwords_and_cannot_be_replayed()
+    {
+        EnableAdmin();
+        var (_, client, _) = HostWithOneClient();
+        Assert.Equal(AdminLoginResult.Ok, Login(client, Password));
+        client.Send(client.LoginFrame);
+        Assert.Equal(AdminLoginResult.WrongPassword, RelayAdmin.ReadResult(client.WaitFrame(this, RelayFrameType.AdminResult)));
+        for (int i = 0; i < 3; i++)
+            Assert.Equal(AdminLoginResult.WrongPassword, Login(client, "wrong-password"));
+        Assert.Equal(AdminLoginResult.Locked, Login(client, "wrong-password"));
+        Assert.Equal(AdminLoginResult.Locked, Login(client, Password));
+
+        _server.Admin.Now = () => DateTime.UtcNow.AddMinutes(6);
+        Assert.Equal(AdminLoginResult.Ok, Login(client, Password));
+    }
+
+    [Fact]
+    public void Without_an_admin_password_the_login_is_off()
+    {
+        var (_, client, _) = HostWithOneClient();
+        Assert.Equal(AdminLoginResult.Disabled, Login(client, ""));
+    }
+
+    private AdminConsole Console(SaveStore store) => new(_server, store) { Colony = () => _colony, Mods = () => _server.ModsProvider?.Invoke() };
+
+    [Theory]
+    [InlineData("MaxLobbySize", "8", true)]
+    [InlineData("MaxLobbySize", "0", false)]
+    [InlineData("TimeoutSeconds", "abc", false)]
+    [InlineData("ModCheck", "Strict", true)]
+    [InlineData("ModCheck", "7", false)]
+    [InlineData("PreferFastestHost", "false", true)]
+    [InlineData("PreferFastestHost", "maybe", false)]
+    [InlineData("ServerName", " ", false)]
+    [InlineData("AdminKey", "x", false)]
+    [InlineData("SavesDirectory", "C:/", false)]
+    public void Admin_settings_are_checked_and_only_the_changed_one_is_stored(string key, string value, bool ok)
+    {
+        string path = Path.Combine(_root, "multiplayer_settings.json");
+        ServerConfiguration.Instance.Save();
+        string before = File.ReadAllText(path);
+        _config.Ip = "127.0.0.9";
+        var reply = Newtonsoft.Json.Linq.JObject.Parse(Console(new SaveStore(Path.Combine(_root, "saves"))).Execute(1,
+            new Newtonsoft.Json.Linq.JObject { ["cmd"] = "set", ["key"] = key, ["value"] = value }.ToString()));
+
+        Assert.Equal(ok ? "ok" : "invalid", (string?)reply["result"]);
+        var stored = (Newtonsoft.Json.Linq.JObject)Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(path))["Config"]!;
+        Assert.Equal("0.0.0.0", (string?)stored["Ip"]);
+        if (!ok)
+            Assert.Equal(before, File.ReadAllText(path));
+        Assert.DoesNotContain("AdminKey", reply.ToString());
+        Assert.DoesNotContain("AdminSalt", reply.ToString());
+    }
+
+    [Fact]
+    public void The_admin_can_kick_save_and_choose_the_host()
+    {
+        Require(ModCheckMode.Warn, "a");
+        var master = Join(1, 500, "a");
+        master.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Ready(master);
+        var fast = Join(2, 900, "a");
+        master.WaitFrame(this, RelayFrameType.PeerJoined);
+        var slow = Join(3, 10, "a");
+        ulong slowId = PeerIdIn(master.WaitFrame(this, RelayFrameType.PeerJoined));
+        var without = Join(4);
+        ulong withoutId = PeerIdIn(master.WaitFrame(this, RelayFrameType.PeerJoined));
+
+        string Run(string cmd, object value) => (string)Newtonsoft.Json.Linq.JObject.Parse(
+            Console(new SaveStore(Path.Combine(_root, "saves"))).Execute(1, $"{{\"cmd\":\"{cmd}\",\"value\":\"{value}\"}}"))["result"]!;
+
+        Assert.Equal("ok", Run("save", ""));
+        master.WaitFrame(this, RelayFrameType.SaveNow);
+        Assert.Equal("invalid", Run("host", withoutId));
+        Assert.Equal("invalid", Run("kick", 1));
+        Assert.Equal("ok", Run("kick", withoutId));
+        Pump(() => without.Disconnected);
+        Assert.Equal(RelayRejectCode.Kicked, without.RejectCode);
+
+        Assert.Equal("ok", Run("host", slowId));
+        master.WaitFrame(this, RelayFrameType.HandOver);
+        master.Send(RelayProtocol.Signal(RelayFrameType.HandedOver));
+        slow.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Assert.False(fast.Has(RelayFrameType.MasterAssigned));
+    }
+
+    [Fact]
+    public void Everyone_is_disconnected_with_the_reason_and_nobody_takes_over()
+    {
+        var (master, client, _) = HostWithOneClient();
+        _server.DisconnectEveryone(RelayRejectCode.Restored, "x");
+        Pump(() => master.Disconnected && client.Disconnected);
+        Assert.Equal(RelayRejectCode.Restored, master.RejectCode);
+        Assert.Equal(RelayRejectCode.Restored, client.RejectCode);
+        Assert.False(client.Has(RelayFrameType.MasterAssigned));
+        Join(7).WaitFrame(this, RelayFrameType.MasterAssigned);
+    }
+
+    [Theory]
+    [InlineData("../secret.sav")]
+    [InlineData("backups/../../secret.sav")]
+    [InlineData("current.sav")]
+    [InlineData("")]
+    public void Only_listed_backups_can_be_restored(string name)
+    {
+        var store = new SaveStore(Path.Combine(_root, "saves"));
+        File.WriteAllBytes(Path.Combine(_root, "secret.sav"), new byte[] { 1 });
+        store.SaveCurrent(new byte[] { 1 });
+        store.SaveCurrent(new byte[] { 2 });
+        Assert.Null(store.ReadBackup(name));
+        var backup = Assert.Single(store.ListBackups());
+        Assert.Equal(new byte[] { 1 }, store.ReadBackup(backup.name));
+    }
+
+    [Fact]
+    public void The_mod_list_is_stored_with_the_colony_and_the_save_before_a_change_is_kept()
+    {
+        var store = new SaveStore(Path.Combine(_root, "saves"), 2);
+        Assert.Null(store.TryReadMods("current"));
+        store.WriteMods("current", new[] { new RelayMod { StaticId = "a", SteamId = 5, Title = "A", Version = "1" } });
+        var mod = Assert.Single(store.TryReadMods("current")!);
+        Assert.Equal(("a", 5UL, "A", "1"), (mod.StaticId, mod.SteamId, mod.Title, mod.Version));
+
+        for (byte i = 1; i <= 4; i++)
+        {
+            store.SaveCurrent(new[] { i });
+            store.KeepBeforeModChange("current");
+            Thread.Sleep(5);
+        }
+        Assert.Equal(2, Directory.GetFiles(Path.Combine(_root, "saves", "before-mod-change")).Length);
+        File.WriteAllText(Path.Combine(_root, "saves", "current.mods.json"), "{broken");
+        Assert.Null(store.TryReadMods("current"));
+    }
+
+    [Fact]
+    public void Mods_match_by_workshop_id_or_static_id()
+    {
+        var required = new[] { new RelayMod { StaticId = "x", SteamId = 7 }, new RelayMod { StaticId = "y" } };
+        var diff = RelayMods.Compare(required, new[] { new RelayMod { StaticId = "renamed", SteamId = 7 }, new RelayMod { StaticId = "y", SteamId = 9 } }, Array.Empty<string>());
+        Assert.True(diff.IsEmpty);
+        Assert.Equal("x", Assert.Single(RelayMods.Compare(required, new[] { new RelayMod { StaticId = "y" } }, Array.Empty<string>()).Missing).StaticId);
+        Assert.True(RelayMods.Compare(required, new[] { new RelayMod { StaticId = "y" } }, new[] { "7" }).IsEmpty);
     }
 
     private void AssertRefused(FakePeer peer)
@@ -568,6 +948,13 @@ public sealed class RelayEndToEndTests : IDisposable
         public string RejectReason = string.Empty;
         public RelayRejectCode RejectCode;
         public string[] RejectArgs = Array.Empty<string>();
+        public List<RelayMod> Mods = new();
+        public ColonyModsFrame? ColonyMods;
+        public bool AutoReply = true;
+        public ulong SessionId;
+        public int Players, MaxPlayers;
+        public byte[] SessionKey = new byte[32];
+        public byte[] LoginFrame = Array.Empty<byte>();
 
         public FakePeer()
         {
@@ -585,7 +972,23 @@ public sealed class RelayEndToEndTests : IDisposable
                         RejectArgs = args;
                 }
             };
-            listener.NetworkReceiveEvent += (_, reader, _, _) => Received.Enqueue(reader.GetRemainingBytes());
+            listener.NetworkReceiveEvent += (_, reader, _, _) =>
+            {
+                byte[] data = reader.GetRemainingBytes();
+                if (RelayProtocol.IsFrame(data) && RelayProtocol.TypeOf(data) == RelayFrameType.ServerInfo)
+                {
+                    Assert.True(RelayProtocol.TryReadServerInfo(data, out SessionId, out Players, out MaxPlayers));
+                    return;
+                }
+                if (RelayProtocol.IsFrame(data) && RelayProtocol.TypeOf(data) == RelayFrameType.ColonyMods)
+                {
+                    Assert.True(ColonyModsFrame.TryParse(data, out ColonyMods));
+                    if (AutoReply)
+                        Send(ModsReplyFrame.Build(Mods));
+                    return;
+                }
+                Received.Enqueue(data);
+            };
             Net = new NetManager(listener) { AutoRecycle = true, ChannelsCount = 4 };
             Net.Start();
         }
