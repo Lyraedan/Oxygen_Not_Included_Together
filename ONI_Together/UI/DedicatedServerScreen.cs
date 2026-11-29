@@ -176,9 +176,12 @@ namespace ONI_Together.UI
 			foreach (GameObject prefab in new[] { _togglePrefab, _cyclePrefab, _inputPrefab })
 				prefab.SetActive(false);
 
-			ScrollRect scroll = transform.Find("AdditionalHostSettings/ScrollArea").GetComponentInChildren<ScrollRect>(true);
-			if (scroll != null)
-				scroll.scrollSensitivity = 40f;
+			foreach (ScrollRect scroll in panel.GetComponentsInChildren<ScrollRect>(true))
+			{
+				scroll.scrollSensitivity = 400f;
+				if (scroll is KScrollRect smooth)
+					smooth.scrollVelocity = 0f;
+			}
 
 			RelayAdminClient.OnState += OnState;
 			RelayAdminClient.OnLogin += OnLogin;

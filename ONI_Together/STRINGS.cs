@@ -437,7 +437,7 @@ namespace ONI_Together
 							public static LocString CONFIRM = "Yes";
 							public static LocString CANCEL = "Cancel";
 							public static LocString CONFIRM_KICK = "Remove {0} from the server?";
-							public static LocString CONFIRM_HOST = "Make {0} the host? The world reloads for everyone.";
+							public static LocString CONFIRM_HOST = "Make {0} the host? The game pauses for a few seconds.";
 							public static LocString CONFIRM_RESTORE = "Reset the colony to the save of {0}?\nEveryone is disconnected and can join again.";
 							public static LocString CONFIRM_STOP = "Save the colony and stop the server?\nEveryone is disconnected. The server has to be started again by hand.";
 							public static LocString CONFIRM_CLEAR = "Reset the list of required mods?\nThe next save by the host sets it again.";

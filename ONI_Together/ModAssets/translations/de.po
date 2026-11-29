@@ -452,8 +452,8 @@ msgstr "{0} vom Server entfernen?"
 
 #. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.CONFIRM_HOST
 msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.CONFIRM_HOST"
-msgid "Make {0} the host? The world reloads for everyone."
-msgstr "{0} zum Host machen? Die Welt wird bei allen neu geladen."
+msgid "Make {0} the host? The game pauses for a few seconds."
+msgstr "{0} zum Host machen? Das Spiel pausiert ein paar Sekunden."
 
 #. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.CONFIRM_RESTORE
 msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.CONFIRM_RESTORE"

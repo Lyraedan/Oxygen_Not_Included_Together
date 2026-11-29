@@ -25,7 +25,7 @@ The connect request is the key `ONI_TOGETHER` followed by an instance token, the
 7. When the last player leaves, the colony is saved; the next player to join hosts from it.
 8. Every mod measures its PC (CPU, reduced for little memory or few threads) and sends the score. If a player at least 25% faster has been connected for 30 seconds, the host hands over and stays as a player. At most once every five minutes. `PreferFastestHost` / `ONI_PREFER_FASTEST_HOST=false` turns this off. A player with a high ping is ranked lower.
 
-A takeover reloads the world; it does not continue a client's own copy. If the server connection drops while hosting, the mod saves the colony on the master's machine.
+A host that shows the game's crash screen reports it at once; a host whose process is gone is noticed after `HostTimeoutSeconds`. If the host saved right before leaving or handing over, the others keep their world and only the new host loads (`KeepWorldOnTakeover`). The new host reloads the world; it does not continue a client's own copy. If the server connection drops while hosting, the mod saves the colony on the master's machine.
 
 The master stores the downloaded colony as `<name> (Dedicated)` so it does not overwrite that player's own save of the same colony.
 

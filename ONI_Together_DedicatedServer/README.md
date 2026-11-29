@@ -77,7 +77,9 @@ Stored in `multiplayer_settings.json`, created on the first start. The most usef
 | `Port` | `ONI_PORT` | 7777 |
 | `MaxLobbySize` | `ONI_MAX_PLAYERS` | 4 |
 | `SaveFile` | `ONI_SAVE_FILE` | newest save |
-| `TimeoutSeconds` (how fast a crash is noticed) | `ONI_TIMEOUT_SECONDS` | 10 |
+| `HostTimeoutSeconds` (a host whose process is gone) | `ONI_HOST_TIMEOUT_SECONDS` | 3 |
+| `TimeoutSeconds` (other players) | `ONI_TIMEOUT_SECONDS` | 10 |
+| `KeepWorldOnTakeover` | `ONI_KEEP_WORLD_ON_TAKEOVER` | true |
 | `PreferFastestHost` | `ONI_PREFER_FASTEST_HOST` | true |
 | `MatchColonyDlc` | `ONI_MATCH_COLONY_DLC` | true |
 | `ModCheck` (`Off`, `Warn`, `Strict`) | `ONI_MOD_CHECK` | Warn |
@@ -107,7 +109,7 @@ bash ./scripts/publish-macos.command osx-arm64 Release
 
 ## Limitations
 
-- A takeover reloads the world and leaves the game paused. Everyone loads at the same time.
+- A takeover reloads the world and leaves the game paused. If the host saved and left or handed over, only the new host loads (about 4 to 6 seconds with a small colony) and everyone else keeps their world. After a crash everyone loads at the same time.
 - After a crash, progress since the last stored save is lost. While others are connected and the game runs, the master saves every five minutes, which causes a short hitch.
 - Tested with up to three instances on one Windows PC, not on separate PCs or over the internet.
 - No encryption and no player authentication. Whoever joins first while nobody hosts can replace the stored colony (backups are kept), so only let people you trust reach the port.
