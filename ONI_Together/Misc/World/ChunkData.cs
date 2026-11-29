@@ -89,6 +89,21 @@ namespace ONI_Together.Misc.World
 						continue;
 					}
 
+					// Do not overwrite constructed tiles / joint plates with solid natural elements via Replace;
+					// doing so clears the tile's SolidImpermeable sim properties and renders tiles as raw rock.
+					bool hasSolidTileBuilding = Grid.Foundation[cell] ||
+						(Grid.Objects[cell, (int)ObjectLayer.FoundationTile] is UnityEngine.GameObject tileObj &&
+						 tileObj != null &&
+						 tileObj.TryGetComponent<SimCellOccupier>(out var occupier) &&
+						 occupier != null);
+
+					if (hasSolidTileBuilding &&
+						Tiles[idx] < ElementLoader.elements.Count &&
+						ElementLoader.elements[Tiles[idx]].IsSolid)
+					{
+						continue;
+					}
+
 					SimMessages.ModifyCell(
 							cell,
 							Tiles[idx],

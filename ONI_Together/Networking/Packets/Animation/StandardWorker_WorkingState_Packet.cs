@@ -31,6 +31,8 @@ namespace ONI_Together.Networking.Packets.Animation
 			}
 		}
 
+		private static readonly Dictionary<int, int> _workerStateVersions = new Dictionary<int, int>();
+
 		int WorkerNetId, WorkableNetId;
 		string WorkableType;
 		bool StartingToWork;
@@ -67,12 +69,31 @@ namespace ONI_Together.Networking.Packets.Animation
 			if (MultiplayerSession.IsHost)
 				return;
 
+			int version = NextWorkerVersion(WorkerNetId);
+
 			if (TryApply())
 				return;
 
 			if (StartingToWork && Game.Instance != null)
 			{
-				Game.Instance.StartCoroutine(RetryStartWork(Clone()));
+				Game.Instance.StartCoroutine(RetryStartWork(Clone(), version));
+			}
+		}
+
+		private static int NextWorkerVersion(int workerNetId)
+		{
+			_workerStateVersions.TryGetValue(workerNetId, out int current);
+			int next = unchecked(current + 1);
+			_workerStateVersions[workerNetId] = next;
+			return next;
+		}
+
+		private static void StopMultitoolSmi(StandardWorker worker)
+		{
+			if (worker != null && worker.smi != null)
+			{
+				worker.smi.StopSM("NetworkStopWork");
+				worker.smi = null;
 			}
 		}
 
@@ -93,6 +114,7 @@ namespace ONI_Together.Networking.Packets.Animation
 			if (!StartingToWork)
 			{
 				worker.StopWork();
+				StopMultitoolSmi(worker);
 				return true;
 			}
 
@@ -151,6 +173,7 @@ namespace ONI_Together.Networking.Packets.Animation
 				{
 					worker.StopWork();
 				}
+				StopMultitoolSmi(worker);
 				worker.StartWork(new(workable));
 			}
 			catch (System.Exception ex)
@@ -176,13 +199,18 @@ namespace ONI_Together.Networking.Packets.Animation
 			};
 		}
 
-		private static IEnumerator RetryStartWork(StandardWorker_WorkingState_Packet packet)
+		private static IEnumerator RetryStartWork(StandardWorker_WorkingState_Packet packet, int expectedVersion)
 		{
 			for (int attempt = 0; attempt < 10; attempt++)
 			{
 				yield return null;
 
 				if (!MultiplayerSession.InActiveSession || MultiplayerSession.IsHost)
+					yield break;
+
+				// Abort if a newer StartWork or StopWork arrived for this worker,
+				// preventing stale retries from spawning lingering/misdirected laser beams.
+				if (!_workerStateVersions.TryGetValue(packet.WorkerNetId, out int currentVersion) || currentVersion != expectedVersion)
 					yield break;
 
 				if (packet.TryApply(logFailure: attempt == 9))

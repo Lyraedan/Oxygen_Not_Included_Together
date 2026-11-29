@@ -98,7 +98,7 @@ namespace ONI_Together.Networking.OxySync.Components
         {
             base.ClientUpdate();
 
-            if (facing != null)
+            if (facing != null && facing.GetFacing() != _netFlipX)
             {
                 facing.SetFacing(_netFlipX);
             }
@@ -122,7 +122,7 @@ namespace ONI_Together.Networking.OxySync.Components
 
         protected override void OnServerPositionRequest(ulong requesterId)
         {
-            bool flipX = kbac != null && kbac.FlipX;
+            bool flipX = facing != null ? facing.GetFacing() : (kbac != null && kbac.FlipX);
             bool flipY = kbac != null && kbac.FlipY;
             NavType navType = navigator != null && navigator.CurrentNavType != NavType.NumNavTypes ? navigator.CurrentNavType : NavType.Floor;
             CallTargetRpc(requesterId, nameof(TargetRpcReceiveFullState), transform.position, flipX, flipY, navType);

@@ -36,12 +36,13 @@ namespace ONI_Together.Networking
 			if (!go.TryGetComponent<Workable>(out var workable))
 				return 0;
 
+			// Include cell and PrefabID directly so Workables without PrimaryElement
+			// (such as Diggable) still get a cell-deterministic NetId that matches
+			// between host and clients regardless of creation order or workTime/mass drift.
 			int entityHash = GetDeterministicEntityId(go, false, false);
 			int hash = cell.GetHashCode()
-				^ go.PrefabID().GetHashCode()
-				^ entityHash
+				^ (entityHash != 0 ? entityHash : go.PrefabID().GetHashCode())
 				^ workable.GetType().Name.GetHashCode()
-				^ ((int)workable.workTime).GetHashCode()
 				^ workable.multitoolHitEffectTag.GetHashCode() // Not sure about this
 				^ workable.multitoolContext.GetHashCode(); // Not sure about this
 			int breakoff = 0;

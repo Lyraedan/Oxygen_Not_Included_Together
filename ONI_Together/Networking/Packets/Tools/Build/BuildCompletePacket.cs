@@ -161,6 +161,13 @@ namespace ONI_Together.Networking.Packets.Tools.Build
                     return;
                 }
 
+                // Prevent a replaced tile's deferred OnDestroy -> SimCellOccupier.OnCleanUp()
+                // from wiping out the newly built tile's sim cell at the end of the frame.
+                if (existing.TryGetComponent<SimCellOccupier>(out var existingOccupier) && existingOccupier != null)
+                {
+                    existingOccupier.doReplaceElement = false;
+                }
+
                 // Clean up ghost/constructable or replaced building using ONI's proper lifecycle
                 // so automation port visualizers are removed synchronously.
                 existing.DeleteObject();
