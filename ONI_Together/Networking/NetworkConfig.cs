@@ -385,7 +385,17 @@ namespace ONI_Together.Networking
                 return;
             }
 
-            current = Math.Max(1, GetConnectedClients().Count);
+            List<ulong> clients = GetConnectedClients();
+            ulong localId = MultiplayerSession.LocalUserID;
+            int count = clients.Count;
+
+            // Custom/LAN clients only track the host in ConnectedPlayers, so the
+            // local player has to be counted explicitly. Steam lobby lists
+            // already include the local player.
+            if (MultiplayerSession.IsClient && localId != 0 && !clients.Contains(localId))
+                count++;
+
+            current = Math.Max(1, count);
             max = GetMaxServerCapacity();
 
             if (max >= current)
