@@ -25,9 +25,31 @@ The connect request is the key `ONI_TOGETHER` followed by an instance token, the
 7. When the last player leaves, the colony is saved; the next player to join hosts from it.
 8. Every mod measures its PC (CPU, reduced for little memory or few threads) and sends the score. If a player at least 25% faster has been connected for 30 seconds, the host hands over and stays as a player. At most once every five minutes. `PreferFastestHost` / `ONI_PREFER_FASTEST_HOST=false` turns this off. A player with a high ping is ranked lower.
 
-A host that shows the game's crash screen reports it at once; a host whose process is gone is noticed after `HostTimeoutSeconds`. If the host saved right before leaving or handing over, the others keep their world and only the new host loads (`KeepWorldOnTakeover`). The new host reloads the world; it does not continue a client's own copy. If the server connection drops while hosting, the mod saves the colony on the master's machine.
+A host that shows the game's crash screen reports it at once; a host whose process is gone is noticed after `HostTimeoutSeconds`. If the host saved right before leaving or handing over, the others keep their world and only the new host loads (`KeepWorldOnTakeover`). Unless `LiveTakeover` is on, the new host reloads the world; it does not continue a client's own copy. If the server connection drops while hosting, the mod saves the colony on the master's machine.
 
 The master stores the downloaded colony as `<name> (Dedicated)` so it does not overwrite that player's own save of the same colony.
+
+## Live takeover (experimental, off by default)
+
+With `LiveTakeover` / `ONI_LIVE_TAKEOVER=true` nobody reloads, not even the new host. It continues the copy of the world it already shows:
+
+1. Duplicants get their brain, sensors and chores back and drop the work state they mirrored.
+2. Critters have no chore table on a client. They are written to memory like in a save and created again, with the same NetId.
+3. The old host turns into a client, the others keep playing.
+4. When the others are back, the new host sends the NetIds of all items. Missing items are added, loose items the host does not know are removed.
+
+If the new host is still loading it answers `LiveFailed`, and everyone loads the stored colony as before. If the switch itself fails, it leaves and the next player takes over from the stored colony. Before every live takeover the server keeps a copy of the save.
+
+A client's copy is not an exact copy of the host's world: a few items, fields and grid cells can differ. Whatever differs on the new host becomes the truth. That is why it is off by default.
+
+## Managing without joining
+
+The main menu (*Multiplayer*, *Dedicated Servers*) keeps a list of servers. The list asks every server with a connection that uses the key `ONI_RELAY_MANAGE` instead of the normal one. Such a connection is no player: it takes no slot, never hosts and only speaks the admin frames. The server answers with `ManageInfo` (name, colony, cycle, players) without a login; everything else needs the admin password. At most eight of them, three per address; without a login they end after 60 seconds.
+
+- **Upload:** the request carries size and SHA-256 and is sealed like every admin request. The save follows as `SaveBegin`/`SaveData` and is only stored if size, hash and save header are right.
+- **Download:** the sealed reply carries the SHA-256, the mod checks it before writing the file. It never overwrites a local save.
+- **Stored colonies** are in `saves/library`, at most 100. Loading one disconnects everyone and first stores the last save of the colony played now there, so it is not lost to the backup rotation.
+- Only files the server lists can be loaded, downloaded or deleted. The colony in play cannot be deleted.
 
 ## Mods
 

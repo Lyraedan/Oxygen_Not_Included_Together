@@ -10,6 +10,8 @@ namespace Shared.Networking.Dedicated
 	{
 		public const string ConnectionKey = "ONI_TOGETHER";
 
+		public const string ManageKey = "ONI_RELAY_MANAGE";
+
 		public const string RejectKey = "ONI_RELAY_REJECT";
 		public const int Version = 3;
 
@@ -53,7 +55,7 @@ namespace Shared.Networking.Dedicated
 			return new BinaryReader(new MemoryStream(frame, HeaderSize, frame.Length - HeaderSize, false), Encoding.UTF8);
 		}
 
-		public static byte[] MasterAssigned(bool hasSave, string saveName, int saveSize)
+		public static byte[] MasterAssigned(bool hasSave, string saveName, int saveSize, bool live = false)
 		{
 			return Build(RelayFrameType.MasterAssigned, w =>
 			{
@@ -61,6 +63,7 @@ namespace Shared.Networking.Dedicated
 				w.Write(hasSave);
 				w.Write(saveName ?? string.Empty);
 				w.Write(saveSize);
+				w.Write(live);
 			});
 		}
 
@@ -83,7 +86,13 @@ namespace Shared.Networking.Dedicated
 			return players > 0 && maxPlayers > 0;
 		}
 
-		public static byte[] HostLost(bool keepWorld) => Build(RelayFrameType.HostLost, w => w.Write(keepWorld));
+		public static byte[] HostLost(bool keepWorld, bool live = false) => Build(RelayFrameType.HostLost, w =>
+		{
+			w.Write(keepWorld);
+			w.Write(live);
+		});
+
+		public static bool IsLive(byte[] frame) => frame.Length > HeaderSize + 1 && frame[HeaderSize + 1] == 1;
 
 		public static bool KeepsWorld(byte[] frame) => frame.Length > HeaderSize && frame[HeaderSize] == 1;
 
@@ -145,6 +154,19 @@ namespace Shared.Networking.Dedicated
 					w.Write(data, start, length);
 				});
 			}
+		}
+
+		public static string Plain(string? text)
+		{
+			var result = new StringBuilder();
+			foreach (char c in text ?? string.Empty)
+			{
+				if (!char.IsControl(c) && c != '<' && c != '>')
+					result.Append(c);
+				if (result.Length >= MaxNameLength)
+					break;
+			}
+			return result.ToString().Trim();
 		}
 
 		public static string SanitizeColonyName(string? name)
@@ -244,6 +266,46 @@ namespace Shared.Networking.Dedicated
 		}
 	}
 
+	public sealed class ManageInfoFrame
+	{
+		public string ServerName = string.Empty;
+		public string Colony = string.Empty;
+		public int Cycle;
+		public int Players;
+		public int MaxPlayers;
+		public bool HasPassword;
+
+		public byte[] ToBytes() => RelayProtocol.Build(RelayFrameType.ManageInfo, w =>
+		{
+			w.Write(ServerName);
+			w.Write(Colony);
+			w.Write(Cycle);
+			w.Write(Players);
+			w.Write(MaxPlayers);
+			w.Write(HasPassword);
+		});
+
+		public static bool TryParse(byte[] frame, out ManageInfoFrame info)
+		{
+			info = new ManageInfoFrame();
+			try
+			{
+				using var reader = RelayProtocol.ReadBody(frame);
+				info.ServerName = RelayProtocol.Plain(reader.ReadString());
+				info.Colony = RelayProtocol.Plain(reader.ReadString());
+				info.Cycle = reader.ReadInt32();
+				info.Players = reader.ReadInt32();
+				info.MaxPlayers = reader.ReadInt32();
+				info.HasPassword = reader.ReadBoolean();
+				return true;
+			}
+			catch (Exception ex) when (ex is IOException || ex is FormatException)
+			{
+				return false;
+			}
+		}
+	}
+
 	public enum RelayRejectCode
 	{
 		Other = 0,
@@ -293,6 +355,8 @@ namespace Shared.Networking.Dedicated
 		PlayersBack = 29,
 		ReloadRequired = 30,
 		HostCrashed = 31,
+		LiveFailed = 32,
+		ManageInfo = 33,
 	}
 
 	public enum RelaySaveKind : byte
@@ -300,6 +364,8 @@ namespace Shared.Networking.Dedicated
 		Colony = 0,
 		FromHost = 1,
 		ForTakeover = 2,
+		Upload = 3,
+		Download = 4,
 	}
 
 	public sealed class RelaySaveAssembler

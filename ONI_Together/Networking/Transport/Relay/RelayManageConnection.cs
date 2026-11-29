@@ -1,0 +1,236 @@
+using System;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Threading.Tasks;
+using LiteNetLib;
+using LiteNetLib.Utils;
+using Newtonsoft.Json.Linq;
+using ONI_Together.DebugTools;
+using Shared.Networking.Dedicated;
+
+namespace ONI_Together.Networking.Transport.Relay
+{
+	internal sealed class RelayManageConnection
+	{
+		private const int MaxSaveBytes = 256 * 1024 * 1024;
+
+		private readonly EventBasedNetListener _listener = new();
+		private NetManager _net;
+		private NetPeer _peer;
+		private bool _closed;
+		private byte[] _upload;
+		private string _uploadName;
+		private int _uploads;
+		private RelaySaveAssembler _download;
+		private string _downloadName;
+		private string _downloadHash;
+
+		public ManageInfoFrame Info { get; private set; }
+		public bool Failed { get; private set; }
+		public int Ping => _peer?.RoundTripTime ?? 0;
+		public string Transfer { get; private set; }
+
+		public System.Action Changed;
+		public System.Action Lost;
+		public System.Action<string, byte[]> Downloaded;
+
+		public async void Connect(string host, int port)
+		{
+			try
+			{
+				IPAddress address = IPAddress.TryParse(host, out IPAddress parsed)
+					? parsed
+					: (await Dns.GetHostAddressesAsync(host)).OrderBy(a => a.AddressFamily != AddressFamily.InterNetwork).First();
+				if (_closed)
+					return;
+
+				_listener.NetworkReceiveEvent += (_, reader, _, _) => OnFrame(reader.GetRemainingBytes());
+				_listener.PeerDisconnectedEvent += (_, info) => OnLost(info.Reason);
+				_net = new NetManager(_listener)
+				{
+					AutoRecycle = true,
+					ChannelsCount = RelayProtocol.ChannelCount,
+					MtuDiscovery = true,
+					UpdateTime = 5,
+					ReconnectDelay = 250,
+					MaxConnectAttempts = 10,
+				};
+				var hello = new NetDataWriter();
+				hello.Put(RelayProtocol.ManageKey);
+				hello.Put(RelayProtocol.Version);
+				if (!_net.Start())
+					throw new InvalidOperationException("no free port");
+				_peer = _net.Connect(new IPEndPoint(address, port), hello);
+			}
+			catch (Exception ex)
+			{
+				DebugConsole.LogWarning($"[RelayManage] {ex.Message}");
+				OnLost(DisconnectReason.HostUnreachable);
+			}
+		}
+
+		public void Poll()
+		{
+			if (_closed)
+				return;
+			_net?.PollEvents();
+			if (_upload != null && _peer != null && Transfer != null)
+				ShowProgress();
+		}
+
+		public bool Send(byte[] frame)
+		{
+			if (_closed || _peer == null || _peer.ConnectionState != ConnectionState.Connected)
+				return false;
+			_peer.Send(frame, 0, DeliveryMethod.ReliableOrdered);
+			return true;
+		}
+
+		public void Close()
+		{
+			if (_closed)
+				return;
+			_closed = true;
+			NetManager net = _net;
+			_net = null;
+			Task.Run(() => net?.Stop());
+		}
+
+		public async void Upload(string name, string path)
+		{
+			if (_upload != null)
+				return;
+
+			try
+			{
+				Transfer = string.Empty;
+				_uploadName = name;
+				_upload = Array.Empty<byte>();
+				Changed?.Invoke();
+				string hash = null;
+				byte[] data = await Task.Run(() =>
+				{
+					byte[] bytes = System.IO.File.ReadAllBytes(path);
+					hash = Hash(bytes);
+					return bytes;
+				});
+				if (_closed)
+					return;
+				_upload = data;
+				RelayAdminClient.Request("upload", name, $"{data.Length}:{hash}");
+			}
+			catch (Exception ex)
+			{
+				DebugConsole.LogWarning($"[RelayManage] Upload: {ex.Message}");
+				StopTransfer();
+			}
+		}
+
+		public void Download(string name) => RelayAdminClient.Request("download", value: name);
+
+		public void OnState(JObject state)
+		{
+			string result = (string)state["result"] ?? "ok";
+			if (result == "upload" && _upload is { Length: > 0 })
+			{
+				int index = 0;
+				foreach (byte[] frame in RelayProtocol.SaveFrames(_uploadName, _upload, ++_uploads, RelaySaveKind.Upload))
+					_peer.Send(frame, RelayProtocol.SaveChannel(index++), DeliveryMethod.ReliableOrdered);
+			}
+			else if (result == "download" && state["transfer"] is JObject transfer)
+			{
+				int size = (int)transfer["size"];
+				if (size <= 0 || size > MaxSaveBytes)
+					return;
+				_download = new RelaySaveAssembler(size);
+				_downloadName = RelayProtocol.SanitizeColonyName((string)transfer["name"]);
+				_downloadHash = (string)transfer["hash"];
+				Transfer = _downloadName;
+			}
+			else if (result != "ok")
+			{
+				StopTransfer();
+			}
+		}
+
+		private void OnFrame(byte[] frame)
+		{
+			if (_closed || !RelayProtocol.IsFrame(frame))
+				return;
+
+			switch (RelayProtocol.TypeOf(frame))
+			{
+				case RelayFrameType.ManageInfo:
+					if (ManageInfoFrame.TryParse(frame, out ManageInfoFrame info))
+						Info = info;
+					Changed?.Invoke();
+					break;
+				case RelayFrameType.AdminChallenge:
+					RelayAdminClient.OnChallenge(frame);
+					break;
+				case RelayFrameType.AdminResult:
+					RelayAdminClient.OnResult(frame);
+					break;
+				case RelayFrameType.AdminReply:
+					RelayAdminClient.OnReply(frame);
+					break;
+				case RelayFrameType.SaveBegin:
+				case RelayFrameType.SaveData:
+					OnSave(frame);
+					break;
+			}
+		}
+
+		private async void OnSave(byte[] frame)
+		{
+			if (_download == null || !_download.Accept(frame, out _, out byte[] data))
+				return;
+
+			string name = _downloadName, hash = _downloadHash;
+			StopTransfer();
+			bool valid = await Task.Run(() => string.Equals(Hash(data), hash, StringComparison.OrdinalIgnoreCase));
+			if (valid && !_closed)
+				Downloaded?.Invoke(name, data);
+		}
+
+		private void ShowProgress()
+		{
+			int waiting = 0;
+			for (byte channel = 0; channel < RelayProtocol.SaveChannelCount; channel++)
+				waiting += _peer.GetPacketsCountInReliableQueue((byte)(RelayProtocol.FirstSaveChannel + channel), true);
+			float left = waiting * (float)_peer.Mtu / Math.Max(1, _upload.Length);
+			string text = _uploads == 0 ? string.Empty : $"{Math.Max(0f, Math.Min(1f, 1f - left)):P0}";
+			if (text == Transfer)
+				return;
+			Transfer = text;
+			Changed?.Invoke();
+		}
+
+		private void StopTransfer()
+		{
+			_upload = null;
+			_download = null;
+			Transfer = null;
+			Changed?.Invoke();
+		}
+
+		private void OnLost(DisconnectReason reason)
+		{
+			if (_closed)
+				return;
+			DebugConsole.Log($"[RelayManage] Connection closed: {reason}");
+			Failed = true;
+			Close();
+			Changed?.Invoke();
+			Lost?.Invoke();
+		}
+
+		private static string Hash(byte[] data)
+		{
+			using var sha = SHA256.Create();
+			return BitConverter.ToString(sha.ComputeHash(data)).Replace("-", string.Empty);
+		}
+	}
+}

@@ -1,215 +1,633 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 using ONI_Together.DebugTools;
 using ONI_Together.Misc;
+using ONI_Together.Networking;
+using ONI_Together.Networking.Transport.Lan;
 using ONI_Together.Networking.Transport.Relay;
-using ONI_Together.UI.lib.FUI;
-using Shared.Helpers;
 using Shared.Networking.Dedicated;
 using Shared.Profiling;
-using UI.lib.UI.FUI;
+using TMPro;
 using UI.lib.UIcmp;
 using UnityEngine;
 using UnityEngine.UI;
+using static ONI_Together.UI.DedicatedServerUI;
 
-using AdminText = ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN;
+using T = ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.SERVERS;
+using A = ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN;
 
 namespace ONI_Together.UI
 {
-	internal class DedicatedServerLoginScreen : FScreen
+	internal class DedicatedServerScreen : FScreen
 	{
-		private static DedicatedServerLoginScreen _instance;
+		private enum View { Server, Add, Upload }
 
-		private LocText _status;
-		private FInputField2 _password;
-		private PasswordInputToggle _visibility;
-		private FButton _confirm;
+		internal enum Tab { Overview, Saves, Players, Mods, Settings }
 
-		internal static void Open()
+		private const int DefaultPort = 7777;
+		private const float QuerySeconds = 10f;
+		private const float StateSeconds = 2f;
+		private const float MessageSeconds = 6f;
+		private const float Width = 1180f;
+		private const float Height = 760f;
+		private const float SideWidth = 330f;
+		private const int MaxShownSaves = 100;
+
+		private static DedicatedServerScreen _instance;
+
+		private readonly Dictionary<DedicatedServerEntry, RelayManageConnection> _queries = new();
+		private readonly Dictionary<DedicatedServerEntry, ManageInfoFrame> _infos = new();
+		private readonly HashSet<DedicatedServerEntry> _offline = new();
+		private readonly List<FInputField2> _inputs = new();
+
+		private Transform _side, _main, _root;
+		private ScrollRect _scroll;
+		private GameObject _question, _message;
+		private LocText _messageText;
+		private System.Action _confirm;
+		private DedicatedServerEntry _selected;
+		private View _view;
+		private Tab _tab;
+		private bool _inGame, _cloud, _sideDirty, _mainDirty;
+		private string _shown = string.Empty, _error = string.Empty, _search = string.Empty, _place = string.Empty;
+		private string _pendingPassword;
+		private float _nextQuery, _nextState, _messageUntil;
+
+		internal static RelayManageConnection Managed { get; private set; }
+
+		private static List<DedicatedServerEntry> Servers => Configuration.Instance.Client.DedicatedServers;
+
+		private static bool LoggedIn => RelayAdminClient.LoggedIn;
+
+		private bool IsTyping => _inputs.Any(input => !input.IsNullOrDestroyed() && input.inputField.isFocused);
+
+		internal static void Open() => Open(true);
+
+		internal static void OpenList() => Open(false);
+
+		private static void Open(bool inGame)
 		{
 			using var _ = Profiler.Scope();
 
+			if (!_instance.IsNullOrDestroyed() && _instance._inGame != inGame)
+			{
+				Destroy(_instance.gameObject);
+				_instance = null;
+			}
 			if (_instance.IsNullOrDestroyed())
 			{
-				var screen = Util.KInstantiateUI(ModAssets.MP_PW_Dialogue, ModAssets.ParentScreen, true);
-				_instance = screen.AddOrGet<DedicatedServerLoginScreen>();
-				_instance.Init();
+				GameObject root = Node(ModAssets.ParentScreen.transform, "DedicatedServerScreen");
+				Fill(root);
+				_instance = root.AddOrGet<DedicatedServerScreen>();
+				_instance.Create(inGame);
 			}
-			_instance._password.Text = string.Empty;
-			_instance._visibility.SetPasswordVisibility(false);
-			_instance._confirm.SetInteractable(true);
-			_instance._status.SetText(AdminText.PASSWORD_TITLE);
+			_instance.ResetView();
 			_instance.Show(true);
 			_instance.ConsumeMouseScroll = true;
 			_instance.transform.SetAsLastSibling();
 		}
 
-		private void Init()
+		private void ResetView()
 		{
-			transform.Find("TopBar/CloseButton").gameObject.AddOrGet<FButton>().OnClick += () => Show(false);
-			SetLabel(transform.Find("TopBar"), AdminText.TITLE);
+			_view = !_inGame && Servers.Count == 0 ? View.Add : View.Server;
+			if (_selected == null || !Servers.Contains(_selected))
+				_selected = Servers.FirstOrDefault();
+			_nextQuery = 0f;
+			_error = string.Empty;
+			_sideDirty = _mainDirty = true;
+			if (_inGame)
+				RelayAdminClient.Request("refresh");
+		}
 
-			_password = transform.Find("HostMenu/PasswordInput").FindOrAddComponent<FInputField2>();
-			_password.Text = string.Empty;
-			_password.inputField.placeholder?.GetComponent<LocText>()?.SetText(AdminText.PASSWORD_HINT);
-			_visibility = transform.Find("HostMenu/PasswordInput/TogglePasswordVis").gameObject.AddOrGet<PasswordInputToggle>();
-			_visibility.InitEyeToggle(_password);
-			_status = transform.Find("HostMenu/PasswordTitle").gameObject.GetComponent<LocText>();
+		private void Create(bool inGame)
+		{
+			_inGame = inGame;
+			gameObject.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0.5f);
 
-			_confirm = transform.Find("HostMenu/Buttons/Confirm").gameObject.AddOrGet<FButton>();
-			_confirm.OnClick += Submit;
-			SetLabel(_confirm.transform, AdminText.LOGIN);
-			FButton cancel = transform.Find("HostMenu/Buttons/Cancel").gameObject.AddOrGet<FButton>();
-			cancel.OnClick += () => Show(false);
-			SetLabel(cancel.transform, AdminText.CANCEL);
+			Rect space = transform.parent.GetComponent<RectTransform>().rect;
+			float width = Mathf.Min(inGame ? Width - SideWidth : Width, space.width * 0.95f);
+			float height = Mathf.Min(Height, space.height * 0.93f);
+			GameObject window = Box(transform, "Window", Window);
+			_root = window.transform;
+			window.GetComponent<RectTransform>().sizeDelta = new Vector2(width, height);
+			window.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.8f);
+
+			GameObject bar = Box(_root, "TitleBar", Pink);
+			var barRect = Fill(bar);
+			barRect.anchorMin = new Vector2(0f, 1f);
+			barRect.offsetMin = new Vector2(0f, -48f);
+			Fill(Text(bar.transform, inGame ? A.TITLE : T.TITLE, 24f, Bright, TextAlignmentOptions.Center).gameObject, 60f, 0f, 60f);
+			FButton close = Button(bar.transform, "X", Kind.Primary, 0f, () => Show(false));
+			var closeRect = Fill(close.gameObject);
+			closeRect.anchorMin = new Vector2(1f, 0f);
+			closeRect.offsetMin = new Vector2(-48f, 0f);
+
+			GameObject main = Node(_root, "Main");
+			Fill(main, inGame ? 0f : SideWidth, 0f, 0f, 48f);
+			_main = main.transform;
+
+			if (!inGame)
+			{
+				GameObject side = Box(_root, "Side", Side);
+				var sideRect = Fill(side, 0f, 0f, 0f, 48f);
+				sideRect.anchorMax = new Vector2(0f, 1f);
+				sideRect.offsetMax = new Vector2(SideWidth, -48f);
+				var (scroll, content) = Scroll(side.transform, 8f, 12);
+				Fill(scroll.gameObject, 0f, 68f);
+				_side = content;
+				FButton add = Button(side.transform, T.ADD_TITLE, Kind.Primary, 0f, () => Go(View.Add));
+				var addRect = Fill(add.gameObject, 12f, 12f, 12f);
+				addRect.anchorMax = new Vector2(1f, 0f);
+				addRect.offsetMax = new Vector2(-12f, 58f);
+			}
+
+			_message = Box(_root, "Message", Pink);
+			var messageRect = Fill(_message);
+			messageRect.anchorMin = new Vector2(0.5f, 0f);
+			messageRect.anchorMax = new Vector2(0.5f, 0f);
+			messageRect.pivot = new Vector2(0.5f, 0f);
+			messageRect.anchoredPosition = new Vector2(inGame ? 0f : SideWidth / 2f, 14f);
+			messageRect.sizeDelta = new Vector2(Mathf.Min(680f, width - 40f), 46f);
+			_messageText = Text(_message.transform, string.Empty, 18f, Bright, TextAlignmentOptions.Center);
+			Fill(_messageText.gameObject, 16f, 2f, 16f, 2f);
+			_message.SetActive(false);
 
 			RelayAdminClient.OnLogin += OnLogin;
+			RelayAdminClient.OnState += OnState;
+		}
+
+		public override void OnShow(bool show)
+		{
+			base.OnShow(show);
+			if (show)
+				return;
+			CloseQuestion();
+			StopQueries();
+			StopManaging();
 		}
 
 		public override void OnCleanUp()
 		{
 			RelayAdminClient.OnLogin -= OnLogin;
+			RelayAdminClient.OnState -= OnState;
+			StopQueries();
+			StopManaging();
 			base.OnCleanUp();
-		}
-
-		internal static void SetLabel(Transform parent, string text) => parent.GetComponentInChildren<LocText>(true)?.SetText(text);
-
-		private void Submit()
-		{
-			string password = _password.Text;
-			_password.Text = string.Empty;
-			if (password.Length == 0)
-				return;
-
-			_status.SetText(AdminText.CHECKING);
-			_confirm.SetInteractable(false);
-			if (!RelayAdminClient.Login(password))
-				Show(false);
-		}
-
-		private void OnLogin(AdminLoginResult result)
-		{
-			if (this.IsNullOrDestroyed())
-				return;
-
-			_confirm.SetInteractable(true);
-			switch (result)
-			{
-				case AdminLoginResult.Ok:
-					Show(false);
-					DedicatedServerScreen.Open();
-					return;
-				case AdminLoginResult.Locked:
-					_status.SetText(Utils.ColorText(AdminText.LOCKED, Color.red));
-					break;
-				case AdminLoginResult.Disabled:
-					_status.SetText(Utils.ColorText(AdminText.DISABLED, Color.red));
-					break;
-				default:
-					_status.SetText(Utils.ColorText(AdminText.WRONG_PASSWORD, Color.red));
-					break;
-			}
 		}
 
 		public override void OnKeyDown(KButtonEvent e)
 		{
 			if (e.TryConsume(Action.Escape))
-				Show(false);
+			{
+				if (_question != null)
+					CloseQuestion();
+				else if (_view != View.Server && (_inGame || Servers.Count > 0))
+					Go(View.Server);
+				else
+					Show(false);
+			}
 			base.OnKeyDown(e);
-		}
-	}
-
-	internal class DedicatedServerScreen : FScreen
-	{
-		private const float RefreshSeconds = 2f;
-
-		private static DedicatedServerScreen _instance;
-
-		private GameObject _content, _togglePrefab, _cyclePrefab, _inputPrefab, _buttonPrefab;
-		private readonly List<GameObject> _rows = new();
-		private readonly List<FInputField2> _inputs = new();
-		private string _shown = string.Empty;
-		private float _nextRefresh;
-
-		internal static void Open()
-		{
-			using var _ = Profiler.Scope();
-
-			if (!RelayAdminClient.LoggedIn)
-			{
-				DedicatedServerLoginScreen.Open();
-				return;
-			}
-
-			if (_instance.IsNullOrDestroyed())
-			{
-				var screen = Util.KInstantiateUI(ModAssets.MP_ScreenPrefab, ModAssets.ParentScreen, true);
-				_instance = screen.AddOrGet<DedicatedServerScreen>();
-				_instance.Init();
-			}
-			_instance._shown = string.Empty;
-			_instance.Show(true);
-			_instance.ConsumeMouseScroll = true;
-			_instance.transform.SetAsLastSibling();
-			RelayAdminClient.Request("refresh");
-		}
-
-		private void Init()
-		{
-			foreach (string name in new[] { "MainMenu", "HostMenu", "LobbyList", "MainSpacer" })
-				transform.Find(name)?.gameObject.SetActive(false);
-
-			GameObject panel = transform.Find("AdditionalHostSettings").gameObject;
-			panel.SetActive(true);
-			transform.Find("TopBar/CloseButton").gameObject.AddOrGet<FButton>().OnClick += () => Show(false);
-			DedicatedServerLoginScreen.SetLabel(transform.Find("TopBar"), AdminText.TITLE);
-
-			_content = transform.Find("AdditionalHostSettings/ScrollArea/Content").gameObject;
-			_togglePrefab = _content.transform.Find("TogglePrefab").gameObject;
-			_cyclePrefab = _content.transform.Find("SwitchPrefab").gameObject;
-			_inputPrefab = _content.transform.Find("NumInputPrefab").gameObject;
-			_buttonPrefab = transform.Find("HostMenu/Buttons/Cancel").gameObject;
-			foreach (LocText title in panel.GetComponentsInChildren<LocText>(true).Where(text => !text.transform.IsChildOf(_content.transform)))
-				title.SetText(AdminText.SETTINGS_TITLE);
-			foreach (GameObject prefab in new[] { _togglePrefab, _cyclePrefab, _inputPrefab })
-				prefab.SetActive(false);
-
-			foreach (ScrollRect scroll in panel.GetComponentsInChildren<ScrollRect>(true))
-			{
-				scroll.scrollSensitivity = 400f;
-				if (scroll is KScrollRect smooth)
-					smooth.scrollVelocity = 0f;
-			}
-
-			RelayAdminClient.OnState += OnState;
-			RelayAdminClient.OnLogin += OnLogin;
-		}
-
-		public override void OnCleanUp()
-		{
-			RelayAdminClient.OnState -= OnState;
-			RelayAdminClient.OnLogin -= OnLogin;
-			base.OnCleanUp();
 		}
 
 		private void Update()
 		{
-			if (!isActiveAndEnabled || Time.unscaledTime < _nextRefresh)
+			if (!isActiveAndEnabled || _root == null)
 				return;
 
-			_nextRefresh = Time.unscaledTime + RefreshSeconds;
-			if (!RelayAdminClient.LoggedIn)
-				Show(false);
-			else if (!_inputs.Any(input => !input.IsNullOrDestroyed() && input.inputField.isFocused))
+			Managed?.Poll();
+			if (_message.activeSelf && Time.unscaledTime >= _messageUntil)
+				_message.SetActive(false);
+			if (!_inGame)
+				UpdateQueries();
+
+			if (LoggedIn && Time.unscaledTime >= _nextState && !IsTyping)
+			{
+				_nextState = Time.unscaledTime + StateSeconds;
 				RelayAdminClient.Request("refresh");
+			}
+			else if (!LoggedIn && _shown.Length > 0)
+			{
+				_shown = string.Empty;
+				_mainDirty = true;
+			}
+
+			try
+			{
+				if (_sideDirty && _side != null)
+					BuildSide();
+				if (_mainDirty && !IsTyping)
+					BuildMain();
+			}
+			catch (Exception ex)
+			{
+				_sideDirty = _mainDirty = false;
+				DebugConsole.LogError($"[DedicatedServerScreen] {ex}");
+			}
+		}
+
+		private void UpdateQueries()
+		{
+			foreach (var (server, query) in _queries.Select(q => (q.Key, q.Value)).ToList())
+			{
+				query.Poll();
+				if (query.Info == null && !query.Failed)
+					continue;
+
+				_queries.Remove(server);
+				query.Close();
+				if (query.Info != null)
+				{
+					_infos[server] = query.Info;
+					_offline.Remove(server);
+				}
+				else
+				{
+					_infos.Remove(server);
+					_offline.Add(server);
+				}
+				_sideDirty = true;
+				if (server == _selected && !LoggedIn && _view == View.Server)
+					_mainDirty = true;
+			}
+
+			if (Time.unscaledTime < _nextQuery)
+				return;
+			_nextQuery = Time.unscaledTime + QuerySeconds;
+			foreach (DedicatedServerEntry server in Servers.Where(s => !_queries.ContainsKey(s)).ToList())
+			{
+				var query = new RelayManageConnection();
+				_queries[server] = query;
+				query.Connect(server.Address, server.Port);
+			}
+		}
+
+		private void StopQueries()
+		{
+			foreach (RelayManageConnection query in _queries.Values)
+				query.Close();
+			_queries.Clear();
+		}
+
+		private void Go(View view)
+		{
+			_view = view;
+			_error = string.Empty;
+			_search = string.Empty;
+			_mainDirty = _sideDirty = true;
+			StopTyping();
+		}
+
+		private void Go(Tab tab)
+		{
+			_tab = tab;
+			Go(View.Server);
+		}
+
+		private void StopTyping()
+		{
+			foreach (FInputField2 input in _inputs.Where(input => !input.IsNullOrDestroyed()))
+				input.inputField.DeactivateInputField();
+		}
+
+		private void Say(string text, bool bad = false)
+		{
+			_messageText.SetText(text);
+			_message.GetComponent<Image>().color = bad ? Red : Pink;
+			_message.transform.SetAsLastSibling();
+			_message.SetActive(true);
+			_messageUntil = Time.unscaledTime + MessageSeconds;
+		}
+
+		private void Question(string title, string text, string yes, bool danger, System.Action confirmed)
+		{
+			CloseQuestion();
+			_confirm = confirmed;
+			_question = Box(_root, "Question", new Color(0f, 0f, 0f, 0.7f), false);
+			Fill(_question);
+			GameObject box = Box(_question.transform, "Box", Window);
+			box.GetComponent<RectTransform>().sizeDelta = new Vector2(560f, 0f);
+			box.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+			Vertical(box, 18f, 26, 24);
+			Text(box.transform, title, 24f, Bright, TextAlignmentOptions.TopLeft, true);
+			Text(box.transform, text, 18f, Dim, TextAlignmentOptions.TopLeft, true);
+			GameObject buttons = Horizontal(Node(box.transform, "Buttons"), 10f, 0, 0, TextAnchor.MiddleRight);
+			Button(buttons.transform, A.CANCEL, Kind.Quiet, 150f, CloseQuestion, 44f);
+			Button(buttons.transform, yes, danger ? Kind.Danger : Kind.Primary, 210f, ConfirmQuestion, 44f);
+		}
+
+		private void ConfirmQuestion()
+		{
+			System.Action confirmed = _confirm;
+			CloseQuestion();
+			confirmed?.Invoke();
+		}
+
+		private void CloseQuestion()
+		{
+			_confirm = null;
+			if (_question != null)
+				Destroy(_question);
+			_question = null;
+		}
+
+		private void Ask(string title, string text, string yes, bool danger, string command, string value = "") =>
+			Question(title, text, yes, danger, () => RelayAdminClient.Request(command, value: value));
+
+		private void BuildSide()
+		{
+			_sideDirty = false;
+			Clear(_side);
+			foreach (DedicatedServerEntry server in Servers.ToList())
+			{
+				bool active = server == _selected && _view != View.Add;
+				GameObject card = Size(Box(_side, "Server", Color.white), -1f, 92f);
+				Clickable(card, active ? Kind.Selected : Kind.Quiet, () => Select(server));
+				Horizontal(card, 12f, 14, 10);
+				_infos.TryGetValue(server, out ManageInfoFrame info);
+				Dot(card.transform, info != null ? Green : _offline.Contains(server) ? Warning : Dim);
+				GameObject texts = Vertical(Size(Node(card.transform, "Texts"), 40f, -1f, 1f), 4f);
+				Text(texts.transform, NameOf(server), 18f, Bright);
+				Color second = active ? Bright : Dim;
+				Text(texts.transform, AddressOf(server), 15f, second);
+				Text(texts.transform, info != null ? string.Format(T.CARD, info.Players, info.MaxPlayers, info.Colony.Length > 0 ? info.Colony : (string)T.NO_COLONY) : _offline.Contains(server) ? T.OFFLINE : T.ASKING, 15f, second);
+			}
+			if (Servers.Count == 0)
+				Text(_side, T.NONE, 17f, Dim, TextAlignmentOptions.TopLeft, true);
+		}
+
+		private static string AddressOf(DedicatedServerEntry server) => $"{server.Address}:{server.Port}";
+
+		private string NameOf(DedicatedServerEntry server)
+		{
+			if (_infos.TryGetValue(server, out ManageInfoFrame info) && info.ServerName.Length > 0)
+				return info.ServerName;
+			return server.Name.Length > 0 ? server.Name : AddressOf(server);
+		}
+
+		private void Select(DedicatedServerEntry server)
+		{
+			if (server != _selected)
+				StopManaging();
+			_selected = server;
+			_tab = Tab.Overview;
+			Go(View.Server);
+		}
+
+		private void BuildMain()
+		{
+			_mainDirty = false;
+			string place = $"{_view}{_tab}{_cloud}{LoggedIn}{(_selected == null ? "" : AddressOf(_selected))}";
+			float position = _scroll != null && place == _place ? _scroll.content.anchoredPosition.y : 0f;
+			_place = place;
+			_scroll = null;
+			_inputs.Clear();
+			Clear(_main);
+
+			if (_view == View.Add)
+				BuildAdd();
+			else if (_view == View.Upload && LoggedIn)
+				BuildUpload();
+			else if (_inGame || _selected != null)
+				BuildServer();
+			else
+				BuildAdd();
+
+			if (_scroll != null && position > 0f)
+			{
+				Canvas.ForceUpdateCanvases();
+				_scroll.content.anchoredPosition = new Vector2(0f, position);
+			}
+		}
+
+		private Transform Page(float bottom = 70f)
+		{
+			GameObject page = Vertical(Node(_main, "Page"), 14f, 28, 22);
+			Fill(page, 0f, bottom);
+			return page.transform;
+		}
+
+		private Transform ScrollPage(Transform page)
+		{
+			var (scroll, content) = Scroll(page, 8f, 0);
+			var element = scroll.gameObject.AddComponent<LayoutElement>();
+			element.flexibleHeight = 1f;
+			element.minHeight = 50f;
+			element.preferredHeight = 50f;
+			page.GetComponent<VerticalLayoutGroup>().childForceExpandHeight = false;
+			_scroll = scroll;
+			return content;
+		}
+
+		private FInputField2 NewInput(Transform parent, string value, string hint, int limit, TMP_InputField.ContentType type, float width = -1f)
+		{
+			FInputField2 input = Input(parent, value, hint, limit, type, width);
+			_inputs.Add(input);
+			return input;
+		}
+
+		private void BuildAdd()
+		{
+			Transform page = Page();
+			Text(page, T.ADD_TITLE, 28f, Bright);
+			Text(page, T.ADD_HELP, 17f, Dim, TextAlignmentOptions.TopLeft, true);
+
+			GameObject form = Vertical(Box(page, "Form", Card), 10f, 22, 20);
+			Text(form.transform, T.ADDRESS, 17f, Dim);
+			FInputField2 address = NewInput(form.transform, string.Empty, T.ADDRESS_HINT, 253, TMP_InputField.ContentType.Standard);
+			Text(form.transform, T.PORT, 17f, Dim);
+			FInputField2 port = NewInput(form.transform, DefaultPort.ToString(), DefaultPort.ToString(), 5, TMP_InputField.ContentType.IntegerNumber);
+			Text(form.transform, T.NAME, 17f, Dim);
+			FInputField2 name = NewInput(form.transform, string.Empty, T.NAME_HINT, 64, TMP_InputField.ContentType.Standard);
+			LocText error = Text(form.transform, string.Empty, 17f, Warning);
+			GameObject buttons = Horizontal(Node(form.transform, "Buttons"), 10f, 0, 0, TextAnchor.MiddleRight);
+			if (Servers.Count > 0)
+				Button(buttons.transform, A.CANCEL, Kind.Quiet, 150f, () => Go(View.Server), 44f);
+			Button(buttons.transform, T.ADD, Kind.Primary, 210f, () =>
+			{
+				string host = address.Text.Trim();
+				string portText = port.Text.Trim();
+				int colon = host.LastIndexOf(':');
+				if (colon > 0 && host.IndexOf(':') == colon)
+				{
+					portText = host.Substring(colon + 1);
+					host = host.Substring(0, colon);
+				}
+				if (host.Length == 0 || host.Any(char.IsWhiteSpace) || !int.TryParse(portText, out int number) || number < 1 || number > 65535)
+					error.SetText(T.INVALID_ADDRESS);
+				else
+					Add(host, number, RelayProtocol.Plain(name.Text));
+			}, 44f);
+		}
+
+		internal static void Add(string address, int port, string name = "")
+		{
+			DedicatedServerEntry server = Servers.FirstOrDefault(s => s.Address == address && s.Port == port);
+			if (server == null)
+			{
+				server = new DedicatedServerEntry { Address = address, Port = port };
+				Servers.Add(server);
+			}
+			server.Name = name;
+			Configuration.Instance.Save();
+			if (_instance.IsNullOrDestroyed())
+				return;
+			_instance._nextQuery = 0f;
+			_instance.Select(server);
+		}
+
+		private void Remove(DedicatedServerEntry server)
+		{
+			StopManaging();
+			Servers.Remove(server);
+			_infos.Remove(server);
+			_offline.Remove(server);
+			if (_queries.TryGetValue(server, out RelayManageConnection query))
+				query.Close();
+			_queries.Remove(server);
+			Configuration.Instance.Save();
+			ResetView();
+		}
+
+		private void Join(DedicatedServerEntry server)
+		{
+			Show(false);
+			Configuration.Instance.Host.LanSettings.Transport = LanTransportType.LiteNetLib;
+			Configuration.Instance.Client.LanSettings.Ip = server.Address;
+			Configuration.Instance.Client.LanSettings.Port = server.Port;
+			Configuration.Instance.Save();
+			NetworkConfig.UpdateLanTransport();
+			GameClient.ConnectToHost(ip: server.Address, port: server.Port);
+		}
+
+		private void BuildServer()
+		{
+			Transform page = Page(LoggedIn ? 16f : 70f);
+			JObject state = LoggedIn ? RelayAdminClient.State : null;
+			ManageInfoFrame info = null;
+			if (!_inGame)
+				_infos.TryGetValue(_selected, out info);
+
+			GameObject head = Horizontal(Node(page, "Head"), 10f);
+			GameObject titles = Vertical(Size(Node(head.transform, "Titles"), 40f, -1f, 1f), 6f);
+			string name = (string)state?["settings"]?["ServerName"];
+			Text(titles.transform, name != null ? RelayProtocol.Plain(name) : _inGame ? A.TITLE : NameOf(_selected), 28f, Bright);
+			if (!_inGame)
+			{
+				GameObject line = Horizontal(Node(titles.transform, "Line"), 8f);
+				bool off = _offline.Contains(_selected) && state == null;
+				Dot(line.transform, off ? Warning : info != null || state != null ? Green : Dim, 11f);
+				Text(line.transform, $"{AddressOf(_selected)}   {(off ? T.OFFLINE : info != null || state != null ? T.ONLINE : T.ASKING)}", 17f, Dim);
+				FButton join = Button(head.transform, T.JOIN, Kind.Primary, 150f, () => Join(_selected), 46f, 21f);
+				join.SetInteractable(!off);
+				Button(head.transform, T.REMOVE, Kind.Quiet, 120f, () => Question(T.REMOVE_TITLE, string.Format(T.CONFIRM_REMOVE, NameOf(_selected)), T.REMOVE, true, () => Remove(_selected)), 46f);
+			}
+
+			if (state != null)
+			{
+				BuildTabs(page);
+				BuildTab(page, state);
+				return;
+			}
+
+			if (info != null)
+				BuildTiles(page, (T.TILE_COLONY, info.Colony.Length > 0 ? info.Colony : T.NO_COLONY), (T.TILE_CYCLE, info.Cycle > 0 ? info.Cycle.ToString() : "-"), (A.PLAYERS, $"{info.Players} / {info.MaxPlayers}"));
+			if (!_inGame && info == null)
+			{
+				GameObject note = Vertical(Box(page, "Note", Card), 6f, 22, 20);
+				bool off = _offline.Contains(_selected);
+				Text(note.transform, off ? T.OFFLINE_TITLE : T.ASKING, 21f, Bright);
+				if (off)
+					Text(note.transform, T.OFFLINE_HELP, 17f, Dim, TextAlignmentOptions.TopLeft, true);
+				return;
+			}
+			BuildLogin(page, info == null || info.HasPassword);
+		}
+
+		private void BuildTiles(Transform page, params (string label, string value)[] tiles)
+		{
+			GameObject row = Horizontal(Node(page, "Tiles"), 12f);
+			row.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = true;
+			foreach (var (label, value) in tiles)
+			{
+				GameObject tile = Vertical(Box(row.transform, "Tile", Card), 5f, 18, 14);
+				var element = tile.AddComponent<LayoutElement>();
+				element.minWidth = element.preferredWidth = 60f;
+				element.flexibleWidth = 1f;
+				Text(tile.transform, label, 15f, Dim);
+				Text(tile.transform, value, 23f, Bright);
+			}
+		}
+
+		private void BuildLogin(Transform page, bool hasPassword)
+		{
+			GameObject card = Vertical(Box(page, "Login", Card), 10f, 22, 20);
+			Text(card.transform, T.LOGIN_TITLE, 21f, Bright);
+			Text(card.transform, hasPassword ? T.LOGIN_HELP : T.NO_PASSWORD_HELP, 17f, Dim, TextAlignmentOptions.TopLeft, true);
+			if (!hasPassword)
+				return;
+			GameObject row = Horizontal(Node(card.transform, "Row"), 10f);
+			FInputField2 password = NewInput(row.transform, string.Empty, A.PASSWORD_HINT, 128, TMP_InputField.ContentType.Password);
+			FButton login = Button(row.transform, A.LOGIN, Kind.Primary, 170f, null);
+			LocText status = Text(card.transform, _error, 17f, Warning);
+			void Submit()
+			{
+				string text = password.Text;
+				if (text.Length == 0)
+					return;
+				password.Text = string.Empty;
+				status.color = Dim;
+				status.SetText(A.CHECKING);
+				login.SetInteractable(false);
+				StartLogin(text);
+			}
+			login.OnClick += Submit;
+			password.OnSubmit.AddListener(_ => Submit());
+		}
+
+		private void StartLogin(string password)
+		{
+			_error = string.Empty;
+			if (_inGame)
+			{
+				if (!RelayAdminClient.Login(password))
+					OnLost();
+				return;
+			}
+			_pendingPassword = password;
+			StartManaging(_selected.Address, _selected.Port, () =>
+			{
+				string pending = _pendingPassword;
+				_pendingPassword = null;
+				if (pending != null)
+					RelayAdminClient.Login(pending);
+			});
 		}
 
 		private void OnLogin(AdminLoginResult result)
 		{
-			if (!this.IsNullOrDestroyed() && result != AdminLoginResult.Ok)
-				Show(false);
+			if (this.IsNullOrDestroyed() || !gameObject.activeSelf)
+				return;
+
+			_error = result switch
+			{
+				AdminLoginResult.Ok => string.Empty,
+				AdminLoginResult.Locked => A.LOCKED,
+				AdminLoginResult.Disabled => A.DISABLED,
+				_ => A.WRONG_PASSWORD,
+			};
+			_shown = string.Empty;
+			_mainDirty = result != AdminLoginResult.Ok;
+		}
+
+		private void OnLost()
+		{
+			_error = T.NOT_REACHABLE;
+			_view = View.Server;
+			_mainDirty = _sideDirty = true;
 		}
 
 		private void OnState(JObject state)
@@ -217,150 +635,305 @@ namespace ONI_Together.UI
 			if (this.IsNullOrDestroyed() || !gameObject.activeSelf)
 				return;
 
-			string result = (string)state["result"] ?? "ok";
-			if (result != "ok")
+			switch ((string)state["result"] ?? "ok")
 			{
-				string text = result == "nohost" ? AdminText.NO_HOST : result == "failed" ? AdminText.FAILED : AdminText.INVALID;
-				Ask(text);
+				case "ok":
+				case "upload":
+				case "download":
+					break;
+				case "uploaded":
+					Say(T.UPLOADED);
+					break;
+				case "nohost":
+					Say(A.NO_HOST, true);
+					break;
+				case "failed":
+					Say(A.FAILED, true);
+					break;
+				case "full":
+					Say(T.FULL, true);
+					break;
+				case "busy":
+					Say(T.BUSY, true);
+					break;
+				default:
+					Say(A.INVALID, true);
+					break;
 			}
 
 			var stable = (JObject)state.DeepClone();
-			foreach (JToken player in stable["players"])
-				((JObject)player).Remove("ping");
 			stable.Remove("result");
+			stable.Remove("transfer");
+			foreach (JToken player in stable["players"] ?? new JArray())
+				((JObject)player).Remove("ping");
 			string signature = stable.ToString(Newtonsoft.Json.Formatting.None);
 			if (signature == _shown)
 				return;
-			if (_inputs.Any(input => !input.IsNullOrDestroyed() && input.inputField.isFocused))
-				return;
-
 			_shown = signature;
-			try
+			if (_view != View.Upload)
+				_mainDirty = true;
+		}
+
+		private void BuildTabs(Transform page)
+		{
+			GameObject row = Horizontal(Node(page, "Tabs"), 6f);
+			row.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = true;
+			foreach (var (tab, label) in new (Tab, string)[] { (Tab.Overview, T.TAB_OVERVIEW), (Tab.Saves, T.TAB_SAVES), (Tab.Players, A.PLAYERS), (Tab.Mods, T.TAB_MODS), (Tab.Settings, A.SETTINGS) })
+				Button(row.transform, label, tab == _tab ? Kind.Selected : Kind.Quiet, 80f, () => Go(tab), 42f);
+		}
+
+		private void BuildTab(Transform page, JObject state)
+		{
+			switch (_tab)
 			{
-				Build(state);
-			}
-			catch (Exception ex)
-			{
-				DebugConsole.LogError($"[DedicatedServerScreen] {ex}");
+				case Tab.Overview:
+					BuildOverview(page, state);
+					break;
+				case Tab.Saves:
+					BuildSaves(page, state);
+					break;
+				case Tab.Players:
+					BuildPlayers(page, state);
+					break;
+				case Tab.Mods:
+					BuildMods(page, state);
+					break;
+				default:
+					BuildSettings(page, (JObject)state["settings"]);
+					break;
 			}
 		}
 
-		private void Build(JObject state)
+		private GameObject Row(Transform parent, string title, string detail = null)
 		{
-			foreach (GameObject row in _rows)
-				Destroy(row);
-			_rows.Clear();
-			_inputs.Clear();
+			GameObject row = Horizontal(Box(parent, "Row", Card), 8f, 18, 10);
+			row.AddComponent<LayoutElement>().minHeight = 58f;
+			GameObject texts = Vertical(Size(Node(row.transform, "Texts"), 40f, -1f, 1f), 4f);
+			Text(texts.transform, title, 18f, Bright);
+			if (!string.IsNullOrEmpty(detail))
+				Text(texts.transform, detail, 15f, Dim, TextAlignmentOptions.TopLeft, true);
+			return row;
+		}
 
+		private static void Header(Transform parent, string text) => Size(Text(parent, text, 20f, Bright, TextAlignmentOptions.BottomLeft).gameObject, -1f, 34f);
+
+		private void BuildOverview(Transform page, JObject state)
+		{
+			string colony = RelayProtocol.Plain((string)state["colony"]);
 			var settings = (JObject)state["settings"];
-			AddLabel(string.Format(AdminText.COLONY, (string)state["colony"], (int)state["cycle"], (int)state["duplicants"]));
+			JToken host = state["players"].FirstOrDefault(p => (bool)p["host"]);
+			BuildTiles(page, (T.TILE_COLONY, colony.Length > 0 ? colony : T.NO_COLONY), (T.TILE_CYCLE, (int)state["cycle"] > 0 ? (string)state["cycle"] : "-"), (T.TILE_DUPLICANTS, (string)state["duplicants"]));
+			BuildTiles(page, (A.PLAYERS, $"{state["players"].Count()} / {settings["MaxLobbySize"]}"), (T.TILE_HOST, host != null ? PlayerName(host) : T.NOBODY), (T.TILE_MODS, (bool)state["modsKnown"] ? state["mods"].Count().ToString() : "-"));
+			if (host == null)
+				Text(page, T.NO_HOST_HELP, 17f, Dim, TextAlignmentOptions.TopLeft, true);
 
-			AddHeader(AdminText.PLAYERS);
+			GameObject stop = Row(page, T.STOP_TITLE, T.STOP_HELP);
+			Button(stop.transform, T.STOP, Kind.Danger, 190f, () => Ask(T.STOP_TITLE, A.CONFIRM_STOP, T.STOP, true, "stop"));
+			if (!_inGame)
+				Button(Row(page, T.LOGOUT_TITLE, T.LOGOUT_HELP).transform, T.LOGOUT, Kind.Normal, 190f, () =>
+				{
+					StopManaging();
+					_mainDirty = true;
+				});
+		}
+
+		private static string Time12(string utc) =>
+			System.DateTime.TryParse(utc, CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out System.DateTime time) ? time.ToString("g") : utc;
+
+		private void BuildSaves(Transform page, JObject state)
+		{
+			bool managing = Managed != null;
+			GameObject actions = Horizontal(Node(page, "Actions"), 10f);
+			if (managing)
+				Button(actions.transform, T.UPLOAD_SAVE, Kind.Primary, 230f, () => Go(View.Upload), 46f);
+			Button(actions.transform, A.SAVE_NOW, Kind.Normal, 170f, () =>
+			{
+				RelayAdminClient.Request("save");
+			}, 46f).SetInteractable(state["players"].Any(p => (bool)p["host"]));
+			if (managing)
+				Button(actions.transform, T.DOWNLOAD_CURRENT, Kind.Normal, 270f, () => Managed?.Download("current"), 46f);
+			if (Managed?.Transfer is { } transfer)
+				Text(page, string.Format(T.TRANSFER, transfer), 17f, Green);
+
+			Transform list = ScrollPage(page);
+			Header(list, T.CURRENT);
+			string colony = RelayProtocol.Plain((string)state["colony"]);
+			if (colony.Length > 0)
+				Button(Row(list, colony, string.Format(T.CURRENT_INFO, (int)state["cycle"], (int)state["duplicants"])).transform, T.KEEP, Kind.Normal, 150f, () =>
+				{
+					RelayAdminClient.Request("keep");
+					Say(T.KEPT);
+				});
+			else
+				Row(list, T.NO_COLONY, T.NO_COLONY_HELP);
+
+			Header(list, T.LIBRARY);
+			var library = state["library"] as JArray ?? new JArray();
+			if (library.Count == 0)
+				Row(list, T.LIBRARY_EMPTY, managing ? T.LIBRARY_HELP : null);
+			foreach (JToken save in library)
+			{
+				string id = (string)save["name"];
+				string title = RelayProtocol.Plain(Path.GetFileNameWithoutExtension(id));
+				GameObject row = Row(list, title, string.Format(T.SAVE_INFO, (int)save["cycle"], (long)save["size"] / 1048576f, Time12((string)save["time"])));
+				Button(row.transform, T.LOAD, Kind.Primary, 100f, () => Ask(string.Format(T.LOAD_TITLE, title), T.CONFIRM_LOAD, T.LOAD_YES, false, "load", id));
+				AddStoredButtons(row.transform, id, title);
+			}
+
+			Header(list, T.BACKUPS);
+			var backups = state["backups"] as JArray ?? new JArray();
+			if (backups.Count == 0)
+				Row(list, T.BACKUPS_EMPTY);
+			foreach (JToken backup in backups)
+			{
+				string id = (string)backup["name"];
+				string when = Time12((string)backup["time"]);
+				GameObject row = Row(list, when, string.Format(T.BACKUP_INFO, (int)backup["cycle"], id.StartsWith("backups/") ? T.BACKUP_AUTO : T.BACKUP_CHANGE));
+				Button(row.transform, A.RESTORE, Kind.Normal, 100f, () => Ask(T.RESTORE_TITLE, string.Format(A.CONFIRM_RESTORE, when), A.RESTORE, false, "restore", id));
+				AddStoredButtons(row.transform, id, when);
+			}
+		}
+
+		private void AddStoredButtons(Transform row, string id, string title)
+		{
+			if (Managed != null)
+				Button(row, T.DOWNLOAD, Kind.Normal, 120f, () => Managed?.Download(id));
+			Button(row, T.DELETE, Kind.Danger, 90f, () => Ask(string.Format(T.DELETE_TITLE, title), T.CONFIRM_DELETE, T.DELETE, true, "delete", id));
+		}
+
+		private void BuildUpload()
+		{
+			Transform page = Page(16f);
+			GameObject head = Horizontal(Node(page, "Head"), 10f);
+			Size(Text(head.transform, T.UPLOAD_TITLE, 28f, Bright).gameObject, 60f, 46f, 1f);
+			Button(head.transform, T.BACK, Kind.Quiet, 130f, () => Go(Tab.Saves), 44f);
+
+			bool cloudAvailable = SaveLoader.GetCloudSavesAvailable();
+			GameObject places = Horizontal(Node(page, "Places"), 6f);
+			Button(places.transform, T.LOCAL_SAVES, _cloud ? Kind.Quiet : Kind.Selected, 190f, () => SetPlace(false), 42f);
+			FButton cloud = Button(places.transform, T.CLOUD_SAVES, _cloud ? Kind.Selected : Kind.Quiet, 190f, () => SetPlace(true), 42f);
+			cloud.SetInteractable(cloudAvailable);
+			FInputField2 search = NewInput(places.transform, _search, T.SEARCH, 64, TMP_InputField.ContentType.Standard);
+
+			Transform list = ScrollPage(page);
+			var files = SaveLoader.GetAllFiles(true, _cloud ? SaveLoader.SaveType.cloud : SaveLoader.SaveType.local);
+			void Fill()
+			{
+				Clear(list);
+				var shown = files.Where(f => f.path.IndexOf(_search, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+				if (shown.Count == 0)
+					Row(list, T.NO_SAVES);
+				foreach (SaveLoader.SaveFileEntry file in shown.Take(MaxShownSaves))
+				{
+					string name = Path.GetFileNameWithoutExtension(file.path);
+					string folder = Path.GetFileName(Path.GetDirectoryName(file.path));
+					bool auto = folder == "auto_save";
+					if (auto)
+						folder = Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(file.path)));
+					var size = new FileInfo(file.path);
+					string detail = string.Format(T.FILE_INFO, RelayProtocol.Plain(folder), file.timeStamp.ToLocalTime().ToString("g"), size.Exists ? size.Length / 1048576f : 0f) + (auto ? "   " + T.AUTOSAVE : "");
+					Button(Row(list, RelayProtocol.Plain(name), detail).transform, T.UPLOAD, Kind.Primary, 130f, () =>
+					{
+						Go(Tab.Saves);
+						Managed?.Upload(name, file.path);
+					});
+				}
+				if (shown.Count > MaxShownSaves)
+					Row(list, string.Format(T.MORE_SAVES, shown.Count - MaxShownSaves));
+			}
+			Fill();
+			search.AddListener(text =>
+			{
+				_search = text.Trim();
+				Fill();
+			});
+		}
+
+		private void SetPlace(bool cloud)
+		{
+			_cloud = cloud;
+			_mainDirty = true;
+			StopTyping();
+		}
+
+		private static string PlayerName(JToken player)
+		{
+			string name = RelayProtocol.Plain((string)player["name"]);
+			return name.Length > 0 ? name : string.Format(T.UNNAMED, (string)player["id"]);
+		}
+
+		private void BuildPlayers(Transform page, JObject state)
+		{
+			Transform list = ScrollPage(page);
+			if (!state["players"].Any())
+				Row(list, T.NO_PLAYERS, T.NO_HOST_HELP);
 			foreach (JToken player in state["players"])
 			{
 				string id = (string)player["id"];
-				string name = (string)player["name"];
-				if (string.IsNullOrEmpty(name))
-					name = id;
-				if ((bool)player["host"])
-					AddLabel(string.Format(AdminText.HOST, name));
-				else
-					AddButtons(string.Format(AdminText.PLAYER, name, (int)player["ping"]),
-						(AdminText.MAKE_HOST, () => Confirm(string.Format(AdminText.CONFIRM_HOST, name), "host", id)),
-						(AdminText.KICK, () => Confirm(string.Format(AdminText.CONFIRM_KICK, name), "kick", id)));
+				string name = PlayerName(player);
+				bool host = (bool)player["host"];
+				GameObject row = Row(list, name, host ? T.IS_HOST : string.Format(T.PING, (int)player["ping"]));
+				if (host)
+					continue;
+				Button(row.transform, A.MAKE_HOST, Kind.Normal, 150f, () => Ask(T.HOST_TITLE, string.Format(A.CONFIRM_HOST, name), A.MAKE_HOST, false, "host", id));
+				Button(row.transform, A.KICK, Kind.Danger, 110f, () => Ask(T.KICK_TITLE, string.Format(A.CONFIRM_KICK, name), A.KICK, true, "kick", id));
 			}
+		}
 
-			AddHeader(AdminText.SETTINGS);
-			AddInput(AdminText.SERVER_NAME, "ServerName", settings, 64, false);
-			AddInput(AdminText.MAX_PLAYERS, "MaxLobbySize", settings, 2, true);
-			AddInput(AdminText.TIMEOUT, "TimeoutSeconds", settings, 3, true);
-			AddInput(AdminText.BACKUPS_KEPT, "SaveBackupCount", settings, 3, true);
-			AddToggle(AdminText.FASTEST_HOST, (bool)settings["PreferFastestHost"], on => Set("PreferFastestHost", on));
-			AddToggle(AdminText.MATCH_DLC, (bool)settings["MatchColonyDlc"], on => Set("MatchColonyDlc", on));
-			AddToggle(AdminText.DISCOVERY, (bool)settings["DiscoveryEnabled"], on => Set("DiscoveryEnabled", on));
-			AddModCheck((string)settings["ModCheck"]);
+		private void BuildMods(Transform page, JObject state)
+		{
+			var settings = (JObject)state["settings"];
+			string mode = (string)settings["ModCheck"];
+			GameObject modes = Horizontal(Node(page, "Modes"), 6f);
+			modes.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = true;
+			string description = string.Empty;
+			foreach (var (id, label, text) in new (string, string, string)[]
+			{
+				(nameof(ModCheckMode.Off), A.MOD_CHECK_OFF, A.MOD_CHECK_OFF_DESC),
+				(nameof(ModCheckMode.Warn), A.MOD_CHECK_WARN, A.MOD_CHECK_WARN_DESC),
+				(nameof(ModCheckMode.Strict), A.MOD_CHECK_STRICT, A.MOD_CHECK_STRICT_DESC),
+			})
+			{
+				if (id == mode)
+					description = text;
+				Button(modes.transform, $"{A.MOD_CHECK}: {label}", id == mode ? Kind.Selected : Kind.Quiet, 100f, () => RelayAdminClient.Request("set", "ModCheck", id), 42f);
+			}
+			Text(page, description, 17f, Dim);
 
-			AddHeader(AdminText.MODS_TITLE);
+			Transform list = ScrollPage(page);
+			Header(list, A.MODS_TITLE);
 			if (!(bool)state["modsKnown"])
-				AddLabel(AdminText.MODS_UNKNOWN);
+				Row(list, T.MODS_UNKNOWN, T.MODS_UNKNOWN_HELP);
 			else if (!state["mods"].Any())
-				AddLabel(AdminText.MODS_NONE);
+				Row(list, T.MODS_NONE);
 			foreach (JToken mod in state["mods"])
 			{
 				string id = (string)mod["id"];
-				AddToggle($"{mod["title"]} {mod["version"]}", !(bool)mod["ignored"], on => RelayAdminClient.Request("set", on ? "RequireMod" : "IgnoreMod", id));
+				GameObject row = Row(list, RelayProtocol.Plain((string)mod["title"]), RelayProtocol.Plain((string)mod["version"]));
+				Switch(row.transform, !(bool)mod["ignored"], on => RelayAdminClient.Request("set", on ? "RequireMod" : "IgnoreMod", id));
 			}
-			AddButtons(string.Empty, (AdminText.CLEAR_MODS, () => Confirm(AdminText.CONFIRM_CLEAR, "clearmods", string.Empty)));
-
-			AddHeader(AdminText.SAVES_TITLE);
-			AddButtons(string.Empty, (AdminText.SAVE_NOW, () => RelayAdminClient.Request("save")));
-			foreach (JToken backup in state["backups"])
-			{
-				string name = (string)backup["name"];
-				System.DateTime.TryParse((string)backup["time"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out System.DateTime time);
-				string when = time.ToString("g");
-				AddButtons(string.Format(AdminText.BACKUP, when, (int)backup["cycle"]),
-					(AdminText.RESTORE, () => Confirm(string.Format(AdminText.CONFIRM_RESTORE, when), "restore", name)));
-			}
-
-			AddButtons(string.Empty, (AdminText.STOP, () => Confirm(AdminText.CONFIRM_STOP, "stop", string.Empty)));
+			if (state["mods"].Any())
+				Button(Row(list, T.CLEAR_MODS_TITLE, T.CLEAR_MODS_HELP).transform, A.CLEAR_MODS, Kind.Danger, 190f, () => Ask(T.CLEAR_MODS_TITLE, A.CONFIRM_CLEAR, A.CLEAR_MODS, true, "clearmods"));
 		}
 
-		private static void Set(string key, bool value) => RelayAdminClient.Request("set", key, value ? "true" : "false");
-
-		private void Confirm(string question, string command, string value)
+		private void BuildSettings(Transform page, JObject settings)
 		{
-			Ask(question, AdminText.CONFIRM, () => RelayAdminClient.Request(command, value: value), AdminText.CANCEL, () => { });
+			Transform list = ScrollPage(page);
+			AddSetting(list, settings, "ServerName", A.SERVER_NAME, null, 64, false, 320f);
+			AddSetting(list, settings, "MaxLobbySize", A.MAX_PLAYERS, "1 - 64", 2, true, 110f);
+			AddSetting(list, settings, "TimeoutSeconds", A.TIMEOUT, "5 - 120", 3, true, 110f);
+			AddSetting(list, settings, "SaveBackupCount", A.BACKUPS_KEPT, "0 - 100", 3, true, 110f);
+			AddSwitch(list, settings, "PreferFastestHost", A.FASTEST_HOST, T.FASTEST_HOST_HELP);
+			AddSwitch(list, settings, "MatchColonyDlc", A.MATCH_DLC, T.MATCH_DLC_HELP);
+			AddSwitch(list, settings, "DiscoveryEnabled", A.DISCOVERY, T.DISCOVERY_HELP);
+			if (settings["LiveTakeover"] != null)
+				AddSwitch(list, settings, "LiveTakeover", T.LIVE_TAKEOVER, T.LIVE_TAKEOVER_HELP);
 		}
 
-		private void Ask(string text, string confirm = null, System.Action onConfirm = null, string cancel = null, System.Action onCancel = null)
+		private void AddSetting(Transform list, JObject settings, string key, string label, string detail, int limit, bool number, float width)
 		{
-			ConfirmDialogScreen dialog = DialogUtil.CreateConfirmDialog(AdminText.TITLE, text, confirm, onConfirm, cancel, onCancel, parent: transform.parent.gameObject);
-			dialog.transform.SetAsLastSibling();
-		}
-
-		private GameObject NewRow(GameObject prefab, string label)
-		{
-			GameObject row = Util.KInstantiateUI(prefab, _content, true);
-			row.transform.SetAsLastSibling();
-			row.transform.Find("Label").gameObject.AddOrGet<LocText>().SetText(label);
-			_rows.Add(row);
-			return row;
-		}
-
-		private GameObject AddLabel(string text)
-		{
-			GameObject row = NewRow(_inputPrefab, text);
-			row.transform.Find("Input").gameObject.SetActive(false);
-			return row;
-		}
-
-		private void AddHeader(string text) => AddLabel($"<b>{text}</b>");
-
-		private void AddToggle(string label, bool on, System.Action<bool> changed)
-		{
-			FToggle toggle = NewRow(_togglePrefab, label).AddOrGet<FToggle>();
-			toggle.SetCheckmark("Background/Checkmark");
-			toggle.SetOnFromCode(on);
-			toggle.OnClick += changed;
-		}
-
-		private void AddInput(string label, string key, JObject settings, int limit, bool number)
-		{
-			FInputField2 input = NewRow(_inputPrefab, label).transform.Find("Input").gameObject.AddOrGet<FInputField2>();
-			input.inputField.contentType = number ? TMPro.TMP_InputField.ContentType.IntegerNumber : TMPro.TMP_InputField.ContentType.Standard;
-			if (!number)
-			{
-				var layout = input.gameObject.AddOrGet<LayoutElement>();
-				layout.minWidth = layout.preferredWidth = 280f;
-				var rect = input.GetComponent<RectTransform>();
-				float edge = rect.anchoredPosition.x + rect.rect.width * (1f - rect.pivot.x);
-				rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 280f);
-				rect.anchoredPosition = new Vector2(edge - 280f * (1f - rect.pivot.x), rect.anchoredPosition.y);
-			}
-			input.Text = string.Empty;
-			input.inputField.characterLimit = limit;
-			input.SetTextFromData((string)settings[key]);
+			GameObject row = Row(list, label, detail);
+			FInputField2 input = NewInput(row.transform, (string)settings[key], string.Empty, limit, number ? TMP_InputField.ContentType.IntegerNumber : TMP_InputField.ContentType.Standard, width);
 			string before = input.Text;
 			input.inputField.onEndEdit.AddListener(text =>
 			{
@@ -370,64 +943,95 @@ namespace ONI_Together.UI
 				_shown = string.Empty;
 				RelayAdminClient.Request("set", key, text);
 			});
-			_inputs.Add(input);
 		}
 
-		private void AddModCheck(string current)
+		private void AddSwitch(Transform list, JObject settings, string key, string label, string detail) =>
+			Switch(Row(list, label, detail).transform, (bool)settings[key], on => RelayAdminClient.Request("set", key, on ? "true" : "false"));
+
+		internal static void StartManaging(string address, int port, System.Action ready)
 		{
-			GameObject row = NewRow(_cyclePrefab, AdminText.MOD_CHECK);
-			FCycle cycle = row.AddOrGet<FCycle>();
-			cycle.Initialize(
-				row.transform.Find("Left").gameObject.AddOrGet<FButton>(),
-				row.transform.Find("Right").gameObject.AddOrGet<FButton>(),
-				row.transform.Find("ChoiceLabel").gameObject.AddOrGet<LocText>(),
-				row.transform.Find("ChoiceLabel/Description").gameObject.AddOrGet<LocText>());
-			cycle.Options = new List<FCycle.Option>
+			StopManaging();
+			RelayAdminClient.Reset();
+			var connection = new RelayManageConnection();
+			Managed = connection;
+			RelayAdminClient.Link = connection.Send;
+			RelayAdminClient.OnState += connection.OnState;
+			connection.Changed += () =>
 			{
-				new(nameof(ModCheckMode.Off), AdminText.MOD_CHECK_OFF, AdminText.MOD_CHECK_OFF_DESC),
-				new(nameof(ModCheckMode.Warn), AdminText.MOD_CHECK_WARN, AdminText.MOD_CHECK_WARN_DESC),
-				new(nameof(ModCheckMode.Strict), AdminText.MOD_CHECK_STRICT, AdminText.MOD_CHECK_STRICT_DESC),
-			};
-			cycle.SetValueById(current);
-			cycle.OnChange += option =>
-			{
-				if (option.id != current)
+				if (connection.Info != null && ready != null)
 				{
-					current = option.id;
-					RelayAdminClient.Request("set", "ModCheck", option.id);
+					System.Action open = ready;
+					ready = null;
+					open();
 				}
+				if (!_instance.IsNullOrDestroyed() && LoggedIn && _instance._tab == Tab.Saves && _instance._view == View.Server)
+					_instance._mainDirty = true;
 			};
+			connection.Lost += () =>
+			{
+				if (Managed != connection)
+					return;
+				StopManaging();
+				if (!_instance.IsNullOrDestroyed())
+					_instance.OnLost();
+			};
+			connection.Downloaded += OnDownloaded;
+			connection.Connect(address, port);
 		}
 
-		private void AddButtons(string label, params (string text, System.Action click)[] buttons)
+		internal static void StopManaging()
 		{
-			GameObject row = AddLabel(label);
-			float right = -10f;
-			float width = label.Length == 0 ? 300f : buttons.Length > 1 ? 120f : 150f;
-			foreach (var (text, click) in Enumerable.Reverse(buttons))
-			{
-				GameObject button = Util.KInstantiateUI(_buttonPrefab, row, true);
-				button.AddOrGet<LayoutElement>().ignoreLayout = true;
-				var rect = button.GetComponent<RectTransform>();
-				rect.anchorMin = rect.anchorMax = new Vector2(1f, 0.5f);
-				rect.pivot = new Vector2(1f, 0.5f);
-				rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
-				rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 34f);
-				rect.anchoredPosition = new Vector2(right, 0f);
-				right -= width + 6f;
+			RelayManageConnection connection = Managed;
+			Managed = null;
+			if (connection == null)
+				return;
+			RelayAdminClient.OnState -= connection.OnState;
+			connection.Close();
+			RelayAdminClient.Link = null;
+			RelayAdminClient.Reset();
+		}
 
-				DedicatedServerLoginScreen.SetLabel(button.transform, text);
-				FButton component = button.AddOrGet<FButton>();
-				component.ClearOnClick();
-				component.OnClick += click;
+		private static void OnDownloaded(string name, byte[] data)
+		{
+			try
+			{
+				string folder = Path.Combine(SaveLoader.GetSavePrefixAndCreateFolder(), name);
+				Directory.CreateDirectory(folder);
+				string path = Path.Combine(folder, name + ".sav");
+				for (int i = 2; File.Exists(path); i++)
+					path = Path.Combine(folder, $"{name} ({i}).sav");
+				File.WriteAllBytes(path, data);
+				if (!_instance.IsNullOrDestroyed())
+					_instance.Say(string.Format(T.DOWNLOADED, Path.GetFileNameWithoutExtension(path)));
+			}
+			catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+			{
+				DebugConsole.LogError($"[DedicatedServerScreen] {ex.Message}");
+				if (!_instance.IsNullOrDestroyed())
+					_instance.Say(T.DOWNLOAD_FAILED, true);
 			}
 		}
 
-		public override void OnKeyDown(KButtonEvent e)
+		internal static string Test(string[] a)
 		{
-			if (e.TryConsume(Action.Escape))
-				Show(false);
-			base.OnKeyDown(e);
+			switch (a.Length > 1 ? a[1] : string.Empty)
+			{
+				case "open": OpenList(); break;
+				case "ingame": Open(); break;
+				case "add": Add(a[2], int.Parse(a[3])); break;
+				case "manage": StartManaging(a[2], int.Parse(a[3]), null); break;
+				case "upload": Managed?.Upload(a[2], string.Join(" ", a.Skip(3))); break;
+				case "download": Managed?.Download(string.Join(" ", a.Skip(2))); break;
+				case "view": _instance?.Go((View)Enum.Parse(typeof(View), a[2])); break;
+				case "tab": _instance?.Go((Tab)Enum.Parse(typeof(Tab), a[2])); break;
+				case "login": _instance?.StartLogin(a[2]); break;
+				case "ask": _instance?.Question(string.Format(T.LOAD_TITLE, "The Gentle Lab"), T.CONFIRM_LOAD, T.LOAD_YES, false, () => { }); break;
+				case "menu": UnityMultiplayerScreen.OpenFromMainMenu(); break;
+				case "confirm": _instance?.ConfirmQuestion(); break;
+				case "close": _instance?.Show(false); break;
+				case "joinselected": _instance?.Join(_instance._selected); break;
+			}
+			return $"managing={Managed != null} loggedIn={LoggedIn} transfer={Managed?.Transfer} {Managed?.Info?.Colony} {_instance?._error}";
 		}
 	}
 }

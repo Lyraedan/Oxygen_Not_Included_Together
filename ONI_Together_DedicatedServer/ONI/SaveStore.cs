@@ -167,6 +167,60 @@ namespace ONI_Together_DedicatedServer.ONI
             return new FileInfo(path).Length > MaxSaveBytes ? null : File.ReadAllBytes(path);
         }
 
+        public const int MaxLibrarySaves = 100;
+
+        public string LibraryDirectory => Path.Combine(SavesDirectory, "library");
+
+        public IEnumerable<(string name, DateTime timeUtc, int cycle, long size)> ListLibrary()
+        {
+            if (!Directory.Exists(LibraryDirectory))
+                return Array.Empty<(string, DateTime, int, long)>();
+            return Directory.EnumerateFiles(LibraryDirectory, "*.sav")
+                .OrderByDescending(File.GetLastWriteTimeUtc)
+                .Select(file => ("library/" + Path.GetFileName(file), File.GetLastWriteTimeUtc(file), ReadCycle(file), new FileInfo(file).Length));
+        }
+
+        public string? AddToLibrary(string name, byte[] data)
+        {
+            string clean = RelayProtocol.SanitizeColonyName(name);
+            if (!PathSandbox.IsSafeFileName(clean) || ListLibrary().Count() >= MaxLibrarySaves)
+                return null;
+
+            string path = Path.Combine(LibraryDirectory, clean + ".sav");
+            for (int i = 2; File.Exists(path); i++)
+                path = Path.Combine(LibraryDirectory, $"{clean} ({i}).sav");
+            AtomicWrite(path, data);
+            return "library/" + Path.GetFileName(path);
+        }
+
+        public string? KeepInLibrary(SaveFile colony)
+        {
+            foreach (var (stored, _, _, size) in ListLibrary())
+            {
+                if (size == colony.Data.Length && ReadStored(stored) is { } data && data.AsSpan().SequenceEqual(colony.Data))
+                    return stored;
+            }
+            return AddToLibrary($"{Path.GetFileNameWithoutExtension(colony.Name)} - {SaveHeader.TryRead(colony.Data)?.DisplayCycle ?? 0}", colony.Data);
+        }
+
+        private bool IsStored(string name) => ListLibrary().Any(s => s.name == name) || ListBackups().Any(b => b.name == name);
+
+        public byte[]? ReadStored(string name)
+        {
+            if (!IsStored(name))
+                return null;
+            string path = Path.Combine(SavesDirectory, name);
+            return new FileInfo(path).Length > MaxSaveBytes ? null : File.ReadAllBytes(path);
+        }
+
+        public bool DeleteStored(string name)
+        {
+            if (!IsStored(name))
+                return false;
+            File.Delete(Path.Combine(SavesDirectory, name));
+            return true;
+        }
+
         public bool HasColony(string baseName) => TryReadSave(PathSandbox.IsSafeFileName(baseName) ? baseName : "current") is { Length: > 0 };
 
         public SaveFile? TryLoadColony(string baseName)

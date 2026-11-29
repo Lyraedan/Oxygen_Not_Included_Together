@@ -21,6 +21,7 @@ namespace ONI_Together_DedicatedServer
         public Action ClearMods { get; set; } = () => { };
         public Action ConfigChanged { get; set; } = () => { };
         public Func<string, bool> Restore { get; set; } = _ => false;
+        public Func<string, bool> Load { get; set; } = _ => false;
         public Action Stop { get; set; } = () => { };
 
         public AdminConsole(DedicatedLiteNetLibServer server, SaveStore store)
@@ -74,12 +75,26 @@ namespace ONI_Together_DedicatedServer
                     return "ok";
                 case "restore":
                     return Restore(value) ? "ok" : "invalid";
+                case "load":
+                    return Load(value) ? "ok" : "invalid";
+                case "delete":
+                    return _store.DeleteStored(value) ? "ok" : "invalid";
+                case "keep":
+                    return Keep();
                 case "stop":
                     Stop();
                     return "ok";
                 default:
                     return "invalid";
             }
+        }
+
+        private string Keep()
+        {
+            var colony = Colony();
+            if (colony == null)
+                return "invalid";
+            return _store.KeepInLibrary(colony) != null ? "ok" : "full";
         }
 
         private bool Set(string key, string value)
@@ -115,6 +130,9 @@ namespace ONI_Together_DedicatedServer
                     break;
                 case "DiscoveryEnabled":
                     config.DiscoveryEnabled = bool.Parse(value);
+                    break;
+                case "LiveTakeover":
+                    config.LiveTakeover = bool.Parse(value);
                     break;
                 case "ModCheck":
                     if (!Enum.TryParse(value, out ModCheckMode mode) || !Enum.IsDefined(mode))
@@ -159,6 +177,7 @@ namespace ONI_Together_DedicatedServer
                     ["PreferFastestHost"] = config.PreferFastestHost,
                     ["MatchColonyDlc"] = config.MatchColonyDlc,
                     ["DiscoveryEnabled"] = config.DiscoveryEnabled,
+                    ["LiveTakeover"] = config.LiveTakeover,
                     ["ModCheck"] = config.ModCheck.ToString(),
                 },
                 ["colony"] = colony == null ? string.Empty : Path.GetFileNameWithoutExtension(colony.Name),
@@ -179,6 +198,13 @@ namespace ONI_Together_DedicatedServer
                     ["title"] = m.Title,
                     ["version"] = m.Version,
                     ["ignored"] = config.IgnoredMods.Contains(m.StaticId) || (m.SteamId != 0 && config.IgnoredMods.Contains(m.SteamId.ToString())),
+                })),
+                ["library"] = new JArray(_store.ListLibrary().Take(SaveStore.MaxLibrarySaves).Select(s => new JObject
+                {
+                    ["name"] = s.name,
+                    ["time"] = s.timeUtc.ToString("yyyy-MM-dd HH:mm:ss"),
+                    ["cycle"] = s.cycle,
+                    ["size"] = s.size,
                 })),
                 ["backups"] = new JArray(_store.ListBackups().Take(50).Select(b => new JObject
                 {

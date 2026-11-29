@@ -783,6 +783,85 @@ public sealed class RelayEndToEndTests : IDisposable
         Assert.Equal(RelaySaveKind.ForTakeover, ReceiveDelivery(master).kind);
     }
 
+    private (FakePeer master, FakePeer heir, FakePeer other) ThreePlayers()
+    {
+        _config.LiveTakeover = true;
+        var master = Join(1);
+        master.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Ready(master);
+        var heir = Join(2, 900);
+        master.WaitFrame(this, RelayFrameType.PeerJoined);
+        var other = Join(3, 1);
+        master.WaitFrame(this, RelayFrameType.PeerJoined);
+        return (master, heir, other);
+    }
+
+    private static bool AssignedLive(byte[] frame)
+    {
+        using var reader = RelayProtocol.ReadBody(frame);
+        reader.ReadInt32();
+        reader.ReadBoolean();
+        reader.ReadString();
+        reader.ReadInt32();
+        return reader.ReadBoolean();
+    }
+
+    [Theory]
+    [InlineData("leave")]
+    [InlineData("handover")]
+    [InlineData("crash")]
+    public void A_live_takeover_sends_no_colony_to_anyone(string how)
+    {
+        int kept = 0;
+        _server.LiveTakeoverStarting += () => kept++;
+        var (master, heir, other) = ThreePlayers();
+        if (how == "leave")
+            master.Server!.Disconnect();
+        else
+            master.Send(RelayProtocol.Signal(how == "crash" ? RelayFrameType.HostCrashed : RelayFrameType.HandedOver));
+        Assert.True(AssignedLive(heir.WaitFrame(this, RelayFrameType.MasterAssigned)));
+        byte[] lost = other.WaitFrame(this, RelayFrameType.HostLost);
+        Assert.True(RelayProtocol.KeepsWorld(lost) && RelayProtocol.IsLive(lost));
+        Ready(heir);
+        other.WaitFrame(this, RelayFrameType.HostChanged);
+        heir.WaitFrame(this, RelayFrameType.PlayersBack);
+        Assert.False(other.Has(RelayFrameType.SaveData));
+        Assert.Equal(1, kept);
+        if (how == "handover")
+            Assert.True(RelayProtocol.IsLive(master.WaitFrame(this, RelayFrameType.HostLost)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void If_the_live_takeover_fails_everyone_loads_the_stored_colony(bool disconnects)
+    {
+        var (master, heir, other) = ThreePlayers();
+        master.Server!.Disconnect();
+        heir.WaitFrame(this, RelayFrameType.MasterAssigned);
+        other.WaitFrame(this, RelayFrameType.HostLost);
+        if (disconnects)
+        {
+            heir.Server!.Disconnect();
+            Assert.False(AssignedLive(other.WaitFrame(this, RelayFrameType.MasterAssigned)));
+            return;
+        }
+        heir.Send(RelayProtocol.Signal(RelayFrameType.LiveFailed));
+        Assert.Equal(RelaySaveKind.ForTakeover, ReceiveDelivery(other).kind);
+        Pump(() => heir.Has(RelayFrameType.MasterAssigned));
+        Assert.False(AssignedLive(heir.WaitFrame(this, RelayFrameType.MasterAssigned)));
+    }
+
+    [Fact]
+    public void Without_the_setting_no_takeover_is_live()
+    {
+        var (master, heir, other) = ThreePlayers();
+        _config.LiveTakeover = false;
+        master.Server!.Disconnect();
+        Assert.False(AssignedLive(heir.WaitFrame(this, RelayFrameType.MasterAssigned)));
+        Assert.False(RelayProtocol.IsLive(other.WaitFrame(this, RelayFrameType.HostLost)));
+    }
+
     private (FakePeer host, FakePeer waiting, ulong token) TakeOverWithPreload()
     {
         var master = Join(1);
@@ -1146,6 +1225,153 @@ public sealed class RelayEndToEndTests : IDisposable
     {
         using var socket = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
         return ((IPEndPoint)socket.Client.LocalEndPoint!).Port;
+    }
+
+    private FakePeer ConnectManager(int version = RelayProtocol.Version)
+    {
+        var writer = new NetDataWriter();
+        writer.Put(RelayProtocol.ManageKey);
+        writer.Put(version);
+        var peer = NewPeer();
+        peer.Server = peer.Net.Connect("127.0.0.1", _port, writer);
+        return peer;
+    }
+
+    private static byte[] FakeSave(int size)
+    {
+        byte[] header = System.Text.Encoding.UTF8.GetBytes("{\"numberOfCycles\":4,\"numberOfDuplicants\":3,\"baseName\":\"x\"}");
+        var save = MakeBytes(16 + header.Length + size);
+        BitConverter.GetBytes(700000).CopyTo(save, 0);
+        BitConverter.GetBytes(header.Length).CopyTo(save, 4);
+        BitConverter.GetBytes(1).CopyTo(save, 8);
+        header.CopyTo(save, 16);
+        return save;
+    }
+
+    private static string Sha(byte[] data) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(data));
+
+    private Newtonsoft.Json.Linq.JObject Ask(FakePeer peer, long counter, string command, string key = "", string value = "")
+    {
+        var request = new Newtonsoft.Json.Linq.JObject { ["cmd"] = command, ["key"] = key, ["value"] = value };
+        peer.Send(RelayAdmin.Sealed(RelayFrameType.AdminRequest, peer.SessionKey, counter, request.ToString()));
+        return Answer(peer);
+    }
+
+    private Newtonsoft.Json.Linq.JObject Answer(FakePeer peer)
+    {
+        Assert.True(RelayAdmin.TryOpen(peer.WaitFrame(this, RelayFrameType.AdminReply), peer.SessionKey, 0, out _, out string json));
+        return Newtonsoft.Json.Linq.JObject.Parse(json);
+    }
+
+    private (FakePeer peer, SaveStore store) Manager()
+    {
+        EnableAdmin();
+        var store = new SaveStore(Path.Combine(_root, "saves"));
+        _server.AdminCommand = (_, _) => "{}";
+        _server.StoreUpload = (name, data) => store.AddToLibrary(name, data) != null ? "uploaded" : "full";
+        _server.ReadStored = name => store.ReadStored(name) is { } data ? new SaveFile(Path.GetFileName(name), data) : null;
+        var peer = ConnectManager();
+        Assert.True(ManageInfoFrame.TryParse(peer.WaitFrame(this, RelayFrameType.ManageInfo), out var info));
+        Assert.Equal("My Base", info.Colony);
+        Assert.True(info.HasPassword);
+        Assert.Equal(AdminLoginResult.Ok, Login(peer, Password));
+        return (peer, store);
+    }
+
+    [Fact]
+    public void A_server_is_managed_without_joining_and_without_becoming_the_host()
+    {
+        var (manager, _) = Manager();
+        Assert.Empty(_server.GetPlayers());
+        var master = Join(1);
+        master.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Assert.Single(_server.GetPlayers());
+        manager.Send(new byte[] { 1, 2, 3, 4, 5, 6 });
+        Pump(() => manager.Disconnected);
+        Assert.Equal(0, _server.ManagerCount);
+    }
+
+    [Fact]
+    public void An_uploaded_save_arrives_unchanged_and_can_be_downloaded_and_deleted()
+    {
+        var (manager, store) = Manager();
+        byte[] save = FakeSave(500_000);
+        Assert.Equal("upload", (string?)Ask(manager, 1, "upload", "../My/Base", $"{save.Length}:{Sha(save)}")["result"]);
+        int index = 0;
+        foreach (byte[] frame in RelayProtocol.SaveFrames("x", save, 1, RelaySaveKind.Upload))
+            manager.Send(frame, DeliveryMethod.ReliableOrdered, RelayProtocol.SaveChannel(index++));
+        Assert.Equal("uploaded", (string?)Answer(manager)["result"]);
+        var stored = Assert.Single(store.ListLibrary());
+        Assert.Equal(5, stored.cycle);
+        Assert.Equal(save, store.ReadStored(stored.name));
+        Assert.Equal(store.LibraryDirectory, Path.GetDirectoryName(Path.GetFullPath(Path.Combine(store.SavesDirectory, stored.name))));
+
+        var reply = Ask(manager, 2, "download", "", stored.name);
+        Assert.Equal(Sha(save), (string?)reply["transfer"]!["hash"]);
+        var (kind, data) = ReceiveDelivery(manager);
+        Assert.Equal(RelaySaveKind.Download, kind);
+        Assert.Equal(save, data);
+
+        Assert.False(store.DeleteStored("current.sav"));
+        Assert.False(store.DeleteStored("library/../current.sav"));
+        Assert.True(store.DeleteStored(stored.name));
+        Assert.Empty(store.ListLibrary());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_changed_upload_or_a_file_that_is_no_save_is_not_stored(bool changed)
+    {
+        var (manager, store) = Manager();
+        byte[] save = changed ? FakeSave(90_000) : new byte[90_000];
+        string hash = Sha(save);
+        if (changed)
+            save[^1] ^= 1;
+        Assert.Equal("upload", (string?)Ask(manager, 1, "upload", "x", $"{save.Length}:{hash}")["result"]);
+        foreach (byte[] frame in RelayProtocol.SaveFrames("x", save, 1, RelaySaveKind.Upload))
+            manager.Send(frame);
+        Assert.Equal("invalid", (string?)Answer(manager)["result"]);
+        Assert.Empty(store.ListLibrary());
+    }
+
+    [Fact]
+    public void Without_login_nothing_is_stored_or_sent_and_the_connection_ends()
+    {
+        EnableAdmin();
+        _server.ManagerLoginTime = TimeSpan.FromMilliseconds(600);
+        int stored = 0;
+        _server.StoreUpload = (_, _) => { stored++; return "uploaded"; };
+        var peer = ConnectManager();
+        peer.WaitFrame(this, RelayFrameType.ManageInfo);
+        foreach (byte[] frame in RelayProtocol.SaveFrames("x", FakeSave(1000), 1, RelaySaveKind.Upload))
+            peer.Send(frame);
+        peer.Send(RelayAdmin.Sealed(RelayFrameType.AdminRequest, new byte[32], 1, "{}"));
+        peer.WaitFrame(this, RelayFrameType.AdminResult);
+        Pump(() => peer.Disconnected);
+        Assert.Equal(0, stored);
+    }
+
+    [Fact]
+    public void Management_connections_are_limited_and_take_no_player_slot()
+    {
+        _config.MaxLobbySize = 1;
+        for (int i = 0; i < 3; i++)
+            ConnectManager().WaitFrame(this, RelayFrameType.ManageInfo);
+        AssertRefused(ConnectManager());
+        AssertRefused(ConnectManager(99));
+        Join(1).WaitFrame(this, RelayFrameType.MasterAssigned);
+    }
+
+    [Theory]
+    [InlineData("0:")]
+    [InlineData("-5:AA")]
+    [InlineData("999999999:")]
+    [InlineData("x")]
+    public void Impossible_uploads_are_refused(string size)
+    {
+        var (manager, _) = Manager();
+        Assert.Equal("invalid", (string?)Ask(manager, 1, "upload", "x", size + new string('A', 62))["result"]);
     }
 
     private sealed class FakePeer

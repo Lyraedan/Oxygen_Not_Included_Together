@@ -15,7 +15,7 @@ namespace ONI_Together_DedicatedServer.Transports
 {
     /// <summary>
     /// </summary>
-    public class DedicatedLiteNetLibServer : DedicatedTransportServer
+    public partial class DedicatedLiteNetLibServer : DedicatedTransportServer
     {
         internal const ulong MasterClientId = 1;
 
@@ -177,9 +177,9 @@ namespace ONI_Together_DedicatedServer.Transports
         private void OnConnectionRequest(ConnectionRequest request)
         {
             var config = ServerConfiguration.Instance.Config;
-            if (_server == null || _server.ConnectedPeersCount >= config.MaxLobbySize)
+            if (_server == null)
             {
-                Refuse(request, RelayRejectCode.ServerFull, "The server is full.");
+                request.Reject();
                 return;
             }
 
@@ -192,7 +192,20 @@ namespace ONI_Together_DedicatedServer.Transports
                     return;
                 }
 
-                if (request.Data.GetString() != RelayProtocol.ConnectionKey)
+                string key = request.Data.GetString();
+                if (key == RelayProtocol.ManageKey)
+                {
+                    AcceptManager(request);
+                    return;
+                }
+
+                if (_server.ConnectedPeersCount - _managers.Count >= config.MaxLobbySize)
+                {
+                    Refuse(request, RelayRejectCode.ServerFull, "The server is full.");
+                    return;
+                }
+
+                if (key != RelayProtocol.ConnectionKey)
                 {
                     request.Reject();
                     return;
@@ -312,6 +325,12 @@ namespace ONI_Together_DedicatedServer.Transports
 
         private void OnPeerConnected(NetPeer peer)
         {
+            if (_managers.ContainsKey(peer.Id))
+            {
+                OnManagerConnected(peer);
+                return;
+            }
+
             if (!_clientIdByPeerId.TryGetValue(peer.Id, out ulong clientId))
             {
                 peer.Disconnect();
@@ -431,13 +450,14 @@ namespace ONI_Together_DedicatedServer.Transports
             }
         }
 
-        private void AssignMaster()
+        private void AssignMaster(bool live = false)
         {
             var colony = ColonyProvider?.Invoke();
             SendToMaster(RelayProtocol.MasterAssigned(
                 colony != null,
                 colony == null ? string.Empty : Path.GetFileNameWithoutExtension(colony.Name),
-                colony?.Data.Length ?? 0));
+                colony?.Data.Length ?? 0,
+                live));
 
             if (colony == null)
                 ServerLogger.Current.Warn("[DedicatedServer] The server holds no colony. Start it once with --save <file.sav>.");
@@ -445,6 +465,8 @@ namespace ONI_Together_DedicatedServer.Transports
 
         private void OnPeerDisconnected(NetPeer peer, DisconnectInfo disconnectInfo)
         {
+            if (RemoveManager(peer))
+                return;
             if (!_clientIdByPeerId.TryGetValue(peer.Id, out ulong clientId))
                 return;
             if (_connectedPlayers.TryGetValue(clientId, out var known) && known.Connection != peer)
@@ -485,6 +507,7 @@ namespace ONI_Together_DedicatedServer.Transports
         private void ReleaseMaster(bool savedBefore)
         {
             savedBefore &= _hostReady;
+            bool wasReady = _hostReady;
             bool loading = !_hostReady && _masterFetchedColony;
 
             _masterPeer = null;
@@ -500,10 +523,12 @@ namespace ONI_Together_DedicatedServer.Transports
                 return;
             }
 
-            ElectHost(null, savedBefore);
+            ElectHost(null, savedBefore, wasReady);
         }
 
-        private void ElectHost(NetPeer? except = null, bool savedBefore = false)
+        public event Action? LiveTakeoverStarting;
+
+        private void ElectHost(NetPeer? except = null, bool savedBefore = false, bool allowLive = false)
         {
             _reservedToken = 0;
             _takeoverDeadlineUtc = DateTime.MaxValue;
@@ -542,17 +567,24 @@ namespace ONI_Together_DedicatedServer.Transports
 
             ServerLogger.Current.Info($"[DedicatedServer] Host left; player {successor.ClientID} takes over (score {successor.Score}), {_connectedPlayers.Count - 1} waiting.");
 
+            bool live = ServerConfiguration.Instance.Config.LiveTakeover && allowLive;
+            if (live)
+                LiveTakeoverStarting?.Invoke();
+            bool keepWorld = live || (savedBefore && ServerConfiguration.Instance.Config.KeepWorldOnTakeover);
+            TakeOver(live, player => live || (keepWorld && player.Connection != except));
+        }
+
+        private void TakeOver(bool live, Func<Player, bool> keep)
+        {
             _preloading.Clear();
             _late.Clear();
-            bool keepWorld = savedBefore && ServerConfiguration.Instance.Config.KeepWorldOnTakeover;
-            bool keep(Player player) => keepWorld && player.Connection != except;
             foreach (var player in Waiting())
             {
                 if (!keep(player))
                     _preloading.Add(_tokenByPeerId.GetValueOrDefault(player.Connection.Id));
-                Forward(player.Connection, RelayProtocol.HostLost(keep(player)), 0, DeliveryMethod.ReliableOrdered);
+                Forward(player.Connection, RelayProtocol.HostLost(keep(player), live), 0, DeliveryMethod.ReliableOrdered);
             }
-            AssignMaster();
+            AssignMaster(live);
             foreach (var player in Waiting().Where(p => !keep(p)))
                 SendColony(player.Connection, RelaySaveKind.ForTakeover);
         }
@@ -604,7 +636,7 @@ namespace ONI_Together_DedicatedServer.Transports
             _masterPeer = null;
             _hostReady = false;
             _upload.Reset();
-            ElectHost(peer, DateTime.UtcNow - _storedUtc < FreshSave);
+            ElectHost(peer, DateTime.UtcNow - _storedUtc < FreshSave, true);
         }
 
         private IEnumerable<Player> Waiting() => _connectedPlayers.Values.Where(p => p.ClientID != MasterClientId && HasArrived(p.Connection)).ToList();
@@ -630,6 +662,12 @@ namespace ONI_Together_DedicatedServer.Transports
 
         private void OnNetworkReceive(NetPeer peer, NetPacketReader reader, byte channelNumber, DeliveryMethod deliveryMethod)
         {
+            if (_managers.TryGetValue(peer.Id, out var manager))
+            {
+                OnManagerMessage(peer, manager, reader.GetRemainingBytes());
+                return;
+            }
+
             if (!_clientIdByPeerId.TryGetValue(peer.Id, out ulong senderId) ||
                 !_connectedPlayers.ContainsKey(senderId) ||
                 !RelayAllowed)
@@ -820,6 +858,12 @@ namespace ONI_Together_DedicatedServer.Transports
                     _masterPeer?.Disconnect();
                     break;
 
+                case RelayFrameType.LiveFailed:
+                    ServerLogger.Current.Warn("[DedicatedServer] The new host could not take over live; everyone loads the stored colony.");
+                    if (!_hostReady)
+                        TakeOver(false, _ => false);
+                    break;
+
                 case RelayFrameType.HandedOver:
                     OnHandedOver();
                     break;
@@ -1006,6 +1050,7 @@ namespace ONI_Together_DedicatedServer.Transports
 
             _server.PollEvents();
             _server.TriggerUpdate();
+            CheckManagers();
             CheckArrivals();
             AnnounceServerInfo();
             CheckHostAlive();
@@ -1023,6 +1068,7 @@ namespace ONI_Together_DedicatedServer.Transports
             _server.Stop();
             _server = null;
             _listener = null;
+            _managers.Clear();
             _connectedPlayers.Clear();
             _clientIdByPeerId.Clear();
             _tokenByPeerId.Clear();

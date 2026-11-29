@@ -12,14 +12,32 @@ namespace ONI_Together.Networking.Transport.Relay
 
 		private static int _score;
 
+		private const string HardwareKey = "ONI_Together.RelayHardware";
+		private const string ScoreKey = "ONI_Together.RelayScore";
+
 		public static int Score
 		{
 			get
 			{
 				if (_score == 0)
-					_score = Measure();
+					_score = BestKnown(Measure());
 				return _score;
 			}
+		}
+
+		private static int BestKnown(int measured)
+		{
+			if (TestHarness.Enabled && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ONI_TOGETHER_TEST_SCORE")))
+				return measured;
+
+			string hardware = $"{SystemInfo.processorType}|{SystemInfo.systemMemorySize}";
+			int known = UnityEngine.PlayerPrefs.GetString(HardwareKey, string.Empty) == hardware ? UnityEngine.PlayerPrefs.GetInt(ScoreKey, 0) : 0;
+			if (known >= measured)
+				return known;
+
+			UnityEngine.PlayerPrefs.SetString(HardwareKey, hardware);
+			UnityEngine.PlayerPrefs.SetInt(ScoreKey, measured);
+			return measured;
 		}
 
 		private static int Measure()

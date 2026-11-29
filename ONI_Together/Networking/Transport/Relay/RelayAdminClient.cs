@@ -17,9 +17,12 @@ namespace ONI_Together.Networking.Transport.Relay
 
 		public static bool LoggedIn => _sessionKey != null;
 		public static JObject State { get; private set; }
+		internal static Func<byte[], bool> Link { get; set; }
 
 		public static event System.Action<AdminLoginResult> OnLogin;
 		public static event System.Action<JObject> OnState;
+
+		private static bool Send(byte[] frame) => Link != null ? Link(frame) : RelaySession.SendFrame(frame);
 
 		internal static void Reset()
 		{
@@ -33,7 +36,7 @@ namespace ONI_Together.Networking.Transport.Relay
 		{
 			Reset();
 			_password = password;
-			return RelaySession.SendFrame(RelayProtocol.Signal(RelayFrameType.AdminHello));
+			return Send(RelayProtocol.Signal(RelayFrameType.AdminHello));
 		}
 
 		public static void Request(string command, string key = "", string value = "")
@@ -41,7 +44,7 @@ namespace ONI_Together.Networking.Transport.Relay
 			if (_sessionKey == null)
 				return;
 			string json = new JObject { ["cmd"] = command, ["key"] = key, ["value"] = value }.ToString(Formatting.None);
-			RelaySession.SendFrame(RelayAdmin.Sealed(RelayFrameType.AdminRequest, _sessionKey, ++_sent, json));
+			Send(RelayAdmin.Sealed(RelayFrameType.AdminRequest, _sessionKey, ++_sent, json));
 		}
 
 		internal static async void OnChallenge(byte[] frame)
@@ -56,7 +59,7 @@ namespace ONI_Together.Networking.Transport.Relay
 				byte[] key = await Task.Run(() => RelayAdmin.DeriveKey(password, salt, iterations));
 				byte[] clientNonce = RelayAdmin.RandomBytes(RelayAdmin.NonceBytes);
 				_pendingKey = RelayAdmin.SessionKey(key, nonce, clientNonce);
-				RelaySession.SendFrame(RelayAdmin.Login(clientNonce, RelayAdmin.Proof(key, "login", nonce, clientNonce)));
+				Send(RelayAdmin.Login(clientNonce, RelayAdmin.Proof(key, "login", nonce, clientNonce)));
 			}
 			catch (Exception ex)
 			{

@@ -375,6 +375,7 @@ namespace ONI_Together
 						public static LocString HOST_LOST = "The host left.\nAnother player is taking over, please wait...";
 						public static LocString WAITING_FOR_PLAYERS = "Waiting for the other players to load the world...";
 						public static LocString NO_COLONY = "The dedicated server has no colony yet.\nStart the server once with --save <file.sav>.";
+						public static LocString LIVE_FAILED = "This game could not take over hosting.\nAnother player continues with the stored colony.";
 						public static LocString VERSION_MISMATCH = "The dedicated server uses relay protocol {0}, this mod uses {1}.\nUpdate the older one.";
 
 						public class MODS
@@ -390,6 +391,109 @@ namespace ONI_Together
 							public static LocString JOIN_ANYWAY = "Join anyway";
 							public static LocString CANCEL = "Cancel";
 							public static LocString DOWNLOADING = "Downloading {0} mods from the Steam Workshop.\nThe game restarts when they are installed.";
+						}
+
+						public class SERVERS
+						{
+							public static LocString TITLE = "Dedicated Servers";
+							public static LocString NONE = "No server added yet.";
+							public static LocString CARD = "{0} / {1} players   {2}";
+							public static LocString NO_COLONY = "No colony";
+							public static LocString ONLINE = "online";
+							public static LocString OFFLINE = "not reachable";
+							public static LocString ASKING = "connecting...";
+							public static LocString JOIN = "Join";
+							public static LocString REMOVE = "Remove";
+							public static LocString REMOVE_TITLE = "Remove this server?";
+							public static LocString CONFIRM_REMOVE = "{0} disappears from your list. Nothing changes on the server itself, you can add it again at any time.";
+							public static LocString ADD_TITLE = "Add a server";
+							public static LocString ADD_HELP = "Enter the address and the port of the dedicated server. You get both from the person who runs it.";
+							public static LocString ADDRESS = "Address";
+							public static LocString ADDRESS_HINT = "for example 192.168.0.10 or my-server.net";
+							public static LocString PORT = "Port";
+							public static LocString NAME = "Name in your list (optional)";
+							public static LocString NAME_HINT = "The name of the server is used if empty";
+							public static LocString ADD = "Add server";
+							public static LocString INVALID_ADDRESS = "Enter an address and a port from 1 to 65535.";
+							public static LocString NOT_REACHABLE = "The server cannot be reached, or the connection was lost.";
+							public static LocString OFFLINE_TITLE = "The server does not answer";
+							public static LocString OFFLINE_HELP = "Check that the server runs, that address and port are right and that the port is open for UDP. It is asked again every 10 seconds.";
+							public static LocString TILE_COLONY = "Colony";
+							public static LocString TILE_CYCLE = "Cycle";
+							public static LocString TILE_DUPLICANTS = "Duplicants";
+							public static LocString TILE_HOST = "Host";
+							public static LocString TILE_MODS = "Mods";
+							public static LocString NOBODY = "nobody";
+							public static LocString LOGIN_TITLE = "Manage this server";
+							public static LocString LOGIN_HELP = "Log in with the admin password to change settings, saves, players and mods. You do not need it to join.";
+							public static LocString NO_PASSWORD_HELP = "This server has no admin password yet. Set one on the server with the console command adminpassword.";
+							public static LocString TAB_OVERVIEW = "Overview";
+							public static LocString TAB_SAVES = "Saves";
+							public static LocString TAB_MODS = "Mods";
+							public static LocString NO_HOST_HELP = "Nobody plays right now. The colony goes on when the next player joins.";
+							public static LocString STOP_TITLE = "Stop the server";
+							public static LocString STOP_HELP = "Saves the colony and ends the server program.";
+							public static LocString STOP = "Save and stop";
+							public static LocString LOGOUT_TITLE = "Log out";
+							public static LocString LOGOUT_HELP = "The admin password is not stored on this PC.";
+							public static LocString LOGOUT = "Log out";
+							public static LocString UPLOAD_SAVE = "Upload a save";
+							public static LocString DOWNLOAD_CURRENT = "Download this colony";
+							public static LocString CURRENT = "Played now";
+							public static LocString CURRENT_INFO = "cycle {0}, {1} duplicants";
+							public static LocString NO_COLONY_HELP = "Upload a save and load it.";
+							public static LocString LIBRARY = "Stored colonies";
+							public static LocString LIBRARY_EMPTY = "Nothing stored yet";
+							public static LocString LIBRARY_HELP = "Upload a save from this PC or the cloud.";
+							public static LocString SAVE_INFO = "cycle {0}   {1:0.0} MB   {2}";
+							public static LocString BACKUPS = "Backups";
+							public static LocString BACKUPS_EMPTY = "No backups yet";
+							public static LocString BACKUP_INFO = "cycle {0}   {1}";
+							public static LocString BACKUP_AUTO = "automatic backup";
+							public static LocString BACKUP_CHANGE = "before a change";
+							public static LocString LOAD = "Load";
+							public static LocString LOAD_TITLE = "Load {0} on the server?";
+							public static LocString LOAD_YES = "Load colony";
+							public static LocString CONFIRM_LOAD = "Everyone is disconnected and can join again.\nThe colony played now is not lost: its last save is kept in the stored colonies.";
+							public static LocString RESTORE_TITLE = "Restore this backup?";
+							public static LocString DELETE = "Delete";
+							public static LocString DELETE_TITLE = "Delete {0}?";
+							public static LocString CONFIRM_DELETE = "The save is deleted from the server. This cannot be undone.";
+							public static LocString DOWNLOAD = "Download";
+							public static LocString KEEP = "Keep a copy";
+							public static LocString KEPT = "A copy of the last save is in the stored colonies.";
+							public static LocString UPLOAD = "Upload";
+							public static LocString UPLOAD_TITLE = "Upload a save";
+							public static LocString BACK = "Back";
+							public static LocString LOCAL_SAVES = "On this PC";
+							public static LocString CLOUD_SAVES = "Steam Cloud";
+							public static LocString SEARCH = "Search...";
+							public static LocString NO_SAVES = "No saves found";
+							public static LocString FILE_INFO = "{0}   {1}   {2:0.0} MB";
+							public static LocString AUTOSAVE = "autosave";
+							public static LocString MORE_SAVES = "{0} more, use the search";
+							public static LocString TRANSFER = "Transferring... {0}";
+							public static LocString UPLOADED = "Uploaded. Press Load to play it.";
+							public static LocString DOWNLOADED = "Saved on this PC as {0}.";
+							public static LocString DOWNLOAD_FAILED = "The save could not be written to this PC.";
+							public static LocString FULL = "The server stores no more saves. Delete some first.";
+							public static LocString BUSY = "Another upload is running.";
+							public static LocString NO_PLAYERS = "Nobody is connected";
+							public static LocString IS_HOST = "Host: this PC simulates the colony";
+							public static LocString PING = "Ping {0} ms";
+							public static LocString UNNAMED = "Player {0}";
+							public static LocString HOST_TITLE = "Change the host?";
+							public static LocString KICK_TITLE = "Remove this player?";
+							public static LocString MODS_UNKNOWN = "Not known yet";
+							public static LocString MODS_UNKNOWN_HELP = "The list is set when the next host has loaded the colony.";
+							public static LocString MODS_NONE = "The colony uses no mods";
+							public static LocString CLEAR_MODS_TITLE = "Reset the list of required mods";
+							public static LocString CLEAR_MODS_HELP = "The next save by the host sets it again.";
+							public static LocString FASTEST_HOST_HELP = "A player with a faster PC takes over hosting.";
+							public static LocString MATCH_DLC_HELP = "Refuses players whose game cannot load the colony.";
+							public static LocString DISCOVERY_HELP = "The server answers searches on the local network.";
+							public static LocString LIVE_TAKEOVER = "Live host change (experimental)";
+							public static LocString LIVE_TAKEOVER_HELP = "Nobody reloads when the host changes. Worlds of players can differ slightly.";
 						}
 
 						public class ADMIN

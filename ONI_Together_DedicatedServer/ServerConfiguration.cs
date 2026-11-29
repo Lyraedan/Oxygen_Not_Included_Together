@@ -207,6 +207,8 @@ namespace ONI_Together_DedicatedServer
                 Config.ModCheck = modMode;
             if (TryGetEnv("ONI_IGNORED_MODS", out string? ignoredMods))
                 Config.IgnoredMods = SplitCsv(ignoredMods);
+            if (TryGetEnvBool("ONI_LIVE_TAKEOVER", out bool live))
+                Config.LiveTakeover = live;
             if (TryGetEnvBool("ONI_KEEP_WORLD_ON_TAKEOVER", out bool keepWorld))
                 Config.KeepWorldOnTakeover = keepWorld;
             if (TryGetEnvBool("ONI_PREFER_FASTEST_HOST", out bool preferFastest))
@@ -329,6 +331,7 @@ namespace ONI_Together_DedicatedServer
         public bool PreferFastestHost { get; set; } = true;
         public int HostTimeoutSeconds { get; set; } = 3;
         public bool KeepWorldOnTakeover { get; set; } = true;
+        public bool LiveTakeover { get; set; } = false;
 
         public string AdminSalt { get; set; } = "";
         public string AdminKey { get; set; } = "";

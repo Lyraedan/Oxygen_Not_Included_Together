@@ -164,9 +164,17 @@ namespace ONI_Together.DedicatedServer
                         ClearMods = () => ShowMods(new[] { "clear" }),
                         ConfigChanged = () => { relay.ReloadConfiguration(); _saveStore.BackupCount = ServerConfiguration.Instance.Config.SaveBackupCount; AnnounceColony(); },
                         Restore = RestoreBackup,
+                        Load = LoadStored,
                         Stop = StopAfterSave
                     };
                     relay.AdminCommand = admin.Execute;
+                    relay.ReadStored = ReadStored;
+                    relay.StoreUpload = StoreUpload;
+                    relay.LiveTakeoverStarting += () =>
+                    {
+                        try { _saveStore.KeepBeforeModChange(ServerConfiguration.Instance.Config.SaveFileName); }
+                        catch (Exception ex) { ServerLogger.Current.Error($"[SaveFile] Could not keep the save before the live takeover: {ex.Message}"); }
+                    };
                     relay.HostStarted += () => UpdateMods(relay.HostMods);
                     relay.ColonyReceived += colony =>
                     {
@@ -473,6 +481,44 @@ namespace ONI_Together.DedicatedServer
             _relay?.DisconnectEveryone(RelayRejectCode.Restored, "The colony was reset to an earlier save. Join again.");
             _saveFile = new SaveFile(_saveFile.Name, data);
             TrySaveCurrent("restored " + name);
+            AnnounceColony();
+            return true;
+        }
+
+        private static SaveFile? ReadStored(string name)
+        {
+            if (name == "current")
+                return _saveFile;
+            return _saveStore?.ReadStored(name) is { } data ? new SaveFile(Path.GetFileName(name), data) : null;
+        }
+
+        private static string StoreUpload(string name, byte[] data)
+        {
+            try
+            {
+                return _saveStore?.AddToLibrary(name, data) != null ? "uploaded" : "full";
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
+            {
+                ServerLogger.Current.Error($"[Admin] The upload could not be stored: {ex.Message}");
+                return "failed";
+            }
+        }
+
+        private static bool LoadStored(string name)
+        {
+            byte[]? data = name.StartsWith("library/", StringComparison.Ordinal) ? _saveStore?.ReadStored(name) : null;
+            if (data == null || SaveHeader.TryRead(data) == null)
+                return false;
+
+            if (_saveFile != null && _saveStore!.KeepInLibrary(_saveFile) == null)
+                return false;
+
+            _relay?.DisconnectEveryone(RelayRejectCode.Restored, "Another colony was loaded. Join again.");
+            _saveStore!.DeleteMods(ServerConfiguration.Instance.Config.SaveFileName);
+            _colonyMods = null;
+            _saveFile = new SaveFile(System.Text.RegularExpressions.Regex.Replace(Path.GetFileNameWithoutExtension(name), @"( - \d+)?( \(\d+\))?$", string.Empty) + ".sav", data);
+            TrySaveCurrent("loaded " + name);
             AnnounceColony();
             return true;
         }
