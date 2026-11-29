@@ -91,6 +91,18 @@ namespace ONI_Together.Networking.OxySync.Components
         {
             base.ApplySyncVar(fieldHash, value, timestamp);
             _lastSyncReceivedTime = Time.unscaledTime;
+
+            // Safety net: if a living critter was hidden while carried or stored in a trap/container
+            // and the host resumes broadcasting its position, reactivate it on the client.
+            if (!isServer && !gameObject.activeSelf && fieldHash == NetPositionHash && !_isMinion &&
+                (GetComponent<CreatureBrain>() != null || GetComponent<Baggable>() != null))
+            {
+                transform.SetPosition(_netPosition);
+                ResetSnapshots(_netPosition, _netRotation, _netScale);
+                gameObject.SetActive(true);
+                if (TryGetComponent<Baggable>(out var baggable) && baggable != null)
+                    baggable.SetVisible(true);
+            }
         }
 
         [Client]

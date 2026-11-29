@@ -118,6 +118,18 @@ namespace ONI_Together.Networking.Packets.DuplicantActions
 			}
 
 			//DebugConsole.Log($"[DuplicantCarryItemPacket] Carry proxy created: {proxyName}");
+			// If a dupe picked up a wrangled living critter, hide the real critter on clients
+			// while the carry proxy is shown on the dupe's back (instead of destroying it).
+			if (PickupableNetId != 0 &&
+				NetworkIdentityRegistry.TryGet(PickupableNetId, out var carriedIdentity) &&
+				carriedIdentity != null &&
+				IsLivingCritter(carriedIdentity.gameObject))
+			{
+				if (carriedIdentity.TryGetComponent<Baggable>(out var baggable) && baggable != null)
+					baggable.SetVisible(false);
+				carriedIdentity.gameObject.SetActive(false);
+			}
+
 			ShowPopFX(dupeAnim.transform);
 		}
 
@@ -156,6 +168,23 @@ namespace ONI_Together.Networking.Packets.DuplicantActions
 			// If PickupableNetId is 0 (unknown item), clean up any proxy on this dupe
 			if (PickupableNetId == 0)
 				CleanupExistingProxy(netIdentity.transform);
+
+			// Restore a carried living critter right at the dupe's position when put down/delivered.
+			if (PickupableNetId != 0 &&
+				NetworkIdentityRegistry.TryGet(PickupableNetId, out var carriedIdentity) &&
+				carriedIdentity != null &&
+				IsLivingCritter(carriedIdentity.gameObject))
+			{
+				carriedIdentity.transform.SetPosition(netIdentity.transform.position);
+				carriedIdentity.gameObject.SetActive(true);
+				if (carriedIdentity.TryGetComponent<Baggable>(out var baggable) && baggable != null)
+					baggable.SetVisible(true);
+			}
+		}
+
+		private static bool IsLivingCritter(GameObject go)
+		{
+			return go != null && (go.GetComponent<CreatureBrain>() != null || go.GetComponent<Baggable>() != null);
 		}
 
 		private static void CleanupExistingProxy(Transform dupeTransform)
