@@ -389,6 +389,7 @@ namespace ONI_Together
 							public static LocString MORE = "... and {0} more";
 							public static LocString SYNC = "Synchronize and restart";
 							public static LocString JOIN_ANYWAY = "Join anyway";
+							public static LocString SAVE_FAILED = "The game could not save the list of mods.\nCheck that the folder Documents/Klei/OxygenNotIncluded/mods can be written to.";
 							public static LocString CANCEL = "Cancel";
 							public static LocString DOWNLOADING = "Downloading {0} mods from the Steam Workshop.\nThe game restarts when they are installed.";
 						}

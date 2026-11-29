@@ -16,3 +16,4 @@ graphify-out/
 *.ps1
 *.sh
 *.command
+**/.env

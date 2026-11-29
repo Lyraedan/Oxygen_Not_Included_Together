@@ -31,6 +31,7 @@ namespace ONI_Together.DebugTools
 	internal static class TestHarness
 	{
 		internal static readonly string Dir = Environment.GetEnvironmentVariable("ONI_TOGETHER_TEST_DIR");
+		internal static bool ReadingMods;
 		internal static readonly string KleiRoot = Environment.GetEnvironmentVariable("ONI_TOGETHER_KLEI_ROOT");
 		internal static readonly string Auto = Environment.GetEnvironmentVariable("ONI_TOGETHER_AUTO");
 		internal static bool Enabled => !string.IsNullOrEmpty(Dir);
@@ -683,12 +684,20 @@ namespace ONI_Together.DebugTools
 		}
 	}
 
+	[HarmonyPatch(typeof(KMod.Manager), nameof(KMod.Manager.GetDirectory))]
+	internal static class TestHarness_ModsPatch
+	{
+		private static void Prefix() => TestHarness.ReadingMods = true;
+
+		private static void Finalizer() => TestHarness.ReadingMods = false;
+	}
+
 	[HarmonyPatch(typeof(Util), nameof(Util.GetKleiRootPath))]
 	internal static class TestHarness_KleiRootPatch
 	{
 		private static bool Prefix(ref string __result)
 		{
-			if (!TestHarness.RedirectActive || string.IsNullOrEmpty(TestHarness.KleiRoot)) return true;
+			if (!TestHarness.RedirectActive || TestHarness.ReadingMods || string.IsNullOrEmpty(TestHarness.KleiRoot)) return true;
 			__result = TestHarness.KleiRoot;
 			return false;
 		}

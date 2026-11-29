@@ -64,6 +64,7 @@ namespace ONI_Together.DedicatedServer
         internal static volatile bool _stopRequested;
         private static readonly ManualResetEventSlim _shutdownCompleted = new(false);
         private static readonly List<PosixSignalRegistration> _signals = new();
+        private static volatile bool _signalReceived;
 
         private static readonly Dictionary<string, Command> _commands = new();
         private static readonly Dictionary<string, string> _whatisDictionary = new(StringComparer.OrdinalIgnoreCase)
@@ -259,6 +260,9 @@ namespace ONI_Together.DedicatedServer
                 _server.SetPaused(paused);
                 _server.Update();
 
+                if (_signalReceived && !_stopAfterSave)
+                    StopAfterSave(OperatingSystem.IsWindows() ? 3 : 7);
+
                 if (DateTime.UtcNow >= _stopAfterSaveUtc)
                 {
                     _stopAfterSaveUtc = DateTime.MaxValue;
@@ -376,7 +380,9 @@ namespace ONI_Together.DedicatedServer
                 {
                     context.Cancel = true;
                     ServerLogger.Current.Info($"[DedicatedServer] Received {context.Signal}, shutting down...");
-                    RequestStop();
+                    if (_signalReceived)
+                        RequestStop();
+                    _signalReceived = true;
                     if (OperatingSystem.IsWindows())
                         _shutdownCompleted.Wait(TimeSpan.FromSeconds(4));
                 }));
@@ -523,10 +529,12 @@ namespace ONI_Together.DedicatedServer
             return true;
         }
 
-        private static void StopAfterSave()
+        private static void StopAfterSave() => StopAfterSave(20);
+
+        private static void StopAfterSave(int seconds)
         {
             _stopAfterSave = true;
-            _stopAfterSaveUtc = DateTime.UtcNow.AddSeconds(_relay != null && _relay.RequestSave() ? 20 : 1);
+            _stopAfterSaveUtc = DateTime.UtcNow.AddSeconds(_relay != null && _relay.RequestSave() ? seconds : 0);
         }
 
         private static void UpdateMods(IReadOnlyList<RelayMod> hostMods)

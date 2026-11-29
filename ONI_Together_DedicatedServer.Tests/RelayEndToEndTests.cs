@@ -1287,8 +1287,7 @@ public sealed class RelayEndToEndTests : IDisposable
         master.WaitFrame(this, RelayFrameType.MasterAssigned);
         Assert.Single(_server.GetPlayers());
         manager.Send(new byte[] { 1, 2, 3, 4, 5, 6 });
-        Pump(() => manager.Disconnected);
-        Assert.Equal(0, _server.ManagerCount);
+        Pump(() => manager.Disconnected && _server.ManagerCount == 0);
     }
 
     [Fact]

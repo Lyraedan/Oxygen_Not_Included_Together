@@ -38,7 +38,7 @@
 - **Modding + ONI_Together API** not integrated. See §6. (ItsLuke said he can handle API; base game first.)
 - **macOS artifact** not built/tested (needs Mac; ItsLuke offered). Scripts provided. `.app`/`.command` not run.
 - **AppImage** not built (needs `appimagetool` + Linux). Script provided.
-- **Docker image not built/tested** (no Docker daemon in this environment). `Dockerfile`/compose provided.
+- Docker and Linux packages: built and run on Ubuntu x64/arm64 with a test client. Not tried with a real game, on ZimaOS or other distributions.
 - **GitHub Actions workflows disabled in PR**; no active dedicated-server workflow added.
 - No GitHub Release publishing yet. **Draft PR #277** is open against upstream `0.8.1`; the relay rework is not pushed to it yet. No progress update sent to ItsLuke.
 - `Logging/ServerLogger` added (console + `logs/server.log`); `ONI_LOG_TO_FILE`/`ONI_LOG_LEVEL`. Key events + `DedicatedLiteNetLibServer` transport logged; console commands + `SaveFile`/`SaveStore` still `Console.WriteLine`.
@@ -59,7 +59,7 @@
 - AppImage: `AppRun` was a copy of the 68 MB binary; the icon path broke after `publish-linux.sh` copied the script. → Launcher script; icon shipped with the publish output.
 - `SaveFile.FromFile` ignored `MaxSaveBytes`; headless scaffold passed `-nolog` next to `-logFile`; save messages bypassed the log file; `ResolveSaveFilePath` could fall back to an unchecked path. → Fixed.
 - Added: `status` shows the host state; unchanged saves no longer rotate backups away.
-- Still untested: Docker build, Linux/AppImage, macOS, and everything with real game instances.
+- Still untested: AppImage, macOS, ZimaOS.
 
 ## Direction agreed with ItsLuke
 
@@ -127,7 +127,7 @@ Relay model: the first client is the **master** and hosts; the relay gives joini
 - [x] `.sh` launcher.
 - [x] `make-appimage.sh` (not built; needs appimagetool + Linux).
 - [x] permissions/ports/persistent paths + systemd docs.
-- [ ] Verify Linux artifact on Linux + CI. (not here)
+- [x] Verify Linux artifact on Linux (Ubuntu x64/arm64, systemd).
 
 ### Phase 3 — Docker / ZimaOS
 - [x] Multi-stage `Dockerfile`.
@@ -135,7 +135,7 @@ Relay model: the first client is the **master** and hosts; the relay gives joini
 - [x] Env vars.
 - [x] Health check.
 - [x] ZimaOS docs.
-- [ ] Build/run Docker. (no daemon here)
+- [x] Build/run Docker (Ubuntu x64/arm64).
 
 ### Phase 4 — macOS
 - [x] `.command`, `.app` script, publish script.

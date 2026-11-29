@@ -26,7 +26,7 @@ WORKDIR /app
 COPY --from=build --chown=app:app /app/publish ./
 
 # Persistent data outside the image; mount a volume at /data.
-RUN mkdir -p /data && chown app:app /data || true
+RUN mkdir -p /data && chown app:app /data
 USER app
 
 ENV ONI_DATA_DIR=/data \
@@ -43,7 +43,7 @@ VOLUME ["/data"]
 # LiteNetLib uses UDP. (No TCP port is required for the current relay protocol.)
 EXPOSE 7777/udp
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
     CMD dotnet /app/ONI_Together_DedicatedServer.dll --health-check || exit 1
 
 ENTRYPOINT ["dotnet", "/app/ONI_Together_DedicatedServer.dll"]

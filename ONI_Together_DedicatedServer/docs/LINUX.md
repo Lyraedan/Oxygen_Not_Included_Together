@@ -1,6 +1,6 @@
 # Linux
 
-Built for `linux-x64` and `linux-arm64`, **not yet run on a Linux machine**.
+Built and run on Ubuntu, x64 and arm64: the package, the start script and the systemd service, with a test client (upload, load, restart, join, last save on stop). Not tried yet: other distributions and the AppImage.
 
 ## Run
 Unpack `linux-x64.tar.gz` (it carries the executable bits) and start `./ONI_Together_DedicatedServer.sh`. Nothing needs to be installed: .NET is included and ICU is not required. Open UDP 7777. Run it as a normal user, not root.

@@ -23,17 +23,24 @@ Details: [docs/RELAY.md](docs/RELAY.md)
 ## Quick start
 
 1. Get or build the server (see [Build](#build)).
-2. Put a colony (`.sav`) into the server's `saves` folder. If the game is installed on the same PC, `--save "Colony Name"` finds it there.
+2. Put a colony (`.sav`) into the server's `saves` folder. If the game is installed on the same PC, `--save "Colony Name"` finds it there. Or set an admin password and upload the colony from the game (*Multiplayer*, *Dedicated Servers*).
 3. Start it and open **UDP 7777** in the firewall. For players outside your network, forward UDP 7777 in the router.
-4. In the game: multiplayer, LAN, the server's IP, port `7777`.
+4. In the game: *Multiplayer*, *Dedicated Servers*, add the server's IP and port `7777`, *Join*. The LAN screen works too.
+
+With Docker:
+
+```sh
+echo 'ONI_ADMIN_PASSWORD=choose-at-least-8-characters' > ONI_Together_DedicatedServer/.env
+docker compose -f ONI_Together_DedicatedServer/docker-compose.yml up -d --build
+```
 
 After the first start the server continues its own stored colony. All players need the same mod build, and the server must use the same relay protocol version.
 
 | Platform | Guide | State |
 |---|---|---|
 | Windows | [docs/WINDOWS.md](docs/WINDOWS.md) | built and run |
-| Linux x64 / arm64 | [docs/LINUX.md](docs/LINUX.md) | built on Windows, not run yet |
-| Docker / ZimaOS | [docs/DOCKER.md](docs/DOCKER.md) | not built yet |
+| Linux x64 / arm64 | [docs/LINUX.md](docs/LINUX.md) | built and run on Ubuntu (package and systemd), with a test client |
+| Docker x64 / arm64 | [docs/DOCKER.md](docs/DOCKER.md) | built and run on Ubuntu, with a test client; not tried on ZimaOS |
 | macOS | [docs/MACOS.md](docs/MACOS.md) | scripts only |
 
 More: [setup](docs/SETUP.md), [security](docs/SECURITY.md)
@@ -112,7 +119,7 @@ bash ./scripts/publish-macos.command osx-arm64 Release
 
 - Without `LiveTakeover`, a takeover reloads the world and leaves the game paused. If the host saved and left or handed over, only the new host loads (about 4 to 6 seconds with a small colony) and everyone else keeps their world. After a crash everyone loads at the same time.
 - After a crash, progress since the last stored save is lost. While others are connected and the game runs, the master saves every five minutes, which causes a short hitch.
-- Tested with up to three instances on one Windows PC, not on separate PCs or over the internet.
+- Real games were tested with up to three instances on one Windows PC, not on separate PCs or over the internet. On Linux and in Docker the server was tested with a test client that speaks the protocol, not with a running game.
 - No encryption and no player authentication. Whoever joins first while nobody hosts can replace the stored colony (backups are kept), so only let people you trust reach the port.
 - DLC ownership is declared by the player's game. The game's own check is what enforces it.
 - The server cannot load mods itself and sends no mod files. Mods that are not in the Workshop have to be installed by hand.

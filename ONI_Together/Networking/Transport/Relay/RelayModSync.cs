@@ -20,6 +20,7 @@ namespace ONI_Together.Networking.Transport.Relay
 	{
 		private const string OwnStaticId = "ONI_Together";
 		private const int MaxListed = 12;
+		private const float MinDialogSeconds = 1f;
 
 		private static readonly HashSet<string> Accepted = new();
 		private static List<RelayMod> _active;
@@ -170,11 +171,11 @@ namespace ONI_Together.Networking.Transport.Relay
 			return titles.Count > MaxListed ? text + "\n" + string.Format(ModText.MORE, titles.Count - MaxListed) : text;
 		}
 
-		private static void Ask(RelayModDiff diff, bool mayJoinAnyway, string key)
-		{
-			string ip = MultiplayerSession.ServerIp;
-			int port = MultiplayerSession.ServerPort;
+		private static void Ask(RelayModDiff diff, bool mayJoinAnyway, string key) =>
+			Ask(diff, mayJoinAnyway, key, MultiplayerSession.ServerIp, MultiplayerSession.ServerPort);
 
+		private static void Ask(RelayModDiff diff, bool mayJoinAnyway, string key, string ip, int port)
+		{
 			List<KMod.Mod> toEnable = diff.Missing.Select(Installed).Where(mod => mod != null).ToList();
 			List<RelayMod> toDownload = diff.Missing.Where(mod => Installed(mod) == null && mod.SteamId != 0).ToList();
 			List<RelayMod> unavailable = diff.Missing.Where(mod => Installed(mod) == null && mod.SteamId == 0).ToList();
@@ -202,8 +203,14 @@ namespace ONI_Together.Networking.Transport.Relay
 			PendingSync = canSync ? () => Sync(diff, toEnable, toDownload) : null;
 			PendingJoin = mayJoinAnyway ? () => { Accepted.Add(key); GameClient.ConnectToHost(ip: ip, port: port); } : null;
 
+			float shown = UnityEngine.Time.unscaledTime;
 			System.Action cancel = () =>
 			{
+				if (UnityEngine.Time.unscaledTime - shown < MinDialogSeconds)
+				{
+					Ask(diff, mayJoinAnyway, key, ip, port);
+					return;
+				}
 				DebugConsole.Log("[RelayMods] Cancelled.");
 				PendingSync = PendingJoin = null;
 			};
@@ -229,7 +236,12 @@ namespace ONI_Together.Networking.Transport.Relay
 			foreach (RelayMod extra in diff.Extra)
 				foreach (KMod.Mod mod in manager.mods.Where(mod => mod.IsEnabledForActiveDlc() && !IsOwn(mod) && extra.Matches(new RelayMod { StaticId = mod.staticID ?? string.Empty, SteamId = WorkshopId(mod) })))
 					mod.SetEnabledForActiveDlc(false);
-			manager.Save();
+			if (!manager.Save())
+			{
+				DialogUtil.CreateConfirmDialogFrontend(ModText.TITLE, ModText.SAVE_FAILED);
+				return;
+			}
+			DebugConsole.Log($"[RelayMods] Saved the mod list to {KMod.Manager.GetDirectory()}");
 
 			if (toDownload.Count == 0)
 			{
