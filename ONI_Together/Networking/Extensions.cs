@@ -39,8 +39,11 @@ namespace ONI_Together.Networking
 				return identity;
 			}
 
+			// Unity refuses to add components to an object that is already being destroyed
+			// (e.g. a Building.OnCleanUp postfix, which runs inside OnDestroy) and returns
+			// null. Callers must handle that instead of NREing on the freshly added component.
 			var newIdentity = go.AddComponent<NetworkIdentity>();
-			if (newIdentity.isSpawned)
+			if (newIdentity != null && newIdentity.isSpawned)
 				newIdentity.RegisterIdentity();
 			return newIdentity;
 		}

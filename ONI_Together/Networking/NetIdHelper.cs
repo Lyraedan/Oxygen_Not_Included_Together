@@ -10,7 +10,7 @@ namespace ONI_Together.Networking
 		/// Generates a deterministic NetID for a building based on its location and object layer.
 		/// Range: 1,000,000,000+
 		/// </summary>
-		public static int GetDeterministicBuildingId(GameObject go)
+		public static int GetDeterministicBuildingId(GameObject go, bool useCell = true, bool usePrefabId = true)
 		{
 			using var _ = Profiler.Scope();
 
