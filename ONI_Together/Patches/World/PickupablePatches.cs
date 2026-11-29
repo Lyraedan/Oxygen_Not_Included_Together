@@ -183,7 +183,8 @@ namespace ONI_Together.Patches.World
                     if (!MultiplayerSession.IsHost || !MultiplayerSession.InActiveSession)
                         return;
 
-                    var identity = __instance.GetNetIdentity();
+                    // OnCleanUp runs inside OnDestroy, so never create an identity here.
+                    var identity = __instance.GetExistingNetIdentity();
                     if (identity == null || identity.NetId == 0)
                     {
                         _skipCount++;
