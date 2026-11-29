@@ -43,8 +43,8 @@ namespace ONI_Together.Networking
 			int hash = cell.GetHashCode()
 				^ (entityHash != 0 ? entityHash : go.PrefabID().GetHashCode())
 				^ workable.GetType().Name.GetHashCode()
-				^ workable.multitoolHitEffectTag.GetHashCode()
-				^ workable.multitoolContext.GetHashCode();
+				^ workable.multitoolHitEffectTag.GetHashCode() // Not sure about this
+				^ workable.multitoolContext.GetHashCode(); // Not sure about this
 			int breakoff = 0;
 			while (NetworkIdentityRegistry.Exists(hash + breakoff))
 			{

@@ -32,6 +32,12 @@ Please at least try to include a video if you can. It makes replicating it so mu
 
 ---
 
+## Looking for Custom Transports?
+
+You can find those here: https://github.com/Lyraedan/ONI-Together-Transports
+
+---
+
 ## Why not just contribute to the old multiplayer mod?
 
 I like the old multiplayer mod — I do — and kudos to the guys that made it. But its implementation is very limited without a lot of extra effort, if not a full rewrite.  
@@ -131,8 +137,9 @@ Please make sure your changes are clear and well-documented where necessary.
 ## AI Notice
 
 Some contributors use AI in their contributions. These models vary from ChatGPT, Gemini etc
-> Personally I am not against the use of AI, I believe AI is a tool not a solution. If you're a contributor who uses AI thats fine.
-> However, full AI PRs will be ignored.
+> Personally I am not against the use of AI, I believe AI is a tool not a solution. If you're a contributor who uses AI thats fine. I will however personally review them.
+
+> Full AI PRs will be ignored.
 
 ---
 
