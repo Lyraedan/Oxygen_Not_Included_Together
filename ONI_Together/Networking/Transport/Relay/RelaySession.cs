@@ -58,6 +58,11 @@ namespace ONI_Together.Networking.Transport.Relay
 		public static int ServerMaxPlayers { get; private set; }
 		public static bool OnDedicatedServer => ServerSessionId != 0;
 
+		private static (int hardSyncInterval, bool pauseOnDisconnect, int tickRate)? _hostSettings;
+
+		// The dedicated server's lobby settings, null if this game does not host for one
+		public static (int hardSyncInterval, bool pauseOnDisconnect, int tickRate)? HostSettings => IsMaster ? _hostSettings : null;
+
 		public static bool HostAfterLoad { get; private set; }
 
 		internal static void ForgetPendingHost()
@@ -326,6 +331,12 @@ namespace ONI_Together.Networking.Transport.Relay
 				case RelayFrameType.ServerInfo:
 					if (RelayProtocol.TryReadServerInfo(frame, out ulong sessionId, out int players, out int maxPlayers))
 						(ServerSessionId, ServerPlayers, ServerMaxPlayers) = (sessionId, players, Math.Max(players, maxPlayers));
+					break;
+
+				case RelayFrameType.HostSettings:
+					_hostSettings = RelayProtocol.ReadHostSettings(frame);
+					if (IsHosting)
+						GameServer.RefreshTickRate();
 					break;
 
 				case RelayFrameType.AdminChallenge:

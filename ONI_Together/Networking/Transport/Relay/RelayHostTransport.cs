@@ -76,6 +76,9 @@ namespace ONI_Together.Networking.Transport.Relay
 
 			ClientList.Remove(clientId);
 
+			if (!IsMarkedLoading(clientId))
+				Utils.PauseSimOnPlayerLeft();
+
 			if (MultiplayerSession.ConnectedPlayers.TryGetValue(clientId, out var player))
 			{
 				player.Connection = null;

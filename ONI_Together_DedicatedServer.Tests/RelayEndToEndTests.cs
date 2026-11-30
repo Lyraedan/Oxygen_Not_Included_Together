@@ -585,6 +585,92 @@ public sealed class RelayEndToEndTests : IDisposable
         master.WaitFrame(this, RelayFrameType.PeerJoined);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_player_that_comes_back_replaces_its_lost_connection(bool full)
+    {
+        _config.TimeoutSeconds = 30;
+        _server.ReloadConfiguration();
+        if (full)
+            _config.MaxLobbySize = 2;
+        var master = Join(1);
+        master.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Ready(master);
+        var lost = Join(2);
+        ulong id = BitConverter.ToUInt64(master.WaitFrame(this, RelayFrameType.PeerJoined), RelayProtocol.HeaderSize);
+        lost.Net.Stop(false);
+
+        Join(2);
+        Assert.Equal(id, BitConverter.ToUInt64(master.WaitFrame(this, RelayFrameType.PeerLeft), RelayProtocol.HeaderSize));
+        master.WaitFrame(this, RelayFrameType.PeerJoined);
+        Assert.Equal(2, _server.GetPlayers().Count);
+    }
+
+    [Fact]
+    public void A_host_that_comes_back_after_loading_replaces_its_lost_connection()
+    {
+        _config.TimeoutSeconds = 30;
+        _server.ReloadConfiguration();
+        var master = Join(1);
+        master.WaitFrame(this, RelayFrameType.MasterAssigned);
+        master.Send(RelayProtocol.Signal(RelayFrameType.SaveRequest));
+        ReceiveSave(master);
+        master.Net.Stop(false);
+
+        var back = Join(1);
+        back.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Ready(back);
+        Assert.Single(_server.GetPlayers());
+    }
+
+    [Fact]
+    public void A_closed_tunnel_ends_the_connection_at_once()
+    {
+        _config.TimeoutSeconds = 30;
+        _server.ReloadConfiguration();
+        var master = Join(1);
+        master.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Ready(master);
+        string address = $"ws://127.0.0.1:{_port}";
+        int port = 0;
+        var tunnel = ONI_Together.Networking.Transport.Relay.RelayTunnel.Open(ref address, ref port)!;
+        var writer = new NetDataWriter();
+        writer.Put(RelayProtocol.ConnectionKey);
+        writer.Put(new RelayProtocol.Hello { InstanceToken = 2 }.ToBytes());
+        var player = NewPeer();
+        player.Server = player.Net.Connect(address, port, writer);
+        master.WaitFrame(this, RelayFrameType.PeerJoined);
+
+        tunnel.Dispose();
+        var watch = Stopwatch.StartNew();
+        master.WaitFrame(this, RelayFrameType.PeerLeft);
+        Assert.InRange(watch.ElapsedMilliseconds, 0, 2000);
+    }
+
+    [Theory]
+    [InlineData("HardSyncInterval", "3", true)]
+    [InlineData("HardSyncInterval", "-1", false)]
+    [InlineData("GameTickRate", "30", true)]
+    [InlineData("GameTickRate", "45", false)]
+    [InlineData("PauseOnDisconnect", "true", true)]
+    [InlineData("PauseOnDisconnect", "x", false)]
+    public void The_host_gets_the_server_settings_and_every_change(string key, string value, bool ok)
+    {
+        ServerConfiguration.Instance.Save();
+        _config.HardSyncInterval = 7;
+        var master = Join(1);
+        Assert.Equal((7, false, 60), RelayProtocol.ReadHostSettings(master.WaitFrame(this, RelayFrameType.HostSettings)));
+        var console = Console(new SaveStore(Path.Combine(_root, "saves")));
+        console.ConfigChanged = _server.ReloadConfiguration;
+        var reply = Newtonsoft.Json.Linq.JObject.Parse(console.Execute(1, new Newtonsoft.Json.Linq.JObject { ["cmd"] = "set", ["key"] = key, ["value"] = value }.ToString()));
+        Assert.Equal(ok ? "ok" : "invalid", (string?)reply["result"]);
+        if (!ok)
+            return;
+        var expected = key switch { "HardSyncInterval" => (3, false, 60), "GameTickRate" => (7, false, 30), _ => (7, true, 60) };
+        Assert.Equal(expected, RelayProtocol.ReadHostSettings(master.WaitFrame(this, RelayFrameType.HostSettings)));
+    }
+
     private static RelayMod Mod(string id) => new() { StaticId = id, Title = id + " title" };
 
     private void Require(ModCheckMode mode, params string[] mods)

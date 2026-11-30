@@ -155,6 +155,19 @@ namespace ONI_Together_DedicatedServer
                 case "WhitelistEnabled":
                     config.WhitelistEnabled = bool.Parse(value);
                     break;
+                case "HardSyncInterval":
+                    if (!InRange(value, 0, 1000, out int cycles))
+                        return false;
+                    config.HardSyncInterval = cycles;
+                    break;
+                case "PauseOnDisconnect":
+                    config.PauseOnDisconnect = bool.Parse(value);
+                    break;
+                case "GameTickRate":
+                    if (!int.TryParse(value, out int rate) || !DedicatedConfig.GameTickRates.Contains(rate))
+                        return false;
+                    config.GameTickRate = rate;
+                    break;
                 case "PreferFastestHost":
                     config.PreferFastestHost = bool.Parse(value);
                     break;
@@ -205,6 +218,9 @@ namespace ONI_Together_DedicatedServer
                     ["TimeoutSeconds"] = config.TimeoutSeconds,
                     ["SaveBackupCount"] = config.SaveBackupCount,
                     ["WhitelistEnabled"] = config.WhitelistEnabled,
+                    ["HardSyncInterval"] = config.HardSyncInterval,
+                    ["PauseOnDisconnect"] = config.PauseOnDisconnect,
+                    ["GameTickRate"] = config.GameTickRate,
                     ["PreferFastestHost"] = config.PreferFastestHost,
                     ["MatchColonyDlc"] = config.MatchColonyDlc,
                     ["DiscoveryEnabled"] = config.DiscoveryEnabled,

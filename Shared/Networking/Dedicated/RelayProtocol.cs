@@ -15,7 +15,7 @@ namespace Shared.Networking.Dedicated
 		public const string ManageKey = "ONI_RELAY_MANAGE";
 
 		public const string RejectKey = "ONI_RELAY_REJECT";
-		public const int Version = 6;
+		public const int Version = 7;
 
 		public const int Magic = 0x52594C52;
 
@@ -98,6 +98,19 @@ namespace Shared.Networking.Dedicated
 			w.Write(peerId);
 			w.Write(id);
 		});
+
+		public static byte[] HostSettings(int hardSyncInterval, bool pauseOnDisconnect, int tickRate) => Build(RelayFrameType.HostSettings, w =>
+		{
+			w.Write(hardSyncInterval);
+			w.Write(pauseOnDisconnect);
+			w.Write(tickRate);
+		});
+
+		public static (int hardSyncInterval, bool pauseOnDisconnect, int tickRate) ReadHostSettings(byte[] frame)
+		{
+			using var reader = ReadBody(frame);
+			return (reader.ReadInt32(), reader.ReadBoolean(), reader.ReadInt32());
+		}
 
 		public static byte[] Signal(RelayFrameType type) => Build(type);
 
@@ -358,6 +371,7 @@ namespace Shared.Networking.Dedicated
 		ReloadRequired = 30,
 		HostCrashed = 31,
 		ManageInfo = 33,
+		HostSettings = 34,
 	}
 
 	public enum RelaySaveKind : byte

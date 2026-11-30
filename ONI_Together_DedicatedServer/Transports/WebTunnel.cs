@@ -32,6 +32,8 @@ namespace ONI_Together_DedicatedServer.Transports
         private readonly string[] _trustedProxies;
         private int _connections;
 
+        public ConcurrentQueue<IPEndPoint> Closed { get; } = new();
+
         public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
 
         public WebTunnel(IPAddress listen, int port, IPEndPoint server, string[] trustedProxies)
@@ -131,6 +133,7 @@ namespace ONI_Together_DedicatedServer.Transports
             {
                 end.Cancel();
                 _clients.TryRemove(port, out _);
+                Closed.Enqueue(new IPEndPoint(_server.Address, port));
                 ServerLogger.Current.Info($"[WebTunnel] {client} disconnected.");
             }
         }

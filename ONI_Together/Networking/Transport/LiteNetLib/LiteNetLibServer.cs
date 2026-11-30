@@ -119,6 +119,8 @@ namespace ONI_Together.Networking.Transport.Lan
             return false;
         }
 
+        protected bool IsMarkedLoading(ulong clientId) => _loadingClients.Exists(c => c.ClientId == clientId);
+
         public override bool HasPendingLoadingClients()
         {
             PruneExpiredLoadingClients(Time.realtimeSinceStartup, notifyReadyManager: false);

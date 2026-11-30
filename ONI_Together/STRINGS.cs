@@ -493,6 +493,12 @@ namespace ONI_Together
 							public static LocString CLEAR_MODS_HELP = "The next save by the host sets it again.";
 							public static LocString FASTEST_HOST_HELP = "A player with a faster PC takes over hosting.";
 							public static LocString MATCH_DLC_HELP = "Refuses players whose game cannot load the colony.";
+							public static LocString HARD_SYNC = "Hard sync interval (cycles)";
+							public static LocString HARD_SYNC_HELP = "0 is off. Whoever hosts uses this, not their own setting.";
+							public static LocString PAUSE_ON_DISCONNECT = "Pause when a player disconnects";
+							public static LocString PAUSE_ON_DISCONNECT_HELP = "Not when a player only reloads the world.";
+							public static LocString TICK_RATE = "Server tick rate";
+							public static LocString TICK_RATE_HELP = "20, 30, 60, 90, 120 or 128";
 							public static LocString DISCOVERY_HELP = "The server answers searches on the local network.";
 							public static LocString WHITELIST = "Whitelist";
 							public static LocString WHITELIST_HELP = "Only listed players can join, and they need Discord. Whoever plays now stays until they reconnect.";

@@ -39,7 +39,7 @@ namespace ONI_Together.Networking
 		public static void RefreshTickRate()
 		{
 			if (Configuration.Instance?.Host?.Server != null)
-				_tickInterval = 1f / TickRateToTps(Configuration.Instance.Host.Server.TickRate);
+				_tickInterval = 1f / (Transport.Relay.RelaySession.HostSettings?.tickRate ?? TickRateToTps(Configuration.Instance.Host.Server.TickRate));
 		}
 
 		private static int TickRateToTps(ServerTickRate rate) => rate switch
