@@ -375,7 +375,6 @@ namespace ONI_Together
 						public static LocString HOST_LOST = "The host left.\nAnother player is taking over, please wait...";
 						public static LocString WAITING_FOR_PLAYERS = "Waiting for the other players to load the world...";
 						public static LocString NO_COLONY = "The dedicated server has no colony yet.\nStart the server once with --save <file.sav>.";
-						public static LocString LIVE_FAILED = "This game could not take over hosting.\nAnother player continues with the stored colony.";
 						public static LocString VERSION_MISMATCH = "The dedicated server uses relay protocol {0}, this mod uses {1}.\nUpdate the older one.";
 
 						public class MODS
@@ -495,8 +494,6 @@ namespace ONI_Together
 							public static LocString FASTEST_HOST_HELP = "A player with a faster PC takes over hosting.";
 							public static LocString MATCH_DLC_HELP = "Refuses players whose game cannot load the colony.";
 							public static LocString DISCOVERY_HELP = "The server answers searches on the local network.";
-							public static LocString LIVE_TAKEOVER = "Live host change (experimental)";
-							public static LocString LIVE_TAKEOVER_HELP = "Nobody reloads when the host changes. Worlds of players can differ slightly.";
 						}
 
 						public class ADMIN

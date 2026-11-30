@@ -131,9 +131,6 @@ namespace ONI_Together_DedicatedServer
                 case "DiscoveryEnabled":
                     config.DiscoveryEnabled = bool.Parse(value);
                     break;
-                case "LiveTakeover":
-                    config.LiveTakeover = bool.Parse(value);
-                    break;
                 case "ModCheck":
                     if (!Enum.TryParse(value, out ModCheckMode mode) || !Enum.IsDefined(mode))
                         return false;
@@ -177,7 +174,6 @@ namespace ONI_Together_DedicatedServer
                     ["PreferFastestHost"] = config.PreferFastestHost,
                     ["MatchColonyDlc"] = config.MatchColonyDlc,
                     ["DiscoveryEnabled"] = config.DiscoveryEnabled,
-                    ["LiveTakeover"] = config.LiveTakeover,
                     ["ModCheck"] = config.ModCheck.ToString(),
                 },
                 ["colony"] = colony == null ? string.Empty : Path.GetFileNameWithoutExtension(colony.Name),

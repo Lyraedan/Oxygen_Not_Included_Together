@@ -86,16 +86,6 @@ namespace ONI_Together.Scripts.Creatures
 			}
 		}
 
-		internal void SwitchToClient()
-		{
-			if (!HasInit)
-				return;
-
-			if (gameObject.TryGetComponent<ChoreDriver>(out var driver))
-				driver.StopChore();
-			InitializeClient(gameObject);
-		}
-
 		void InitializeClient(GameObject go)
 		{
 			if (go.TryGetComponent<CreatureBrain>(out var brain)) brain.enabled = false;

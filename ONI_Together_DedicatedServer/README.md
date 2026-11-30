@@ -89,7 +89,6 @@ Stored in `multiplayer_settings.json`, created on the first start. The most usef
 | `HostTimeoutSeconds` (a host whose process is gone) | `ONI_HOST_TIMEOUT_SECONDS` | 3 |
 | `TimeoutSeconds` (other players) | `ONI_TIMEOUT_SECONDS` | 10 |
 | `KeepWorldOnTakeover` | `ONI_KEEP_WORLD_ON_TAKEOVER` | true |
-| `LiveTakeover` | `ONI_LIVE_TAKEOVER` | false |
 | `WebSocketEnabled` (TCP, for reverse proxies) | `ONI_WEBSOCKET_ENABLED` | true |
 | `TrustedProxies` (IPs whose `X-Forwarded-For` counts) | `ONI_TRUSTED_PROXIES` | none |
 | `PreferFastestHost` | `ONI_PREFER_FASTEST_HOST` | true |
@@ -121,7 +120,7 @@ bash ./scripts/publish-macos.command osx-arm64 Release
 
 ## Limitations
 
-- Without `LiveTakeover`, a takeover reloads the world and leaves the game paused. If the host saved and left or handed over, only the new host loads (about 4 to 6 seconds with a small colony) and everyone else keeps their world. After a crash everyone loads at the same time.
+- A takeover reloads the world and leaves the game paused. If the host saved and left or handed over, only the new host loads (about 4 to 6 seconds with a small colony) and everyone else keeps their world. After a crash everyone loads at the same time.
 - After a crash, progress since the last stored save is lost. While others are connected and the game runs, the master saves every five minutes, which causes a short hitch.
 - Real games were tested with up to three instances on one Windows PC, not on separate PCs or over the internet. On Linux and in Docker the server was tested with a test client that speaks the protocol, not with a running game.
 - No encryption and no player authentication. Whoever joins first while nobody hosts can replace the stored colony (backups are kept), so only let people you trust reach the port.

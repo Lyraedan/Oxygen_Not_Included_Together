@@ -15,7 +15,7 @@ namespace Shared.Networking.Dedicated
 		public const string ManageKey = "ONI_RELAY_MANAGE";
 
 		public const string RejectKey = "ONI_RELAY_REJECT";
-		public const int Version = 4;
+		public const int Version = 5;
 
 		public const int Magic = 0x52594C52;
 
@@ -57,7 +57,7 @@ namespace Shared.Networking.Dedicated
 			return new BinaryReader(new MemoryStream(frame, HeaderSize, frame.Length - HeaderSize, false), Encoding.UTF8);
 		}
 
-		public static byte[] MasterAssigned(bool hasSave, string saveName, int saveSize, bool live = false)
+		public static byte[] MasterAssigned(bool hasSave, string saveName, int saveSize)
 		{
 			return Build(RelayFrameType.MasterAssigned, w =>
 			{
@@ -65,7 +65,6 @@ namespace Shared.Networking.Dedicated
 				w.Write(hasSave);
 				w.Write(saveName ?? string.Empty);
 				w.Write(saveSize);
-				w.Write(live);
 			});
 		}
 
@@ -88,13 +87,7 @@ namespace Shared.Networking.Dedicated
 			return players > 0 && maxPlayers > 0;
 		}
 
-		public static byte[] HostLost(bool keepWorld, bool live = false) => Build(RelayFrameType.HostLost, w =>
-		{
-			w.Write(keepWorld);
-			w.Write(live);
-		});
-
-		public static bool IsLive(byte[] frame) => frame.Length > HeaderSize + 1 && frame[HeaderSize + 1] == 1;
+		public static byte[] HostLost(bool keepWorld) => Build(RelayFrameType.HostLost, w => w.Write(keepWorld));
 
 		public static bool KeepsWorld(byte[] frame) => frame.Length > HeaderSize && frame[HeaderSize] == 1;
 
@@ -358,7 +351,6 @@ namespace Shared.Networking.Dedicated
 		PlayersBack = 29,
 		ReloadRequired = 30,
 		HostCrashed = 31,
-		LiveFailed = 32,
 		ManageInfo = 33,
 	}
 

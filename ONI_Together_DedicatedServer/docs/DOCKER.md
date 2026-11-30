@@ -37,7 +37,7 @@ docker restart oni-together-dedicated
 
 ## Settings
 
-`.env` next to `docker-compose.yml`: `ONI_ADMIN_PASSWORD`, `ONI_PORT` (port on the host), `ONI_SERVER_NAME`, `ONI_MAX_PLAYERS`, `ONI_MOD_CHECK`, `ONI_LIVE_TAKEOVER`, `ONI_SAVE_FILE`, `ONI_LOG_LEVEL`. A value set there wins at every start. What is left empty is taken from `/data/config/multiplayer_settings.json`, so changes made in the game survive a restart. Every other `ONI_*` variable from the README works too.
+`.env` next to `docker-compose.yml`: `ONI_ADMIN_PASSWORD`, `ONI_PORT` (port on the host), `ONI_SERVER_NAME`, `ONI_MAX_PLAYERS`, `ONI_MOD_CHECK`, `ONI_SAVE_FILE`, `ONI_LOG_LEVEL`. A value set there wins at every start. What is left empty is taken from `/data/config/multiplayer_settings.json`, so changes made in the game survive a restart. Every other `ONI_*` variable from the README works too.
 
 `.env` holds the password in plain text. Keep it out of version control.
 

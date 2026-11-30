@@ -26,7 +26,6 @@ services:
       ONI_MAX_PLAYERS: "${ONI_MAX_PLAYERS:-}"
       ONI_SAVE_FILE: "${ONI_SAVE_FILE:-}"
       ONI_MOD_CHECK: "${ONI_MOD_CHECK:-}"
-      ONI_LIVE_TAKEOVER: "${ONI_LIVE_TAKEOVER:-}"
       ONI_LOG_LEVEL: "${ONI_LOG_LEVEL:-}"
       ONI_TRUSTED_PROXIES: "${ONI_TRUSTED_PROXIES:-}"
     # On stop the server asks the host for a last save first (up to 7 seconds).

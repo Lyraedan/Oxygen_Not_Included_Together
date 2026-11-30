@@ -983,8 +983,6 @@ namespace ONI_Together.UI
 			AddSwitch(list, settings, "PreferFastestHost", A.FASTEST_HOST, T.FASTEST_HOST_HELP);
 			AddSwitch(list, settings, "MatchColonyDlc", A.MATCH_DLC, T.MATCH_DLC_HELP);
 			AddSwitch(list, settings, "DiscoveryEnabled", A.DISCOVERY, T.DISCOVERY_HELP);
-			if (settings["LiveTakeover"] != null)
-				AddSwitch(list, settings, "LiveTakeover", T.LIVE_TAKEOVER, T.LIVE_TAKEOVER_HELP);
 		}
 
 		private void AddSetting(Transform list, JObject settings, string key, string label, string detail, int limit, bool number, float width)

@@ -473,14 +473,13 @@ namespace ONI_Together_DedicatedServer.Transports
             }
         }
 
-        private void AssignMaster(bool live = false)
+        private void AssignMaster()
         {
             var colony = ColonyProvider?.Invoke();
             SendToMaster(RelayProtocol.MasterAssigned(
                 colony != null,
                 colony == null ? string.Empty : Path.GetFileNameWithoutExtension(colony.Name),
-                colony?.Data.Length ?? 0,
-                live));
+                colony?.Data.Length ?? 0));
 
             if (colony == null)
                 ServerLogger.Current.Warn("[DedicatedServer] The server holds no colony. Start it once with --save <file.sav>.");
@@ -525,13 +524,12 @@ namespace ONI_Together_DedicatedServer.Transports
                 _masterFetchedColony = false;
             }
 
-            ReleaseMaster(!aborted && disconnectInfo.Reason == DisconnectReason.RemoteConnectionClose && DateTime.UtcNow - _storedUtc < FreshSave, !aborted);
+            ReleaseMaster(!aborted && disconnectInfo.Reason == DisconnectReason.RemoteConnectionClose && DateTime.UtcNow - _storedUtc < FreshSave);
         }
 
-        private void ReleaseMaster(bool savedBefore, bool allowLive)
+        private void ReleaseMaster(bool savedBefore)
         {
             savedBefore &= _hostReady;
-            bool wasReady = _hostReady;
             bool loading = !_hostReady && _masterFetchedColony;
 
             _masterPeer = null;
@@ -547,12 +545,10 @@ namespace ONI_Together_DedicatedServer.Transports
                 return;
             }
 
-            ElectHost(null, savedBefore, wasReady && allowLive);
+            ElectHost(null, savedBefore);
         }
 
-        public event Action? LiveTakeoverStarting;
-
-        private void ElectHost(NetPeer? except = null, bool savedBefore = false, bool allowLive = false)
+        private void ElectHost(NetPeer? except = null, bool savedBefore = false)
         {
             _reservedToken = 0;
             _takeoverDeadlineUtc = DateTime.MaxValue;
@@ -591,14 +587,11 @@ namespace ONI_Together_DedicatedServer.Transports
 
             ServerLogger.Current.Info($"[DedicatedServer] Host left; player {successor.ClientID} takes over (score {successor.Score}), {_connectedPlayers.Count - 1} waiting.");
 
-            bool live = ServerConfiguration.Instance.Config.LiveTakeover && allowLive;
-            if (live)
-                LiveTakeoverStarting?.Invoke();
-            bool keepWorld = live || (savedBefore && ServerConfiguration.Instance.Config.KeepWorldOnTakeover);
-            TakeOver(live, player => live || (keepWorld && player.Connection != except));
+            bool keepWorld = savedBefore && ServerConfiguration.Instance.Config.KeepWorldOnTakeover;
+            TakeOver(player => keepWorld && player.Connection != except);
         }
 
-        private void TakeOver(bool live, Func<Player, bool> keep)
+        private void TakeOver(Func<Player, bool> keep)
         {
             _preloading.Clear();
             _late.Clear();
@@ -606,9 +599,9 @@ namespace ONI_Together_DedicatedServer.Transports
             {
                 if (!keep(player))
                     _preloading.Add(_tokenByPeerId.GetValueOrDefault(player.Connection.Id));
-                Forward(player.Connection, RelayProtocol.HostLost(keep(player), live), 0, DeliveryMethod.ReliableOrdered);
+                Forward(player.Connection, RelayProtocol.HostLost(keep(player)), 0, DeliveryMethod.ReliableOrdered);
             }
-            AssignMaster(live);
+            AssignMaster();
             foreach (var player in Waiting().Where(p => !keep(p)))
                 SendColony(player.Connection, RelaySaveKind.ForTakeover);
         }
@@ -660,7 +653,7 @@ namespace ONI_Together_DedicatedServer.Transports
             _masterPeer = null;
             _hostReady = false;
             _upload.Reset();
-            ElectHost(peer, DateTime.UtcNow - _storedUtc < FreshSave, true);
+            ElectHost(peer, DateTime.UtcNow - _storedUtc < FreshSave);
         }
 
         private IEnumerable<Player> Waiting() => _connectedPlayers.Values.Where(p => p.ClientID != MasterClientId && HasArrived(p.Connection)).ToList();
@@ -880,12 +873,6 @@ namespace ONI_Together_DedicatedServer.Transports
                     ServerLogger.Current.Warn("[DedicatedServer] The host's game crashed.");
                     _storedUtc = DateTime.MinValue;
                     _masterPeer?.Disconnect();
-                    break;
-
-                case RelayFrameType.LiveFailed:
-                    ServerLogger.Current.Warn("[DedicatedServer] The new host could not take over live; everyone loads the stored colony.");
-                    if (!_hostReady)
-                        TakeOver(false, _ => false);
                     break;
 
                 case RelayFrameType.HandedOver:

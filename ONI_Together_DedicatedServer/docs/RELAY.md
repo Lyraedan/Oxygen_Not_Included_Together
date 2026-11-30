@@ -21,30 +21,17 @@ The connect request is the key `ONI_TOGETHER` followed by an instance token, the
 3. The master sends `HostReady`. Other players are refused until then.
 4. Players join with the normal flow: state request, save from the master's live world, load, reconnect.
 5. Every game save by the master (autosave, manual, or the one made for a joining player) is uploaded and replaces the server's `current.sav`.
-6. When the master leaves or crashes, the fastest connected player takes over: it loads the stored colony and hosts. The server sends the same colony to everyone else at once, so they load it at the same time. The new host stays paused until they are back (at most 15 seconds); whoever is later loads the world from the new host. If the new host fails, the next player is tried. A leaving host saves to the server first, except with "quit without saving": then everyone continues from the newest save on the server, also with `LiveTakeover`. After a crash, progress since the last save is lost (at most five minutes of play with others connected, otherwise since the last game save).
+6. When the master leaves or crashes, the fastest connected player takes over: it loads the stored colony and hosts. The server sends the same colony to everyone else at once, so they load it at the same time. The new host stays paused until they are back (at most 15 seconds); whoever is later loads the world from the new host. If the new host fails, the next player is tried. A leaving host saves to the server first, except with "quit without saving": then everyone continues from the newest save on the server. After a crash, progress since the last save is lost (at most five minutes of play with others connected, otherwise since the last game save).
 7. When the last player leaves, the colony is saved; the next player to join hosts from it.
 8. Every mod measures its PC (CPU, reduced for little memory or few threads) and sends the score. If a player at least 25% faster has been connected for 30 seconds, the host hands over and stays as a player. At most once every five minutes. `PreferFastestHost` / `ONI_PREFER_FASTEST_HOST=false` turns this off. A player with a high ping is ranked lower.
 
-A host that shows the game's crash screen reports it at once; a host whose process is gone is noticed after `HostTimeoutSeconds`. If the host saved right before leaving or handing over, the others keep their world and only the new host loads (`KeepWorldOnTakeover`). Unless `LiveTakeover` is on, the new host reloads the world; it does not continue a client's own copy. If the server connection drops while hosting, the mod saves the colony on the master's machine.
+A host that shows the game's crash screen reports it at once; a host whose process is gone is noticed after `HostTimeoutSeconds`. If the host saved right before leaving or handing over, the others keep their world and only the new host loads (`KeepWorldOnTakeover`). The new host always reloads the world; it does not continue a client's own copy. If the server connection drops while hosting, the mod saves the colony on the master's machine.
 
 The master stores the downloaded colony as `<name> (Dedicated)` so it does not overwrite that player's own save of the same colony.
 
 ## While the host loads
 
 A game cannot stay connected while it loads a world. Its slot is reserved for it meanwhile. The loading game sends a short UDP message every 2 seconds; if the server hears nothing for 15 seconds, the slot is free. So a game that crashed or was closed while loading does not block the server.
-
-## Live takeover (experimental, off by default)
-
-With `LiveTakeover` / `ONI_LIVE_TAKEOVER=true` nobody reloads, not even the new host. It continues the copy of the world it already shows:
-
-1. Duplicants get their brain, sensors and chores back and drop the work state they mirrored.
-2. Critters have no chore table on a client. They are written to memory like in a save and created again, with the same NetId.
-3. The old host turns into a client, the others keep playing.
-4. When the others are back, the new host sends the NetIds of all items. Missing items are added, loose items the host does not know are removed.
-
-If the new host is still loading it answers `LiveFailed`, and everyone loads the stored colony as before. If the switch itself fails, it leaves and the next player takes over from the stored colony. Before every live takeover the server keeps a copy of the save.
-
-A client's copy is not an exact copy of the host's world: a few items, fields and grid cells can differ. Whatever differs on the new host becomes the truth. That is why it is off by default.
 
 ## Managing without joining
 

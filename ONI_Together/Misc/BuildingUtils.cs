@@ -144,8 +144,7 @@ namespace ONI_Together.Misc
         private static void ClearStorage(Storage storage)
         {
             for (int i = storage.items.Count - 1; i >= 0; i--)
-                if (storage.items[i] != null)
-                    storage.items[i].DeleteObject();
+                storage.items[i].DeleteObject();
             storage.items.Clear();
         }
         

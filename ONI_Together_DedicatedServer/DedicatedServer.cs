@@ -169,11 +169,6 @@ namespace ONI_Together.DedicatedServer
                     relay.AdminCommand = admin.Execute;
                     relay.ReadStored = ReadStored;
                     relay.StoreUpload = StoreUpload;
-                    relay.LiveTakeoverStarting += () =>
-                    {
-                        try { _saveStore.KeepBeforeModChange(ServerConfiguration.Instance.Config.SaveFileName); }
-                        catch (Exception ex) { ServerLogger.Current.Error($"[SaveFile] Could not keep the save before the live takeover: {ex.Message}"); }
-                    };
                     relay.HostStarted += () => UpdateMods(relay.HostMods);
                     relay.ColonyReceived += colony =>
                     {

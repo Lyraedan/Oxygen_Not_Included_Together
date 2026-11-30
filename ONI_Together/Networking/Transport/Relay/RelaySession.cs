@@ -33,8 +33,6 @@ namespace ONI_Together.Networking.Transport.Relay
 		private static RelaySaveAssembler _delivery;
 		private static bool _preloaded;
 		private static bool _keepWorld;
-		private static bool _handedOver;
-		private static bool _wasRunning;
 		private static bool _waiting;
 
 		public static bool WaitingForHost => _waiting;
@@ -358,22 +356,7 @@ namespace ONI_Together.Networking.Transport.Relay
 
 				case RelayFrameType.HostLost:
 					DebugConsole.Log("[Relay] The host left; waiting for the new one.");
-					_keepWorld = RelayProtocol.KeepsWorld(frame) && Utils.IsInGame() && (GameClient.State == ClientState.InGame || _handedOver);
-					if (_keepWorld && RelayProtocol.IsLive(frame))
-					{
-						MustReloadWorld = false;
-						MP_Timer.Instance.Abort();
-						MultiplayerOverlay.Close();
-						if (_handedOver)
-						{
-							RelayLiveSwitch.BecomeClient();
-							if (_wasRunning && SpeedControlScreen.Instance.IsPaused)
-								SpeedControlScreen.Instance.Unpause(false);
-						}
-						_handedOver = false;
-						break;
-					}
-					_handedOver = false;
+					_keepWorld = RelayProtocol.KeepsWorld(frame) && Utils.IsInGame() && GameClient.State == ClientState.InGame;
 					WaitForNewHost();
 					break;
 
@@ -463,7 +446,6 @@ namespace ONI_Together.Networking.Transport.Relay
 				return;
 
 			DebugConsole.Log("[Relay] A faster player takes over hosting.");
-			_wasRunning = !SpeedControlScreen.Instance.IsPaused;
 			SaveBeforeLeaving(false);
 			if (_uploadsStored != _uploadsSent || LiteNetLibClient.ServerPeer == null)
 			{
@@ -477,7 +459,6 @@ namespace ONI_Together.Networking.Transport.Relay
 			_download = null;
 			LiteNetLibClient.ResumeAsClient();
 			_keepWorld = false;
-			_handedOver = true;
 			SendFrame(RelayProtocol.Signal(RelayFrameType.HandedOver));
 			WaitForNewHost();
 		}
@@ -486,14 +467,10 @@ namespace ONI_Together.Networking.Transport.Relay
 		{
 			int version;
 			bool hasSave;
-			bool live;
 			using (var reader = RelayProtocol.ReadBody(frame))
 			{
 				version = reader.ReadInt32();
 				hasSave = reader.ReadBoolean();
-				reader.ReadString();
-				reader.ReadInt32();
-				live = reader.ReadBoolean();
 			}
 
 			MP_Timer.Instance.Abort();
@@ -509,21 +486,19 @@ namespace ONI_Together.Networking.Transport.Relay
 			MustReloadWorld = _preloaded = false;
 			DebugConsole.Log($"[Relay] This game hosts for the dedicated server. In game: {Utils.IsInGame()}, server has a colony: {hasSave}.");
 
-			if (live)
-			{
-				if (Utils.IsInGame() && !HostAfterLoad && GameClient.State == ClientState.InGame)
-					CoroutineRunner.RunOne(StartHostingLive());
-				else
-					SendFrame(RelayProtocol.Signal(RelayFrameType.LiveFailed));
-			}
-			else if (Utils.IsInGame() && HostAfterLoad)
+			if (Utils.IsInGame() && HostAfterLoad)
 			{
 				CoroutineRunner.RunOne(StartHosting());
 			}
 			else if (hasSave)
 			{
 				if (Utils.IsInGame())
+				{
 					DebugConsole.Log("[Relay] This world was not loaded to host; loading the server's colony instead.");
+					// A running game would go on reading the world while it is torn down
+					if (!SpeedControlScreen.Instance.IsPaused)
+						SpeedControlScreen.Instance.Pause(false);
+				}
 
 				MultiplayerOverlay.Show(STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.LOADING_COLONY);
 				_download = new RelaySaveAssembler(MaxSaveBytes);
@@ -540,42 +515,6 @@ namespace ONI_Together.Networking.Transport.Relay
 			TransportClient link = NetworkConfig.TransportClient;
 			link.Disconnect();
 			link.OnReturnToMenu?.Invoke(string.Empty, message);
-		}
-
-		private static IEnumerator StartHostingLive()
-		{
-			float started = Time.realtimeSinceStartup;
-			bool running = SpeedControlScreen.Instance != null && !SpeedControlScreen.Instance.IsPaused;
-			TakeHostRole();
-			yield return RelayLiveSwitch.BecomeHost();
-			if (!IsHosting)
-				yield break;
-
-			if (RelayLiveSwitch.Failed)
-			{
-				DebugConsole.LogWarning("[Relay] The live takeover failed; another player loads the stored colony.");
-				LeaveWithMessage(STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.LIVE_FAILED);
-				yield break;
-			}
-
-			SendFrame(RelayProtocol.Signal(RelayFrameType.HostReady));
-			_waitingForPlayers = false;
-			MultiplayerOverlay.Close();
-			if (running && SpeedControlScreen.Instance.IsPaused)
-				SpeedControlScreen.Instance.Unpause(false);
-			DebugConsole.Log($"[Relay] Took over live in {(Time.realtimeSinceStartup - started) * 1000f:0} ms.");
-
-			float deadline = Time.realtimeSinceStartup + PlayersBackTimeout;
-			var back = new System.Collections.Generic.HashSet<ulong>();
-			while (Time.realtimeSinceStartup < deadline)
-			{
-				yield return new WaitForSecondsRealtime(0.2f);
-				if (!IsHosting || !Utils.IsInGame())
-					yield break;
-				var ready = MultiplayerSession.ConnectedPlayers.Values.Where(p => p.PlayerId != MultiplayerSession.HostUserID && p.ProtocolVerified && p.readyState == ClientReadyState.Ready).Select(p => p.PlayerId).ToList();
-				if (ready.Count(back.Add) > 0)
-					RelayLiveSwitch.SendItems();
-			}
 		}
 
 		private static IEnumerator StartHosting()

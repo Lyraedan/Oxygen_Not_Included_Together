@@ -785,7 +785,6 @@ public sealed class RelayEndToEndTests : IDisposable
 
     private (FakePeer master, FakePeer heir, FakePeer other) ThreePlayers()
     {
-        _config.LiveTakeover = true;
         var master = Join(1);
         master.WaitFrame(this, RelayFrameType.MasterAssigned);
         Ready(master);
@@ -803,74 +802,8 @@ public sealed class RelayEndToEndTests : IDisposable
         SendSave(master, FakeSave(50_000), 1);
         master.WaitFrame(this, RelayFrameType.SaveStored);
         master.Server!.Disconnect(RelayProtocol.Signal(RelayFrameType.HostAborted));
-        Assert.False(AssignedLive(heir.WaitFrame(this, RelayFrameType.MasterAssigned)));
-        Assert.False(RelayProtocol.KeepsWorld(other.WaitFrame(this, RelayFrameType.HostLost)));
-    }
-
-    private static bool AssignedLive(byte[] frame)
-    {
-        using var reader = RelayProtocol.ReadBody(frame);
-        reader.ReadInt32();
-        reader.ReadBoolean();
-        reader.ReadString();
-        reader.ReadInt32();
-        return reader.ReadBoolean();
-    }
-
-    [Theory]
-    [InlineData("leave")]
-    [InlineData("handover")]
-    [InlineData("crash")]
-    public void A_live_takeover_sends_no_colony_to_anyone(string how)
-    {
-        int kept = 0;
-        _server.LiveTakeoverStarting += () => kept++;
-        var (master, heir, other) = ThreePlayers();
-        if (how == "leave")
-            master.Server!.Disconnect();
-        else
-            master.Send(RelayProtocol.Signal(how == "crash" ? RelayFrameType.HostCrashed : RelayFrameType.HandedOver));
-        Assert.True(AssignedLive(heir.WaitFrame(this, RelayFrameType.MasterAssigned)));
-        byte[] lost = other.WaitFrame(this, RelayFrameType.HostLost);
-        Assert.True(RelayProtocol.KeepsWorld(lost) && RelayProtocol.IsLive(lost));
-        Ready(heir);
-        other.WaitFrame(this, RelayFrameType.HostChanged);
-        heir.WaitFrame(this, RelayFrameType.PlayersBack);
-        Assert.False(other.Has(RelayFrameType.SaveData));
-        Assert.Equal(1, kept);
-        if (how == "handover")
-            Assert.True(RelayProtocol.IsLive(master.WaitFrame(this, RelayFrameType.HostLost)));
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void If_the_live_takeover_fails_everyone_loads_the_stored_colony(bool disconnects)
-    {
-        var (master, heir, other) = ThreePlayers();
-        master.Server!.Disconnect();
         heir.WaitFrame(this, RelayFrameType.MasterAssigned);
-        other.WaitFrame(this, RelayFrameType.HostLost);
-        if (disconnects)
-        {
-            heir.Server!.Disconnect();
-            Assert.False(AssignedLive(other.WaitFrame(this, RelayFrameType.MasterAssigned)));
-            return;
-        }
-        heir.Send(RelayProtocol.Signal(RelayFrameType.LiveFailed));
-        Assert.Equal(RelaySaveKind.ForTakeover, ReceiveDelivery(other).kind);
-        Pump(() => heir.Has(RelayFrameType.MasterAssigned));
-        Assert.False(AssignedLive(heir.WaitFrame(this, RelayFrameType.MasterAssigned)));
-    }
-
-    [Fact]
-    public void Without_the_setting_no_takeover_is_live()
-    {
-        var (master, heir, other) = ThreePlayers();
-        _config.LiveTakeover = false;
-        master.Server!.Disconnect();
-        Assert.False(AssignedLive(heir.WaitFrame(this, RelayFrameType.MasterAssigned)));
-        Assert.False(RelayProtocol.IsLive(other.WaitFrame(this, RelayFrameType.HostLost)));
+        Assert.False(RelayProtocol.KeepsWorld(other.WaitFrame(this, RelayFrameType.HostLost)));
     }
 
     private (FakePeer host, FakePeer waiting, ulong token) TakeOverWithPreload()
