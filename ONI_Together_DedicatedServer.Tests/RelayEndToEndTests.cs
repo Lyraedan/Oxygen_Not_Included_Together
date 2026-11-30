@@ -1164,6 +1164,7 @@ public sealed class RelayEndToEndTests : IDisposable
     [InlineData("MaxLobbySize", "0", false)]
     [InlineData("MaxLobbySize", "16", true)]
     [InlineData("MaxLobbySize", "17", false)]
+    [InlineData("MatchColonyDlc", "false", false)]
     [InlineData("TimeoutSeconds", "abc", false)]
     [InlineData("ModCheck", "Strict", true)]
     [InlineData("ModCheck", "7", false)]

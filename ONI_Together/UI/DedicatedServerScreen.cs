@@ -1013,7 +1013,6 @@ namespace ONI_Together.UI
 			AddSetting(list, settings, "GameTickRate", T.TICK_RATE, T.TICK_RATE_HELP, 3, true, 110f);
 			AddSwitch(list, settings, "PauseOnDisconnect", T.PAUSE_ON_DISCONNECT, T.PAUSE_ON_DISCONNECT_HELP);
 			AddSwitch(list, settings, "PreferFastestHost", A.FASTEST_HOST, T.FASTEST_HOST_HELP);
-			AddSwitch(list, settings, "MatchColonyDlc", A.MATCH_DLC, T.MATCH_DLC_HELP);
 			AddSwitch(list, settings, "DiscoveryEnabled", A.DISCOVERY, T.DISCOVERY_HELP);
 		}
 

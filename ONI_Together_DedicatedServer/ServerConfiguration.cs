@@ -200,8 +200,6 @@ namespace ONI_Together_DedicatedServer
                 Config.ServerActiveDlcIds = SplitCsv(serverDlc);
             if (TryGetEnvBool("ONI_REQUIRE_DLC_DECLARATION", out bool requireDlc))
                 Config.RequireDlcDeclaration = requireDlc;
-            if (TryGetEnvBool("ONI_MATCH_COLONY_DLC", out bool matchColonyDlc))
-                Config.MatchColonyDlc = matchColonyDlc;
             if (TryGetEnv("ONI_MOD_CHECK", out string? modCheck) &&
                 Enum.TryParse(modCheck, ignoreCase: true, out ModCheckMode modMode) && Enum.IsDefined(modMode))
                 Config.ModCheck = modMode;
@@ -325,8 +323,6 @@ namespace ONI_Together_DedicatedServer
         public string[] ForbiddenDlcIds { get; set; } = Array.Empty<string>();
         public string[] ServerActiveDlcIds { get; set; } = Array.Empty<string>();
         public bool RequireDlcDeclaration { get; set; } = false;
-
-        public bool MatchColonyDlc { get; set; } = true;
 
         public ModCheckMode ModCheck { get; set; } = ModCheckMode.Warn;
         public string[] IgnoredMods { get; set; } = Array.Empty<string>();

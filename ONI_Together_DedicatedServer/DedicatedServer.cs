@@ -717,7 +717,7 @@ namespace ONI_Together.DedicatedServer
                         Console.WriteLine($"Host:     {relay.HostStatus}");
                     var header = _saveFile == null ? null : SaveHeader.TryRead(_saveFile.Data);
                     if (header != null)
-                        Console.WriteLine($"Colony:   {header.BaseName}, cycle {header.DisplayCycle}, {header.Duplicants} duplicants, {ColonyDlcCheck.Describe(header.DlcIds)}{(cfg.MatchColonyDlc ? "" : " (DLC match off)")}");
+                        Console.WriteLine($"Colony:   {header.BaseName}, cycle {header.DisplayCycle}, {header.Duplicants} duplicants, {ColonyDlcCheck.Describe(header.DlcIds)}");
                     Console.WriteLine($"TickRate: {cfg.TickRate} Hz");
                     Console.WriteLine($"Save:     {_saveFile?.Name ?? "(none)"}");
                     Console.WriteLine($"Server-owned saves: {_saveStore?.SavesDirectory ?? "(none)"}");

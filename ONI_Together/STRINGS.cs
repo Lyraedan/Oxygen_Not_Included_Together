@@ -492,7 +492,6 @@ namespace ONI_Together
 							public static LocString CLEAR_MODS_TITLE = "Reset the list of required mods";
 							public static LocString CLEAR_MODS_HELP = "The next save by the host sets it again.";
 							public static LocString FASTEST_HOST_HELP = "A player with a faster PC takes over hosting.";
-							public static LocString MATCH_DLC_HELP = "Refuses players whose game cannot load the colony.";
 							public static LocString HARD_SYNC = "Hard sync interval (cycles)";
 							public static LocString HARD_SYNC_HELP = "0 is off. Whoever hosts uses this, not their own setting.";
 							public static LocString PAUSE_ON_DISCONNECT = "Pause when a player disconnects";
@@ -531,7 +530,6 @@ namespace ONI_Together
 							public static LocString TIMEOUT = "Connection timeout (seconds)";
 							public static LocString BACKUPS_KEPT = "Backups kept";
 							public static LocString FASTEST_HOST = "Fastest PC hosts";
-							public static LocString MATCH_DLC = "Check DLC";
 							public static LocString DISCOVERY = "Visible on the local network";
 							public static LocString MOD_CHECK = "Mod check";
 							public static LocString MOD_CHECK_OFF = "Off";

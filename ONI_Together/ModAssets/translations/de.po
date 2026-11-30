@@ -320,11 +320,6 @@ msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.FASTEST_HOST"
 msgid "Fastest PC hosts"
 msgstr "Schnellster PC hostet"
 
-#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MATCH_DLC
-msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.MATCH_DLC"
-msgid "Check DLC"
-msgstr "DLCs prüfen"
-
 #. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.DISCOVERY
 msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.DISCOVERY"
 msgid "Visible on the local network"

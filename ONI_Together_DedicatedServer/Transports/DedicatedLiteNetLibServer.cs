@@ -277,7 +277,7 @@ namespace ONI_Together_DedicatedServer.Transports
                     return;
                 }
 
-                if (config.MatchColonyDlc && ColonyDlcIds() is { } colonyDlc)
+                if (ColonyDlcIds() is { } colonyDlc)
                 {
                     var colonyResult = ColonyDlcCheck.Check(colonyDlc, hello.ActiveDlcIds, hello.OwnedDlcIds);
                     if (!colonyResult.Allowed)

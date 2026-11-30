@@ -156,7 +156,7 @@ Relay model: the first client is the **master** and hosts; the relay gives joini
 - [x] Backwards-compatible optional handshake DLC block.
 - [x] Existing client-side checks referenced (`SaveHelper.SavegameDlcListValid`, `GameStateRequestPacket.ActiveDlcIds`, `STRINGS...DLCSYNC`) in docs.
 - [ ] **Cryptographic Klei/Steam ownership verification.** (blocked; Klei requirement; needs game/Steam)
-- [x] Colony DLC match: server reads `dlcIds` from the save header (`ONI/SaveHeader.cs`) and applies the mod's load rule (`Security/ColonyDlcCheck.cs`); refusals carry a reason the mod shows; a host whose game refuses the colony frees the slot (`HostAborted`). Default on (`MatchColonyDlc`).
+- [x] Colony DLC match: server reads `dlcIds` from the save header (`ONI/SaveHeader.cs`) and applies the mod's load rule (`Security/ColonyDlcCheck.cs`); refusals carry a reason the mod shows; a host whose game refuses the colony frees the slot (`HostAborted`). Cannot be turned off.
 - [ ] Confirm `requiredDlcIds`/`forbiddenDlcIds` interplay in production.
 - [ ] Server can't infer ownership without game. (noted)
 

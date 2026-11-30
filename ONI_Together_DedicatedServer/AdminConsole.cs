@@ -171,9 +171,6 @@ namespace ONI_Together_DedicatedServer
                 case "PreferFastestHost":
                     config.PreferFastestHost = bool.Parse(value);
                     break;
-                case "MatchColonyDlc":
-                    config.MatchColonyDlc = bool.Parse(value);
-                    break;
                 case "DiscoveryEnabled":
                     config.DiscoveryEnabled = bool.Parse(value);
                     break;
@@ -222,7 +219,6 @@ namespace ONI_Together_DedicatedServer
                     ["PauseOnDisconnect"] = config.PauseOnDisconnect,
                     ["GameTickRate"] = config.GameTickRate,
                     ["PreferFastestHost"] = config.PreferFastestHost,
-                    ["MatchColonyDlc"] = config.MatchColonyDlc,
                     ["DiscoveryEnabled"] = config.DiscoveryEnabled,
                     ["ModCheck"] = config.ModCheck.ToString(),
                 },
