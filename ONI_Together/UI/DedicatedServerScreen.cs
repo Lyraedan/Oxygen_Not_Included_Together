@@ -929,11 +929,40 @@ namespace ONI_Together.UI
 				string id = (string)player["id"];
 				string name = PlayerName(player);
 				bool host = (bool)player["host"];
-				GameObject row = Row(list, name, host ? T.IS_HOST : string.Format(T.PING, (int)player["ping"]));
+				string discord = (string)player["discord"];
+				GameObject row = Row(list, name, (host ? (string)T.IS_HOST : string.Format(T.PING, (int)player["ping"])) + (discord == "0" ? "   " + T.NO_DISCORD : string.Empty));
+				if (discord != "0" && (bool)state["settings"]["WhitelistEnabled"] && state["whitelist"].All(p => (string)p["id"] != discord))
+					Button(row.transform, T.ALLOW, Kind.Normal, 100f, () => RelayAdminClient.Request("allow", discord));
 				if (host)
 					continue;
+				if (discord != "0")
+					Button(row.transform, T.BAN, Kind.Row, 90f, () => Ask(T.BAN_TITLE, string.Format(T.CONFIRM_BAN, name), T.BAN, true, "ban", discord));
 				Button(row.transform, A.MAKE_HOST, Kind.Normal, 150f, () => Ask(T.HOST_TITLE, string.Format(A.CONFIRM_HOST, name), A.MAKE_HOST, false, "host", id));
 				Button(row.transform, A.KICK, Kind.Row, 110f, () => Ask(T.KICK_TITLE, string.Format(A.CONFIRM_KICK, name), A.KICK, true, "kick", id));
+			}
+
+			Header(list, T.WHITELIST);
+			AddSwitch(list, (JObject)state["settings"], "WhitelistEnabled", T.WHITELIST, T.WHITELIST_HELP);
+			AddListed(list, state["whitelist"], "allow", "disallow", T.ALLOW, T.REMOVE);
+			Header(list, T.BANNED);
+			Text(list, T.BANNED_HELP, 14f, Dim, TextAlignmentOptions.TopLeft, true);
+			AddListed(list, state["banlist"], "ban", "unban", T.BAN, T.UNBAN);
+		}
+
+		private void AddListed(Transform list, JToken listed, string add, string remove, string addLabel, string removeLabel)
+		{
+			GameObject form = Horizontal(Node(list, "Add"), 8f);
+			FInputField2 input = NewInput(form.transform, string.Empty, T.DISCORD_ID, 20, TMP_InputField.ContentType.IntegerNumber);
+			Button(form.transform, addLabel, Kind.Normal, 110f, () =>
+			{
+				_shown = string.Empty;
+				RelayAdminClient.Request(add, input.Text.Trim());
+			}, 40f);
+			foreach (JToken entry in listed)
+			{
+				string id = (string)entry["id"];
+				string name = RelayProtocol.Plain((string)entry["name"]);
+				Button(Row(list, name.Length > 0 ? name : id, name.Length > 0 ? id : null).transform, removeLabel, Kind.Row, 110f, () => RelayAdminClient.Request(remove, id));
 			}
 		}
 

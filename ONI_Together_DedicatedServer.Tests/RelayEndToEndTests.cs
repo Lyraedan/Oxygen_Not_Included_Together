@@ -518,6 +518,73 @@ public sealed class RelayEndToEndTests : IDisposable
         return peer;
     }
 
+    private FakePeer ConnectDiscord(ulong token, ulong discord)
+    {
+        var writer = new NetDataWriter();
+        writer.Put(RelayProtocol.ConnectionKey);
+        writer.Put(new RelayProtocol.Hello { InstanceToken = token, Name = "P" + token, DiscordId = discord }.ToBytes());
+        var peer = NewPeer();
+        peer.Server = peer.Net.Connect("127.0.0.1", _port, writer);
+        return peer;
+    }
+
+    private const ulong Anna = 100000000000000001, Ben = 100000000000000002;
+
+    [Theory]
+    [InlineData(false, false, 0UL, RelayRejectCode.Other)]
+    [InlineData(true, false, Anna, RelayRejectCode.Other)]
+    [InlineData(true, false, Ben, RelayRejectCode.NotWhitelisted)]
+    [InlineData(true, false, 0UL, RelayRejectCode.NeedsDiscord)]
+    [InlineData(false, true, Anna, RelayRejectCode.Banned)]
+    [InlineData(true, true, Anna, RelayRejectCode.Banned)]
+    [InlineData(false, true, Ben, RelayRejectCode.Other)]
+    [InlineData(false, true, 0UL, RelayRejectCode.NeedsDiscord)]
+    public void Whitelist_and_banlist_decide_by_discord_id(bool whitelist, bool ban, ulong discord, RelayRejectCode expected)
+    {
+        _config.WhitelistEnabled = whitelist;
+        _config.Whitelist[Anna.ToString()] = "Anna";
+        if (ban)
+            _config.Banlist[Anna.ToString()] = "Anna";
+        var peer = ConnectDiscord(1, discord);
+        if (expected == RelayRejectCode.Other)
+        {
+            peer.WaitFrame(this, RelayFrameType.MasterAssigned);
+            return;
+        }
+        Pump(() => peer.Disconnected);
+        Assert.Equal(expected, peer.RejectCode);
+    }
+
+    [Fact]
+    public void A_ban_disconnects_at_once_and_is_stored()
+    {
+        ServerConfiguration.Instance.Save();
+        var console = Console(new SaveStore(Path.Combine(_root, "saves")));
+        string Run(string cmd, string value) => (string?)Newtonsoft.Json.Linq.JObject.Parse(console.Execute(1, new Newtonsoft.Json.Linq.JObject { ["cmd"] = cmd, ["value"] = value }.ToString()))["result"] ?? "";
+        var master = ConnectDiscord(1, Anna);
+        master.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Ready(master);
+        var ben = ConnectDiscord(2, Ben);
+        master.WaitFrame(this, RelayFrameType.PeerJoined);
+
+        foreach (string bad in new[] { "", "1", "abcdefghijklmnopqrs", "-00000000000000001", "00100000000000000001", "99999999999999999999" })
+            Assert.Equal("invalid", Run("ban", bad));
+        Assert.Equal("ok", Run("ban", Ben.ToString()));
+        Pump(() => ben.Disconnected);
+        Assert.Equal(RelayRejectCode.Banned, ben.RejectCode);
+        Assert.False(master.Disconnected);
+        var stored = (Newtonsoft.Json.Linq.JObject)Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(Path.Combine(_root, "multiplayer_settings.json")))["Config"]!;
+        Assert.Equal("P2", (string?)stored["Banlist"]![Ben.ToString()]);
+
+        Assert.Equal("ok", Run("unban", Ben.ToString()));
+        Assert.Equal("ok", Run("allow", Ben.ToString()));
+        Assert.True(_config.Whitelist.ContainsKey(Ben.ToString()));
+        Assert.Equal("ok", Run("disallow", Ben.ToString()));
+        Assert.Empty(_config.Whitelist);
+        ConnectDiscord(3, Ben);
+        master.WaitFrame(this, RelayFrameType.PeerJoined);
+    }
+
     private static RelayMod Mod(string id) => new() { StaticId = id, Title = id + " title" };
 
     private void Require(ModCheckMode mode, params string[] mods)

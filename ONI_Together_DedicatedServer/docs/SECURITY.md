@@ -24,6 +24,11 @@
 - Five wrong passwords from one address lock it for five minutes. A new connection needs a new login.
 - Settings are limited to a fixed list and checked; only backups from the list can be restored. Paths, address, port and the password cannot be changed in the game.
 
+## Whitelist and banlist
+- Both work with Discord user ids, off by default. The mod takes the id from Discord Rich Presence. With Rich Presence turned off or Discord closed there is none, and while the whitelist is on or someone is banned such a player is refused.
+- The id is declared by the player's game and travels unencrypted. A changed mod can fake it, and a second Discord account gets around a ban. The server's admins see the ids of connected players.
+- Whitelist changes apply to new connections, also to reconnects after loading. A ban disconnects at once. Managing the server without joining is not limited by the lists.
+
 ## Mods
 - The server sends no mod files. Missing mods come from the Steam Workshop after the player agreed. Mod lists are declared by the player's game and can be faked.
 

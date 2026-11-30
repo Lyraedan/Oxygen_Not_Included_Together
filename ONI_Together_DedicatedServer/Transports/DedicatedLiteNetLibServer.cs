@@ -49,6 +49,7 @@ namespace ONI_Together_DedicatedServer.Transports
         private readonly Dictionary<int, ulong> _tokenByPeerId = new();
         private readonly Dictionary<int, int> _scoreByPeerId = new();
         private readonly Dictionary<int, string> _nameByPeerId = new();
+        private readonly Dictionary<int, ulong> _discordByPeerId = new();
         private int _chosenHostPeerId = -1;
         private readonly ulong _sessionId = BitConverter.ToUInt64(RelayAdmin.RandomBytes(8)) | 1UL;
         private string _announced = string.Empty;
@@ -242,6 +243,13 @@ namespace ONI_Together_DedicatedServer.Transports
                     return;
                 }
 
+                if (config.Refuses(hello.DiscordId) is { } refusal)
+                {
+                    ServerLogger.Current.Info($"[DedicatedServer] Connection rejected ({refusal}): {hello.Name}, Discord {hello.DiscordId}");
+                    Refuse(request, refusal, RefusalText(refusal));
+                    return;
+                }
+
                 var verifier = new DeclaredDlcOwnershipVerifier(new DlcPolicy
                 {
                     Mode = config.RequireDlcDeclaration && config.DlcCheckMode == DlcCheckMode.Off
@@ -310,6 +318,7 @@ namespace ONI_Together_DedicatedServer.Transports
                 _tokenByPeerId[peer.Id] = hello.InstanceToken;
                 _scoreByPeerId[peer.Id] = hello.Score;
                 _nameByPeerId[peer.Id] = hello.Name;
+                _discordByPeerId[peer.Id] = hello.DiscordId;
                 return;
             }
             catch (Exception ex)
@@ -319,6 +328,13 @@ namespace ONI_Together_DedicatedServer.Transports
 
             request.Reject();
         }
+
+        private static string RefusalText(RelayRejectCode code) => code switch
+        {
+            RelayRejectCode.Banned => "You are banned from this server.",
+            RelayRejectCode.NotWhitelisted => "You are not on the whitelist of this server.",
+            _ => "This server needs your Discord account. Start Discord and join again."
+        };
 
         private static void Refuse(ConnectionRequest request, RelayRejectCode code, string englishReason, IReadOnlyList<string>? args = null)
         {
@@ -498,6 +514,7 @@ namespace ONI_Together_DedicatedServer.Transports
             _tokenByPeerId.Remove(peer.Id);
             _scoreByPeerId.Remove(peer.Id);
             _nameByPeerId.Remove(peer.Id);
+            _discordByPeerId.Remove(peer.Id);
             Admin.Forget(peer.Id);
             if (_chosenHostPeerId == peer.Id)
                 _chosenHostPeerId = -1;
@@ -795,6 +812,17 @@ namespace ONI_Together_DedicatedServer.Transports
                 return false;
             player.Connection.Disconnect(Refusal(RelayRejectCode.Kicked, "You were removed from the server."));
             return true;
+        }
+
+        public ulong DiscordIdOf(Player player) => _discordByPeerId.GetValueOrDefault(player.Connection.Id);
+
+        public void DisconnectBanned()
+        {
+            foreach (var player in _connectedPlayers.Values.ToList())
+            {
+                if (ServerConfiguration.Instance.Config.Banlist.ContainsKey(DiscordIdOf(player).ToString()))
+                    player.Connection.Disconnect(Refusal(RelayRejectCode.Banned, RefusalText(RelayRejectCode.Banned)));
+            }
         }
 
         public bool RequestHandover(ulong clientId)
@@ -1096,6 +1124,7 @@ namespace ONI_Together_DedicatedServer.Transports
             _scoreByPeerId.Clear();
             _modsByPeerId.Clear();
             _nameByPeerId.Clear();
+            _discordByPeerId.Clear();
             _deliveries.Clear();
             _preloading.Clear();
             _late.Clear();

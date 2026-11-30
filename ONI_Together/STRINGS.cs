@@ -494,6 +494,17 @@ namespace ONI_Together
 							public static LocString FASTEST_HOST_HELP = "A player with a faster PC takes over hosting.";
 							public static LocString MATCH_DLC_HELP = "Refuses players whose game cannot load the colony.";
 							public static LocString DISCOVERY_HELP = "The server answers searches on the local network.";
+							public static LocString WHITELIST = "Whitelist";
+							public static LocString WHITELIST_HELP = "Only listed players can join, and they need Discord. Whoever plays now stays until they reconnect.";
+							public static LocString BANNED = "Banned";
+							public static LocString BANNED_HELP = "While someone is banned, everyone needs Discord to join.";
+							public static LocString DISCORD_ID = "Discord ID";
+							public static LocString NO_DISCORD = "no Discord";
+							public static LocString ALLOW = "Allow";
+							public static LocString BAN = "Ban";
+							public static LocString BAN_TITLE = "Ban this player?";
+							public static LocString CONFIRM_BAN = "{0} is removed now and cannot join again. From then on everyone needs Discord to join.";
+							public static LocString UNBAN = "Unban";
 						}
 
 						public class ADMIN
@@ -557,6 +568,9 @@ namespace ONI_Together
 							public static LocString KICKED = "You were removed from the server.";
 							public static LocString RESTORED = "The colony was reset to an earlier save.\nJoin again.";
 							public static LocString SERVER_STOPPED = "The server was stopped.";
+							public static LocString BANNED = "You are banned from this server.";
+							public static LocString NOT_WHITELISTED = "You are not on the whitelist of this server.\nAsk its admin to add your Discord ID.";
+							public static LocString NEEDS_DISCORD = "This server needs your Discord account.\nStart Discord, turn Rich Presence on in the mod settings, wait a few seconds and join again.";
 							public static LocString VERSION = "Your ONI Together version does not fit this server.\nUpdate the older one.";
 						}
 					}

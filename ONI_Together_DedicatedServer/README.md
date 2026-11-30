@@ -84,6 +84,7 @@ Stored in `multiplayer_settings.json`, created on the first start. The most usef
 | Setting | Variable | Default |
 |---|---|---|
 | `Port` | `ONI_PORT` | 7777 |
+| `WhitelistEnabled`, `Whitelist`, `Banlist` (Discord id: name) | managed in the game | off, empty |
 | `MaxLobbySize` (at most 16) | `ONI_MAX_PLAYERS` | 4 |
 | `SaveFile` | `ONI_SAVE_FILE` | newest save |
 | `HostTimeoutSeconds` (a host whose process is gone) | `ONI_HOST_TIMEOUT_SECONDS` | 3 |

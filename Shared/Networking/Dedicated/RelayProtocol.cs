@@ -15,7 +15,7 @@ namespace Shared.Networking.Dedicated
 		public const string ManageKey = "ONI_RELAY_MANAGE";
 
 		public const string RejectKey = "ONI_RELAY_REJECT";
-		public const int Version = 5;
+		public const int Version = 6;
 
 		public const int Magic = 0x52594C52;
 
@@ -186,6 +186,7 @@ namespace Shared.Networking.Dedicated
 			public int ProtocolVersion = Version;
 			public int Score;
 			public string Name = string.Empty;
+			public ulong DiscordId;
 			public List<string> ActiveDlcIds = new List<string>();
 			public List<string> OwnedDlcIds = new List<string>();
 
@@ -200,6 +201,7 @@ namespace Shared.Networking.Dedicated
 					WriteList(writer, OwnedDlcIds);
 					writer.Write(Score);
 					writer.Write(CleanName(Name));
+					writer.Write(DiscordId);
 				}
 				return ms.ToArray();
 			}
@@ -216,6 +218,7 @@ namespace Shared.Networking.Dedicated
 						return false;
 					hello.Score = Math.Max(0, Math.Min(reader.ReadInt32(), 10_000_000));
 					hello.Name = CleanName(reader.ReadString());
+					hello.DiscordId = reader.ReadUInt64();
 					return true;
 				}
 				catch (IOException)
@@ -316,6 +319,9 @@ namespace Shared.Networking.Dedicated
 		Restored = 10,
 		ServerStopped = 11,
 		Version = 12,
+		Banned = 13,
+		NotWhitelisted = 14,
+		NeedsDiscord = 15,
 	}
 
 	public enum RelayFrameType : byte

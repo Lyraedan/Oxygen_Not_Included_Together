@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using Newtonsoft.Json;
@@ -66,6 +67,16 @@ namespace ONI_Together_DedicatedServer
                     return Set(key, value) ? "ok" : "invalid";
                 case "kick":
                     return ulong.TryParse(value, out ulong kicked) && _server.Kick(kicked) ? "ok" : "invalid";
+                case "allow":
+                    return List(config => config.Whitelist, "Whitelist", value, true);
+                case "disallow":
+                    return List(config => config.Whitelist, "Whitelist", value, false);
+                case "ban":
+                    string banned = List(config => config.Banlist, "Banlist", value, true);
+                    _server.DisconnectBanned();
+                    return banned;
+                case "unban":
+                    return List(config => config.Banlist, "Banlist", value, false);
                 case "host":
                     return ulong.TryParse(value, out ulong heir) && _server.RequestHandover(heir) ? "ok" : "invalid";
                 case "save":
@@ -88,6 +99,25 @@ namespace ONI_Together_DedicatedServer
                     return "invalid";
             }
         }
+
+        private string List(Func<DedicatedConfig, Dictionary<string, string>> pick, string key, string value, bool add)
+        {
+            var list = pick(ServerConfiguration.Instance.Config);
+            // A Discord id has 17 to 20 digits
+            if (value.Length < 17 || !ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out ulong id) || id.ToString() != value)
+                return "invalid";
+            if (add && !list.ContainsKey(value) && list.Count >= DedicatedConfig.MaxListed)
+                return "invalid";
+
+            if (add)
+                list[value] = RelayProtocol.Plain(_server.GetPlayers().Values.FirstOrDefault(p => _server.DiscordIdOf(p) == id)?.Name);
+            else
+                list.Remove(value);
+            ServerConfiguration.Instance.SaveValues(key);
+            return "ok";
+        }
+
+        private static JArray Listed(Dictionary<string, string> list) => new(list.Select(p => new JObject { ["id"] = p.Key, ["name"] = p.Value }));
 
         private string Keep()
         {
@@ -121,6 +151,9 @@ namespace ONI_Together_DedicatedServer
                     if (!InRange(value, 0, 100, out int backups))
                         return false;
                     config.SaveBackupCount = backups;
+                    break;
+                case "WhitelistEnabled":
+                    config.WhitelistEnabled = bool.Parse(value);
                     break;
                 case "PreferFastestHost":
                     config.PreferFastestHost = bool.Parse(value);
@@ -171,6 +204,7 @@ namespace ONI_Together_DedicatedServer
                     ["MaxLobbySize"] = config.MaxLobbySize,
                     ["TimeoutSeconds"] = config.TimeoutSeconds,
                     ["SaveBackupCount"] = config.SaveBackupCount,
+                    ["WhitelistEnabled"] = config.WhitelistEnabled,
                     ["PreferFastestHost"] = config.PreferFastestHost,
                     ["MatchColonyDlc"] = config.MatchColonyDlc,
                     ["DiscoveryEnabled"] = config.DiscoveryEnabled,
@@ -186,7 +220,10 @@ namespace ONI_Together_DedicatedServer
                     ["host"] = p.IsMaster,
                     ["ping"] = p.PingMs,
                     ["score"] = p.Score,
+                    ["discord"] = _server.DiscordIdOf(p).ToString(),
                 })),
+                ["whitelist"] = Listed(config.Whitelist),
+                ["banlist"] = Listed(config.Banlist),
                 ["modsKnown"] = mods != null,
                 ["mods"] = new JArray((mods ?? Array.Empty<RelayMod>()).Select(m => new JObject
                 {

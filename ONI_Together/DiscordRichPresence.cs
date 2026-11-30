@@ -22,6 +22,10 @@ namespace ONI_Together
         private const string LARGE_IMAGE_TEXT = "ONI Together";
         private const float PRESENCE_UPDATE_INTERVAL = 5f;
 
+        // Kept for the whole run, a player who closes Discord while playing can still reconnect
+        private static ulong _userId;
+        internal static ulong UserId => Configuration.Instance.UseDiscordRichPresence ? _userId : 0;
+
         private DiscordRpcClient _client;
         private System.DateTime _sessionStartTime = System.DateTime.UtcNow;
         private bool _hasRecordedStartTime;
@@ -208,6 +212,7 @@ namespace ONI_Together
         private void OnDiscordReady(object sender, ReadyMessage msg)
         {
             DebugConsole.Log($"[DiscordRichPresence] Discord RPC ready for user {msg.User.Username}");
+            _userId = msg.User.ID;
             UpdatePresence();
         }
 

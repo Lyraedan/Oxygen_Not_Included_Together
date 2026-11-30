@@ -109,6 +109,9 @@ namespace ONI_Together.Networking.Transport.Relay
 				case RelayRejectCode.Restored: return RejectText.RESTORED;
 				case RelayRejectCode.ServerStopped: return RejectText.SERVER_STOPPED;
 				case RelayRejectCode.Version: return RejectText.VERSION;
+				case RelayRejectCode.Banned: return RejectText.BANNED;
+				case RelayRejectCode.NotWhitelisted: return RejectText.NOT_WHITELISTED;
+				case RelayRejectCode.NeedsDiscord: return RejectText.NEEDS_DISCORD;
 				default:
 					return english;
 			}
@@ -131,7 +134,7 @@ namespace ONI_Together.Networking.Transport.Relay
 		{
 			using var _ = Profiler.Scope();
 
-			var hello = new RelayProtocol.Hello { InstanceToken = InstanceToken, Score = RelayBenchmark.Score, Name = Utils.GetLocalPlayerName() };
+			var hello = new RelayProtocol.Hello { InstanceToken = InstanceToken, Score = RelayBenchmark.Score, Name = Utils.GetLocalPlayerName(), DiscordId = DiscordRichPresence.UserId };
 			hello.ActiveDlcIds.AddRange(DlcManager.GetActiveDLCIds());
 			hello.OwnedDlcIds.AddRange(DlcManager.GetOwnedDLCIds());
 			return hello.ToBytes();

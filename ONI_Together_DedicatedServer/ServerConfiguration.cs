@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using Newtonsoft.Json;
@@ -329,6 +331,22 @@ namespace ONI_Together_DedicatedServer
         public ModCheckMode ModCheck { get; set; } = ModCheckMode.Warn;
         public string[] IgnoredMods { get; set; } = Array.Empty<string>();
 
+        // Discord user id -> name
+        // shortcut: the player's own game declares the id, so a changed mod can fake it. Bind it to a key per player if that happens.
+        public const int MaxListed = 500;
+        public bool WhitelistEnabled { get; set; } = false;
+        public Dictionary<string, string> Whitelist { get; set; } = new();
+        public Dictionary<string, string> Banlist { get; set; } = new();
+
+        public RelayRejectCode? Refuses(ulong discordId)
+        {
+            if (discordId == 0)
+                return WhitelistEnabled || Banlist.Count > 0 ? RelayRejectCode.NeedsDiscord : null;
+            if (Banlist.ContainsKey(discordId.ToString()))
+                return RelayRejectCode.Banned;
+            return WhitelistEnabled && !Whitelist.ContainsKey(discordId.ToString()) ? RelayRejectCode.NotWhitelisted : null;
+        }
+
         public bool PreferFastestHost { get; set; } = true;
         public int HostTimeoutSeconds { get; set; } = 3;
         public bool KeepWorldOnTakeover { get; set; } = true;
@@ -358,6 +376,8 @@ namespace ONI_Together_DedicatedServer
             SaveFileName = string.IsNullOrWhiteSpace(SaveFileName) ? "current" : SaveFileName.Trim();
             if (!Enum.IsDefined(ModCheck)) ModCheck = ModCheckMode.Warn;
             IgnoredMods = (IgnoredMods ?? Array.Empty<string>()).Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id.Trim()).ToArray();
+            Whitelist = CleanListed(Whitelist);
+            Banlist = CleanListed(Banlist);
             LogLevel = string.IsNullOrWhiteSpace(LogLevel) ? "Info" : LogLevel.Trim();
 
             Ip = (Ip?.Trim() ?? "0.0.0.0");
@@ -396,6 +416,10 @@ namespace ONI_Together_DedicatedServer
             }
             return sb.Length == 0 ? fallback : sb.ToString();
         }
+
+        private static Dictionary<string, string> CleanListed(Dictionary<string, string>? list) =>
+            (list ?? new()).Where(p => ulong.TryParse(p.Key, NumberStyles.None, CultureInfo.InvariantCulture, out ulong id) && id != 0 && id.ToString() == p.Key).Take(MaxListed)
+                .ToDictionary(p => p.Key, p => RelayProtocol.Plain(p.Value));
 
         private static string[] CleanIds(string[]? ids)
         {
