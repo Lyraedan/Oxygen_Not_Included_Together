@@ -37,7 +37,6 @@
 - **DLC ownership cannot be cryptographically verified** without Klei/Steam integration; implemented declared checks only. Klei requirement noted; needs ItsLuke/Klei. See §5.
 - **Modding + ONI_Together API** not integrated. See §6. (ItsLuke said he can handle API; base game first.)
 - **macOS artifact** not built/tested (needs Mac; ItsLuke offered). Scripts provided. `.app`/`.command` not run.
-- **AppImage** not built (needs `appimagetool` + Linux). Script provided.
 - Docker and Linux packages: built and run on Ubuntu x64/arm64 with a test client. Not tried with a real game, on ZimaOS or other distributions.
 - **GitHub Actions workflows disabled in PR**; no active dedicated-server workflow added.
 - No GitHub Release publishing yet. **Draft PR #277** is open against upstream `0.8.1`; the relay rework is not pushed to it yet. No progress update sent to ItsLuke.
@@ -59,7 +58,7 @@
 - AppImage: `AppRun` was a copy of the 68 MB binary; the icon path broke after `publish-linux.sh` copied the script. → Launcher script; icon shipped with the publish output.
 - `SaveFile.FromFile` ignored `MaxSaveBytes`; headless scaffold passed `-nolog` next to `-logFile`; save messages bypassed the log file; `ResolveSaveFilePath` could fall back to an unchecked path. → Fixed.
 - Added: `status` shows the host state; unchanged saves no longer rotate backups away.
-- Still untested: AppImage, macOS, ZimaOS.
+- Still untested: macOS, ZimaOS.
 
 ## Direction agreed with ItsLuke
 
@@ -125,7 +124,7 @@ Relay model: the first client is the **master** and hosts; the relay gives joini
 ### Phase 2 — Linux
 - [x] Self-contained `linux-x64` build.
 - [x] `.sh` launcher.
-- [x] `make-appimage.sh` (not built; needs appimagetool + Linux).
+- [x] `make-appimage.sh` (built and run on Ubuntu x64/arm64).
 - [x] permissions/ports/persistent paths + systemd docs.
 - [x] Verify Linux artifact on Linux (Ubuntu x64/arm64, systemd).
 

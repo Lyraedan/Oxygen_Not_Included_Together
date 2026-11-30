@@ -1,6 +1,6 @@
 # Linux
 
-Built and run on Ubuntu, x64 and arm64: the package, the start script and the systemd service, with a test client (upload, load, restart, join, last save on stop). Not tried yet: other distributions and the AppImage.
+Built and run on Ubuntu, x64 and arm64: the package, the start script, the systemd service and the AppImage, with a test client (upload, load, restart, join, last save on stop). Not tried yet: other distributions.
 
 ## Run
 Unpack `linux-x64.tar.gz` (it carries the executable bits) and start `./ONI_Together_DedicatedServer.sh`. Nothing needs to be installed: .NET is included and ICU is not required. Open UDP 7777. Run it as a normal user, not root.
@@ -25,4 +25,4 @@ sudo systemctl enable --now oni-dedicated-server
 Data is kept in `/var/lib/oni-server`. The unit runs under a throwaway user, no account is needed.
 
 ## Build
-`sh scripts/publish-linux.sh Release <out-dir> linux-x64|linux-arm64`. `make-appimage.sh <publish-dir> [out]` needs `appimagetool` on Linux.
+`sh scripts/publish-linux.sh Release <out-dir> linux-x64|linux-arm64`. `make-appimage.sh <publish-dir> [out]` needs `appimagetool` on Linux. Without FUSE start the AppImage with `APPIMAGE_EXTRACT_AND_RUN=1`.
