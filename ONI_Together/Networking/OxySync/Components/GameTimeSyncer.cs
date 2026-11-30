@@ -70,7 +70,7 @@ namespace ONI_Together.Networking.OxySync.Components
             float diff = hostTotalTime - clientTime;
 
             ClientAhead = 0f;
-            if (diff < -0.05f && MultiplayerSession.IsClient)
+            if (diff < -0.05f && MultiplayerSession.IsClient && Transport.Relay.RelaySession.OnDedicatedServer)
             {
                 ClientAhead = -diff;
                 return;

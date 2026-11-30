@@ -40,8 +40,8 @@ ENV ONI_DATA_DIR=/data \
 
 VOLUME ["/data"]
 
-# LiteNetLib uses UDP. (No TCP port is required for the current relay protocol.)
-EXPOSE 7777/udp
+# UDP for players, TCP only for HTTP reverse proxies (WebSocket).
+EXPOSE 7777/udp 7777/tcp
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
     CMD dotnet /app/ONI_Together_DedicatedServer.dll --health-check || exit 1

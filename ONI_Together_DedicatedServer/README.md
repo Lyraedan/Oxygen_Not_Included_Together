@@ -13,9 +13,11 @@ A small standalone server that players join instead of joining each other. It ke
 - **Fastest PC hosts:** every mod measures its PC. A clearly faster player who joins later takes over hosting.
 - **Colony storage:** every save made by the master is stored on the server, written atomically, with rotated backups. The last player to leave saves, the next one to join continues there.
 - **DLC match:** players whose game cannot load the colony are refused with the reason, before they can take the host slot.
-- **Mod match:** the server remembers the colony's mods and tells every player before the world loads. The game offers to enable or download (Steam Workshop) what is missing. Only players with all mods can host.
+- **Mod match:** the server remembers the colony's mods and tells every player before the world loads. The game offers to enable what is installed and lists what is missing. It never subscribes to Workshop mods. Only players with all mods can host.
 - **ONI Together API:** packets of mods that use the API pass through the server unchanged.
 - **Managing it in the game:** main menu, *Multiplayer*, *Dedicated Servers*: add servers, join, and with the admin password upload saves from the PC or the cloud, load, download and delete them, settings, players, host, mods, stop. The same window is in the pause menu.
+- **Reverse proxy:** works behind an HTTP proxy such as Nginx Proxy Manager, see [docs/REVERSE_PROXY.md](docs/REVERSE_PROXY.md).
+- **Dead colony:** when all duplicants are dead, the last save with living ones is kept in the stored colonies.
 - **Path detection:** data folder, newest save, colonies in the game's save folders and Steam libraries are found automatically.
 
 Details: [docs/RELAY.md](docs/RELAY.md)
@@ -88,6 +90,7 @@ Stored in `multiplayer_settings.json`, created on the first start. The most usef
 | `TimeoutSeconds` (other players) | `ONI_TIMEOUT_SECONDS` | 10 |
 | `KeepWorldOnTakeover` | `ONI_KEEP_WORLD_ON_TAKEOVER` | true |
 | `LiveTakeover` | `ONI_LIVE_TAKEOVER` | false |
+| `WebSocketEnabled` (TCP, for reverse proxies) | `ONI_WEBSOCKET_ENABLED` | true |
 | `PreferFastestHost` | `ONI_PREFER_FASTEST_HOST` | true |
 | `MatchColonyDlc` | `ONI_MATCH_COLONY_DLC` | true |
 | `ModCheck` (`Off`, `Warn`, `Strict`) | `ONI_MOD_CHECK` | Warn |

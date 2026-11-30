@@ -62,7 +62,11 @@ namespace ONI_Together.Networking.Transport.Relay
 
 		public static bool HostAfterLoad { get; private set; }
 
-		internal static void ForgetPendingHost() => HostAfterLoad = _preloaded = false;
+		internal static void ForgetPendingHost()
+		{
+			HostAfterLoad = _preloaded = false;
+			RelayLoadingSignal.Stop();
+		}
 
 		public static bool Crashed { get; private set; }
 
@@ -297,6 +301,7 @@ namespace ONI_Together.Networking.Transport.Relay
 
 						RelayModSync.BeforeLoad();
 						HostAfterLoad = true;
+						RelayLoadingSignal.Start(MultiplayerSession.ServerIp, MultiplayerSession.ServerPort, InstanceToken);
 						MultiplayerSession.InActiveSession = false;
 						SaveHelper.RequestWorldLoad(new WorldSave(HostedSaveName(name) + ".sav", data));
 					}
@@ -596,6 +601,7 @@ namespace ONI_Together.Networking.Transport.Relay
 			GameServer.Start();
 			IsHosting = true;
 			HostAfterLoad = false;
+			RelayLoadingSignal.Stop();
 			_uploadsSent = _uploadsStored = 0;
 			_lastUpload = Time.realtimeSinceStartup;
 			if (!_quitHooked)

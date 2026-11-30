@@ -14,7 +14,6 @@ public class ConfigurationTests
             MaxLobbySize = 0,
             TimeoutSeconds = 1,
             TickRate = 99999,
-            MaxMessagesPerPoll = 0,
             MaxPacketSize = 1,
             RateLimitMessagesPerSecond = 0,
             SaveBackupCount = -3,
@@ -28,7 +27,6 @@ public class ConfigurationTests
         Assert.InRange(c.MaxLobbySize, 1, 1000);
         Assert.InRange(c.TimeoutSeconds, 5, 3600);
         Assert.Equal(240, c.TickRate);
-        Assert.InRange(c.MaxMessagesPerPoll, 1, 100_000);
         Assert.InRange(c.MaxPacketSize, 1024, 16 * 1024 * 1024);
         Assert.InRange(c.RateLimitMessagesPerSecond, 1, 1_000_000);
         Assert.InRange(c.SaveBackupCount, 0, 100);

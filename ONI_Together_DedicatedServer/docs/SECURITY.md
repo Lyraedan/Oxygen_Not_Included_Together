@@ -8,7 +8,7 @@
 
 ## Network hardening
 - Handshake key + max lobby. Optional `ONI_DISCOVERY_TOKEN`. `ONI_DISCOVERY_ENABLED`.
-- Packet size caps `ONI_MAX_PACKET_SIZE` / `MaxMessageSize` and a connection payload cap. Per-peer rate limit (`ONI_RATE_LIMIT_MESSAGES_PER_SECOND`): excess unreliable packets are dropped; a reliable flood or an oversized packet disconnects the peer, because silently dropping reliable game traffic would desync. `MaxMessagesPerPoll` is no longer applied.
+- Packet size caps `ONI_MAX_PACKET_SIZE` / `MaxMessageSize` and a connection payload cap. Per-peer rate limit (`ONI_RATE_LIMIT_MESSAGES_PER_SECOND`): excess unreliable packets are dropped; a reliable flood or an oversized packet disconnects the peer, because silently dropping reliable game traffic would desync.
 - Malformed packets caught; no crash. Console line length capped; CLI arg length capped. No command injection (no shell invocation). No secrets logged. `VerbosePacketLogging` logs type/size not payload.
 - SIGINT/SIGTERM graceful; `--non-interactive` for containers. `reloadconfig` re-reads live config without restarting transport or dropping players; `Ip`/`Port`/`Transport` require manual restart; not a security boundary.
 

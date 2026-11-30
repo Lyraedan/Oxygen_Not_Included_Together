@@ -9,7 +9,7 @@ A standalone .NET 8 process. **Current relay model:** it does NOT simulate ONI. 
 ## Requirements
 
 - Windows/macOS/Linux x64 (mac builds need a Mac; see MACOS.md)
-- No ONI installation required for **this process** in current relay mode (but a master client needs ONI + mod); `OniRuntimeDetector` reports if an ONI runtime exists for the future headless milestone
+- No ONI installation required for **this process** in current relay mode (but a master client needs ONI + mod).
 - UDP port (default 7777) open/reachable; LiteNetLib uses UDP
 
 ## 1. Get a build
@@ -29,7 +29,7 @@ Never store these inside the mod directory.
 
 - Default **UDP 7777**. `ONI_PORT` / `--port`. Open in firewall + router; forward UDP to server. `ONI_IP=0.0.0.0` binds all; use `127.0.0.1` for local-only.
 - LAN discovery uses unconnected UDP on same port (`ONI_DISCOVERY_REQ` → `ONI_DISCOVERY_RESP`); can be disabled `ONI_DISCOVERY_ENABLED=false`; optional `ONI_DISCOVERY_TOKEN`.
-- No TCP required for current relay. (Docker maps `7777/udp`.)
+- TCP 7777 only for HTTP reverse proxies, see `REVERSE_PROXY.md`.
 
 ## 4. Saves
 

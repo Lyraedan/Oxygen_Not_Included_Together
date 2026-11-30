@@ -16,7 +16,7 @@ The connect request is the key `ONI_TOGETHER` followed by an instance token, the
 ## Session flow
 
 1. A player connects. The server reads the DLC list from its colony's save header and refuses a player whose declared DLC cannot load it (Spaced Out! must be on exactly for Spaced Out! colonies; content packs must be owned), with the reason shown in the game. The first accepted player is the master; the relay tells it whether it holds a colony.
-2. The master downloads that colony, loads it (which drops the connection) and reconnects. The relay keeps the slot for that game instance for 10 minutes. Until it hosts, the master has no active client session: duplicants, critters and buildings set themselves up as client or host once, when a session becomes active, so a client session here would leave the whole world in client mode. A world that was not loaded from the server's colony (for example a client's world after a reconnect) is never hosted; the master loads the server's colony instead.
+2. The master downloads that colony, loads it (which drops the connection) and reconnects. The relay keeps the slot for that game instance while it loads (see "While the host loads"). Until it hosts, the master has no active client session: duplicants, critters and buildings set themselves up as client or host once, when a session becomes active, so a client session here would leave the whole world in client mode. A world that was not loaded from the server's colony (for example a client's world after a reconnect) is never hosted; the master loads the server's colony instead.
    If the master's game still refuses the colony (its own DLC check is the authoritative one), the mod tells the server in its disconnect message and the slot is free at once.
 3. The master sends `HostReady`. Other players are refused until then.
 4. Players join with the normal flow: state request, save from the master's live world, load, reconnect.
@@ -28,6 +28,10 @@ The connect request is the key `ONI_TOGETHER` followed by an instance token, the
 A host that shows the game's crash screen reports it at once; a host whose process is gone is noticed after `HostTimeoutSeconds`. If the host saved right before leaving or handing over, the others keep their world and only the new host loads (`KeepWorldOnTakeover`). Unless `LiveTakeover` is on, the new host reloads the world; it does not continue a client's own copy. If the server connection drops while hosting, the mod saves the colony on the master's machine.
 
 The master stores the downloaded colony as `<name> (Dedicated)` so it does not overwrite that player's own save of the same colony.
+
+## While the host loads
+
+A game cannot stay connected while it loads a world. Its slot is reserved for it meanwhile. The loading game sends a short UDP message every 2 seconds; if the server hears nothing for 15 seconds, the slot is free. So a game that crashed or was closed while loading does not block the server.
 
 ## Live takeover (experimental, off by default)
 
@@ -53,7 +57,7 @@ The main menu (*Multiplayer*, *Dedicated Servers*) keeps a list of servers. The 
 
 ## Mods
 
-Right after connecting, the server sends `ColonyMods` and the player answers with its own active mods. Everything else it sends is held back until then. In the menu the mod compares both lists, leaves on a difference and asks: synchronize and restart, or join anyway.
+Right after connecting, the server sends `ColonyMods` and the player answers with its own active mods. Everything else it sends is held back until then. In the menu the mod compares both lists, leaves on a difference and asks: enable what is installed and restart, or join anyway. It never subscribes to Workshop mods.
 
 | `ModCheck` | May join | May host |
 |---|---|---|

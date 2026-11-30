@@ -10,10 +10,12 @@ namespace Shared.Networking.Dedicated
 	{
 		public const string ConnectionKey = "ONI_TOGETHER";
 
+		public const string LoadingKey = "ONI_RELAY_LOADING";
+
 		public const string ManageKey = "ONI_RELAY_MANAGE";
 
 		public const string RejectKey = "ONI_RELAY_REJECT";
-		public const int Version = 3;
+		public const int Version = 4;
 
 		public const int Magic = 0x52594C52;
 

@@ -24,7 +24,7 @@ namespace ONI_Together.UI
 {
 	internal class DedicatedServerScreen : FScreen
 	{
-		private enum View { Server, Add, Upload }
+		private enum View { Server, Add, Edit, Upload }
 
 		internal enum Tab { Overview, Saves, Players, Mods, Settings }
 
@@ -42,6 +42,7 @@ namespace ONI_Together.UI
 		private readonly Dictionary<DedicatedServerEntry, RelayManageConnection> _queries = new();
 		private readonly Dictionary<DedicatedServerEntry, ManageInfoFrame> _infos = new();
 		private readonly HashSet<DedicatedServerEntry> _offline = new();
+		private readonly HashSet<DedicatedServerEntry> _tried = new();
 		private readonly List<FInputField2> _inputs = new();
 
 		private Transform _side, _main, _root;
@@ -93,6 +94,11 @@ namespace ONI_Together.UI
 
 		private void ResetView()
 		{
+			foreach (DedicatedServerEntry server in Servers.Where(s => s.Address.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
+			{
+				server.Address = server.Address.Substring("https://".Length).Split('/')[0];
+				server.Proxy = true;
+			}
 			_view = !_inGame && Servers.Count == 0 ? View.Add : View.Server;
 			if (_selected == null || !Servers.Contains(_selected))
 				_selected = Servers.FirstOrDefault();
@@ -241,11 +247,21 @@ namespace ONI_Together.UI
 				query.Close();
 				if (query.Info != null)
 				{
+					if (_tried.Remove(server))
+						Configuration.Instance.Save();
 					_infos[server] = query.Info;
 					_offline.Remove(server);
 				}
+				else if (MayHaveProxy(server) && _tried.Add(server))
+				{
+					server.Proxy = !server.Proxy;
+					Query(server);
+					continue;
+				}
 				else
 				{
+					if (_tried.Remove(server))
+						server.Proxy = !server.Proxy;
 					_infos.Remove(server);
 					_offline.Add(server);
 				}
@@ -259,17 +275,29 @@ namespace ONI_Together.UI
 			_nextQuery = Time.unscaledTime + QuerySeconds;
 			foreach (DedicatedServerEntry server in Servers.Where(s => !_queries.ContainsKey(s)).ToList())
 			{
-				var query = new RelayManageConnection();
-				_queries[server] = query;
-				query.Connect(server.Address, server.Port);
+				Query(server);
 			}
 		}
+
+		private void Query(DedicatedServerEntry server)
+		{
+			var query = new RelayManageConnection();
+			_queries[server] = query;
+			query.Connect(Target(server), server.Port);
+		}
+
+		// A server behind an HTTP reverse proxy answers on HTTPS only, so both ways are tried in turn.
+		private static string Target(DedicatedServerEntry server) => server.Proxy ? "https://" + server.Address : server.Address;
+
+		private static bool MayHaveProxy(DedicatedServerEntry server) =>
+			server.Address.Contains('.') && !RelayTunnel.IsUrl(server.Address) && !System.Net.IPAddress.TryParse(server.Address, out _);
 
 		private void StopQueries()
 		{
 			foreach (RelayManageConnection query in _queries.Values)
 				query.Close();
 			_queries.Clear();
+			_tried.Clear();
 		}
 
 		private void Go(View view)
@@ -359,7 +387,7 @@ namespace ONI_Together.UI
 				Text(_side, T.NONE, 17f, Dim, TextAlignmentOptions.TopLeft, true);
 		}
 
-		private static string AddressOf(DedicatedServerEntry server) => $"{server.Address}:{server.Port}";
+		private static string AddressOf(DedicatedServerEntry server) => server.Proxy ? server.Address : $"{server.Address}:{server.Port}";
 
 		private string NameOf(DedicatedServerEntry server)
 		{
@@ -389,6 +417,8 @@ namespace ONI_Together.UI
 
 			if (_view == View.Add)
 				BuildAdd();
+			else if (_view == View.Edit && _selected != null)
+				BuildAdd(_selected);
 			else if (_view == View.Upload && LoggedIn)
 				BuildUpload();
 			else if (_inGame || _selected != null)
@@ -429,26 +459,28 @@ namespace ONI_Together.UI
 			return input;
 		}
 
-		private void BuildAdd()
+		private void BuildAdd(DedicatedServerEntry edited = null)
 		{
 			Transform page = Page();
-			Text(page, T.ADD_TITLE, 28f, Bright);
+			Text(page, edited != null ? T.EDIT_TITLE : T.ADD_TITLE, 28f, Bright);
 			Text(page, T.ADD_HELP, 17f, Dim, TextAlignmentOptions.TopLeft, true);
 
 			GameObject form = Vertical(Box(page, "Form", Card), 10f, 22, 20);
 			Text(form.transform, T.ADDRESS, 17f, Dim);
-			FInputField2 address = NewInput(form.transform, string.Empty, T.ADDRESS_HINT, 253, TMP_InputField.ContentType.Standard);
+			FInputField2 address = NewInput(form.transform, edited?.Address ?? string.Empty, T.ADDRESS_HINT, 253, TMP_InputField.ContentType.Standard);
 			Text(form.transform, T.PORT, 17f, Dim);
-			FInputField2 port = NewInput(form.transform, DefaultPort.ToString(), DefaultPort.ToString(), 5, TMP_InputField.ContentType.IntegerNumber);
+			FInputField2 port = NewInput(form.transform, (edited?.Port ?? DefaultPort).ToString(), DefaultPort.ToString(), 5, TMP_InputField.ContentType.IntegerNumber);
 			Text(form.transform, T.NAME, 17f, Dim);
-			FInputField2 name = NewInput(form.transform, string.Empty, T.NAME_HINT, 64, TMP_InputField.ContentType.Standard);
+			FInputField2 name = NewInput(form.transform, edited?.Name ?? string.Empty, T.NAME_HINT, 64, TMP_InputField.ContentType.Standard);
 			LocText error = Text(form.transform, string.Empty, 17f, Warning);
 			GameObject buttons = Horizontal(Node(form.transform, "Buttons"), 10f, 0, 0, TextAnchor.MiddleRight);
 			if (Servers.Count > 0)
 				Button(buttons.transform, A.CANCEL, Kind.Quiet, 150f, () => Go(View.Server), 44f);
-			Button(buttons.transform, T.ADD, Kind.Primary, 210f, () =>
+			Button(buttons.transform, edited != null ? T.SAVE : T.ADD, Kind.Primary, 210f, () =>
 			{
 				string host = address.Text.Trim();
+				int scheme = host.IndexOf("://", StringComparison.Ordinal);
+				host = host.Substring(scheme < 0 ? 0 : scheme + 3).Split('/')[0];
 				string portText = port.Text.Trim();
 				int colon = host.LastIndexOf(':');
 				if (colon > 0 && host.IndexOf(':') == colon)
@@ -459,11 +491,15 @@ namespace ONI_Together.UI
 				if (host.Length == 0 || host.Any(char.IsWhiteSpace) || !int.TryParse(portText, out int number) || number < 1 || number > 65535)
 					error.SetText(T.INVALID_ADDRESS);
 				else
-					Add(host, number, RelayProtocol.Plain(name.Text));
+				{
+					if (edited != null)
+						Forget(edited);
+					Add(host, number, RelayProtocol.Plain(name.Text), edited);
+				}
 			}, 44f);
 		}
 
-		internal static void Add(string address, int port, string name = "")
+		internal static void Add(string address, int port, string name = "", DedicatedServerEntry edited = null)
 		{
 			DedicatedServerEntry server = Servers.FirstOrDefault(s => s.Address == address && s.Port == port);
 			if (server == null)
@@ -471,6 +507,8 @@ namespace ONI_Together.UI
 				server = new DedicatedServerEntry { Address = address, Port = port };
 				Servers.Add(server);
 			}
+			if (edited != null && server != edited)
+				Servers.Remove(edited);
 			server.Name = name;
 			Configuration.Instance.Save();
 			if (_instance.IsNullOrDestroyed())
@@ -479,15 +517,21 @@ namespace ONI_Together.UI
 			_instance.Select(server);
 		}
 
-		private void Remove(DedicatedServerEntry server)
+		private void Forget(DedicatedServerEntry server)
 		{
 			StopManaging();
-			Servers.Remove(server);
 			_infos.Remove(server);
 			_offline.Remove(server);
+			_tried.Remove(server);
 			if (_queries.TryGetValue(server, out RelayManageConnection query))
 				query.Close();
 			_queries.Remove(server);
+		}
+
+		private void Remove(DedicatedServerEntry server)
+		{
+			Forget(server);
+			Servers.Remove(server);
 			Configuration.Instance.Save();
 			ResetView();
 		}
@@ -496,11 +540,11 @@ namespace ONI_Together.UI
 		{
 			Show(false);
 			Configuration.Instance.Host.LanSettings.Transport = LanTransportType.LiteNetLib;
-			Configuration.Instance.Client.LanSettings.Ip = server.Address;
+			Configuration.Instance.Client.LanSettings.Ip = Target(server);
 			Configuration.Instance.Client.LanSettings.Port = server.Port;
 			Configuration.Instance.Save();
 			NetworkConfig.UpdateLanTransport();
-			GameClient.ConnectToHost(ip: server.Address, port: server.Port);
+			GameClient.ConnectToHost(ip: Target(server), port: server.Port);
 		}
 
 		private void BuildServer()
@@ -523,6 +567,7 @@ namespace ONI_Together.UI
 				Text(line.transform, $"{AddressOf(_selected)}   {(off ? T.OFFLINE : info != null || state != null ? T.ONLINE : T.ASKING)}", 17f, Dim);
 				FButton join = Button(head.transform, T.JOIN, Kind.Primary, 150f, () => Join(_selected), 46f, 21f);
 				join.SetInteractable(!off);
+				Button(head.transform, T.EDIT, Kind.Quiet, 90f, () => Go(View.Edit), 46f);
 				Button(head.transform, T.REMOVE, Kind.Quiet, 120f, () => Question(T.REMOVE_TITLE, string.Format(T.CONFIRM_REMOVE, NameOf(_selected)), T.REMOVE, true, () => Remove(_selected)), 46f);
 			}
 
@@ -598,7 +643,7 @@ namespace ONI_Together.UI
 				return;
 			}
 			_pendingPassword = password;
-			StartManaging(_selected.Address, _selected.Port, () =>
+			StartManaging(Target(_selected), _selected.Port, () =>
 			{
 				string pending = _pendingPassword;
 				_pendingPassword = null;
@@ -724,6 +769,8 @@ namespace ONI_Together.UI
 			JToken host = state["players"].FirstOrDefault(p => (bool)p["host"]);
 			BuildTiles(page, (T.TILE_COLONY, colony.Length > 0 ? colony : T.NO_COLONY), (T.TILE_CYCLE, (int)state["cycle"] > 0 ? (string)state["cycle"] : "-"), (T.TILE_DUPLICANTS, (string)state["duplicants"]));
 			BuildTiles(page, (A.PLAYERS, $"{state["players"].Count()} / {settings["MaxLobbySize"]}"), (T.TILE_HOST, host != null ? PlayerName(host) : T.NOBODY), (T.TILE_MODS, (bool)state["modsKnown"] ? state["mods"].Count().ToString() : "-"));
+			if (colony.Length > 0 && (int)state["duplicants"] == 0)
+				Text(page, T.LOST, 18f, Warning, TextAlignmentOptions.TopLeft, true);
 			if (host == null)
 				Text(page, T.NO_HOST_HELP, 17f, Dim, TextAlignmentOptions.TopLeft, true);
 

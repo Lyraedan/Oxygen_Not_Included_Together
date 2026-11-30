@@ -264,6 +264,7 @@ namespace ONI_Together
     {
         [JsonProperty] public string Name { get; set; } = string.Empty;
         [JsonProperty] public string Address { get; set; } = string.Empty;
+        [JsonProperty] public bool Proxy { get; set; }
         [JsonProperty] public int Port { get; set; }
     }
 

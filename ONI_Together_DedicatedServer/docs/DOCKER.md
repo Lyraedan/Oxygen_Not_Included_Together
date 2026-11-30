@@ -18,11 +18,11 @@ Or without Compose:
 ```sh
 docker build -f ONI_Together_DedicatedServer/Dockerfile -t oni-together-dedicated-server .
 docker run -d --name oni-together-dedicated --restart unless-stopped --stop-timeout 20 \
-  -p 7777:7777/udp -v oni-data:/data -e ONI_ADMIN_PASSWORD=choose-at-least-8-characters \
+  -p 7777:7777/udp -p 7777:7777/tcp -v oni-data:/data -e ONI_ADMIN_PASSWORD=choose-at-least-8-characters \
   oni-together-dedicated-server
 ```
 
-Forward UDP 7777 in the router or firewall for players from outside.
+Forward UDP 7777 in the router or firewall for players from outside. TCP 7777 is only for a reverse proxy, see [REVERSE_PROXY.md](REVERSE_PROXY.md); it does not have to be open to the internet.
 
 ## First colony
 

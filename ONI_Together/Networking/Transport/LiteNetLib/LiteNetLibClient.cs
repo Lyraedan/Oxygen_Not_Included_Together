@@ -26,6 +26,7 @@ namespace ONI_Together.Networking.Transport.Lan
         private static NetManager _client;
         private static EventBasedNetListener _listener;
         private static NetPeer _serverPeer;
+        private static RelayTunnel _tunnel;
 
         /// <summary>
         /// Set once OnConnectedToServer has run for the current connection attempt.
@@ -196,6 +197,8 @@ namespace ONI_Together.Networking.Transport.Lan
             writer.Put(RelayProtocol.ConnectionKey);
             writer.Put(RelaySession.BuildHello());
             _connectedEventDelivered = false;
+            _tunnel?.Dispose();
+            _tunnel = RelayTunnel.Open(ref ip, ref port);
             _serverPeer = _client.Connect(ip, port, writer);
 
             int timeout = Configuration.Instance.Client.TimeoutSeconds;
@@ -383,6 +386,8 @@ namespace ONI_Together.Networking.Transport.Lan
             RelaySession.Reset();
             _serverPeer?.Disconnect();
             _client?.Stop();
+            _tunnel?.Dispose();
+            _tunnel = null;
             _serverPeer = null;
             _connectedEventDelivered = false;
             _client = null;

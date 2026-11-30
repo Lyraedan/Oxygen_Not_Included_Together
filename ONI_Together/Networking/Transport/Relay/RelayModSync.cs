@@ -18,6 +18,7 @@ namespace ONI_Together.Networking.Transport.Relay
 {
 	public static class RelayModSync
 	{
+		private const ulong OwnWorkshopId = 3630759126;
 		private const string OwnStaticId = "ONI_Together";
 		private const int MaxListed = 12;
 		private const float MinDialogSeconds = 1f;
@@ -27,6 +28,8 @@ namespace ONI_Together.Networking.Transport.Relay
 		private static ColonyModsFrame _colony;
 
 		public static bool Checked => _colony != null;
+
+		public static bool OnServer { get; internal set; }
 
 		public static System.Action PendingSync { get; private set; }
 		public static System.Action PendingJoin { get; private set; }
@@ -51,7 +54,7 @@ namespace ONI_Together.Networking.Transport.Relay
 			}
 		}
 
-		public static bool IsOwn(KMod.Mod mod) => mod.staticID == OwnStaticId || mod.label.id == SaveHelper.OwnWorkshopId.ToString();
+		public static bool IsOwn(KMod.Mod mod) => mod.staticID == OwnStaticId || mod.label.id == OwnWorkshopId.ToString();
 
 		public static List<RelayMod> ActiveMods()
 		{
@@ -92,6 +95,7 @@ namespace ONI_Together.Networking.Transport.Relay
 			}
 
 			_colony = colony;
+			OnServer = true;
 			if (colony.Mode != ModCheckMode.Off && colony.Known && Utils.IsInMenu())
 			{
 				RelayModDiff diff = RelayMods.Compare(colony.Mods, ActiveMods(), colony.Ignored);
@@ -149,7 +153,7 @@ namespace ONI_Together.Networking.Transport.Relay
 					bool steam = label.distribution_platform == KMod.Label.DistributionPlatform.Steam;
 					ulong.TryParse(steam ? label.id : string.Empty, out ulong steamId);
 					KMod.Mod known = Global.Instance.modManager.mods.FirstOrDefault(mod => mod.label.Match(label));
-					if (steamId == SaveHelper.OwnWorkshopId || (known != null && (IsOwn(known) || known.HasOnlyTranslationContent())))
+					if (steamId == OwnWorkshopId || (known != null && (IsOwn(known) || known.HasOnlyTranslationContent())))
 						continue;
 					mods.Add(new RelayMod { StaticId = known?.staticID ?? label.defaultStaticID, SteamId = steamId, Title = label.title ?? label.id });
 				}
@@ -177,14 +181,11 @@ namespace ONI_Together.Networking.Transport.Relay
 		private static void Ask(RelayModDiff diff, bool mayJoinAnyway, string key, string ip, int port)
 		{
 			List<KMod.Mod> toEnable = diff.Missing.Select(Installed).Where(mod => mod != null).ToList();
-			List<RelayMod> toDownload = diff.Missing.Where(mod => Installed(mod) == null && mod.SteamId != 0).ToList();
-			List<RelayMod> unavailable = diff.Missing.Where(mod => Installed(mod) == null && mod.SteamId == 0).ToList();
+			List<RelayMod> unavailable = diff.Missing.Where(mod => Installed(mod) == null).ToList();
 
 			string text = ModText.TEXT;
 			if (toEnable.Count > 0)
 				text += "\n\n" + string.Format(ModText.ENABLE, List(diff.Missing.Where(mod => Installed(mod) != null)));
-			if (toDownload.Count > 0)
-				text += "\n\n" + string.Format(ModText.DOWNLOAD, List(toDownload));
 			if (unavailable.Count > 0)
 				text += "\n\n" + string.Format(ModText.UNAVAILABLE, List(unavailable));
 			if (diff.Extra.Count > 0)
@@ -199,8 +200,8 @@ namespace ONI_Together.Networking.Transport.Relay
 			MultiplayerSession.Clear();
 			MultiplayerOverlay.Close();
 
-			bool canSync = toEnable.Count + toDownload.Count + diff.Extra.Count > 0;
-			PendingSync = canSync ? () => Sync(diff, toEnable, toDownload) : null;
+			bool canSync = toEnable.Count + diff.Extra.Count > 0;
+			PendingSync = canSync ? () => Sync(diff, toEnable) : null;
 			PendingJoin = mayJoinAnyway ? () => { Accepted.Add(key); GameClient.ConnectToHost(ip: ip, port: port); } : null;
 
 			float shown = UnityEngine.Time.unscaledTime;
@@ -225,7 +226,7 @@ namespace ONI_Together.Networking.Transport.Relay
 
 		private static void MP_TimerAbort() => global::Shared.MP_Timer.Instance.Abort();
 
-		private static void Sync(RelayModDiff diff, List<KMod.Mod> toEnable, List<RelayMod> toDownload)
+		private static void Sync(RelayModDiff diff, List<KMod.Mod> toEnable)
 		{
 			using var _ = Profiler.Scope();
 
@@ -243,14 +244,7 @@ namespace ONI_Together.Networking.Transport.Relay
 			}
 			DebugConsole.Log($"[RelayMods] Saved the mod list to {KMod.Manager.GetDirectory()}");
 
-			if (toDownload.Count == 0)
-			{
-				App.instance.Restart();
-				return;
-			}
-
-			DialogUtil.CreateConfirmDialogFrontend(ModText.TITLE, string.Format(ModText.DOWNLOADING, toDownload.Count));
-			SaveHelper.SubscribeAndRestart(toDownload.Select(mod => mod.SteamId));
+			App.instance.Restart();
 		}
 	}
 }

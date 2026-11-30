@@ -175,8 +175,6 @@ Relay model: the first client is the **master** and hosts; the relay gives joini
 ## Final milestone — Headless, server-authoritative ONI
 > **NOT STARTED / BLOCKED.** Start after current server stable. Requires ONI runtime/game files + Klei + mod API. Currently impossible in this environment and not safely implementable offline. Honest status.
 
-- [ ] ONI headless colony sim on server. (`OniRuntimeDetector` + `HeadlessOniSimulationBackend` scaffold launches `OxygenNotIncluded.exe -batchmode -nographics`; **NOT server-authoritative**; blocked on ONI_Together headless mod/server-authoritative bridge)
-- [ ] Obtain ONI runtime/game files w/o normal install. (blocked; currently `ExcludeGameLibs`; `OniRuntimeDetector` can honestly detect `Assembly-CSharp.dll` + executable under `ONI_PATH`/`ONI_GAME_DIR` + common installs; does NOT verify Klei ownership or headless sim)
 - [ ] Server holds save + world state. (partial: stores the host's latest game save; not an authoritative live state)
 - [ ] Server-authoritative sim; no player master. (not; relay + player host)
 - [ ] Clients send actions; authoritative state; render own. (not)

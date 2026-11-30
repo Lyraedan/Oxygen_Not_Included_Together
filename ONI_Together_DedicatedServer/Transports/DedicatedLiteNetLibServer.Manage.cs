@@ -39,7 +39,7 @@ namespace ONI_Together_DedicatedServer.Transports
 
         private void AcceptManager(ConnectionRequest request)
         {
-            var address = request.RemoteEndPoint.Address;
+            var address = AddressOf(request.RemoteEndPoint);
             if (request.Data.AvailableBytes != sizeof(int) || request.Data.GetInt() != RelayProtocol.Version)
             {
                 request.Reject();

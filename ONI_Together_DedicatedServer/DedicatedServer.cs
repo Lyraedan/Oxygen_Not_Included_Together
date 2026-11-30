@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -7,7 +7,6 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using ONI_Together_DedicatedServer;
 using ONI_Together_DedicatedServer.Logging;
-using ONI_Together_DedicatedServer.Oni;
 using ONI_Together_DedicatedServer.ONI;
 using ONI_Together_DedicatedServer.Security;
 using ONI_Together_DedicatedServer.Transports;
@@ -128,7 +127,6 @@ namespace ONI_Together.DedicatedServer
                 _logger.Info($"[Config] DLC check: {config.DlcCheckMode}, Discovery={(config.DiscoveryEnabled ? "on" : "off")}, PauseWhenEmpty={config.PauseWhenEmpty}");
                 _logger.Info($"[Config] LogToFile={config.LogToFile}, LogLevel={config.LogLevel}");
                 // Final milestone investigation: honest ONI runtime detection. NOT headless-authoritative; NOT Klei-verified.
-                _logger.Info($"[ONI] {OniRuntimeDetector.Detect().Report()}");
 
                 RegisterCommands();
                 RegisterShutdownHooks();
@@ -180,6 +178,7 @@ namespace ONI_Together.DedicatedServer
                     relay.ColonyReceived += colony =>
                     {
                         UpdateMods(relay.HostMods);
+                        KeepBeforeColonyLoss(colony);
                         _saveFile = colony;
                         TrySaveCurrent("upload from host");
                         AnnounceColony();
@@ -527,6 +526,22 @@ namespace ONI_Together.DedicatedServer
             TrySaveCurrent("loaded " + name);
             AnnounceColony();
             return true;
+        }
+
+        private static void KeepBeforeColonyLoss(SaveFile colony)
+        {
+            if (_saveFile == null || SaveHeader.TryRead(colony.Data)?.Duplicants != 0 || SaveHeader.TryRead(_saveFile.Data)?.Duplicants is null or 0)
+                return;
+
+            try
+            {
+                string? kept = _saveStore?.KeepInLibrary(_saveFile);
+                ServerLogger.Current.Warn($"[SaveFile] All duplicants are dead. The last save with living ones was kept: {kept ?? "failed, the library is full"}");
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
+            {
+                ServerLogger.Current.Error($"[SaveFile] Could not keep the save before the colony was lost: {ex.Message}");
+            }
         }
 
         private static void StopAfterSave() => StopAfterSave(20);

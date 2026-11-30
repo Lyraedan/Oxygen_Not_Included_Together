@@ -16,7 +16,7 @@ public sealed class RelayEndToEndTests : IDisposable
     private readonly DedicatedLiteNetLibServer _server = new();
     private readonly List<FakePeer> _peers = new();
     private readonly DedicatedConfig _config;
-    private readonly int _port;
+    private int _port;
     private SaveFile? _colony = new("My Base.sav", MakeBytes(100_000));
 
     public RelayEndToEndTests()
@@ -234,7 +234,7 @@ public sealed class RelayEndToEndTests : IDisposable
     [Fact]
     public void A_new_host_that_never_returns_from_loading_is_replaced()
     {
-        _server.TakeoverTime = TimeSpan.FromMilliseconds(700);
+        _server.LoadingSilence = TimeSpan.FromMilliseconds(700);
         var (master, first, _) = HostWithOneClient();
         var second = Join(token: 3);
         master.WaitFrame(this, RelayFrameType.PeerJoined);
@@ -1373,6 +1373,95 @@ public sealed class RelayEndToEndTests : IDisposable
         Assert.Equal("invalid", (string?)Ask(manager, 1, "upload", "x", size + new string('A', 62))["result"]);
     }
 
+    private FakePeer LeaveWhileLoading(ulong token)
+    {
+        var master = Join(token);
+        master.WaitFrame(this, RelayFrameType.MasterAssigned);
+        master.Send(RelayProtocol.Signal(RelayFrameType.SaveRequest));
+        ReceiveSave(master);
+        master.Server!.Disconnect();
+        Pump(() => _server.GetPlayers().Count == 0);
+        return master;
+    }
+
+    private static void SignalLoading(FakePeer from, int port, ulong token)
+    {
+        var message = new NetDataWriter();
+        message.Put(RelayProtocol.LoadingKey);
+        message.Put(token);
+        from.Net.SendUnconnectedMessage(message, new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, port));
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    public void Only_a_host_that_still_loads_keeps_its_slot(ulong signalled, bool reserved)
+    {
+        _server.LoadingSilence = TimeSpan.FromMilliseconds(600);
+        var master = LeaveWhileLoading(1);
+        for (int i = 0; i < 10; i++)
+        {
+            SignalLoading(master, _port, signalled);
+            PumpFor(150);
+        }
+        if (reserved)
+            AssertRefused(Connect(token: 9));
+        else
+            Join(token: 9).WaitFrame(this, RelayFrameType.MasterAssigned);
+    }
+
+    [Fact]
+    public void A_restarted_game_can_host_again_soon()
+    {
+        _server.LoadingSilence = TimeSpan.FromMilliseconds(400);
+        LeaveWhileLoading(1);
+        AssertRefused(Connect(token: 9));
+        PumpFor(500);
+        Join(token: 9).WaitFrame(this, RelayFrameType.MasterAssigned);
+    }
+
+    [Fact]
+    public void Players_behind_a_reverse_proxy_join_through_the_web_socket()
+    {
+        string address = $"http://127.0.0.1:{_port}/";
+        int port = 1;
+        using var tunnel = ONI_Together.Networking.Transport.Relay.RelayTunnel.Open(ref address, ref port);
+        Assert.NotEqual(_port, port);
+        int direct = _port;
+        _port = port;
+        var master = Join(token: 1);
+        _port = direct;
+        master.WaitFrame(this, RelayFrameType.MasterAssigned);
+        master.Send(RelayProtocol.Signal(RelayFrameType.SaveRequest));
+        ReceiveSave(master);
+        Ready(master);
+        var client = Join(token: 2);
+        master.WaitFrame(this, RelayFrameType.PeerJoined);
+        client.Send(new byte[] { 1, 2, 3, 4, 5, 6 });
+        Assert.True(RelayProtocol.TryReadPeerData(master.WaitFrame(this, RelayFrameType.FromPeer), out _, out byte[] payload));
+        Assert.Equal(new byte[] { 1, 2, 3, 4, 5, 6 }, payload);
+    }
+
+    [Fact]
+    public void A_browser_gets_a_page_and_garbage_is_dropped()
+    {
+        using var http = new HttpClient();
+        Assert.Contains("ONI Together", http.GetStringAsync($"http://127.0.0.1:{_port}/").Result);
+        using var tcp = new System.Net.Sockets.TcpClient("127.0.0.1", _port);
+        tcp.GetStream().Write(new byte[10_000]);
+        tcp.ReceiveTimeout = 3000;
+        try { Assert.Equal(0, tcp.GetStream().Read(new byte[10])); }
+        catch (IOException) { }
+    }
+
+    [Theory]
+    [InlineData("10.0.0.2", "8.8.8.8", "8.8.8.8")]
+    [InlineData("10.0.0.2", "1.1.1.1, 8.8.8.8", "8.8.8.8")]
+    [InlineData("10.0.0.2", "", "10.0.0.2")]
+    [InlineData("9.9.9.9", "8.8.8.8", "9.9.9.9")]
+    public void Only_a_local_proxy_may_name_the_client(string remote, string forwarded, string expected) =>
+        Assert.Equal(expected, WebTunnel.RealClient(System.Net.IPAddress.Parse(remote), new Dictionary<string, string> { ["x-forwarded-for"] = forwarded }).ToString());
+
     private sealed class FakePeer
     {
         public readonly NetManager Net;
@@ -1453,5 +1542,13 @@ public sealed class RelayEndToEndTests : IDisposable
             });
             return found!;
         }
+    }
+}
+
+namespace ONI_Together.DebugTools
+{
+    internal static class DebugConsole
+    {
+        public static void LogWarning(string text) => Console.WriteLine(text);
     }
 }

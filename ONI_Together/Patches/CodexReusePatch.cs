@@ -1,5 +1,6 @@
 using System.Linq;
 using HarmonyLib;
+using ONI_Together.Networking.Transport.Relay;
 
 namespace ONI_Together.Patches
 {
@@ -23,7 +24,7 @@ namespace ONI_Together.Patches
 		private static bool Prefix(out bool __state)
 		{
 			string key = Key();
-			__state = !(Networking.GameClient.HasCachedConnection() && key != null && key == _builtFor
+			__state = !(RelayModSync.OnServer && key != null && key == _builtFor
 				&& CodexCache.entries != null && CodexCache.entries.Count > 0 && OnlyOurs());
 			return __state;
 		}

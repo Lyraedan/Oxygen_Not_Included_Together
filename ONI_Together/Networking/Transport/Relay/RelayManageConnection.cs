@@ -19,6 +19,7 @@ namespace ONI_Together.Networking.Transport.Relay
 		private readonly EventBasedNetListener _listener = new();
 		private NetManager _net;
 		private NetPeer _peer;
+		private RelayTunnel _tunnel;
 		private bool _closed;
 		private byte[] _upload;
 		private string _uploadName;
@@ -40,6 +41,7 @@ namespace ONI_Together.Networking.Transport.Relay
 		{
 			try
 			{
+				_tunnel = RelayTunnel.Open(ref host, ref port);
 				IPAddress address = IPAddress.TryParse(host, out IPAddress parsed)
 					? parsed
 					: (await Dns.GetHostAddressesAsync(host)).OrderBy(a => a.AddressFamily != AddressFamily.InterNetwork).First();
@@ -95,7 +97,12 @@ namespace ONI_Together.Networking.Transport.Relay
 			_closed = true;
 			NetManager net = _net;
 			_net = null;
-			Task.Run(() => net?.Stop());
+			RelayTunnel tunnel = _tunnel;
+			Task.Run(() =>
+			{
+				net?.Stop();
+				tunnel?.Dispose();
+			});
 		}
 
 		public async void Upload(string name, string path)

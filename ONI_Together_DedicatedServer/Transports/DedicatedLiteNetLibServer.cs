@@ -19,7 +19,6 @@ namespace ONI_Together_DedicatedServer.Transports
     {
         internal const ulong MasterClientId = 1;
 
-        private static readonly TimeSpan ReservationTime = TimeSpan.FromMinutes(10);
 
         private const int MaxMasterMessageBytes = 1024 * 1024;
         private const int ReliableBurstFactor = 10;
@@ -81,6 +80,7 @@ namespace ONI_Together_DedicatedServer.Transports
         internal TimeSpan HandoverPause { get; set; } = TimeSpan.FromMinutes(5);
         private DateTime _takeoverDeadlineUtc = DateTime.MaxValue;
 
+        internal TimeSpan LoadingSilence { get; set; } = TimeSpan.FromSeconds(15);
         internal TimeSpan TakeoverTime { get; set; } = TimeSpan.FromMinutes(5);
 
         public Func<SaveFile?>? ColonyProvider { get; set; }
@@ -139,7 +139,7 @@ namespace ONI_Together_DedicatedServer.Transports
                 MtuDiscovery = true,
                 PingInterval = 500,
                 BroadcastReceiveEnabled = config.DiscoveryEnabled,
-                UnconnectedMessagesEnabled = config.DiscoveryEnabled,
+                UnconnectedMessagesEnabled = true,
                 EnableStatistics = true
             };
 
@@ -154,9 +154,32 @@ namespace ONI_Together_DedicatedServer.Transports
                 return false;
             }
 
+            StartWebTunnel(ip, config);
+
             ServerLogger.Current.Info($"[DedicatedServer] LiteNetLib server listening on {ip}:{port} (MaxPlayers={config.MaxLobbySize}, Timeout={config.TimeoutSeconds}s, MaxPacketSize={config.MaxPacketSize}, RateLimit={config.RateLimitMessagesPerSecond}/s)");
             return true;
         }
+
+        private WebTunnel? _web;
+
+        private void StartWebTunnel(string ip, DedicatedConfig config)
+        {
+            if (!config.WebSocketEnabled)
+                return;
+
+            var listen = IPAddress.TryParse(ip, out var parsed) ? parsed : IPAddress.Any;
+            try
+            {
+                _web = new WebTunnel(listen, config.Port, new IPEndPoint(listen.Equals(IPAddress.Any) ? IPAddress.Loopback : listen, config.Port));
+                ServerLogger.Current.Info($"[WebTunnel] Listening on TCP {config.Port} for reverse proxies (WebSocket).");
+            }
+            catch (SocketException ex)
+            {
+                ServerLogger.Current.Warn($"[WebTunnel] TCP {config.Port} is not available, reverse proxies do not work: {ex.Message}");
+            }
+        }
+
+        private IPAddress AddressOf(IPEndPoint peer) => _web?.ClientOf(peer) ?? peer.Address;
 
         private static bool StartBoundSocket(NetManager server, string ip, int port)
         {
@@ -258,14 +281,14 @@ namespace ONI_Together_DedicatedServer.Transports
                 if (becomesMaster && IsReservedForSomeoneElse(hello.InstanceToken))
                 {
                     ServerLogger.Current.Info("[DedicatedServer] Connection rejected: the host is still loading the colony.");
-                    Refuse(request, RelayRejectCode.HostLoading, "The host is loading the colony. Try again in a minute.");
+                    Refuse(request, RelayRejectCode.HostLoading, "The host is loading the colony. Try again in a few seconds.");
                     return;
                 }
 
                 if (!becomesMaster && !_hostReady && !preloading)
                 {
                     ServerLogger.Current.Info("[DedicatedServer] Connection rejected: the host has not loaded the colony yet.");
-                    Refuse(request, RelayRejectCode.HostLoading, "The host is loading the colony. Try again in a minute.");
+                    Refuse(request, RelayRejectCode.HostLoading, "The host is loading the colony. Try again in a few seconds.");
                     return;
                 }
 
@@ -518,7 +541,7 @@ namespace ONI_Together_DedicatedServer.Transports
             if (loading)
             {
                 _reservedToken = _masterToken;
-                _reservedUntilUtc = DateTime.UtcNow + (_connectedPlayers.Count > 0 ? TakeoverTime : ReservationTime);
+                _reservedUntilUtc = DateTime.UtcNow + LoadingSilence;
                 ServerLogger.Current.Info("[DedicatedServer] Host is loading the colony; its slot is reserved.");
                 return;
             }
@@ -747,11 +770,11 @@ namespace ONI_Together_DedicatedServer.Transports
             switch (type)
             {
                 case RelayFrameType.AdminHello:
-                    Reply(Admin.Challenge(peer.Id, peer.Address));
+                    Reply(Admin.Challenge(peer.Id, AddressOf(peer)));
                     break;
 
                 case RelayFrameType.AdminLogin:
-                    var result = Admin.Login(peer.Id, peer.Address, frame);
+                    var result = Admin.Login(peer.Id, AddressOf(peer), frame);
                     ServerLogger.Current.Info($"[Admin] Login by player {clientId} from {peer.Address}: {result}");
                     Reply(RelayAdmin.Result(result));
                     break;
@@ -1005,13 +1028,16 @@ namespace ONI_Together_DedicatedServer.Transports
         {
             if (_server == null) return;
             var config = ServerConfiguration.Instance.Config;
-            if (!config.DiscoveryEnabled) return;
-
             try
             {
                 if (reader.AvailableBytes > config.MaxPacketSize) return;
                 string req = reader.GetString();
-                if (req == DiscoveryRequestKey)
+                if (req == RelayProtocol.LoadingKey)
+                {
+                    if (_reservedToken != 0 && reader.AvailableBytes == sizeof(ulong) && reader.GetULong() == _reservedToken)
+                        _reservedUntilUtc = DateTime.UtcNow + LoadingSilence;
+                }
+                else if (req == DiscoveryRequestKey && config.DiscoveryEnabled)
                 {
                     // Optional discovery token.
                     if (!string.IsNullOrEmpty(config.DiscoveryToken))
@@ -1065,6 +1091,8 @@ namespace ONI_Together_DedicatedServer.Transports
                 return;
 
             _server.DisconnectAll();
+            _web?.Dispose();
+            _web = null;
             _server.Stop();
             _server = null;
             _listener = null;
@@ -1111,7 +1139,6 @@ namespace ONI_Together_DedicatedServer.Transports
             int timeoutMs = Math.Max(5, config.TimeoutSeconds) * 1000;
             _server.DisconnectTimeout = timeoutMs;
             _server.BroadcastReceiveEnabled = config.DiscoveryEnabled;
-            _server.UnconnectedMessagesEnabled = config.DiscoveryEnabled;
             CreateLimiters(config.RateLimitMessagesPerSecond);
             // Ip/Port/Transport require Stop+Start (not preserving players) — not applied here.
         }

@@ -15,6 +15,7 @@ services:
     restart: unless-stopped
     ports:
       - "${ONI_PORT:-7777}:7777/udp"
+      - "${ONI_PORT:-7777}:7777/tcp"   # only for HTTP reverse proxies (WebSocket)
     volumes:
       - oni-data:/data
     environment:

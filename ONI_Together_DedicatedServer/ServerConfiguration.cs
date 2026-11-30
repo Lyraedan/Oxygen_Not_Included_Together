@@ -167,8 +167,6 @@ namespace ONI_Together_DedicatedServer
             // --- New env overrides (Docker/ZimaOS friendly) ---
             if (TryGetEnvBool("ONI_NON_INTERACTIVE", out bool nonInteractive))
                 Config.NonInteractive = nonInteractive;
-            if (TryGetEnvInt("ONI_MAX_MESSAGES_PER_POLL", out int maxMessagesPerPoll))
-                Config.MaxMessagesPerPoll = maxMessagesPerPoll;
             if (TryGetEnvInt("ONI_MAX_PACKET_SIZE", out int maxPacketSize))
                 Config.MaxPacketSize = maxPacketSize;
             if (TryGetEnvInt("ONI_MAX_MESSAGE_SIZE", out int maxMessageSize))
@@ -207,6 +205,8 @@ namespace ONI_Together_DedicatedServer
                 Config.ModCheck = modMode;
             if (TryGetEnv("ONI_IGNORED_MODS", out string? ignoredMods))
                 Config.IgnoredMods = SplitCsv(ignoredMods);
+            if (TryGetEnvBool("ONI_WEBSOCKET_ENABLED", out bool webSocket))
+                Config.WebSocketEnabled = webSocket;
             if (TryGetEnvBool("ONI_LIVE_TAKEOVER", out bool live))
                 Config.LiveTakeover = live;
             if (TryGetEnvBool("ONI_KEEP_WORLD_ON_TAKEOVER", out bool keepWorld))
@@ -289,7 +289,6 @@ namespace ONI_Together_DedicatedServer
         public int MaxLobbySize { get; set; } = 4;
         public int TimeoutSeconds { get; set; } = DefaultTimeoutSeconds;
         public int TickRate { get; set; } = 60;
-        public int MaxMessagesPerPoll { get; set; } = 128;
         public string SaveFile { get; set; } = "";
         public string SavesDirectory { get; set; } = "";
         public bool VerbosePacketLogging { get; set; } = false;
@@ -332,6 +331,7 @@ namespace ONI_Together_DedicatedServer
         public int HostTimeoutSeconds { get; set; } = 3;
         public bool KeepWorldOnTakeover { get; set; } = true;
         public bool LiveTakeover { get; set; } = false;
+        public bool WebSocketEnabled { get; set; } = true;
 
         public string AdminSalt { get; set; } = "";
         public string AdminKey { get; set; } = "";
@@ -366,7 +366,6 @@ namespace ONI_Together_DedicatedServer
             TimeoutSeconds = Clamp(TimeoutSeconds, 5, 3600, DefaultTimeoutSeconds);
             HostTimeoutSeconds = Clamp(HostTimeoutSeconds, 2, 3600, 3);
             TickRate = Clamp(TickRate, 10, 240, 60);
-            MaxMessagesPerPoll = Clamp(MaxMessagesPerPoll, 1, 100_000, 128);
             MaxPacketSize = Clamp(MaxPacketSize, 1024, 16 * 1024 * 1024, 256 * 1024);
             MaxMessageSize = Clamp(MaxMessageSize, 1024, 16 * 1024 * 1024, 256 * 1024);
             RateLimitMessagesPerSecond = Clamp(RateLimitMessagesPerSecond, 1, 1_000_000, 600);

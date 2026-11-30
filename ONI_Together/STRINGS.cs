@@ -383,15 +383,13 @@ namespace ONI_Together
 							public static LocString TITLE = "Mod Differences Detected!";
 							public static LocString TEXT = "The colony of this dedicated server uses different mods than you.";
 							public static LocString ENABLE = "Will be enabled:\n{0}";
-							public static LocString DOWNLOAD = "Will be downloaded from the Steam Workshop:\n{0}";
-							public static LocString UNAVAILABLE = "Not in the Workshop, install them yourself:\n{0}";
+							public static LocString UNAVAILABLE = "Missing, install them yourself:\n{0}";
 							public static LocString DISABLE = "Will be disabled:\n{0}";
 							public static LocString MORE = "... and {0} more";
 							public static LocString SYNC = "Synchronize and restart";
 							public static LocString JOIN_ANYWAY = "Join anyway";
 							public static LocString SAVE_FAILED = "The game could not save the list of mods.\nCheck that the folder Documents/Klei/OxygenNotIncluded/mods can be written to.";
 							public static LocString CANCEL = "Cancel";
-							public static LocString DOWNLOADING = "Downloading {0} mods from the Steam Workshop.\nThe game restarts when they are installed.";
 						}
 
 						public class SERVERS
@@ -415,6 +413,10 @@ namespace ONI_Together
 							public static LocString NAME = "Name in your list (optional)";
 							public static LocString NAME_HINT = "The name of the server is used if empty";
 							public static LocString ADD = "Add server";
+							public static LocString EDIT = "Edit";
+							public static LocString EDIT_TITLE = "Edit this server";
+							public static LocString SAVE = "Save";
+							public static LocString LOST = "All duplicants are dead. Load a stored colony or a backup under Saves, or upload a new colony.";
 							public static LocString INVALID_ADDRESS = "Enter an address and a port from 1 to 65535.";
 							public static LocString NOT_REACHABLE = "The server cannot be reached, or the connection was lost.";
 							public static LocString OFFLINE_TITLE = "The server does not answer";
