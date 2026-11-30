@@ -796,6 +796,17 @@ public sealed class RelayEndToEndTests : IDisposable
         return (master, heir, other);
     }
 
+    [Fact]
+    public void A_host_that_leaves_without_saving_lets_everyone_load_the_stored_colony()
+    {
+        var (master, heir, other) = ThreePlayers();
+        SendSave(master, FakeSave(50_000), 1);
+        master.WaitFrame(this, RelayFrameType.SaveStored);
+        master.Server!.Disconnect(RelayProtocol.Signal(RelayFrameType.HostAborted));
+        Assert.False(AssignedLive(heir.WaitFrame(this, RelayFrameType.MasterAssigned)));
+        Assert.False(RelayProtocol.KeepsWorld(other.WaitFrame(this, RelayFrameType.HostLost)));
+    }
+
     private static bool AssignedLive(byte[] frame)
     {
         using var reader = RelayProtocol.ReadBody(frame);
@@ -1065,6 +1076,8 @@ public sealed class RelayEndToEndTests : IDisposable
     [Theory]
     [InlineData("MaxLobbySize", "8", true)]
     [InlineData("MaxLobbySize", "0", false)]
+    [InlineData("MaxLobbySize", "16", true)]
+    [InlineData("MaxLobbySize", "17", false)]
     [InlineData("TimeoutSeconds", "abc", false)]
     [InlineData("ModCheck", "Strict", true)]
     [InlineData("ModCheck", "7", false)]

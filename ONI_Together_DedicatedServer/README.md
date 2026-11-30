@@ -67,7 +67,7 @@ Do not put the `data` folder inside the mod folder, mod updates replace it.
 | `--save-dir <path>` | Saves directory |
 | `--save <name or file>` | First colony (default: newest in the saves directory) |
 | `--ip <address>`, `--port <n>` | Default `0.0.0.0`, UDP `7777` |
-| `--max-players <n>` | Default 4 |
+| `--max-players <n>` | Default 4, at most 16 |
 | `--tick-rate <hz>` | Poll rate while nobody is connected, 10-240 (default 60) |
 | `--server-name <name>` (`--name`) | Name shown in LAN discovery |
 | `--non-interactive` (`--headless`) | No console input |
@@ -84,7 +84,7 @@ Stored in `multiplayer_settings.json`, created on the first start. The most usef
 | Setting | Variable | Default |
 |---|---|---|
 | `Port` | `ONI_PORT` | 7777 |
-| `MaxLobbySize` | `ONI_MAX_PLAYERS` | 4 |
+| `MaxLobbySize` (at most 16) | `ONI_MAX_PLAYERS` | 4 |
 | `SaveFile` | `ONI_SAVE_FILE` | newest save |
 | `HostTimeoutSeconds` (a host whose process is gone) | `ONI_HOST_TIMEOUT_SECONDS` | 3 |
 | `TimeoutSeconds` (other players) | `ONI_TIMEOUT_SECONDS` | 10 |

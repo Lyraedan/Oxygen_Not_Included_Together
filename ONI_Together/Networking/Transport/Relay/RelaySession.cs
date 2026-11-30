@@ -157,6 +157,16 @@ namespace ONI_Together.Networking.Transport.Relay
 			return true;
 		}
 
+		public static void LeaveWithoutSaving()
+		{
+			if (!IsHosting)
+				return;
+
+			IsHosting = false;
+			LiteNetLibClient.ServerPeer?.Disconnect(RelayProtocol.Signal(RelayFrameType.HostAborted));
+			DebugConsole.Log("[Relay] Leaving without saving.");
+		}
+
 		public static void SaveBeforeLeaving(bool pause = true)
 		{
 			using var _ = Profiler.Scope();

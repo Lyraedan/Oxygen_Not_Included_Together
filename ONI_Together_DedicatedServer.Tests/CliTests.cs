@@ -59,11 +59,11 @@ public class CliTests
     public void ApplyCliOverrides_applies_and_sanitize_clamps()
     {
         var cfg = new DedicatedConfig();
-        var o = DedicatedServer.ParseArgs(new[] { "--port", "99999", "--max-players", "0", "--tick-rate", "9999", "--name", "X", "--ip", "0.0.0.0" });
+        var o = DedicatedServer.ParseArgs(new[] { "--port", "99999", "--max-players", "64", "--tick-rate", "9999", "--name", "X", "--ip", "0.0.0.0" });
         DedicatedServer.ApplyCliOverrides(cfg, o);
         cfg.Sanitize();
         Assert.InRange(cfg.Port, 1, 65535);
-        Assert.InRange(cfg.MaxLobbySize, 1, 1000);
+        Assert.Equal(16, cfg.MaxLobbySize);
         Assert.Equal(240, cfg.TickRate);
         Assert.Equal("X", cfg.ServerName);
     }

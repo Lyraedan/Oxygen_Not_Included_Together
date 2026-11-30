@@ -108,7 +108,7 @@ namespace ONI_Together_DedicatedServer
                     config.ServerName = value;
                     break;
                 case "MaxLobbySize":
-                    if (!InRange(value, 1, 64, out int players))
+                    if (!InRange(value, 1, DedicatedConfig.MaxPlayers, out int players))
                         return false;
                     config.MaxLobbySize = players;
                     break;

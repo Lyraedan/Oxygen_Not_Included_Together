@@ -518,16 +518,17 @@ namespace ONI_Together_DedicatedServer.Transports
             }
 
             byte[]? farewell = disconnectInfo.AdditionalData?.AvailableBytes > 0 ? disconnectInfo.AdditionalData.GetRemainingBytes() : null;
-            if (RelayProtocol.IsFrame(farewell) && RelayProtocol.TypeOf(farewell!) == RelayFrameType.HostAborted)
+            bool aborted = RelayProtocol.IsFrame(farewell) && RelayProtocol.TypeOf(farewell!) == RelayFrameType.HostAborted;
+            if (aborted)
             {
-                ServerLogger.Current.Info("[DedicatedServer] The host could not load the colony; the slot is free again.");
+                ServerLogger.Current.Info(_hostReady ? "[DedicatedServer] The host left without saving." : "[DedicatedServer] The host could not load the colony; the slot is free again.");
                 _masterFetchedColony = false;
             }
 
-            ReleaseMaster(disconnectInfo.Reason == DisconnectReason.RemoteConnectionClose && DateTime.UtcNow - _storedUtc < FreshSave);
+            ReleaseMaster(!aborted && disconnectInfo.Reason == DisconnectReason.RemoteConnectionClose && DateTime.UtcNow - _storedUtc < FreshSave, !aborted);
         }
 
-        private void ReleaseMaster(bool savedBefore)
+        private void ReleaseMaster(bool savedBefore, bool allowLive)
         {
             savedBefore &= _hostReady;
             bool wasReady = _hostReady;
@@ -546,7 +547,7 @@ namespace ONI_Together_DedicatedServer.Transports
                 return;
             }
 
-            ElectHost(null, savedBefore, wasReady);
+            ElectHost(null, savedBefore, wasReady && allowLive);
         }
 
         public event Action? LiveTakeoverStarting;

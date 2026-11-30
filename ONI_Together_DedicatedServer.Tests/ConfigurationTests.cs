@@ -24,7 +24,7 @@ public class ConfigurationTests
         c.Sanitize();
 
         Assert.InRange(c.Port, 1, 65535);
-        Assert.InRange(c.MaxLobbySize, 1, 1000);
+        Assert.Equal(4, c.MaxLobbySize);
         Assert.InRange(c.TimeoutSeconds, 5, 3600);
         Assert.Equal(240, c.TickRate);
         Assert.InRange(c.MaxPacketSize, 1024, 16 * 1024 * 1024);

@@ -977,7 +977,7 @@ namespace ONI_Together.UI
 		{
 			Transform list = ScrollPage(page);
 			AddSetting(list, settings, "ServerName", A.SERVER_NAME, null, 64, false, 320f);
-			AddSetting(list, settings, "MaxLobbySize", A.MAX_PLAYERS, "1 - 64", 2, true, 110f);
+			AddSetting(list, settings, "MaxLobbySize", A.MAX_PLAYERS, "1 - 16", 2, true, 110f);
 			AddSetting(list, settings, "TimeoutSeconds", A.TIMEOUT, "5 - 120", 3, true, 110f);
 			AddSetting(list, settings, "SaveBackupCount", A.BACKUPS_KEPT, "0 - 100", 3, true, 110f);
 			AddSwitch(list, settings, "PreferFastestHost", A.FASTEST_HOST, T.FASTEST_HOST_HELP);

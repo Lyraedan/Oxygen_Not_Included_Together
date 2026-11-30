@@ -288,6 +288,8 @@ namespace ONI_Together_DedicatedServer
         public string ServerName { get; set; } = "ONI Together Dedicated Server";
         public string Ip { get; set; } = "0.0.0.0";
         public int Port { get; set; } = 7777;
+        // Same limit as the mod (NetworkConfig.LOBBY_SIZE_MAX), one player's game runs the simulation
+        public const int MaxPlayers = 16;
         public int MaxLobbySize { get; set; } = 4;
         public int TimeoutSeconds { get; set; } = DefaultTimeoutSeconds;
         public int TickRate { get; set; } = 60;
@@ -365,7 +367,7 @@ namespace ONI_Together_DedicatedServer
             if (string.IsNullOrEmpty(Ip)) Ip = "0.0.0.0";
 
             Port = Clamp(Port, 1, 65535, 7777);
-            MaxLobbySize = Clamp(MaxLobbySize, 1, 1000, 4);
+            MaxLobbySize = Clamp(MaxLobbySize, 1, MaxPlayers, 4);
             TimeoutSeconds = Clamp(TimeoutSeconds, 5, 3600, DefaultTimeoutSeconds);
             HostTimeoutSeconds = Clamp(HostTimeoutSeconds, 2, 3600, 3);
             TickRate = Clamp(TickRate, 10, 240, 60);

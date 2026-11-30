@@ -969,7 +969,7 @@ namespace ONI_Together.DedicatedServer
             Console.WriteLine("  --save-dir <path>     Override save files directory");
             Console.WriteLine("  --ip <address>        Bind IP address (default: 0.0.0.0)");
             Console.WriteLine("  --port <port>         UDP port to listen on (default: 7777)");
-            Console.WriteLine("  --max-players <n>     Max connected players (default: 4)");
+            Console.WriteLine("  --max-players <n>     Max connected players, at most 16 (default: 4)");
             Console.WriteLine("  --tick-rate <hz>      Server poll rate in Hz, 10-240 (default: 60)");
             Console.WriteLine("  --server-name <name>  Server name shown in LAN discovery");
             Console.WriteLine("  --save <filename>     First colony: name or .sav (default: newest in the saves dir)");

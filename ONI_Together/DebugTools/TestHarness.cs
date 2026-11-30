@@ -243,7 +243,7 @@ namespace ONI_Together.DebugTools
 				case "log":
 					return "logged";
 				case "leave":
-					PauseScreen.Instance.OnQuitConfirm(false);
+					PauseScreen.Instance.OnQuitConfirm(a.Length > 1);
 					return "leaving";
 				case "mods":
 					if (a.Length > 1 && a[1] == "sync") Networking.Transport.Relay.RelayModSync.PendingSync?.Invoke();
@@ -272,7 +272,7 @@ namespace ONI_Together.DebugTools
 					return $"saved in {watch.ElapsedMilliseconds} ms";
 				}
 				case "quit":
-					App.Quit();
+					if (PauseScreen.Instance != null) PauseScreen.Instance.OnDesktopQuitConfirm(false); else App.Quit();
 					return "quitting";
 				case "fps":
 					Application.targetFrameRate = int.Parse(a[1]);

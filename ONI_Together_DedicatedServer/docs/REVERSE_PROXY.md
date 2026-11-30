@@ -34,7 +34,7 @@ Proxy host:
 | SSL | a valid certificate, Force SSL and HTTP/2 may be on |
 | Access list | publicly accessible |
 
-Custom Nginx configuration (Advanced), so that nginx does not close quiet connections:
+Custom Nginx configuration (Advanced), optional, only if nginx closes quiet connections:
 
 ```
 proxy_read_timeout 1h;
