@@ -14,7 +14,7 @@ A standalone .NET 8 process. **Current relay model:** it does NOT simulate ONI. 
 
 ## 1. Get a build
 
-- Download separate release artifact (Windows `.exe`, macOS `.app`, Linux self-contained with a start script) **or** `dotnet publish` self-contained. Artifacts are meant to live **outside** the mod folder so mod updates can't remove them.
+- Download separate release artifact (Windows `.exe`, macOS `.app`, Linux `.AppImage`/self-contained) **or** `dotnet publish` self-contained. Artifacts are meant to live **outside** the mod folder so mod updates can't remove them.
 
 ## 2. Choose persistent directories
 

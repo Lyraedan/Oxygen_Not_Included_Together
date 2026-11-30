@@ -25,7 +25,7 @@
 - DLC: `DlcCheckMode` Off/Declared/Required + `RequiredDlcIds`/`ForbiddenDlcIds`/`ServerActiveDlcIds` + `RequireDlcDeclaration`; optional backwards-compatible client DLC declaration in handshake. **Not Klei-verified** (see §5).
 - Operational: `NonInteractive`, `PauseWhenEmpty` (no ONI sim to pause), `LogToFile`/`LogLevel` + `Logging/ServerLogger`, `DiscoveryEnabled`, `--health-check`, `--version`, extra env overrides, `reloadconfig`, `status`.
 - Relay rework (see `ONI_Together_DedicatedServer/docs/RELAY.md`): the mod can now host through the relay (`Networking/Transport/Relay/`); joining players use the unchanged direct-LAN flow; the mod sends its DLC lists; the host's game saves are uploaded to the server; reliable packets are no longer dropped by limits; unchanged saves no longer rotate away backups. Live master migration was removed: when the host leaves, the session ends and the next player hosts from the stored colony.
-- Packaging: self-contained `win-x64` + `linux-x64` artifacts; `.bat`/`.sh`/`.command`; mac `.app` script; `publish-*` scripts; `Dockerfile`; `docker-compose.yml`; `.dockerignore`; **GitHub Actions workflows disabled in PR** (no active `.github/workflows/dedicated-server.yml`).
+- Packaging: self-contained `win-x64` + `linux-x64` artifacts; `.bat`/`.sh`/`.command`; mac `.app` script; Linux `make-appimage.sh`; `publish-*` scripts; `Dockerfile`; `docker-compose.yml`; `.dockerignore`; **GitHub Actions workflows disabled in PR** (no active `.github/workflows/dedicated-server.yml`).
 - Docs: `ONI_Together_DedicatedServer/README.md`, `docs/SETUP.md`, `docs/WINDOWS.md`, `docs/LINUX.md`, `docs/MACOS.md`, `docs/DOCKER.md`, `docs/SECURITY.md`.
 - Tests: 112 xUnit tests.
 - Paths are detected (`ServerPaths.cs`): data directory, newest save, colonies in the game's save folders, Steam libraries. Data no longer lands next to the program on a fresh Linux account; no ICU needed; SIGTERM/SIGHUP stop cleanly; path checks follow the platform's case rules; `linux-arm64`, `.tar.gz` and a systemd unit.
@@ -37,6 +37,7 @@
 - **DLC ownership cannot be cryptographically verified** without Klei/Steam integration; implemented declared checks only. Klei requirement noted; needs ItsLuke/Klei. See §5.
 - **Modding + ONI_Together API** not integrated. See §6. (ItsLuke said he can handle API; base game first.)
 - **macOS artifact** not built/tested (needs Mac; ItsLuke offered). Scripts provided. `.app`/`.command` not run.
+- **AppImage** not built (needs `appimagetool` + Linux). Script provided.
 - Docker and Linux packages: built and run on Ubuntu x64/arm64 with a test client. Not tried with a real game, on ZimaOS or other distributions.
 - **GitHub Actions workflows disabled in PR**; no active dedicated-server workflow added.
 - No GitHub Release publishing yet. **Draft PR #277** is open against upstream `0.8.1`; the relay rework is not pushed to it yet. No progress update sent to ItsLuke.
@@ -55,15 +56,16 @@
 - `.bat`/`.sh`/`.command` launchers put config and saves into `data/` next to the app, i.e. inside the mod folder when shipped with the mod. → Launchers no longer override the per-user default.
 - `.dockerignore` sat next to the Dockerfile while the build context is the repo root, so Docker ignored it and copied Windows `bin/`/`obj/`. → `Dockerfile.dockerignore`. The image also needs `Shared/Networking/Dedicated/` now.
 - `--health-check` always printed `ok`. → Checks a heartbeat the running server writes.
+- AppImage: `AppRun` was a copy of the 68 MB binary; the icon path broke after `publish-linux.sh` copied the script. → Launcher script; icon shipped with the publish output.
 - `SaveFile.FromFile` ignored `MaxSaveBytes`; headless scaffold passed `-nolog` next to `-logFile`; save messages bypassed the log file; `ResolveSaveFilePath` could fall back to an unchecked path. → Fixed.
 - Added: `status` shows the host state; unchanged saves no longer rotate backups away.
-- Still untested: macOS, ZimaOS.
+- Still untested: AppImage, macOS, ZimaOS.
 
 ## Direction agreed with ItsLuke
 
 - ItsLuke is prioritizing seamless normal multiplayer; Malionaro is taking the dedicated-server feature forward, with full control ("do what you need to do", re-writes allowed, ItsLuke won't touch it).
 - Work in this order: **Windows → Linux → Docker/ZimaOS → macOS**. macOS last; ItsLuke offered to build/test the macOS version and can test all three platforms.
-- **Shipping:** short term the dedicated server app is shipped next to the mods DLL; long-term prefer separate downloadable server applications from **GitHub Releases** (`.exe`, `.app`; ItsLuke will host downloads) so mod updates cannot remove the app. The earlier launcher-script idea remains useful: `.bat`, `.sh`, `.command`. Standalone `.NET 8`; does not require building inside the mod.
+- **Shipping:** short term the dedicated server app is shipped next to the mods DLL; long-term prefer separate downloadable server applications from **GitHub Releases** (`.exe`, `.app`, `.AppImage`; ItsLuke will host downloads) so mod updates cannot remove the app. The earlier launcher-script idea remains useful: `.bat`, `.sh`, `.command`. Standalone `.NET 8`; does not require building inside the mod.
 - Keep configuration and save data outside the mod installation directory, because **mod updates nuke the mod directory**. Add any server-specific config there too. (Implemented.)
 - Docker support accounts for **ZimaOS**: persistent storage + configurable networking. (Dockerfile/compose provided; not tested here.)
 - **PR + review:** **Draft PR #277 opened** upstream `0.8.1`; **GitHub Actions workflows disabled in PR**; send progress updates.
@@ -123,6 +125,7 @@ Relay model: the first client is the **master** and hosts; the relay gives joini
 ### Phase 2 — Linux
 - [x] Self-contained `linux-x64` build.
 - [x] `.sh` launcher.
+- [x] `make-appimage.sh` (not built; needs appimagetool + Linux).
 - [x] permissions/ports/persistent paths + systemd docs.
 - [x] Verify Linux artifact on Linux (Ubuntu x64/arm64, systemd).
 
