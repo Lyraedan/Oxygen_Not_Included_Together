@@ -222,12 +222,6 @@ namespace ONI_Together_DedicatedServer.Transports
                     return;
                 }
 
-                if (_server.ConnectedPeersCount - _managers.Count >= config.MaxLobbySize)
-                {
-                    Refuse(request, RelayRejectCode.ServerFull, "The server is full.");
-                    return;
-                }
-
                 if (key != RelayProtocol.ConnectionKey)
                 {
                     request.Reject();
@@ -239,6 +233,16 @@ namespace ONI_Together_DedicatedServer.Transports
                 {
                     ServerLogger.Current.Warn($"[DedicatedServer] Connection rejected: {request.RemoteEndPoint} sent no matching relay hello (mod version too old or too new).");
                     Refuse(request, RelayRejectCode.Version, "Your ONI Together version does not fit this server. Update the older one.");
+                    return;
+                }
+
+                // Its goodbye got lost, without this it would stay as a ghost until the timeout
+                foreach (var lost in _connectedPlayers.Values.Where(p => _tokenByPeerId.GetValueOrDefault(p.Connection.Id) == hello.InstanceToken).ToList())
+                    Drop(lost.Connection);
+
+                if (_server.ConnectedPeersCount - _managers.Count >= config.MaxLobbySize)
+                {
+                    Refuse(request, RelayRejectCode.ServerFull, "The server is full.");
                     return;
                 }
 
@@ -473,8 +477,15 @@ namespace ONI_Together_DedicatedServer.Transports
             }
         }
 
+        private void SendHostSettings()
+        {
+            var config = ServerConfiguration.Instance.Config;
+            SendToMaster(RelayProtocol.HostSettings(config.HardSyncInterval, config.PauseOnDisconnect, config.GameTickRate));
+        }
+
         private void AssignMaster()
         {
+            SendHostSettings();
             var colony = ColonyProvider?.Invoke();
             SendToMaster(RelayProtocol.MasterAssigned(
                 colony != null,
@@ -525,6 +536,21 @@ namespace ONI_Together_DedicatedServer.Transports
             }
 
             ReleaseMaster(!aborted && disconnectInfo.Reason == DisconnectReason.RemoteConnectionClose && DateTime.UtcNow - _storedUtc < FreshSave);
+        }
+
+        private void Drop(NetPeer peer)
+        {
+            OnPeerDisconnected(peer, new DisconnectInfo { Reason = DisconnectReason.RemoteConnectionClose });
+            peer.Disconnect();
+        }
+
+        private void DropClosedTunnels()
+        {
+            while (_web != null && _web.Closed.TryDequeue(out var end))
+            {
+                foreach (var player in _connectedPlayers.Values.Where(p => p.Connection.Port == end.Port && p.Connection.Address.Equals(end.Address)).ToList())
+                    Drop(player.Connection);
+            }
         }
 
         private void ReleaseMaster(bool savedBefore)
@@ -1068,6 +1094,7 @@ namespace ONI_Together_DedicatedServer.Transports
                 return;
 
             _server.PollEvents();
+            DropClosedTunnels();
             _server.TriggerUpdate();
             CheckManagers();
             CheckArrivals();
@@ -1133,6 +1160,7 @@ namespace ONI_Together_DedicatedServer.Transports
             _server.DisconnectTimeout = timeoutMs;
             _server.BroadcastReceiveEnabled = config.DiscoveryEnabled;
             CreateLimiters(config.RateLimitMessagesPerSecond);
+            SendHostSettings();
             // Ip/Port/Transport require Stop+Start (not preserving players) — not applied here.
         }
 

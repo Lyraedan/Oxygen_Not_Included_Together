@@ -122,6 +122,19 @@ namespace ONI_Together_DedicatedServer
                         return false;
                     config.SaveBackupCount = backups;
                     break;
+                case "HardSyncInterval":
+                    if (!InRange(value, 0, 1000, out int cycles))
+                        return false;
+                    config.HardSyncInterval = cycles;
+                    break;
+                case "PauseOnDisconnect":
+                    config.PauseOnDisconnect = bool.Parse(value);
+                    break;
+                case "GameTickRate":
+                    if (!int.TryParse(value, out int rate) || !DedicatedConfig.GameTickRates.Contains(rate))
+                        return false;
+                    config.GameTickRate = rate;
+                    break;
                 case "PreferFastestHost":
                     config.PreferFastestHost = bool.Parse(value);
                     break;
@@ -171,6 +184,9 @@ namespace ONI_Together_DedicatedServer
                     ["MaxLobbySize"] = config.MaxLobbySize,
                     ["TimeoutSeconds"] = config.TimeoutSeconds,
                     ["SaveBackupCount"] = config.SaveBackupCount,
+                    ["HardSyncInterval"] = config.HardSyncInterval,
+                    ["PauseOnDisconnect"] = config.PauseOnDisconnect,
+                    ["GameTickRate"] = config.GameTickRate,
                     ["PreferFastestHost"] = config.PreferFastestHost,
                     ["MatchColonyDlc"] = config.MatchColonyDlc,
                     ["DiscoveryEnabled"] = config.DiscoveryEnabled,

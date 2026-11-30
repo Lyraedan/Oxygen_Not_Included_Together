@@ -84,6 +84,7 @@ Stored in `multiplayer_settings.json`, created on the first start. The most usef
 | Setting | Variable | Default |
 |---|---|---|
 | `Port` | `ONI_PORT` | 7777 |
+| `HardSyncInterval` (cycles, 0 = off), `PauseOnDisconnect`, `GameTickRate` (20, 30, 60, 90, 120, 128): used by whoever hosts, instead of their own lobby settings | managed in the game | 0, false, 60 |
 | `MaxLobbySize` (at most 16) | `ONI_MAX_PLAYERS` | 4 |
 | `SaveFile` | `ONI_SAVE_FILE` | newest save |
 | `HostTimeoutSeconds` (a host whose process is gone) | `ONI_HOST_TIMEOUT_SECONDS` | 3 |

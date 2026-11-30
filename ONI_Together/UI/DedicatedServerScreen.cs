@@ -980,6 +980,9 @@ namespace ONI_Together.UI
 			AddSetting(list, settings, "MaxLobbySize", A.MAX_PLAYERS, "1 - 16", 2, true, 110f);
 			AddSetting(list, settings, "TimeoutSeconds", A.TIMEOUT, "5 - 120", 3, true, 110f);
 			AddSetting(list, settings, "SaveBackupCount", A.BACKUPS_KEPT, "0 - 100", 3, true, 110f);
+			AddSetting(list, settings, "HardSyncInterval", T.HARD_SYNC, T.HARD_SYNC_HELP, 4, true, 110f);
+			AddSetting(list, settings, "GameTickRate", T.TICK_RATE, T.TICK_RATE_HELP, 3, true, 110f);
+			AddSwitch(list, settings, "PauseOnDisconnect", T.PAUSE_ON_DISCONNECT, T.PAUSE_ON_DISCONNECT_HELP);
 			AddSwitch(list, settings, "PreferFastestHost", A.FASTEST_HOST, T.FASTEST_HOST_HELP);
 			AddSwitch(list, settings, "MatchColonyDlc", A.MATCH_DLC, T.MATCH_DLC_HELP);
 			AddSwitch(list, settings, "DiscoveryEnabled", A.DISCOVERY, T.DISCOVERY_HELP);
@@ -1083,6 +1086,7 @@ namespace ONI_Together.UI
 				case "ask": _instance?.Question(string.Format(T.LOAD_TITLE, "The Gentle Lab"), T.CONFIRM_LOAD, T.LOAD_YES, false, () => { }); break;
 				case "menu": UnityMultiplayerScreen.OpenFromMainMenu(); break;
 				case "confirm": _instance?.ConfirmQuestion(); break;
+				case "focus": _instance?._inputs.Last(input => !input.IsNullOrDestroyed()).ExternalStartEditing(); break;
 				case "close": _instance?.Show(false); break;
 				case "joinselected": _instance?.Join(_instance._selected); break;
 			}

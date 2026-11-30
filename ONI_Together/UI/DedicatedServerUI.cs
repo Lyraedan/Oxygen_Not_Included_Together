@@ -217,8 +217,14 @@ namespace ONI_Together.UI
 			field.contentType = type;
 			field.characterLimit = limit;
 			field.transition = Selectable.Transition.None;
+			// The text was linked after the field was enabled, only enabling it again creates cursor and highlight
+			field.enabled = false;
+			field.enabled = true;
 			field.customCaretColor = true;
 			field.caretColor = Bright;
+			field.caretWidth = 2;
+			field.caretBlinkRate = 0.85f;
+			field.selectionColor = new Color(0.31f, 0.62f, 1f, 0.45f);
 			foreach (Image image in node.GetComponentsInChildren<Image>(true))
 				image.enabled = image.gameObject == node;
 			if (node.TryGetComponent<Image>(out var background))

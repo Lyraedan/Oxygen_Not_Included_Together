@@ -329,6 +329,12 @@ namespace ONI_Together_DedicatedServer
         public ModCheckMode ModCheck { get; set; } = ModCheckMode.Warn;
         public string[] IgnoredMods { get; set; } = Array.Empty<string>();
 
+        // The host's game uses these instead of its own lobby settings
+        internal static readonly int[] GameTickRates = { 20, 30, 60, 90, 120, 128 };
+        public int HardSyncInterval { get; set; } = 0;
+        public bool PauseOnDisconnect { get; set; } = false;
+        public int GameTickRate { get; set; } = 60;
+
         public bool PreferFastestHost { get; set; } = true;
         public int HostTimeoutSeconds { get; set; } = 3;
         public bool KeepWorldOnTakeover { get; set; } = true;
@@ -372,6 +378,8 @@ namespace ONI_Together_DedicatedServer
             MaxMessageSize = Clamp(MaxMessageSize, 1024, 16 * 1024 * 1024, 256 * 1024);
             RateLimitMessagesPerSecond = Clamp(RateLimitMessagesPerSecond, 1, 1_000_000, 600);
             MaxSaveBytes = MaxSaveBytes < 1024 ? 256L * 1024 * 1024 : Math.Min(MaxSaveBytes, 4L * 1024 * 1024 * 1024);
+            HardSyncInterval = Clamp(HardSyncInterval, 0, 1000, 0);
+            if (!GameTickRates.Contains(GameTickRate)) GameTickRate = 60;
             SaveBackupCount = Clamp(SaveBackupCount, 0, 100, 5);
             SaveAutosaveSeconds = Clamp(SaveAutosaveSeconds, 0, 86400, 0);
 
