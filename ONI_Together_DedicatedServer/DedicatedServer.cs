@@ -510,14 +510,14 @@ namespace ONI_Together.DedicatedServer
             }
         }
 
-        private static bool LoadStored(string name)
+        private static string LoadStored(string name)
         {
             byte[]? data = name.StartsWith("library/", StringComparison.Ordinal) ? _saveStore?.ReadStored(name) : null;
             if (data == null || SaveHeader.TryRead(data) == null)
-                return false;
+                return "invalid";
 
             if (_saveFile != null && _saveStore!.KeepInLibrary(_saveFile) == null)
-                return false;
+                return "full";
 
             _relay?.DisconnectEveryone(RelayRejectCode.Restored, "Another colony was loaded. Join again.");
             _saveStore!.DeleteMods(ServerConfiguration.Instance.Config.SaveFileName);
@@ -525,7 +525,7 @@ namespace ONI_Together.DedicatedServer
             _saveFile = new SaveFile(System.Text.RegularExpressions.Regex.Replace(Path.GetFileNameWithoutExtension(name), @"( - \d+)?( \(\d+\))?$", string.Empty) + ".sav", data);
             TrySaveCurrent("loaded " + name);
             AnnounceColony();
-            return true;
+            return "ok";
         }
 
         private static void KeepBeforeColonyLoss(SaveFile colony)

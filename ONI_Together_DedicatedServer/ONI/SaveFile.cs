@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 
 namespace ONI_Together_DedicatedServer.ONI
@@ -34,33 +34,6 @@ namespace ONI_Together_DedicatedServer.ONI
 
             Logging.ServerLogger.Current.Info($"[SaveFile] Loaded save file: {name} ({Utils.FormatBytes(data.Length)})");
             return new SaveFile(name, data);
-        }
-
-        /// <summary>Atomically write the save to <paramref name="filePath"/>.</summary>
-        public void SaveToFile(string filePath)
-        {
-            if (string.IsNullOrWhiteSpace(filePath))
-                throw new ArgumentException("Save file path cannot be empty.", nameof(filePath));
-            if (Data == null) throw new InvalidOperationException("No data to save.");
-            if (Data.LongLength > MaxSaveBytes)
-                throw new InvalidOperationException($"Save exceeds maximum size of {MaxSaveBytes} bytes.");
-
-            string? dir = Path.GetDirectoryName(filePath);
-            if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
-                Directory.CreateDirectory(dir);
-
-            string tmp = filePath + ".tmp-" + Guid.NewGuid().ToString("N");
-            File.WriteAllBytes(tmp, Data);
-            if (File.Exists(filePath))
-            {
-                try { File.Replace(tmp, filePath, null, ignoreMetadataErrors: true); }
-                catch (PlatformNotSupportedException) { File.Delete(filePath); File.Move(tmp, filePath); }
-                catch (IOException) { File.Delete(filePath); File.Move(tmp, filePath); }
-            }
-            else
-            {
-                File.Move(tmp, filePath);
-            }
         }
     }
 }

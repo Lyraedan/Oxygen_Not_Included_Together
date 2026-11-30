@@ -21,7 +21,7 @@ namespace ONI_Together_DedicatedServer
         public Action ClearMods { get; set; } = () => { };
         public Action ConfigChanged { get; set; } = () => { };
         public Func<string, bool> Restore { get; set; } = _ => false;
-        public Func<string, bool> Load { get; set; } = _ => false;
+        public Func<string, string> Load { get; set; } = _ => "invalid";
         public Action Stop { get; set; } = () => { };
 
         public AdminConsole(DedicatedLiteNetLibServer server, SaveStore store)
@@ -76,7 +76,7 @@ namespace ONI_Together_DedicatedServer
                 case "restore":
                     return Restore(value) ? "ok" : "invalid";
                 case "load":
-                    return Load(value) ? "ok" : "invalid";
+                    return Load(value);
                 case "delete":
                     return _store.DeleteStored(value) ? "ok" : "invalid";
                 case "keep":

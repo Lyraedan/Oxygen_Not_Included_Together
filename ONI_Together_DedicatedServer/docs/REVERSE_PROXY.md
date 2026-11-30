@@ -70,7 +70,8 @@ server {
 
 - The certificate must be valid. Self-signed ones are refused.
 - The domain must point to the proxy on port 443, and the server must be at `/`.
-- The server trusts `X-Forwarded-For` only from a proxy on the same machine or private network. Admin login limits then count per player and not for everyone behind the proxy.
+- Anyone can write `X-Forwarded-For`, so the server ignores it unless the proxy's IP is in `TrustedProxies` / `ONI_TRUSTED_PROXIES`. Without it, everyone behind the proxy shares one address: five wrong admin passwords lock the login for all of them, and at most 32 connections fit. With it, limits count per player. Only set it if players cannot reach TCP 7777 directly. The IP the server sees is in its log (`[WebTunnel] ... connected`); in Docker it can be the gateway, for example `172.17.0.1`, and then everyone who reaches the port looks the same, so leave it empty.
+- A connection that sends nothing for 60 seconds is closed.
 - The stretch from the player to the proxy is encrypted by TLS. Direct UDP is not.
 - WebSocket runs over TCP: if a packet is lost, everything behind it waits. Expect more lag than with UDP on a bad connection.
 - nginx can also forward real UDP with its `stream` module (`listen 7777 udp; proxy_pass 192.168.0.10:7777;`). In Nginx Proxy Manager that is a *Stream*. Then no WebSocket is needed, but the port has to be open.

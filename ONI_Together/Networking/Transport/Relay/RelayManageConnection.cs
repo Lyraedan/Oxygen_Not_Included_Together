@@ -28,6 +28,7 @@ namespace ONI_Together.Networking.Transport.Relay
 		private string _downloadName;
 		private string _downloadHash;
 
+		public bool Proxy { get; set; }
 		public ManageInfoFrame Info { get; private set; }
 		public bool Failed { get; private set; }
 		public int Ping => _peer?.RoundTripTime ?? 0;

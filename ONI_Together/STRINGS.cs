@@ -503,7 +503,6 @@ namespace ONI_Together
 						{
 							public static LocString BUTTON = "Dedicated Server";
 							public static LocString TITLE = "Dedicated Server";
-							public static LocString SETTINGS_TITLE = "Manage the server";
 							public static LocString PASSWORD_TITLE = "Admin password";
 							public static LocString PASSWORD_HINT = "Enter the admin password...";
 							public static LocString LOGIN = "Log in";
@@ -528,7 +527,6 @@ namespace ONI_Together
 							public static LocString MOD_CHECK_WARN_DESC = "Players may join anyway, hosts need all mods";
 							public static LocString MOD_CHECK_STRICT_DESC = "Everyone needs exactly the same mods";
 							public static LocString PLAYERS = "Players";
-							public static LocString PLAYER = "{0}  ({1} ms)";
 							public static LocString HOST = "{0}  (host)";
 							public static LocString KICK = "Kick";
 							public static LocString MAKE_HOST = "Make host";
@@ -536,12 +534,9 @@ namespace ONI_Together
 							public static LocString MODS_UNKNOWN = "Set by the next save";
 							public static LocString MODS_NONE = "None";
 							public static LocString CLEAR_MODS = "Reset mod list";
-							public static LocString SAVES_TITLE = "Saves";
 							public static LocString SAVE_NOW = "Save now";
-							public static LocString BACKUP = "{0}  (cycle {1})";
 							public static LocString RESTORE = "Restore";
 							public static LocString STOP = "Save and stop the server";
-							public static LocString CONFIRM = "Yes";
 							public static LocString CANCEL = "Cancel";
 							public static LocString CONFIRM_KICK = "Remove {0} from the server?";
 							public static LocString CONFIRM_HOST = "Make {0} the host? The game pauses for a few seconds.";
@@ -565,6 +560,7 @@ namespace ONI_Together
 							public static LocString KICKED = "You were removed from the server.";
 							public static LocString RESTORED = "The colony was reset to an earlier save.\nJoin again.";
 							public static LocString SERVER_STOPPED = "The server was stopped.";
+							public static LocString VERSION = "Your ONI Together version does not fit this server.\nUpdate the older one.";
 						}
 					}
 

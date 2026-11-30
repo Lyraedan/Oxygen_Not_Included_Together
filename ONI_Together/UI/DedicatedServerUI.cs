@@ -9,7 +9,7 @@ namespace ONI_Together.UI
 {
 	internal static class DedicatedServerUI
 	{
-		internal enum Kind { Primary, Normal, Quiet, Danger, Selected }
+		internal enum Kind { Primary, Normal, Quiet, Row, Danger, Selected }
 
 		internal static readonly Color Window = Rgb(38, 41, 54);
 		internal static readonly Color Side = Rgb(31, 33, 44);
@@ -152,12 +152,38 @@ namespace ONI_Together.UI
 			fix.autoResize = false;
 		}
 
-		internal static FButton Button(Transform parent, string text, Kind kind, float width, System.Action click, float height = 40f, float size = 18f)
+		internal static FButton Button(Transform parent, string text, Kind kind, float width, System.Action click, float height = 40f, float size = 16f)
 		{
 			GameObject node = Size(Box(parent, "Button", Color.white), width, height);
-			LocText label = Text(node.transform, text, size, kind == Kind.Quiet ? Dim : Bright, TextAlignmentOptions.Center);
+			LocText label = Text(node.transform, text, size, kind is Kind.Quiet or Kind.Row ? Dim : Bright, TextAlignmentOptions.Center);
 			Fill(label.gameObject, 8f, 2f, 8f, 2f);
+			if (kind == Kind.Selected)
+				Edge(node.transform, false);
 			return Clickable(node, kind, click);
+		}
+
+		internal static void Edge(Transform parent, bool left)
+		{
+			GameObject edge = Box(parent, "Edge", PinkHover, false);
+			edge.GetComponent<Image>().raycastTarget = false;
+			edge.AddComponent<LayoutElement>().ignoreLayout = true;
+			var rect = edge.GetComponent<RectTransform>();
+			rect.anchorMin = Vector2.zero;
+			rect.anchorMax = left ? new Vector2(0f, 1f) : new Vector2(1f, 0f);
+			rect.offsetMin = new Vector2(left ? 0f : 8f, left ? 8f : 0f);
+			rect.offsetMax = new Vector2(left ? 4f : -8f, left ? -8f : 4f);
+		}
+
+		internal static void Cross(Transform parent)
+		{
+			foreach (float angle in new[] { 45f, -45f })
+			{
+				GameObject bar = Box(parent, "Bar", Bright, false);
+				bar.GetComponent<Image>().raycastTarget = false;
+				var rect = bar.GetComponent<RectTransform>();
+				rect.sizeDelta = new Vector2(20f, 2f);
+				rect.localRotation = Quaternion.Euler(0f, 0f, angle);
+			}
 		}
 
 		internal static FButton Clickable(GameObject node, Kind kind, System.Action click)
@@ -167,7 +193,8 @@ namespace ONI_Together.UI
 			{
 				Kind.Primary => (Pink, PinkHover),
 				Kind.Danger => (Red, RedHover),
-				Kind.Selected => (Pink, Pink),
+				Kind.Selected => (CardHover, CardHover),
+				Kind.Row => (Window, Red),
 				Kind.Quiet => (Card, CardHover),
 				_ => (CardHover, new Color(0.31f, 0.34f, 0.45f)),
 			};
@@ -203,7 +230,7 @@ namespace ONI_Together.UI
 			Fill(field.textViewport.gameObject, 12f, 2f, 12f, 2f);
 			foreach (LocText text in new[] { field.textComponent as LocText, field.placeholder as LocText })
 			{
-				Style(text, 18f, text == field.textComponent ? Bright : Dim * 0.8f, TextAlignmentOptions.MidlineLeft, false);
+				Style(text, 16f, text == field.textComponent ? Bright : Dim * 0.8f, TextAlignmentOptions.MidlineLeft, false);
 				text.overflowMode = TextOverflowModes.Overflow;
 				if (text.TryGetComponent<TMPImportFix>(out var fix))
 					fix.textOverflow = TextOverflowModes.Overflow;
@@ -235,7 +262,7 @@ namespace ONI_Together.UI
 			knobImage.sprite = Circle;
 			knobImage.raycastTarget = false;
 			var rect = knob.GetComponent<RectTransform>();
-			rect.sizeDelta = new Vector2(22f, 22f);
+			rect.sizeDelta = new Vector2(20f, 20f);
 
 			FButton button = track.AddOrGet<FButton>();
 			void Show()

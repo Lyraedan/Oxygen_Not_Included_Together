@@ -91,6 +91,7 @@ Stored in `multiplayer_settings.json`, created on the first start. The most usef
 | `KeepWorldOnTakeover` | `ONI_KEEP_WORLD_ON_TAKEOVER` | true |
 | `LiveTakeover` | `ONI_LIVE_TAKEOVER` | false |
 | `WebSocketEnabled` (TCP, for reverse proxies) | `ONI_WEBSOCKET_ENABLED` | true |
+| `TrustedProxies` (IPs whose `X-Forwarded-For` counts) | `ONI_TRUSTED_PROXIES` | none |
 | `PreferFastestHost` | `ONI_PREFER_FASTEST_HOST` | true |
 | `MatchColonyDlc` | `ONI_MATCH_COLONY_DLC` | true |
 | `ModCheck` (`Off`, `Warn`, `Strict`) | `ONI_MOD_CHECK` | Warn |

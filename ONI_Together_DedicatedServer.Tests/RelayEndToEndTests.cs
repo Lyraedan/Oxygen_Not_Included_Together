@@ -145,13 +145,13 @@ public sealed class RelayEndToEndTests : IDisposable
         _server.ColonyReceived += uploads.Add;
         var (master, client, _) = HostWithOneClient();
 
-        foreach (byte[] frame in RelayProtocol.SaveFrames("Evil", MakeBytes(5000)))
+        foreach (byte[] frame in RelayProtocol.SaveFrames("Evil", FakeSave(5000)))
             client.Send(frame);
         PumpFor(200);
         Assert.Empty(uploads);
         master.Received.Clear();
 
-        byte[] save = MakeBytes(200_000, seed: 7);
+        byte[] save = FakeSave(200_000);
         foreach (byte[] frame in RelayProtocol.SaveFrames("My Base", save))
             master.Send(frame, channel: RelayProtocol.SaveChannel(0));
 
@@ -339,7 +339,7 @@ public sealed class RelayEndToEndTests : IDisposable
     {
         var (master, _, _) = HostWithOneClient();
 
-        foreach (byte[] frame in RelayProtocol.SaveFrames("My Base", MakeBytes(100_000)))
+        foreach (byte[] frame in RelayProtocol.SaveFrames("My Base", FakeSave(100_000)))
             master.Send(frame, channel: RelayProtocol.SaveChannel(0));
 
         master.WaitFrame(this, RelayFrameType.SaveStored);
@@ -683,7 +683,7 @@ public sealed class RelayEndToEndTests : IDisposable
         var uploads = new List<SaveFile>();
         _server.ColonyReceived += uploads.Add;
         var (master, _, _) = HostWithOneClient();
-        byte[] save = MakeBytes(3_000_000, 5);
+        byte[] save = FakeSave(3_000_000);
         SendSave(master, save, 1);
         Pump(() => uploads.Count == 1);
         Assert.Equal(save, uploads[0].Data);
@@ -697,7 +697,7 @@ public sealed class RelayEndToEndTests : IDisposable
     {
         _server.ColonyReceived += c => _colony = c;
         var (master, client, clientId) = HostWithOneClient();
-        byte[] save = MakeBytes(400_000, 9);
+        byte[] save = FakeSave(400_000);
         if (askFirst)
             master.Send(RelayProtocol.DeliverSave(clientId, 1));
         SendSave(master, save, 1);
@@ -736,7 +736,7 @@ public sealed class RelayEndToEndTests : IDisposable
         master.WaitFrame(this, RelayFrameType.PeerJoined);
         if (saved)
         {
-            SendSave(master, MakeBytes(50_000), 1);
+            SendSave(master, FakeSave(50_000), 1);
             master.WaitFrame(this, RelayFrameType.SaveStored);
         }
         master.Server!.Disconnect();
@@ -755,7 +755,7 @@ public sealed class RelayEndToEndTests : IDisposable
     public void A_reported_crash_is_handled_at_once_and_everyone_reloads()
     {
         var (master, client, _) = HostWithOneClient();
-        SendSave(master, MakeBytes(50_000), 1);
+        SendSave(master, FakeSave(50_000), 1);
         master.WaitFrame(this, RelayFrameType.SaveStored);
         master.Send(RelayProtocol.Signal(RelayFrameType.HostCrashed));
         var watch = Stopwatch.StartNew();
@@ -774,7 +774,7 @@ public sealed class RelayEndToEndTests : IDisposable
         master.WaitFrame(this, RelayFrameType.PeerJoined);
         var other = Join(3, 1);
         master.WaitFrame(this, RelayFrameType.PeerJoined);
-        SendSave(master, MakeBytes(50_000), 1);
+        SendSave(master, FakeSave(50_000), 1);
         master.WaitFrame(this, RelayFrameType.SaveStored);
         master.Send(RelayProtocol.Signal(RelayFrameType.HandedOver));
         heir.WaitFrame(this, RelayFrameType.MasterAssigned);
@@ -1458,9 +1458,70 @@ public sealed class RelayEndToEndTests : IDisposable
     [InlineData("10.0.0.2", "8.8.8.8", "8.8.8.8")]
     [InlineData("10.0.0.2", "1.1.1.1, 8.8.8.8", "8.8.8.8")]
     [InlineData("10.0.0.2", "", "10.0.0.2")]
-    [InlineData("9.9.9.9", "8.8.8.8", "9.9.9.9")]
-    public void Only_a_local_proxy_may_name_the_client(string remote, string forwarded, string expected) =>
-        Assert.Equal(expected, WebTunnel.RealClient(System.Net.IPAddress.Parse(remote), new Dictionary<string, string> { ["x-forwarded-for"] = forwarded }).ToString());
+    [InlineData("172.17.0.1", "8.8.8.8", "172.17.0.1")]
+    public void Only_a_trusted_proxy_may_name_the_client(string remote, string forwarded, string expected) =>
+        Assert.Equal(expected, WebTunnel.RealClient(System.Net.IPAddress.Parse(remote), new Dictionary<string, string> { ["x-forwarded-for"] = forwarded }, new[] { "10.0.0.2" }).ToString());
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void Only_a_ready_host_can_store_a_colony(bool ready, bool stored)
+    {
+        int received = 0;
+        _server.ColonyReceived += _ => received++;
+        var master = Join(1);
+        master.WaitFrame(this, RelayFrameType.MasterAssigned);
+        if (ready)
+            Ready(master);
+        SendSave(master, FakeSave(5000), 1);
+        PumpFor(300);
+        Assert.Equal(stored ? 1 : 0, received);
+    }
+
+    [Fact]
+    public void Data_that_is_no_save_does_not_replace_the_colony()
+    {
+        int received = 0;
+        _server.ColonyReceived += _ => received++;
+        var master = Join(1);
+        master.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Ready(master);
+        SendSave(master, new byte[5000], 1);
+        PumpFor(300);
+        Assert.Equal(0, received);
+    }
+
+    [Fact]
+    public void A_mod_with_another_protocol_is_told_why_it_cannot_join()
+    {
+        var writer = new NetDataWriter();
+        writer.Put(RelayProtocol.ConnectionKey);
+        writer.Put(new RelayProtocol.Hello { InstanceToken = 5, ProtocolVersion = RelayProtocol.Version - 1 }.ToBytes());
+        var peer = NewPeer();
+        peer.Server = peer.Net.Connect("127.0.0.1", _port, writer);
+        Pump(() => peer.Disconnected);
+        Assert.Equal(RelayRejectCode.Version, peer.RejectCode);
+    }
+
+    [Fact]
+    public void Tunnels_that_send_nothing_are_closed_and_limited_per_address()
+    {
+        WebTunnel.IdleTime = TimeSpan.FromSeconds(2);
+        try
+        {
+            var sockets = Enumerable.Range(0, 40).Select(_ => new System.Net.WebSockets.ClientWebSocket()).ToList();
+            foreach (var socket in sockets)
+                socket.ConnectAsync(new Uri($"ws://127.0.0.1:{_port}/"), default).Wait(3000);
+            var ends = sockets.Select(s => s.ReceiveAsync(new byte[10], default).ContinueWith(t => { _ = t.Exception; })).ToArray();
+            Thread.Sleep(500);
+            Assert.Equal(32, ends.Count(t => !t.IsCompleted));
+            Assert.True(Task.WaitAll(ends, 8000));
+        }
+        finally
+        {
+            WebTunnel.IdleTime = TimeSpan.FromSeconds(60);
+        }
+    }
 
     private sealed class FakePeer
     {

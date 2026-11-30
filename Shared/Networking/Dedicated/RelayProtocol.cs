@@ -322,6 +322,7 @@ namespace Shared.Networking.Dedicated
 		Kicked = 9,
 		Restored = 10,
 		ServerStopped = 11,
+		Version = 12,
 	}
 
 	public enum RelayFrameType : byte

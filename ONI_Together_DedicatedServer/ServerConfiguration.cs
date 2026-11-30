@@ -207,6 +207,8 @@ namespace ONI_Together_DedicatedServer
                 Config.IgnoredMods = SplitCsv(ignoredMods);
             if (TryGetEnvBool("ONI_WEBSOCKET_ENABLED", out bool webSocket))
                 Config.WebSocketEnabled = webSocket;
+            if (TryGetEnv("ONI_TRUSTED_PROXIES", out string? proxies))
+                Config.TrustedProxies = SplitCsv(proxies);
             if (TryGetEnvBool("ONI_LIVE_TAKEOVER", out bool live))
                 Config.LiveTakeover = live;
             if (TryGetEnvBool("ONI_KEEP_WORLD_ON_TAKEOVER", out bool keepWorld))
@@ -332,6 +334,7 @@ namespace ONI_Together_DedicatedServer
         public bool KeepWorldOnTakeover { get; set; } = true;
         public bool LiveTakeover { get; set; } = false;
         public bool WebSocketEnabled { get; set; } = true;
+        public string[] TrustedProxies { get; set; } = Array.Empty<string>();
 
         public string AdminSalt { get; set; } = "";
         public string AdminKey { get; set; } = "";

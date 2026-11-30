@@ -99,6 +99,8 @@ namespace ONI_Together.UI
 				server.Address = server.Address.Substring("https://".Length).Split('/')[0];
 				server.Proxy = true;
 			}
+			foreach (DedicatedServerEntry twin in Servers.Where((a, i) => Servers.Take(i).Any(b => b.Address == a.Address && b.Port == a.Port)).ToList())
+				Servers.Remove(twin);
 			_view = !_inGame && Servers.Count == 0 ? View.Add : View.Server;
 			if (_selected == null || !Servers.Contains(_selected))
 				_selected = Servers.FirstOrDefault();
@@ -126,8 +128,9 @@ namespace ONI_Together.UI
 			var barRect = Fill(bar);
 			barRect.anchorMin = new Vector2(0f, 1f);
 			barRect.offsetMin = new Vector2(0f, -48f);
-			Fill(Text(bar.transform, inGame ? A.TITLE : T.TITLE, 24f, Bright, TextAlignmentOptions.Center).gameObject, 60f, 0f, 60f);
-			FButton close = Button(bar.transform, "X", Kind.Primary, 0f, () => Show(false));
+			Fill(Text(bar.transform, inGame ? A.TITLE : T.TITLE, 20f, Bright, TextAlignmentOptions.Center).gameObject, 60f, 0f, 60f);
+			FButton close = Button(bar.transform, string.Empty, Kind.Primary, 0f, () => Show(false));
+			Cross(close.transform);
 			var closeRect = Fill(close.gameObject);
 			closeRect.anchorMin = new Vector2(1f, 0f);
 			closeRect.offsetMin = new Vector2(-48f, 0f);
@@ -143,12 +146,12 @@ namespace ONI_Together.UI
 				sideRect.anchorMax = new Vector2(0f, 1f);
 				sideRect.offsetMax = new Vector2(SideWidth, -48f);
 				var (scroll, content) = Scroll(side.transform, 8f, 12);
-				Fill(scroll.gameObject, 0f, 68f);
+				Fill(scroll.gameObject, 0f, 64f);
 				_side = content;
-				FButton add = Button(side.transform, T.ADD_TITLE, Kind.Primary, 0f, () => Go(View.Add));
+				FButton add = Button(side.transform, T.ADD_TITLE, Kind.Normal, 0f, () => Go(View.Add));
 				var addRect = Fill(add.gameObject, 12f, 12f, 12f);
 				addRect.anchorMax = new Vector2(1f, 0f);
-				addRect.offsetMax = new Vector2(-12f, 58f);
+				addRect.offsetMax = new Vector2(-12f, 52f);
 			}
 
 			_message = Box(_root, "Message", Pink);
@@ -156,9 +159,9 @@ namespace ONI_Together.UI
 			messageRect.anchorMin = new Vector2(0.5f, 0f);
 			messageRect.anchorMax = new Vector2(0.5f, 0f);
 			messageRect.pivot = new Vector2(0.5f, 0f);
-			messageRect.anchoredPosition = new Vector2(inGame ? 0f : SideWidth / 2f, 14f);
-			messageRect.sizeDelta = new Vector2(Mathf.Min(680f, width - 40f), 46f);
-			_messageText = Text(_message.transform, string.Empty, 18f, Bright, TextAlignmentOptions.Center);
+			messageRect.anchoredPosition = new Vector2(inGame ? 0f : SideWidth / 2f, 16f);
+			messageRect.sizeDelta = new Vector2(Mathf.Min(680f, width - 40f), 48f);
+			_messageText = Text(_message.transform, string.Empty, 16f, Bright, TextAlignmentOptions.Center);
 			Fill(_messageText.gameObject, 16f, 2f, 16f, 2f);
 			_message.SetActive(false);
 
@@ -245,28 +248,33 @@ namespace ONI_Together.UI
 
 				_queries.Remove(server);
 				query.Close();
+				bool changed;
 				if (query.Info != null)
 				{
-					if (_tried.Remove(server))
+					_tried.Remove(server);
+					changed = _offline.Contains(server) || !_infos.TryGetValue(server, out ManageInfoFrame old) || !old.ToBytes().SequenceEqual(query.Info.ToBytes());
+					if (server.Proxy != query.Proxy)
+					{
+						server.Proxy = query.Proxy;
 						Configuration.Instance.Save();
+					}
 					_infos[server] = query.Info;
 					_offline.Remove(server);
 				}
 				else if (MayHaveProxy(server) && _tried.Add(server))
 				{
-					server.Proxy = !server.Proxy;
-					Query(server);
+					Query(server, !query.Proxy);
 					continue;
 				}
 				else
 				{
-					if (_tried.Remove(server))
-						server.Proxy = !server.Proxy;
+					_tried.Remove(server);
+					changed = !_offline.Contains(server);
 					_infos.Remove(server);
 					_offline.Add(server);
 				}
 				_sideDirty = true;
-				if (server == _selected && !LoggedIn && _view == View.Server)
+				if (changed && server == _selected && !LoggedIn && _view == View.Server)
 					_mainDirty = true;
 			}
 
@@ -274,20 +282,20 @@ namespace ONI_Together.UI
 				return;
 			_nextQuery = Time.unscaledTime + QuerySeconds;
 			foreach (DedicatedServerEntry server in Servers.Where(s => !_queries.ContainsKey(s)).ToList())
-			{
-				Query(server);
-			}
+				Query(server, server.Proxy);
 		}
 
-		private void Query(DedicatedServerEntry server)
+		private void Query(DedicatedServerEntry server, bool proxy)
 		{
-			var query = new RelayManageConnection();
+			var query = new RelayManageConnection { Proxy = proxy };
 			_queries[server] = query;
-			query.Connect(Target(server), server.Port);
+			query.Connect(Target(server, proxy), server.Port);
 		}
 
 		// A server behind an HTTP reverse proxy answers on HTTPS only, so both ways are tried in turn.
-		private static string Target(DedicatedServerEntry server) => server.Proxy ? "https://" + server.Address : server.Address;
+		private static string Target(DedicatedServerEntry server) => Target(server, server.Proxy);
+
+		private static string Target(DedicatedServerEntry server, bool proxy) => proxy ? "https://" + server.Address : server.Address;
 
 		private static bool MayHaveProxy(DedicatedServerEntry server) =>
 			server.Address.Contains('.') && !RelayTunnel.IsUrl(server.Address) && !System.Net.IPAddress.TryParse(server.Address, out _);
@@ -339,12 +347,12 @@ namespace ONI_Together.UI
 			GameObject box = Box(_question.transform, "Box", Window);
 			box.GetComponent<RectTransform>().sizeDelta = new Vector2(560f, 0f);
 			box.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-			Vertical(box, 18f, 26, 24);
-			Text(box.transform, title, 24f, Bright, TextAlignmentOptions.TopLeft, true);
-			Text(box.transform, text, 18f, Dim, TextAlignmentOptions.TopLeft, true);
-			GameObject buttons = Horizontal(Node(box.transform, "Buttons"), 10f, 0, 0, TextAnchor.MiddleRight);
-			Button(buttons.transform, A.CANCEL, Kind.Quiet, 150f, CloseQuestion, 44f);
-			Button(buttons.transform, yes, danger ? Kind.Danger : Kind.Primary, 210f, ConfirmQuestion, 44f);
+			Vertical(box, 16f, 24, 24);
+			Text(box.transform, title, 20f, Bright, TextAlignmentOptions.TopLeft, true);
+			Text(box.transform, text, 16f, Dim, TextAlignmentOptions.TopLeft, true);
+			GameObject buttons = Horizontal(Node(box.transform, "Buttons"), 8f, 0, 0, TextAnchor.MiddleRight);
+			Button(buttons.transform, A.CANCEL, Kind.Quiet, 150f, CloseQuestion, 40f);
+			Button(buttons.transform, yes, danger ? Kind.Danger : Kind.Primary, 210f, ConfirmQuestion, 40f);
 		}
 
 		private void ConfirmQuestion()
@@ -372,19 +380,21 @@ namespace ONI_Together.UI
 			foreach (DedicatedServerEntry server in Servers.ToList())
 			{
 				bool active = server == _selected && _view != View.Add;
-				GameObject card = Size(Box(_side, "Server", Color.white), -1f, 92f);
+				GameObject card = Size(Box(_side, "Server", Color.white), -1f, 84f);
 				Clickable(card, active ? Kind.Selected : Kind.Quiet, () => Select(server));
-				Horizontal(card, 12f, 14, 10);
+				Horizontal(card, 12f, 16, 8);
+				if (active)
+					Edge(card.transform, true);
 				_infos.TryGetValue(server, out ManageInfoFrame info);
 				Dot(card.transform, info != null ? Green : _offline.Contains(server) ? Warning : Dim);
 				GameObject texts = Vertical(Size(Node(card.transform, "Texts"), 40f, -1f, 1f), 4f);
-				Text(texts.transform, NameOf(server), 18f, Bright);
-				Color second = active ? Bright : Dim;
-				Text(texts.transform, AddressOf(server), 15f, second);
-				Text(texts.transform, info != null ? string.Format(T.CARD, info.Players, info.MaxPlayers, info.Colony.Length > 0 ? info.Colony : (string)T.NO_COLONY) : _offline.Contains(server) ? T.OFFLINE : T.ASKING, 15f, second);
+				Text(texts.transform, NameOf(server), 16f, Bright);
+				if (NameOf(server) != AddressOf(server))
+					Text(texts.transform, AddressOf(server), 14f, Dim);
+				Text(texts.transform, info != null ? string.Format(T.CARD, info.Players, info.MaxPlayers, info.Colony.Length > 0 ? info.Colony : (string)T.NO_COLONY) : _offline.Contains(server) ? T.OFFLINE : T.ASKING, 14f, Dim);
 			}
 			if (Servers.Count == 0)
-				Text(_side, T.NONE, 17f, Dim, TextAlignmentOptions.TopLeft, true);
+				Text(_side, T.NONE, 16f, Dim, TextAlignmentOptions.TopLeft, true);
 		}
 
 		private static string AddressOf(DedicatedServerEntry server) => server.Proxy ? server.Address : $"{server.Address}:{server.Port}";
@@ -433,9 +443,9 @@ namespace ONI_Together.UI
 			}
 		}
 
-		private Transform Page(float bottom = 70f)
+		private Transform Page(float bottom = 72f)
 		{
-			GameObject page = Vertical(Node(_main, "Page"), 14f, 28, 22);
+			GameObject page = Vertical(Node(_main, "Page"), 16f, 28, 24);
 			Fill(page, 0f, bottom);
 			return page.transform;
 		}
@@ -463,19 +473,19 @@ namespace ONI_Together.UI
 		{
 			Transform page = Page();
 			Text(page, edited != null ? T.EDIT_TITLE : T.ADD_TITLE, 28f, Bright);
-			Text(page, T.ADD_HELP, 17f, Dim, TextAlignmentOptions.TopLeft, true);
+			Text(page, T.ADD_HELP, 16f, Dim, TextAlignmentOptions.TopLeft, true);
 
-			GameObject form = Vertical(Box(page, "Form", Card), 10f, 22, 20);
-			Text(form.transform, T.ADDRESS, 17f, Dim);
+			GameObject form = Vertical(Box(page, "Form", Card), 8f, 24, 20);
+			Text(form.transform, T.ADDRESS, 16f, Dim);
 			FInputField2 address = NewInput(form.transform, edited?.Address ?? string.Empty, T.ADDRESS_HINT, 253, TMP_InputField.ContentType.Standard);
-			Text(form.transform, T.PORT, 17f, Dim);
+			Text(form.transform, T.PORT, 16f, Dim);
 			FInputField2 port = NewInput(form.transform, (edited?.Port ?? DefaultPort).ToString(), DefaultPort.ToString(), 5, TMP_InputField.ContentType.IntegerNumber);
-			Text(form.transform, T.NAME, 17f, Dim);
+			Text(form.transform, T.NAME, 16f, Dim);
 			FInputField2 name = NewInput(form.transform, edited?.Name ?? string.Empty, T.NAME_HINT, 64, TMP_InputField.ContentType.Standard);
-			LocText error = Text(form.transform, string.Empty, 17f, Warning);
-			GameObject buttons = Horizontal(Node(form.transform, "Buttons"), 10f, 0, 0, TextAnchor.MiddleRight);
+			LocText error = Text(form.transform, string.Empty, 16f, Warning);
+			GameObject buttons = Horizontal(Node(form.transform, "Buttons"), 8f, 0, 0, TextAnchor.MiddleRight);
 			if (Servers.Count > 0)
-				Button(buttons.transform, A.CANCEL, Kind.Quiet, 150f, () => Go(View.Server), 44f);
+				Button(buttons.transform, A.CANCEL, Kind.Quiet, 150f, () => Go(View.Server), 40f);
 			Button(buttons.transform, edited != null ? T.SAVE : T.ADD, Kind.Primary, 210f, () =>
 			{
 				string host = address.Text.Trim();
@@ -496,7 +506,7 @@ namespace ONI_Together.UI
 						Forget(edited);
 					Add(host, number, RelayProtocol.Plain(name.Text), edited);
 				}
-			}, 44f);
+			}, 40f);
 		}
 
 		internal static void Add(string address, int port, string name = "", DedicatedServerEntry edited = null)
@@ -549,26 +559,26 @@ namespace ONI_Together.UI
 
 		private void BuildServer()
 		{
-			Transform page = Page(LoggedIn ? 16f : 70f);
+			Transform page = Page(LoggedIn ? 16f : 72f);
 			JObject state = LoggedIn ? RelayAdminClient.State : null;
 			ManageInfoFrame info = null;
 			if (!_inGame)
 				_infos.TryGetValue(_selected, out info);
 
-			GameObject head = Horizontal(Node(page, "Head"), 10f);
-			GameObject titles = Vertical(Size(Node(head.transform, "Titles"), 40f, -1f, 1f), 6f);
+			GameObject head = Horizontal(Node(page, "Head"), 8f);
+			GameObject titles = Vertical(Size(Node(head.transform, "Titles"), 40f, -1f, 1f), 4f);
 			string name = (string)state?["settings"]?["ServerName"];
 			Text(titles.transform, name != null ? RelayProtocol.Plain(name) : _inGame ? A.TITLE : NameOf(_selected), 28f, Bright);
 			if (!_inGame)
 			{
 				GameObject line = Horizontal(Node(titles.transform, "Line"), 8f);
 				bool off = _offline.Contains(_selected) && state == null;
-				Dot(line.transform, off ? Warning : info != null || state != null ? Green : Dim, 11f);
-				Text(line.transform, $"{AddressOf(_selected)}   {(off ? T.OFFLINE : info != null || state != null ? T.ONLINE : T.ASKING)}", 17f, Dim);
-				FButton join = Button(head.transform, T.JOIN, Kind.Primary, 150f, () => Join(_selected), 46f, 21f);
+				Dot(line.transform, off ? Warning : info != null || state != null ? Green : Dim);
+				Text(line.transform, $"{AddressOf(_selected)}   {(off ? T.OFFLINE : info != null || state != null ? T.ONLINE : T.ASKING)}", 16f, Dim);
+				FButton join = Button(head.transform, T.JOIN, Kind.Primary, 150f, () => Join(_selected), 40f);
 				join.SetInteractable(!off);
-				Button(head.transform, T.EDIT, Kind.Quiet, 90f, () => Go(View.Edit), 46f);
-				Button(head.transform, T.REMOVE, Kind.Quiet, 120f, () => Question(T.REMOVE_TITLE, string.Format(T.CONFIRM_REMOVE, NameOf(_selected)), T.REMOVE, true, () => Remove(_selected)), 46f);
+				Button(head.transform, T.EDIT, Kind.Quiet, 90f, () => Go(View.Edit), 40f);
+				Button(head.transform, T.REMOVE, Kind.Quiet, 120f, () => Question(T.REMOVE_TITLE, string.Format(T.CONFIRM_REMOVE, NameOf(_selected)), T.REMOVE, true, () => Remove(_selected)), 40f);
 			}
 
 			if (state != null)
@@ -582,11 +592,11 @@ namespace ONI_Together.UI
 				BuildTiles(page, (T.TILE_COLONY, info.Colony.Length > 0 ? info.Colony : T.NO_COLONY), (T.TILE_CYCLE, info.Cycle > 0 ? info.Cycle.ToString() : "-"), (A.PLAYERS, $"{info.Players} / {info.MaxPlayers}"));
 			if (!_inGame && info == null)
 			{
-				GameObject note = Vertical(Box(page, "Note", Card), 6f, 22, 20);
+				GameObject note = Vertical(Box(page, "Note", Card), 8f, 24, 20);
 				bool off = _offline.Contains(_selected);
-				Text(note.transform, off ? T.OFFLINE_TITLE : T.ASKING, 21f, Bright);
+				Text(note.transform, off ? T.OFFLINE_TITLE : T.ASKING, 20f, Bright);
 				if (off)
-					Text(note.transform, T.OFFLINE_HELP, 17f, Dim, TextAlignmentOptions.TopLeft, true);
+					Text(note.transform, T.OFFLINE_HELP, 16f, Dim, TextAlignmentOptions.TopLeft, true);
 				return;
 			}
 			BuildLogin(page, info == null || info.HasPassword);
@@ -598,26 +608,26 @@ namespace ONI_Together.UI
 			row.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = true;
 			foreach (var (label, value) in tiles)
 			{
-				GameObject tile = Vertical(Box(row.transform, "Tile", Card), 5f, 18, 14);
+				GameObject tile = Vertical(Box(row.transform, "Tile", Card), 4f, 16, 12);
 				var element = tile.AddComponent<LayoutElement>();
 				element.minWidth = element.preferredWidth = 60f;
 				element.flexibleWidth = 1f;
-				Text(tile.transform, label, 15f, Dim);
-				Text(tile.transform, value, 23f, Bright);
+				Text(tile.transform, label, 14f, Dim);
+				Text(tile.transform, value, 20f, Bright);
 			}
 		}
 
 		private void BuildLogin(Transform page, bool hasPassword)
 		{
-			GameObject card = Vertical(Box(page, "Login", Card), 10f, 22, 20);
-			Text(card.transform, T.LOGIN_TITLE, 21f, Bright);
-			Text(card.transform, hasPassword ? T.LOGIN_HELP : T.NO_PASSWORD_HELP, 17f, Dim, TextAlignmentOptions.TopLeft, true);
+			GameObject card = Vertical(Box(page, "Login", Card), 8f, 24, 20);
+			Text(card.transform, T.LOGIN_TITLE, 20f, Bright);
+			Text(card.transform, hasPassword ? T.LOGIN_HELP : T.NO_PASSWORD_HELP, 16f, Dim, TextAlignmentOptions.TopLeft, true);
 			if (!hasPassword)
 				return;
-			GameObject row = Horizontal(Node(card.transform, "Row"), 10f);
+			GameObject row = Horizontal(Node(card.transform, "Row"), 8f);
 			FInputField2 password = NewInput(row.transform, string.Empty, A.PASSWORD_HINT, 128, TMP_InputField.ContentType.Password);
-			FButton login = Button(row.transform, A.LOGIN, Kind.Primary, 170f, null);
-			LocText status = Text(card.transform, _error, 17f, Warning);
+			FButton login = Button(row.transform, A.LOGIN, Kind.Normal, 170f, null);
+			LocText status = Text(card.transform, _error, 16f, Warning);
 			void Submit()
 			{
 				string text = password.Text;
@@ -721,10 +731,10 @@ namespace ONI_Together.UI
 
 		private void BuildTabs(Transform page)
 		{
-			GameObject row = Horizontal(Node(page, "Tabs"), 6f);
+			GameObject row = Horizontal(Node(page, "Tabs"), 8f);
 			row.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = true;
 			foreach (var (tab, label) in new (Tab, string)[] { (Tab.Overview, T.TAB_OVERVIEW), (Tab.Saves, T.TAB_SAVES), (Tab.Players, A.PLAYERS), (Tab.Mods, T.TAB_MODS), (Tab.Settings, A.SETTINGS) })
-				Button(row.transform, label, tab == _tab ? Kind.Selected : Kind.Quiet, 80f, () => Go(tab), 42f);
+				Button(row.transform, label, tab == _tab ? Kind.Selected : Kind.Quiet, 80f, () => Go(tab), 40f);
 		}
 
 		private void BuildTab(Transform page, JObject state)
@@ -751,12 +761,12 @@ namespace ONI_Together.UI
 
 		private GameObject Row(Transform parent, string title, string detail = null)
 		{
-			GameObject row = Horizontal(Box(parent, "Row", Card), 8f, 18, 10);
-			row.AddComponent<LayoutElement>().minHeight = 58f;
+			GameObject row = Horizontal(Box(parent, "Row", Card), 8f, 16, 8);
+			row.AddComponent<LayoutElement>().minHeight = 60f;
 			GameObject texts = Vertical(Size(Node(row.transform, "Texts"), 40f, -1f, 1f), 4f);
-			Text(texts.transform, title, 18f, Bright);
+			Text(texts.transform, title, 16f, Bright);
 			if (!string.IsNullOrEmpty(detail))
-				Text(texts.transform, detail, 15f, Dim, TextAlignmentOptions.TopLeft, true);
+				Text(texts.transform, detail, 14f, Dim, TextAlignmentOptions.TopLeft, true);
 			return row;
 		}
 
@@ -770,12 +780,12 @@ namespace ONI_Together.UI
 			BuildTiles(page, (T.TILE_COLONY, colony.Length > 0 ? colony : T.NO_COLONY), (T.TILE_CYCLE, (int)state["cycle"] > 0 ? (string)state["cycle"] : "-"), (T.TILE_DUPLICANTS, (string)state["duplicants"]));
 			BuildTiles(page, (A.PLAYERS, $"{state["players"].Count()} / {settings["MaxLobbySize"]}"), (T.TILE_HOST, host != null ? PlayerName(host) : T.NOBODY), (T.TILE_MODS, (bool)state["modsKnown"] ? state["mods"].Count().ToString() : "-"));
 			if (colony.Length > 0 && (int)state["duplicants"] == 0)
-				Text(page, T.LOST, 18f, Warning, TextAlignmentOptions.TopLeft, true);
+				Text(page, T.LOST, 16f, Warning, TextAlignmentOptions.TopLeft, true);
 			if (host == null)
-				Text(page, T.NO_HOST_HELP, 17f, Dim, TextAlignmentOptions.TopLeft, true);
+				Text(page, T.NO_HOST_HELP, 16f, Dim, TextAlignmentOptions.TopLeft, true);
 
 			GameObject stop = Row(page, T.STOP_TITLE, T.STOP_HELP);
-			Button(stop.transform, T.STOP, Kind.Danger, 190f, () => Ask(T.STOP_TITLE, A.CONFIRM_STOP, T.STOP, true, "stop"));
+			Button(stop.transform, T.STOP, Kind.Row, 190f, () => Ask(T.STOP_TITLE, A.CONFIRM_STOP, T.STOP, true, "stop"));
 			if (!_inGame)
 				Button(Row(page, T.LOGOUT_TITLE, T.LOGOUT_HELP).transform, T.LOGOUT, Kind.Normal, 190f, () =>
 				{
@@ -785,22 +795,22 @@ namespace ONI_Together.UI
 		}
 
 		private static string Time12(string utc) =>
-			System.DateTime.TryParse(utc, CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out System.DateTime time) ? time.ToString("g") : utc;
+			System.DateTime.TryParse(utc, CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out System.DateTime time) ? time.ToString("yyyy-MM-dd HH:mm") : utc;
 
 		private void BuildSaves(Transform page, JObject state)
 		{
 			bool managing = Managed != null;
-			GameObject actions = Horizontal(Node(page, "Actions"), 10f);
+			GameObject actions = Horizontal(Node(page, "Actions"), 8f);
 			if (managing)
-				Button(actions.transform, T.UPLOAD_SAVE, Kind.Primary, 230f, () => Go(View.Upload), 46f);
+				Button(actions.transform, T.UPLOAD_SAVE, Kind.Normal, 230f, () => Go(View.Upload), 40f);
 			Button(actions.transform, A.SAVE_NOW, Kind.Normal, 170f, () =>
 			{
 				RelayAdminClient.Request("save");
-			}, 46f).SetInteractable(state["players"].Any(p => (bool)p["host"]));
+			}, 40f).SetInteractable(state["players"].Any(p => (bool)p["host"]));
 			if (managing)
-				Button(actions.transform, T.DOWNLOAD_CURRENT, Kind.Normal, 270f, () => Managed?.Download("current"), 46f);
+				Button(actions.transform, T.DOWNLOAD_CURRENT, Kind.Normal, 270f, () => Managed?.Download("current"), 40f);
 			if (Managed?.Transfer is { } transfer)
-				Text(page, string.Format(T.TRANSFER, transfer), 17f, Green);
+				Text(page, string.Format(T.TRANSFER, transfer), 16f, Green);
 
 			Transform list = ScrollPage(page);
 			Header(list, T.CURRENT);
@@ -823,7 +833,7 @@ namespace ONI_Together.UI
 				string id = (string)save["name"];
 				string title = RelayProtocol.Plain(Path.GetFileNameWithoutExtension(id));
 				GameObject row = Row(list, title, string.Format(T.SAVE_INFO, (int)save["cycle"], (long)save["size"] / 1048576f, Time12((string)save["time"])));
-				Button(row.transform, T.LOAD, Kind.Primary, 100f, () => Ask(string.Format(T.LOAD_TITLE, title), T.CONFIRM_LOAD, T.LOAD_YES, false, "load", id));
+				Button(row.transform, T.LOAD, Kind.Normal, 100f, () => Ask(string.Format(T.LOAD_TITLE, title), T.CONFIRM_LOAD, T.LOAD_YES, false, "load", id));
 				AddStoredButtons(row.transform, id, title);
 			}
 
@@ -845,20 +855,20 @@ namespace ONI_Together.UI
 		{
 			if (Managed != null)
 				Button(row, T.DOWNLOAD, Kind.Normal, 120f, () => Managed?.Download(id));
-			Button(row, T.DELETE, Kind.Danger, 90f, () => Ask(string.Format(T.DELETE_TITLE, title), T.CONFIRM_DELETE, T.DELETE, true, "delete", id));
+			Button(row, T.DELETE, Kind.Row, 90f, () => Ask(string.Format(T.DELETE_TITLE, title), T.CONFIRM_DELETE, T.DELETE, true, "delete", id));
 		}
 
 		private void BuildUpload()
 		{
 			Transform page = Page(16f);
-			GameObject head = Horizontal(Node(page, "Head"), 10f);
+			GameObject head = Horizontal(Node(page, "Head"), 8f);
 			Size(Text(head.transform, T.UPLOAD_TITLE, 28f, Bright).gameObject, 60f, 46f, 1f);
-			Button(head.transform, T.BACK, Kind.Quiet, 130f, () => Go(Tab.Saves), 44f);
+			Button(head.transform, T.BACK, Kind.Quiet, 130f, () => Go(Tab.Saves), 40f);
 
 			bool cloudAvailable = SaveLoader.GetCloudSavesAvailable();
-			GameObject places = Horizontal(Node(page, "Places"), 6f);
-			Button(places.transform, T.LOCAL_SAVES, _cloud ? Kind.Quiet : Kind.Selected, 190f, () => SetPlace(false), 42f);
-			FButton cloud = Button(places.transform, T.CLOUD_SAVES, _cloud ? Kind.Selected : Kind.Quiet, 190f, () => SetPlace(true), 42f);
+			GameObject places = Horizontal(Node(page, "Places"), 8f);
+			Button(places.transform, T.LOCAL_SAVES, _cloud ? Kind.Quiet : Kind.Selected, 190f, () => SetPlace(false), 40f);
+			FButton cloud = Button(places.transform, T.CLOUD_SAVES, _cloud ? Kind.Selected : Kind.Quiet, 190f, () => SetPlace(true), 40f);
 			cloud.SetInteractable(cloudAvailable);
 			FInputField2 search = NewInput(places.transform, _search, T.SEARCH, 64, TMP_InputField.ContentType.Standard);
 
@@ -878,8 +888,8 @@ namespace ONI_Together.UI
 					if (auto)
 						folder = Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(file.path)));
 					var size = new FileInfo(file.path);
-					string detail = string.Format(T.FILE_INFO, RelayProtocol.Plain(folder), file.timeStamp.ToLocalTime().ToString("g"), size.Exists ? size.Length / 1048576f : 0f) + (auto ? "   " + T.AUTOSAVE : "");
-					Button(Row(list, RelayProtocol.Plain(name), detail).transform, T.UPLOAD, Kind.Primary, 130f, () =>
+					string detail = string.Format(T.FILE_INFO, RelayProtocol.Plain(folder), file.timeStamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm"), size.Exists ? size.Length / 1048576f : 0f) + (auto ? "   " + T.AUTOSAVE : "");
+					Button(Row(list, RelayProtocol.Plain(name), detail).transform, T.UPLOAD, Kind.Normal, 130f, () =>
 					{
 						Go(Tab.Saves);
 						Managed?.Upload(name, file.path);
@@ -923,7 +933,7 @@ namespace ONI_Together.UI
 				if (host)
 					continue;
 				Button(row.transform, A.MAKE_HOST, Kind.Normal, 150f, () => Ask(T.HOST_TITLE, string.Format(A.CONFIRM_HOST, name), A.MAKE_HOST, false, "host", id));
-				Button(row.transform, A.KICK, Kind.Danger, 110f, () => Ask(T.KICK_TITLE, string.Format(A.CONFIRM_KICK, name), A.KICK, true, "kick", id));
+				Button(row.transform, A.KICK, Kind.Row, 110f, () => Ask(T.KICK_TITLE, string.Format(A.CONFIRM_KICK, name), A.KICK, true, "kick", id));
 			}
 		}
 
@@ -931,7 +941,7 @@ namespace ONI_Together.UI
 		{
 			var settings = (JObject)state["settings"];
 			string mode = (string)settings["ModCheck"];
-			GameObject modes = Horizontal(Node(page, "Modes"), 6f);
+			GameObject modes = Horizontal(Node(page, "Modes"), 8f);
 			modes.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = true;
 			string description = string.Empty;
 			foreach (var (id, label, text) in new (string, string, string)[]
@@ -943,9 +953,9 @@ namespace ONI_Together.UI
 			{
 				if (id == mode)
 					description = text;
-				Button(modes.transform, $"{A.MOD_CHECK}: {label}", id == mode ? Kind.Selected : Kind.Quiet, 100f, () => RelayAdminClient.Request("set", "ModCheck", id), 42f);
+				Button(modes.transform, $"{A.MOD_CHECK}: {label}", id == mode ? Kind.Selected : Kind.Quiet, 100f, () => RelayAdminClient.Request("set", "ModCheck", id), 40f);
 			}
-			Text(page, description, 17f, Dim);
+			Text(page, description, 16f, Dim);
 
 			Transform list = ScrollPage(page);
 			Header(list, A.MODS_TITLE);
@@ -960,7 +970,7 @@ namespace ONI_Together.UI
 				Switch(row.transform, !(bool)mod["ignored"], on => RelayAdminClient.Request("set", on ? "RequireMod" : "IgnoreMod", id));
 			}
 			if (state["mods"].Any())
-				Button(Row(list, T.CLEAR_MODS_TITLE, T.CLEAR_MODS_HELP).transform, A.CLEAR_MODS, Kind.Danger, 190f, () => Ask(T.CLEAR_MODS_TITLE, A.CONFIRM_CLEAR, A.CLEAR_MODS, true, "clearmods"));
+				Button(Row(list, T.CLEAR_MODS_TITLE, T.CLEAR_MODS_HELP).transform, A.CLEAR_MODS, Kind.Row, 190f, () => Ask(T.CLEAR_MODS_TITLE, A.CONFIRM_CLEAR, A.CLEAR_MODS, true, "clearmods"));
 		}
 
 		private void BuildSettings(Transform page, JObject settings)

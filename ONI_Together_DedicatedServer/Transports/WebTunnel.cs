@@ -18,20 +18,25 @@ namespace ONI_Together_DedicatedServer.Transports
     public sealed class WebTunnel : IDisposable
     {
         private const int MaxConnections = 128;
+        private const int MaxPerAddress = 32;
         private const int MaxHeaderBytes = 8 * 1024;
         private const int MaxDatagram = 64 * 1024;
         private static readonly TimeSpan HeaderTime = TimeSpan.FromSeconds(10);
+
+        internal static TimeSpan IdleTime { get; set; } = TimeSpan.FromSeconds(60);
 
         private readonly TcpListener _listener;
         private readonly IPEndPoint _server;
         private readonly CancellationTokenSource _stop = new();
         private readonly ConcurrentDictionary<int, IPAddress> _clients = new();
+        private readonly string[] _trustedProxies;
         private int _connections;
 
         public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
 
-        public WebTunnel(IPAddress listen, int port, IPEndPoint server)
+        public WebTunnel(IPAddress listen, int port, IPEndPoint server, string[] trustedProxies)
         {
+            _trustedProxies = trustedProxies;
             _server = server;
             _listener = new TcpListener(listen, port);
             _listener.Start();
@@ -92,7 +97,7 @@ namespace ONI_Together_DedicatedServer.Transports
                     string accept = Convert.ToBase64String(SHA1.HashData(Encoding.ASCII.GetBytes(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")));
                     await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {accept}\r\n\r\n"), _stop.Token);
                     using var socket = WebSocket.CreateFromStream(stream, true, null, TimeSpan.FromSeconds(15));
-                    await PumpAsync(socket, RealClient(remote, headers));
+                    await PumpAsync(socket, RealClient(remote, headers, _trustedProxies));
                 }
                 catch (Exception ex) when (ex is IOException || ex is SocketException || ex is WebSocketException || ex is OperationCanceledException || ex is ObjectDisposedException || ex is InvalidOperationException)
                 {
@@ -110,7 +115,12 @@ namespace ONI_Together_DedicatedServer.Transports
             using var udp = new UdpClient(new IPEndPoint(_server.Address, 0));
             udp.Connect(_server);
             int port = ((IPEndPoint)udp.Client.LocalEndPoint!).Port;
-            _clients[port] = client;
+            lock (_clients)
+            {
+                if (_clients.Values.Count(client.Equals) >= MaxPerAddress)
+                    return;
+                _clients[port] = client;
+            }
             ServerLogger.Current.Info($"[WebTunnel] {client} connected.");
             using var end = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
             try
@@ -130,13 +140,16 @@ namespace ONI_Together_DedicatedServer.Transports
             var buffer = new byte[MaxDatagram];
             while (true)
             {
+                // A game sends several times a second, a loading one every two seconds.
+                using var idle = CancellationTokenSource.CreateLinkedTokenSource(token);
+                idle.CancelAfter(IdleTime);
                 int length = 0;
                 ValueWebSocketReceiveResult part;
                 do
                 {
                     if (length == buffer.Length)
                         return;
-                    part = await socket.ReceiveAsync(buffer.AsMemory(length), token);
+                    part = await socket.ReceiveAsync(buffer.AsMemory(length), idle.Token);
                     if (part.MessageType != WebSocketMessageType.Binary)
                         return;
                     length += part.Count;
@@ -181,19 +194,13 @@ namespace ONI_Together_DedicatedServer.Transports
             return null;
         }
 
-        // Only a proxy on the same machine or private network may name the client, anyone else could invent it.
-        internal static IPAddress RealClient(IPAddress remote, IReadOnlyDictionary<string, string> headers)
+        // Anyone can write this header, so it only counts from a proxy the admin named.
+        internal static IPAddress RealClient(IPAddress remote, IReadOnlyDictionary<string, string> headers, string[] trustedProxies)
         {
-            if (!IsPrivate(remote))
+            if (!trustedProxies.Contains(remote.ToString()))
                 return remote;
             string forwarded = headers.GetValueOrDefault("x-forwarded-for", "").Split(',').Last().Trim();
             return IPAddress.TryParse(forwarded, out var client) ? client : remote;
-        }
-
-        private static bool IsPrivate(IPAddress address)
-        {
-            byte[] b = address.GetAddressBytes();
-            return IPAddress.IsLoopback(address) || (b.Length == 4 && (b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] < 32) || (b[0] == 192 && b[1] == 168)));
         }
     }
 }

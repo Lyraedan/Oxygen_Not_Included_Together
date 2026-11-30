@@ -42,7 +42,7 @@ namespace ONI_Together_DedicatedServer.Transports
             var address = AddressOf(request.RemoteEndPoint);
             if (request.Data.AvailableBytes != sizeof(int) || request.Data.GetInt() != RelayProtocol.Version)
             {
-                request.Reject();
+                Refuse(request, RelayRejectCode.Version, "Your ONI Together version does not fit this server. Update the older one.");
                 return;
             }
 

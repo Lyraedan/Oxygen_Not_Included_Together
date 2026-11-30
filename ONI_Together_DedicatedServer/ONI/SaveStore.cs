@@ -144,7 +144,17 @@ namespace ONI_Together_DedicatedServer.ONI
                 .Select(file => (Path.GetRelativePath(SavesDirectory, file).Replace('\\', '/'), File.GetLastWriteTimeUtc(file), ReadCycle(file)));
         }
 
-        private static int ReadCycle(string file)
+        private readonly Dictionary<string, (DateTime time, int cycle)> _cycles = new();
+
+        private int ReadCycle(string file)
+        {
+            var time = File.GetLastWriteTimeUtc(file);
+            if (!_cycles.TryGetValue(file, out var known) || known.time != time)
+                _cycles[file] = known = (time, ReadCycleFromFile(file));
+            return known.cycle;
+        }
+
+        private static int ReadCycleFromFile(string file)
         {
             try
             {

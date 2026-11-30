@@ -170,7 +170,7 @@ namespace ONI_Together_DedicatedServer.Transports
             var listen = IPAddress.TryParse(ip, out var parsed) ? parsed : IPAddress.Any;
             try
             {
-                _web = new WebTunnel(listen, config.Port, new IPEndPoint(listen.Equals(IPAddress.Any) ? IPAddress.Loopback : listen, config.Port));
+                _web = new WebTunnel(listen, config.Port, new IPEndPoint(listen.Equals(IPAddress.Any) ? IPAddress.Loopback : listen, config.Port), config.TrustedProxies);
                 ServerLogger.Current.Info($"[WebTunnel] Listening on TCP {config.Port} for reverse proxies (WebSocket).");
             }
             catch (SocketException ex)
@@ -238,7 +238,7 @@ namespace ONI_Together_DedicatedServer.Transports
                     || hello.ProtocolVersion != RelayProtocol.Version)
                 {
                     ServerLogger.Current.Warn($"[DedicatedServer] Connection rejected: {request.RemoteEndPoint} sent no matching relay hello (mod version too old or too new).");
-                    request.Reject();
+                    Refuse(request, RelayRejectCode.Version, "Your ONI Together version does not fit this server. Update the older one.");
                     return;
                 }
 
@@ -897,8 +897,13 @@ namespace ONI_Together_DedicatedServer.Transports
 
                 case RelayFrameType.SaveBegin:
                 case RelayFrameType.SaveData:
-                    if (_upload.Accept(data, out string name, out byte[] save))
+                    if (_hostReady && _upload.Accept(data, out string name, out byte[] save))
                     {
+                        if (SaveHeader.TryRead(save) == null)
+                        {
+                            ServerLogger.Current.Warn($"[DedicatedServer] Ignored an upload by the host that is no save ({save.Length} bytes).");
+                            break;
+                        }
                         ServerLogger.Current.Info($"[DedicatedServer] Received colony '{name}' from the host ({save.Length} bytes).");
                         ColonyReceived?.Invoke(new SaveFile(name + ".sav", save));
                         SendToMaster(RelayProtocol.SaveStored(_upload.Id));

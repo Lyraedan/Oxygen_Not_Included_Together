@@ -110,6 +110,7 @@ namespace ONI_Together.Networking.Transport.Relay
 				case RelayRejectCode.Kicked: return RejectText.KICKED;
 				case RelayRejectCode.Restored: return RejectText.RESTORED;
 				case RelayRejectCode.ServerStopped: return RejectText.SERVER_STOPPED;
+				case RelayRejectCode.Version: return RejectText.VERSION;
 				default:
 					return english;
 			}
