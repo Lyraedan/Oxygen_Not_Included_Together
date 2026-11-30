@@ -42,11 +42,7 @@ namespace ONI_Together.Networking.Transport.Relay
 		[HarmonyPatch(typeof(MainMenu), nameof(MainMenu.OnSpawn))]
 		private static class MainMenu_OnSpawn_Patch
 		{
-			private static void Postfix()
-			{
-				Stop();
-				RelayModSync.OnServer = false;
-			}
+			private static void Postfix() => Stop();
 		}
 	}
 }

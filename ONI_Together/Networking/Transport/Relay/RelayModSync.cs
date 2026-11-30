@@ -29,8 +29,6 @@ namespace ONI_Together.Networking.Transport.Relay
 
 		public static bool Checked => _colony != null;
 
-		public static bool OnServer { get; internal set; }
-
 		public static System.Action PendingSync { get; private set; }
 		public static System.Action PendingJoin { get; private set; }
 
@@ -95,7 +93,6 @@ namespace ONI_Together.Networking.Transport.Relay
 			}
 
 			_colony = colony;
-			OnServer = true;
 			if (colony.Mode != ModCheckMode.Off && colony.Known && Utils.IsInMenu())
 			{
 				RelayModDiff diff = RelayMods.Compare(colony.Mods, ActiveMods(), colony.Ignored);
