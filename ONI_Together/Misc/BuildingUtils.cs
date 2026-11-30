@@ -132,7 +132,11 @@ namespace ONI_Together.Misc
                             pe.AddDisease(diseaseIdx, diseaseCount, diseaseReason);
                     }
                     scrapObject.SetActive(true);
-                    storage.Store(scrapObject, true, true);
+                    // block_events also skips the item's own OnStore, so the item would not know it is stored:
+                    // it would stay visible and selectable on the floor next to the storage and be saved twice.
+                    // Store returns another object when it merged this one into a stack already there.
+                    if (storage.Store(scrapObject, true, true) == scrapObject)
+                        scrapObject.Trigger((int)GameHashes.OnStore, storage);
                 }
             }
         }
