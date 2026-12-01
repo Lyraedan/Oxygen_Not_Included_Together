@@ -24,6 +24,7 @@ namespace ONI_Together_DedicatedServer
         public Func<string, bool> Restore { get; set; } = _ => false;
         public Func<string, string> Load { get; set; } = _ => "invalid";
         public Action Stop { get; set; } = () => { };
+        public Action JoinChanged { get; set; } = () => { };
 
         public AdminConsole(DedicatedLiteNetLibServer server, SaveStore store)
         {
@@ -57,7 +58,7 @@ namespace ONI_Together_DedicatedServer
         private string Run(ulong adminId, string command, string key, string value)
         {
             if (command != "refresh")
-                ServerLogger.Current.Info($"[Admin] Player {adminId}: {command} {key} {value}".TrimEnd());
+                ServerLogger.Current.Info($"[Admin] Player {adminId}: {command} {key} {(key == "JoinPassword" ? "***" : value)}".TrimEnd());
 
             switch (command)
             {
@@ -110,7 +111,7 @@ namespace ONI_Together_DedicatedServer
                 return "invalid";
 
             if (add)
-                list[value] = RelayProtocol.Plain(_server.GetPlayers().Values.FirstOrDefault(p => _server.DiscordIdOf(p) == id)?.Name);
+                list[value] = _server.GetPlayers().Values.FirstOrDefault(p => _server.DiscordIdOf(p) == id) is { } player ? _server.DiscordNameOf(player) : string.Empty;
             else
                 list.Remove(value);
             ServerConfiguration.Instance.SaveValues(key);
@@ -154,6 +155,32 @@ namespace ONI_Together_DedicatedServer
                     break;
                 case "WhitelistEnabled":
                     config.WhitelistEnabled = bool.Parse(value);
+                    break;
+                case "JoinPassword":
+                    string[] parts = value.Length == 0 ? new[] { "", "" } : value.Split(':');
+                    var probe = new Security.AdminAccess();
+                    if (parts.Length == 2)
+                        probe.Configure(parts[0], parts[1]);
+                    if (parts.Length != 2 || probe.Enabled != (value.Length > 0))
+                        return false;
+                    (config.JoinSalt, config.JoinKey) = (parts[0], parts[1]);
+                    ServerConfiguration.Instance.SaveValues("JoinSalt", "JoinKey");
+                    JoinChanged();
+                    return true;
+                case "BackupIntervalMinutes":
+                    if (!InRange(value, 0, 10080, out int minutes))
+                        return false;
+                    config.BackupIntervalMinutes = minutes;
+                    break;
+                case "BackupKeepDays":
+                    if (!InRange(value, 1, 365, out int days))
+                        return false;
+                    config.BackupKeepDays = days;
+                    break;
+                case "RestartTimes":
+                    if (!Schedule.TryParse(value, out var times))
+                        return false;
+                    config.RestartTimes = times;
                     break;
                 case "HardSyncInterval":
                     if (!InRange(value, 0, 1000, out int cycles))
@@ -215,6 +242,10 @@ namespace ONI_Together_DedicatedServer
                     ["TimeoutSeconds"] = config.TimeoutSeconds,
                     ["SaveBackupCount"] = config.SaveBackupCount,
                     ["WhitelistEnabled"] = config.WhitelistEnabled,
+                    ["JoinPassword"] = _server.Join.Enabled,
+                    ["BackupIntervalMinutes"] = config.BackupIntervalMinutes,
+                    ["BackupKeepDays"] = config.BackupKeepDays,
+                    ["RestartTimes"] = string.Join(", ", config.RestartTimes),
                     ["HardSyncInterval"] = config.HardSyncInterval,
                     ["PauseOnDisconnect"] = config.PauseOnDisconnect,
                     ["GameTickRate"] = config.GameTickRate,
@@ -233,6 +264,7 @@ namespace ONI_Together_DedicatedServer
                     ["ping"] = p.PingMs,
                     ["score"] = p.Score,
                     ["discord"] = _server.DiscordIdOf(p).ToString(),
+                    ["discordName"] = _server.DiscordNameOf(p),
                 })),
                 ["whitelist"] = Listed(config.Whitelist),
                 ["banlist"] = Listed(config.Banlist),

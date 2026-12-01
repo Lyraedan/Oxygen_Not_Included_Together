@@ -19,4 +19,15 @@ echo "  exe:  $ONI_SERVER_EXE"
 # If exe isn't executable, try chmod.
 if [ ! -x "$ONI_SERVER_EXE" ]; then chmod +x "$ONI_SERVER_EXE" 2>/dev/null || true; fi
 
-exec "$ONI_SERVER_EXE" "$@"
+# Exit code 75 is a scheduled restart. The server runs in the background so that
+# this script can pass signals on, <&0 keeps its console.
+while :; do
+    "$ONI_SERVER_EXE" "$@" <&0 &
+    PID=$!
+    trap 'kill -TERM "$PID" 2>/dev/null' TERM HUP INT
+    CODE=0
+    wait "$PID" || CODE=$?
+    while kill -0 "$PID" 2>/dev/null; do CODE=0; wait "$PID" || CODE=$?; done
+    [ "$CODE" = 75 ] || exit "$CODE"
+    echo "Restarting..."
+done

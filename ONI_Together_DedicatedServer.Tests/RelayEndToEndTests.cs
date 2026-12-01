@@ -522,7 +522,7 @@ public sealed class RelayEndToEndTests : IDisposable
     {
         var writer = new NetDataWriter();
         writer.Put(RelayProtocol.ConnectionKey);
-        writer.Put(new RelayProtocol.Hello { InstanceToken = token, Name = "P" + token, DiscordId = discord }.ToBytes());
+        writer.Put(new RelayProtocol.Hello { InstanceToken = token, Name = "P" + token, DiscordId = discord, DiscordName = "discord" + token }.ToBytes());
         var peer = NewPeer();
         peer.Server = peer.Net.Connect("127.0.0.1", _port, writer);
         return peer;
@@ -556,6 +556,17 @@ public sealed class RelayEndToEndTests : IDisposable
     }
 
     [Fact]
+    public void An_id_added_by_hand_gets_its_discord_name_when_the_player_joins()
+    {
+        ServerConfiguration.Instance.Save();
+        _config.WhitelistEnabled = true;
+        _config.Whitelist[Anna.ToString()] = "";
+        ConnectDiscord(1, Anna).WaitFrame(this, RelayFrameType.MasterAssigned);
+        Assert.Equal("discord1", _config.Whitelist[Anna.ToString()]);
+        Assert.Contains("discord1", File.ReadAllText(Path.Combine(_root, "multiplayer_settings.json")));
+    }
+
+    [Fact]
     public void A_ban_disconnects_at_once_and_is_stored()
     {
         ServerConfiguration.Instance.Save();
@@ -574,7 +585,7 @@ public sealed class RelayEndToEndTests : IDisposable
         Assert.Equal(RelayRejectCode.Banned, ben.RejectCode);
         Assert.False(master.Disconnected);
         var stored = (Newtonsoft.Json.Linq.JObject)Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(Path.Combine(_root, "multiplayer_settings.json")))["Config"]!;
-        Assert.Equal("P2", (string?)stored["Banlist"]![Ben.ToString()]);
+        Assert.Equal("discord2", (string?)stored["Banlist"]![Ben.ToString()]);
 
         Assert.Equal("ok", Run("unban", Ben.ToString()));
         Assert.Equal("ok", Run("allow", Ben.ToString()));
@@ -583,6 +594,78 @@ public sealed class RelayEndToEndTests : IDisposable
         Assert.Empty(_config.Whitelist);
         ConnectDiscord(3, Ben);
         master.WaitFrame(this, RelayFrameType.PeerJoined);
+    }
+
+    private void RequirePassword(string password)
+    {
+        var (salt, key) = AdminAccess.Create(password);
+        _server.Join.Configure(salt, key);
+    }
+
+    private void AnswerChallenge(FakePeer peer, string password)
+    {
+        Assert.True(RelayAdmin.TryReadChallenge(peer.WaitFrame(this, RelayFrameType.JoinChallenge), out var salt, out int iterations, out var nonce));
+        byte[] key = RelayAdmin.DeriveKey(password, salt, iterations);
+        byte[] mine = RelayAdmin.RandomBytes(RelayAdmin.NonceBytes);
+        peer.Send(RelayAdmin.Login(mine, RelayAdmin.Proof(key, "login", nonce, mine)).As(RelayFrameType.JoinProof));
+    }
+
+    [Fact]
+    public void With_the_right_join_password_a_player_hosts_and_another_joins()
+    {
+        RequirePassword("sesame");
+        var master = Connect(1);
+        AnswerChallenge(master, "sesame");
+        master.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Ready(master);
+        var client = Connect(2);
+        AnswerChallenge(client, "sesame");
+        master.WaitFrame(this, RelayFrameType.PeerJoined);
+    }
+
+    [Fact]
+    public void Without_the_join_password_nothing_is_sent_and_the_slot_is_free_again()
+    {
+        RequirePassword("sesame");
+        var sneaky = Connect(1);
+        sneaky.AutoReply = false;
+        Pump(() => sneaky.Has(RelayFrameType.JoinChallenge));
+        sneaky.Send(ModsReplyFrame.Build(new List<RelayMod>()));
+        sneaky.Send(RelayProtocol.Signal(RelayFrameType.SaveRequest));
+        PumpFor(300);
+        Assert.Null(sneaky.ColonyMods);
+        Assert.False(sneaky.Has(RelayFrameType.MasterAssigned) || sneaky.Has(RelayFrameType.SaveBegin));
+
+        AnswerChallenge(sneaky, "wrong");
+        Pump(() => sneaky.Disconnected);
+        Assert.Equal(RelayRejectCode.JoinPassword, sneaky.RejectCode);
+        var owner = Connect(2);
+        AnswerChallenge(owner, "sesame");
+        owner.WaitFrame(this, RelayFrameType.MasterAssigned);
+    }
+
+    [Fact]
+    public void Too_many_wrong_join_passwords_lock_the_address()
+    {
+        RequirePassword("sesame");
+        for (ulong i = 1; i <= 5; i++)
+        {
+            var peer = Connect(i);
+            AnswerChallenge(peer, "wrong");
+            Pump(() => peer.Disconnected);
+        }
+        var late = Connect(9);
+        Pump(() => late.Disconnected);
+        Assert.Equal(RelayRejectCode.JoinLocked, late.RejectCode);
+    }
+
+    [Fact]
+    public void Players_are_warned_of_a_restart()
+    {
+        var (master, client, _) = HostWithOneClient();
+        _server.WarnOfRestart(5);
+        foreach (var peer in new[] { master, client })
+            Assert.Equal(5, BitConverter.ToInt32(peer.WaitFrame(this, RelayFrameType.RestartWarning), RelayProtocol.HeaderSize));
     }
 
     [Theory]
@@ -1165,6 +1248,16 @@ public sealed class RelayEndToEndTests : IDisposable
     [InlineData("MaxLobbySize", "16", true)]
     [InlineData("MaxLobbySize", "17", false)]
     [InlineData("MatchColonyDlc", "false", false)]
+    [InlineData("BackupIntervalMinutes", "60", true)]
+    [InlineData("BackupIntervalMinutes", "-1", false)]
+    [InlineData("BackupKeepDays", "0", false)]
+    [InlineData("RestartTimes", "4:00, 16:30", true)]
+    [InlineData("RestartTimes", "", true)]
+    [InlineData("RestartTimes", "25:00", false)]
+    [InlineData("RestartTimes", "soon", false)]
+    [InlineData("JoinPassword", "", true)]
+    [InlineData("JoinPassword", "plain", false)]
+    [InlineData("JoinPassword", "YQ==:YQ==", false)]
     [InlineData("TimeoutSeconds", "abc", false)]
     [InlineData("ModCheck", "Strict", true)]
     [InlineData("ModCheck", "7", false)]

@@ -24,6 +24,7 @@ namespace ONI_Together
 
         // Kept for the whole run, a player who closes Discord while playing can still reconnect
         private static ulong _userId;
+        internal static string UserName { get; private set; } = string.Empty;
         internal static ulong UserId => Configuration.Instance.UseDiscordRichPresence ? _userId : 0;
 
         private DiscordRpcClient _client;
@@ -213,6 +214,7 @@ namespace ONI_Together
         {
             DebugConsole.Log($"[DiscordRichPresence] Discord RPC ready for user {msg.User.Username}");
             _userId = msg.User.ID;
+            UserName = msg.User.Username;
             UpdatePresence();
         }
 

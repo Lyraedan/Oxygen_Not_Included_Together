@@ -24,5 +24,8 @@ sudo systemctl enable --now oni-dedicated-server
 ```
 Data is kept in `/var/lib/oni-server`. The unit runs under a throwaway user, no account is needed.
 
+## Backups and restarts
+Scheduled backups are in `saves/scheduled`, they are only made if the colony changed. A scheduled restart warns the players, asks the host for a last save and ends the server with exit code 75. The start script, systemd (`Restart=on-failure`) and Docker (`restart: unless-stopped`) start it again. Started without any of them it stays off.
+
 ## Build
 `sh scripts/publish-linux.sh Release <out-dir> linux-x64|linux-arm64`.

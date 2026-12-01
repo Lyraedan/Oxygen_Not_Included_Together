@@ -22,6 +22,7 @@ services:
       # Empty values are ignored: the server then uses its own config in /data/config,
       # which is also what the server manager in the game changes.
       ONI_ADMIN_PASSWORD: "${ONI_ADMIN_PASSWORD:-}"
+      ONI_JOIN_PASSWORD: "${ONI_JOIN_PASSWORD:-}"
       ONI_SERVER_NAME: "${ONI_SERVER_NAME:-}"
       ONI_MAX_PLAYERS: "${ONI_MAX_PLAYERS:-}"
       ONI_SAVE_FILE: "${ONI_SAVE_FILE:-}"

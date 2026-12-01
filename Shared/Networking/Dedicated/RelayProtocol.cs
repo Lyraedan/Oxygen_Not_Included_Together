@@ -15,7 +15,7 @@ namespace Shared.Networking.Dedicated
 		public const string ManageKey = "ONI_RELAY_MANAGE";
 
 		public const string RejectKey = "ONI_RELAY_REJECT";
-		public const int Version = 7;
+		public const int Version = 8;
 
 		public const int Magic = 0x52594C52;
 
@@ -112,6 +112,15 @@ namespace Shared.Networking.Dedicated
 			return (reader.ReadInt32(), reader.ReadBoolean(), reader.ReadInt32());
 		}
 
+		public static byte[] RestartWarning(int minutes) => Build(RelayFrameType.RestartWarning, w => w.Write(minutes));
+
+		// The join password uses the same proof as the admin login, under its own frame types
+		public static byte[] As(this byte[] frame, RelayFrameType type)
+		{
+			frame[4] = (byte)type;
+			return frame;
+		}
+
 		public static byte[] Signal(RelayFrameType type) => Build(type);
 
 		public static byte[] PeerEvent(RelayFrameType type, ulong peerId) => Build(type, w => w.Write(peerId));
@@ -200,6 +209,7 @@ namespace Shared.Networking.Dedicated
 			public int Score;
 			public string Name = string.Empty;
 			public ulong DiscordId;
+			public string DiscordName = string.Empty;
 			public List<string> ActiveDlcIds = new List<string>();
 			public List<string> OwnedDlcIds = new List<string>();
 
@@ -215,6 +225,7 @@ namespace Shared.Networking.Dedicated
 					writer.Write(Score);
 					writer.Write(CleanName(Name));
 					writer.Write(DiscordId);
+					writer.Write(CleanName(DiscordName));
 				}
 				return ms.ToArray();
 			}
@@ -232,6 +243,7 @@ namespace Shared.Networking.Dedicated
 					hello.Score = Math.Max(0, Math.Min(reader.ReadInt32(), 10_000_000));
 					hello.Name = CleanName(reader.ReadString());
 					hello.DiscordId = reader.ReadUInt64();
+					hello.DiscordName = CleanName(reader.ReadString());
 					return true;
 				}
 				catch (IOException)
@@ -285,6 +297,7 @@ namespace Shared.Networking.Dedicated
 		public int Players;
 		public int MaxPlayers;
 		public bool HasPassword;
+		public bool NeedsJoinPassword;
 
 		public byte[] ToBytes() => RelayProtocol.Build(RelayFrameType.ManageInfo, w =>
 		{
@@ -294,6 +307,7 @@ namespace Shared.Networking.Dedicated
 			w.Write(Players);
 			w.Write(MaxPlayers);
 			w.Write(HasPassword);
+			w.Write(NeedsJoinPassword);
 		});
 
 		public static bool TryParse(byte[] frame, out ManageInfoFrame info)
@@ -308,6 +322,7 @@ namespace Shared.Networking.Dedicated
 				info.Players = reader.ReadInt32();
 				info.MaxPlayers = reader.ReadInt32();
 				info.HasPassword = reader.ReadBoolean();
+				info.NeedsJoinPassword = reader.ReadBoolean();
 				return true;
 			}
 			catch (Exception ex) when (ex is IOException || ex is FormatException)
@@ -335,6 +350,9 @@ namespace Shared.Networking.Dedicated
 		Banned = 13,
 		NotWhitelisted = 14,
 		NeedsDiscord = 15,
+		JoinPassword = 16,
+		JoinLocked = 17,
+		Restarting = 18,
 	}
 
 	public enum RelayFrameType : byte
@@ -372,6 +390,9 @@ namespace Shared.Networking.Dedicated
 		HostCrashed = 31,
 		ManageInfo = 33,
 		HostSettings = 34,
+		JoinChallenge = 35,
+		JoinProof = 36,
+		RestartWarning = 37,
 	}
 
 	public enum RelaySaveKind : byte

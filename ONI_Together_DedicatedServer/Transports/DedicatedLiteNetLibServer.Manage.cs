@@ -68,7 +68,8 @@ namespace ONI_Together_DedicatedServer.Transports
                 Cycle = colony == null ? 0 : SaveHeader.TryRead(colony.Data)?.DisplayCycle ?? 0,
                 Players = _connectedPlayers.Count,
                 MaxPlayers = config.MaxLobbySize,
-                HasPassword = Admin.Enabled
+                HasPassword = Admin.Enabled,
+                NeedsJoinPassword = Join.Enabled
             }.ToBytes(), 0, DeliveryMethod.ReliableOrdered);
         }
 

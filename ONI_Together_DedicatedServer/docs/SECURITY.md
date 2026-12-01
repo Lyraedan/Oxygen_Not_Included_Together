@@ -26,8 +26,14 @@
 
 ## Whitelist and banlist
 - Both work with Discord user ids, off by default. The mod takes the id from Discord Rich Presence. With Rich Presence turned off or Discord closed there is none, and while the whitelist is on or someone is banned such a player is refused.
-- The id is declared by the player's game and travels unencrypted. A changed mod can fake it, and a second Discord account gets around a ban. The server's admins see the ids of connected players.
+- The id is declared by the player's game and travels unencrypted. A changed mod can fake it, and a second Discord account gets around a ban. The server's admins see the Discord names and ids of connected players. The name is only shown, the id decides.
 - Whitelist changes apply to new connections, also to reconnects after loading. A ban disconnects at once. Managing the server without joining is not limited by the lists.
+
+## Join password
+- Off by default, at least 4 characters. Stored is only a salt and a derived key, and the password is never sent: the server sends a challenge, the game answers with an HMAC. Nothing of the colony is sent before that.
+- Five wrong passwords from one address lock it for five minutes. Behind a proxy that is not in `TrustedProxies` that hits everyone.
+- Setting it in the game sends the derived key, not the password. Admin requests are not encrypted, so someone who reads along there can join. Set it on the console or with `ONI_JOIN_PASSWORD` if that matters.
+- Whoever connects first takes the host slot for up to 20 seconds while the password is checked.
 
 ## Mods
 - The server sends no mod files. Missing mods come from the Steam Workshop after the player agreed. Mod lists are declared by the player's game and can be faked.

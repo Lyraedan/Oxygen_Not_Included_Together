@@ -57,6 +57,9 @@ namespace ONI_Together.DedicatedServer
         internal static SaveFile? _saveFile;
         internal static List<RelayMod>? _colonyMods;
         private static DedicatedLiteNetLibServer? _relay;
+        private static readonly Schedule _schedule = new();
+        private static DateTime _nextScheduleCheckUtc;
+        private static bool _restart;
         private static bool _stopAfterSave;
         private static DateTime _stopAfterSaveUtc = DateTime.MaxValue;
         internal static SaveStore? _saveStore;
@@ -156,6 +159,7 @@ namespace ONI_Together.DedicatedServer
                     relay.ModsProvider = () => _colonyMods;
                     _relay = relay;
                     ConfigureAdmin();
+                    ConfigureJoin();
                     var admin = new AdminConsole(relay, _saveStore)
                     {
                         Colony = () => _saveFile,
@@ -164,7 +168,8 @@ namespace ONI_Together.DedicatedServer
                         ConfigChanged = () => { relay.ReloadConfiguration(); _saveStore.BackupCount = ServerConfiguration.Instance.Config.SaveBackupCount; AnnounceColony(); },
                         Restore = RestoreBackup,
                         Load = LoadStored,
-                        Stop = StopAfterSave
+                        Stop = StopAfterSave,
+                        JoinChanged = ConfigureJoin
                     };
                     relay.AdminCommand = admin.Execute;
                     relay.ReadStored = ReadStored;
@@ -209,7 +214,7 @@ namespace ONI_Together.DedicatedServer
                 }
 
                 RunTickLoop();
-                return 0;
+                return _restart ? Schedule.RestartExitCode : 0;
             }
             catch (Exception ex)
             {
@@ -254,6 +259,8 @@ namespace ONI_Together.DedicatedServer
                 _server.SetPaused(paused);
                 _server.Update();
 
+                CheckSchedule();
+
                 if (_signalReceived && !_stopAfterSave)
                     StopAfterSave(OperatingSystem.IsWindows() ? 3 : 7);
 
@@ -261,7 +268,10 @@ namespace ONI_Together.DedicatedServer
                 {
                     _stopAfterSaveUtc = DateTime.MaxValue;
                     ServerLogger.Current.Info("[Admin] Stopping the server.");
-                    _relay?.DisconnectEveryone(RelayRejectCode.ServerStopped, "The server was stopped.");
+                    if (_restart)
+                        _relay?.DisconnectEveryone(RelayRejectCode.Restarting, "The server restarts. Join again in a minute.");
+                    else
+                        _relay?.DisconnectEveryone(RelayRejectCode.ServerStopped, "The server was stopped.");
                     _server.Update();
                     Thread.Sleep(200);
                     RequestStop();
@@ -309,6 +319,43 @@ namespace ONI_Together.DedicatedServer
                         TrySaveCurrent("[autosave]");
                     }
                 }
+            }
+        }
+
+        private static void CheckSchedule()
+        {
+            if (DateTime.UtcNow < _nextScheduleCheckUtc || _stopAfterSave)
+                return;
+            _nextScheduleCheckUtc = DateTime.UtcNow.AddSeconds(5);
+            var config = ServerConfiguration.Instance.Config;
+
+            if (config.BackupIntervalMinutes > 0 && _saveFile != null && _saveStore != null)
+            {
+                try
+                {
+                    if (_saveStore.KeepScheduled(_saveFile.Data, DateTime.UtcNow, TimeSpan.FromMinutes(config.BackupIntervalMinutes), TimeSpan.FromDays(config.BackupKeepDays)))
+                        ServerLogger.Current.Info("[SaveFile] Scheduled backup stored.");
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
+                {
+                    ServerLogger.Current.Error($"[SaveFile] Scheduled backup failed: {ex.Message}");
+                    _nextScheduleCheckUtc = DateTime.UtcNow.AddMinutes(1);
+                }
+            }
+
+            switch (_schedule.Check(config.RestartTimes, DateTime.Now))
+            {
+                case null:
+                    break;
+                case 0:
+                    ServerLogger.Current.Info("[DedicatedServer] Scheduled restart.");
+                    _restart = true;
+                    StopAfterSave();
+                    break;
+                case int minutes:
+                    ServerLogger.Current.Info($"[DedicatedServer] Restart in {minutes} min.");
+                    _relay?.WarnOfRestart(minutes);
+                    break;
             }
         }
 
@@ -448,6 +495,35 @@ namespace ONI_Together.DedicatedServer
             ServerLogger.Current.Info(_relay.Admin.Enabled
                 ? "[Admin] The server can be managed in the game with the admin password."
                 : "[Admin] No admin password set; managing the server in the game is off. Set one with 'adminpassword <password>' or ONI_ADMIN_PASSWORD.");
+        }
+
+        private static void ConfigureJoin()
+        {
+            if (_relay == null)
+                return;
+
+            var config = ServerConfiguration.Instance.Config;
+            string? password = Environment.GetEnvironmentVariable("ONI_JOIN_PASSWORD");
+            if (!string.IsNullOrEmpty(password) && password.Length < RelayAdmin.MinJoinPasswordLength)
+                ServerLogger.Current.Error($"[DedicatedServer] ONI_JOIN_PASSWORD needs at least {RelayAdmin.MinJoinPasswordLength} characters.");
+            var (salt, key) = password?.Length >= RelayAdmin.MinJoinPasswordLength ? AdminAccess.Create(password) : (config.JoinSalt, config.JoinKey);
+            _relay.Join.Configure(salt, key);
+            ServerLogger.Current.Info($"[DedicatedServer] Join password: {(_relay.Join.Enabled ? "on" : "off")}");
+        }
+
+        private static void SetJoinPassword(string[] args)
+        {
+            string password = string.Join(' ', args);
+            var config = ServerConfiguration.Instance.Config;
+            if (password != "off" && password.Length < RelayAdmin.MinJoinPasswordLength)
+            {
+                Console.WriteLine($"Usage: joinpassword <at least {RelayAdmin.MinJoinPasswordLength} characters>, joinpassword off");
+                return;
+            }
+
+            (config.JoinSalt, config.JoinKey) = password == "off" ? (string.Empty, string.Empty) : AdminAccess.Create(password);
+            ServerConfiguration.Instance.SaveValues("JoinSalt", "JoinKey");
+            ConfigureJoin();
         }
 
         private static void SetAdminPassword(string[] args)
@@ -735,6 +811,13 @@ namespace ONI_Together.DedicatedServer
 
             RegisterCommand(new Command
             {
+                Name = "joinpassword",
+                Description = "Sets the password players need to join. Usage: joinpassword <password>, joinpassword off",
+                Execute = SetJoinPassword
+            });
+
+            RegisterCommand(new Command
+            {
                 Name = "mods",
                 Description = "Lists the colony's mods. Usage: mods, mods clear",
                 Execute = ShowMods
@@ -789,6 +872,7 @@ namespace ONI_Together.DedicatedServer
                         // Re-read live config WITHOUT restarting transport or dropping connected players.
                         // Ip/Port/Transport changes require a manual restart (not applied here).
                         ConfigureAdmin();
+                        ConfigureJoin();
                         _transport = (Transports)cfg.Transport;
                         if (_server != null && _server.IsRunning())
                         {

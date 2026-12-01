@@ -135,9 +135,30 @@ namespace ONI_Together_DedicatedServer.ONI
                 TryDelete(old);
         }
 
+        public const int MaxScheduledBackups = 1000;
+
+        public string ScheduledDirectory => Path.Combine(SavesDirectory, "scheduled");
+
+        // The newest file tells when the last backup was, so a restart does not start the interval again
+        public bool KeepScheduled(byte[] data, DateTime nowUtc, TimeSpan interval, TimeSpan keep)
+        {
+            var files = Directory.Exists(ScheduledDirectory)
+                ? Directory.GetFiles(ScheduledDirectory, "*.sav").OrderByDescending(f => f, StringComparer.Ordinal).ToList()
+                : new List<string>();
+            foreach (string old in files.Skip(1).Where(f => nowUtc - File.GetLastWriteTimeUtc(f) > keep).Concat(files.Skip(MaxScheduledBackups - 1)).Distinct().ToList())
+                TryDelete(old);
+
+            if (files.Count > 0 && (nowUtc - File.GetLastWriteTimeUtc(files[0]) < interval || File.ReadAllBytes(files[0]).AsSpan().SequenceEqual(data)))
+                return false;
+            string path = Path.Combine(ScheduledDirectory, nowUtc.ToString("yyyyMMdd-HHmmss-fff") + ".sav");
+            AtomicWrite(path, data);
+            File.SetLastWriteTimeUtc(path, nowUtc);
+            return true;
+        }
+
         public IEnumerable<(string name, DateTime timeUtc, int cycle)> ListBackups()
         {
-            return new[] { BackupsDirectory, Path.Combine(SavesDirectory, "before-mod-change") }
+            return new[] { BackupsDirectory, ScheduledDirectory, Path.Combine(SavesDirectory, "before-mod-change") }
                 .Where(Directory.Exists)
                 .SelectMany(dir => Directory.EnumerateFiles(dir, "*.sav"))
                 .OrderByDescending(File.GetLastWriteTimeUtc)

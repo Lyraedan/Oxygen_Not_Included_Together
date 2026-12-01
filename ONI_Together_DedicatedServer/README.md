@@ -75,7 +75,7 @@ Do not put the `data` folder inside the mod folder, mod updates replace it.
 | `--health-check` | Exit 0 if a server using the same data directory is running, otherwise 1 |
 | `--version`, `--help` | |
 
-Console commands: `help`, `status`, `players`, `mods`, `adminpassword`, `save`, `saves`, `backup`, `reloadconfig`, `whatis`, `quit`.
+Console commands: `help`, `status`, `players`, `mods`, `adminpassword`, `joinpassword`, `save`, `saves`, `backup`, `reloadconfig`, `whatis`, `quit`.
 
 ## Settings
 
@@ -86,6 +86,9 @@ Stored in `multiplayer_settings.json`, created on the first start. The most usef
 | `Port` | `ONI_PORT` | 7777 |
 | `WhitelistEnabled`, `Whitelist`, `Banlist` (Discord id: name) | managed in the game | off, empty |
 | `HardSyncInterval` (cycles, 0 = off), `PauseOnDisconnect`, `GameTickRate` (20, 30, 60, 90, 120, 128): used by whoever hosts, instead of their own lobby settings | managed in the game | 0, false, 60 |
+| Join password | `ONI_JOIN_PASSWORD`, `joinpassword` in the console | off |
+| `BackupIntervalMinutes` (0 = off), `BackupKeepDays` | managed in the game | 0, 7 |
+| `RestartTimes` (local time, for example `["04:00"]`) | managed in the game | none |
 | `MaxLobbySize` (at most 16) | `ONI_MAX_PLAYERS` | 4 |
 | `SaveFile` | `ONI_SAVE_FILE` | newest save |
 | `HostTimeoutSeconds` (a host whose process is gone) | `ONI_HOST_TIMEOUT_SECONDS` | 3 |

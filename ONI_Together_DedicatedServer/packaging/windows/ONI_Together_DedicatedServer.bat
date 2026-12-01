@@ -21,8 +21,12 @@ echo   exe:  %ONI_SERVER_EXE%
 if defined ONI_DATA_DIR echo   data: %ONI_DATA_DIR%
 echo.
 
+:start
 "%ONI_SERVER_EXE%" %*
 set "EXITCODE=%ERRORLEVEL%"
+
+rem 75 is a scheduled restart
+if "%EXITCODE%"=="75" goto start
 
 if not "%EXITCODE%"=="0" (
     echo.

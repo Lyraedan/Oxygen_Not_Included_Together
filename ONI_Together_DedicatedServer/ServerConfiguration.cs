@@ -355,6 +355,14 @@ namespace ONI_Together_DedicatedServer
         public bool WebSocketEnabled { get; set; } = true;
         public string[] TrustedProxies { get; set; } = Array.Empty<string>();
 
+        // 0 = off
+        public int BackupIntervalMinutes { get; set; } = 0;
+        public int BackupKeepDays { get; set; } = 7;
+        // Local time of the server, for example 04:00
+        public string[] RestartTimes { get; set; } = Array.Empty<string>();
+
+        public string JoinSalt { get; set; } = "";
+        public string JoinKey { get; set; } = "";
         public string AdminSalt { get; set; } = "";
         public string AdminKey { get; set; } = "";
 
@@ -394,6 +402,9 @@ namespace ONI_Together_DedicatedServer
             MaxMessageSize = Clamp(MaxMessageSize, 1024, 16 * 1024 * 1024, 256 * 1024);
             RateLimitMessagesPerSecond = Clamp(RateLimitMessagesPerSecond, 1, 1_000_000, 600);
             MaxSaveBytes = MaxSaveBytes < 1024 ? 256L * 1024 * 1024 : Math.Min(MaxSaveBytes, 4L * 1024 * 1024 * 1024);
+            BackupIntervalMinutes = Clamp(BackupIntervalMinutes, 0, 10080, 0);
+            BackupKeepDays = Clamp(BackupKeepDays, 1, 365, 7);
+            RestartTimes = Schedule.TryParse(string.Join(",", RestartTimes ?? Array.Empty<string>()), out var restarts) ? restarts : Array.Empty<string>();
             HardSyncInterval = Clamp(HardSyncInterval, 0, 1000, 0);
             if (!GameTickRates.Contains(GameTickRate)) GameTickRate = 60;
             SaveBackupCount = Clamp(SaveBackupCount, 0, 100, 5);

@@ -49,7 +49,7 @@ namespace ONI_Together_DedicatedServer.Transports
         private readonly Dictionary<int, ulong> _tokenByPeerId = new();
         private readonly Dictionary<int, int> _scoreByPeerId = new();
         private readonly Dictionary<int, string> _nameByPeerId = new();
-        private readonly Dictionary<int, ulong> _discordByPeerId = new();
+        private readonly Dictionary<int, (ulong id, string name)> _discordByPeerId = new();
         private int _chosenHostPeerId = -1;
         private readonly ulong _sessionId = BitConverter.ToUInt64(RelayAdmin.RandomBytes(8)) | 1UL;
         private string _announced = string.Empty;
@@ -69,6 +69,8 @@ namespace ONI_Together_DedicatedServer.Transports
         public event Action? HostStarted;
 
         public AdminAccess Admin { get; } = new();
+        public AdminAccess Join { get; } = new();
+        private readonly HashSet<int> _owesPassword = new();
         public Func<ulong, string, string>? AdminCommand { get; set; }
         private const int MaxBufferedPackets = 256;
 
@@ -322,7 +324,8 @@ namespace ONI_Together_DedicatedServer.Transports
                 _tokenByPeerId[peer.Id] = hello.InstanceToken;
                 _scoreByPeerId[peer.Id] = hello.Score;
                 _nameByPeerId[peer.Id] = hello.Name;
-                _discordByPeerId[peer.Id] = hello.DiscordId;
+                _discordByPeerId[peer.Id] = (hello.DiscordId, hello.DiscordName);
+                RememberDiscordName(hello.DiscordId, hello.DiscordName);
                 return;
             }
             catch (Exception ex)
@@ -388,6 +391,46 @@ namespace ONI_Together_DedicatedServer.Transports
             ServerLogger.Current.Info($"[DedicatedServer] Player joined: ClientID={clientId}, Master={isMaster}, Endpoint={peer.Address}:{peer.Port}");
 
             _arriving[peer.Id] = (DateTime.UtcNow + ModsReplyTime, new());
+            if (!Join.Enabled)
+            {
+                SendColonyMods(peer, isMaster);
+                return;
+            }
+
+            byte[] challenge = Join.Challenge(peer.Id, AddressOf(peer));
+            if (RelayProtocol.TypeOf(challenge) != RelayFrameType.AdminChallenge)
+            {
+                DisconnectForPassword(peer, AdminLoginResult.Locked);
+                return;
+            }
+            _owesPassword.Add(peer.Id);
+            Forward(peer, challenge.As(RelayFrameType.JoinChallenge), 0, DeliveryMethod.ReliableOrdered);
+        }
+
+        private static void DisconnectForPassword(NetPeer peer, AdminLoginResult result)
+        {
+            ServerLogger.Current.Info($"[DedicatedServer] Join password from {peer.Address}: {result}");
+            peer.Disconnect(result == AdminLoginResult.Locked
+                ? Refusal(RelayRejectCode.JoinLocked, "Too many wrong passwords. Try again in five minutes.")
+                : Refusal(RelayRejectCode.JoinPassword, "Wrong join password."));
+        }
+
+        private void OnJoinProof(NetPeer peer, ulong clientId, byte[] data)
+        {
+            if (!_owesPassword.Contains(peer.Id))
+                return;
+            var result = Join.Login(peer.Id, AddressOf(peer), data);
+            if (result != AdminLoginResult.Ok && result != AdminLoginResult.Disabled)
+            {
+                DisconnectForPassword(peer, result);
+                return;
+            }
+            _owesPassword.Remove(peer.Id);
+            SendColonyMods(peer, clientId == MasterClientId);
+        }
+
+        private void SendColonyMods(NetPeer peer, bool isMaster)
+        {
             var config = ServerConfiguration.Instance.Config;
             var mods = ModsProvider?.Invoke();
             Forward(peer, new ColonyModsFrame
@@ -526,6 +569,8 @@ namespace ONI_Together_DedicatedServer.Transports
             _scoreByPeerId.Remove(peer.Id);
             _nameByPeerId.Remove(peer.Id);
             _discordByPeerId.Remove(peer.Id);
+            _owesPassword.Remove(peer.Id);
+            Join.Forget(peer.Id);
             Admin.Forget(peer.Id);
             if (_chosenHostPeerId == peer.Id)
                 _chosenHostPeerId = -1;
@@ -755,9 +800,15 @@ namespace ONI_Together_DedicatedServer.Transports
             if (config.VerbosePacketLogging)
                 ServerLogger.Current.Info($"[DedicatedServer] Packet from {senderId}: Size={rawData.Length}B, Channel={channelNumber}, Method={deliveryMethod}");
 
+            if (RelayProtocol.IsFrame(rawData) && RelayProtocol.TypeOf(rawData) == RelayFrameType.JoinProof)
+            {
+                OnJoinProof(peer, senderId, rawData);
+                return;
+            }
+
             if (RelayProtocol.IsFrame(rawData) && RelayProtocol.TypeOf(rawData) == RelayFrameType.ModsReply)
             {
-                if (_arriving.ContainsKey(peer.Id) && !HasArrived(peer))
+                if (!_owesPassword.Contains(peer.Id) && _arriving.ContainsKey(peer.Id) && !HasArrived(peer))
                     OnModsReply(peer, senderId, rawData);
                 return;
             }
@@ -840,7 +891,20 @@ namespace ONI_Together_DedicatedServer.Transports
             return true;
         }
 
-        public ulong DiscordIdOf(Player player) => _discordByPeerId.GetValueOrDefault(player.Connection.Id);
+        public ulong DiscordIdOf(Player player) => _discordByPeerId.GetValueOrDefault(player.Connection.Id).id;
+
+        public string DiscordNameOf(Player player) => _discordByPeerId.GetValueOrDefault(player.Connection.Id).name ?? string.Empty;
+
+        // Ids that were added by hand get their name when the player joins
+        private static void RememberDiscordName(ulong id, string name)
+        {
+            var list = ServerConfiguration.Instance.Config.Whitelist;
+            if (name.Length == 0 || !list.TryGetValue(id.ToString(), out string? known) || known == name)
+                return;
+            list[id.ToString()] = name;
+            try { ServerConfiguration.Instance.SaveValues("Whitelist"); }
+            catch (Exception ex) { ServerLogger.Current.Warn($"[DedicatedServer] Could not store a Discord name: {ex.Message}"); }
+        }
 
         public void DisconnectBanned()
         {
@@ -861,6 +925,12 @@ namespace ONI_Together_DedicatedServer.Transports
             _nextHandoverUtc = DateTime.UtcNow + HandoverPause;
             SendToMaster(RelayProtocol.Signal(RelayFrameType.HandOver));
             return true;
+        }
+
+        public void WarnOfRestart(int minutes)
+        {
+            foreach (var player in _connectedPlayers.Values.Where(p => HasArrived(p.Connection)))
+                Forward(player.Connection, RelayProtocol.RestartWarning(minutes), 0, DeliveryMethod.ReliableOrdered);
         }
 
         public bool RequestSave()
@@ -1152,6 +1222,7 @@ namespace ONI_Together_DedicatedServer.Transports
             _modsByPeerId.Clear();
             _nameByPeerId.Clear();
             _discordByPeerId.Clear();
+            _owesPassword.Clear();
             _deliveries.Clear();
             _preloading.Clear();
             _late.Clear();

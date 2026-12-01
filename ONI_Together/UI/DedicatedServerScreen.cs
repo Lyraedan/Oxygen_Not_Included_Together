@@ -24,7 +24,7 @@ namespace ONI_Together.UI
 {
 	internal class DedicatedServerScreen : FScreen
 	{
-		private enum View { Server, Add, Edit, Upload }
+		private enum View { Server, Add, Edit, Upload, Password }
 
 		internal enum Tab { Overview, Saves, Players, Mods, Settings }
 
@@ -36,6 +36,10 @@ namespace ONI_Together.UI
 		private const float Height = 760f;
 		private const float SideWidth = 330f;
 		private const int MaxShownSaves = 100;
+		private const float TitleHeight = 36f;
+
+		private static readonly int[] TickRates = { 20, 30, 60, 90, 120, 128 };
+		private static readonly HashSet<string> Folded = new();
 
 		private static DedicatedServerScreen _instance;
 
@@ -127,7 +131,7 @@ namespace ONI_Together.UI
 			GameObject bar = Box(_root, "TitleBar", Pink);
 			var barRect = Fill(bar);
 			barRect.anchorMin = new Vector2(0f, 1f);
-			barRect.offsetMin = new Vector2(0f, -48f);
+			barRect.offsetMin = new Vector2(0f, -TitleHeight);
 			Fill(Text(bar.transform, inGame ? A.TITLE : T.TITLE, 20f, Bright, TextAlignmentOptions.Center).gameObject, 60f, 0f, 60f);
 			FButton close = Button(bar.transform, string.Empty, Kind.Primary, 0f, () => Show(false));
 			Cross(close.transform);
@@ -136,19 +140,19 @@ namespace ONI_Together.UI
 			closeRect.offsetMin = new Vector2(-48f, 0f);
 
 			GameObject main = Node(_root, "Main");
-			Fill(main, inGame ? 0f : SideWidth, 0f, 0f, 48f);
+			Fill(main, inGame ? 2f : SideWidth, 2f, 2f, TitleHeight);
 			_main = main.transform;
 
 			if (!inGame)
 			{
 				GameObject side = Box(_root, "Side", Side);
-				var sideRect = Fill(side, 0f, 0f, 0f, 48f);
+				var sideRect = Fill(side, 0f, 0f, 0f, TitleHeight - 2f);
 				sideRect.anchorMax = new Vector2(0f, 1f);
-				sideRect.offsetMax = new Vector2(SideWidth, -48f);
-				var (scroll, content) = Scroll(side.transform, 8f, 12);
-				Fill(scroll.gameObject, 0f, 64f);
+				sideRect.offsetMax = new Vector2(SideWidth, 2f - TitleHeight);
+				var (scroll, content) = Scroll(side.transform, 0f, 0);
+				Fill(scroll.gameObject, 2f, 62f, 2f, 2f);
 				_side = content;
-				FButton add = Button(side.transform, T.ADD_TITLE, Kind.Normal, 0f, () => Go(View.Add));
+				FButton add = Button(side.transform, T.ADD_TITLE, Kind.Normal, 0f, () => Go(View.Add), 36f, 18f);
 				var addRect = Fill(add.gameObject, 12f, 12f, 12f);
 				addRect.anchorMax = new Vector2(1f, 0f);
 				addRect.offsetMax = new Vector2(-12f, 52f);
@@ -373,28 +377,35 @@ namespace ONI_Together.UI
 		private void Ask(string title, string text, string yes, bool danger, string command, string value = "") =>
 			Question(title, text, yes, danger, () => RelayAdminClient.Request(command, value: value));
 
+		private Transform Fold(Transform parent, string title, string count = null) => Section(parent, title, count, !Folded.Contains(title), open =>
+		{
+			if (open)
+				Folded.Remove(title);
+			else
+				Folded.Add(title);
+		});
+
 		private void BuildSide()
 		{
 			_sideDirty = false;
 			Clear(_side);
+			Transform list = Fold(_side, T.MY_SERVERS, Servers.Count.ToString());
 			foreach (DedicatedServerEntry server in Servers.ToList())
 			{
 				bool active = server == _selected && _view != View.Add;
-				GameObject card = Size(Box(_side, "Server", Color.white), -1f, 84f);
-				Clickable(card, active ? Kind.Selected : Kind.Quiet, () => Select(server));
-				Horizontal(card, 12f, 16, 8);
-				if (active)
-					Edge(card.transform, true);
+				GameObject card = Size(RowBox(list, "Server", Card), -1f, 76f);
+				Paint(card, active ? CardOn : Card, active ? CardOn : CardAlt).OnClick += () => Select(server);
+				Horizontal(card, 12f, 14, 8);
 				_infos.TryGetValue(server, out ManageInfoFrame info);
 				Dot(card.transform, info != null ? Green : _offline.Contains(server) ? Warning : Dim);
-				GameObject texts = Vertical(Size(Node(card.transform, "Texts"), 40f, -1f, 1f), 4f);
-				Text(texts.transform, NameOf(server), 16f, Bright);
+				GameObject texts = Vertical(Size(Node(card.transform, "Texts"), 40f, -1f, 1f), 2f);
+				Text(texts.transform, NameOf(server), 18f, Bright);
 				if (NameOf(server) != AddressOf(server))
 					Text(texts.transform, AddressOf(server), 14f, Dim);
 				Text(texts.transform, info != null ? string.Format(T.CARD, info.Players, info.MaxPlayers, info.Colony.Length > 0 ? info.Colony : (string)T.NO_COLONY) : _offline.Contains(server) ? T.OFFLINE : T.ASKING, 14f, Dim);
 			}
 			if (Servers.Count == 0)
-				Text(_side, T.NONE, 16f, Dim, TextAlignmentOptions.TopLeft, true);
+				Row(list, T.NONE);
 		}
 
 		private static string AddressOf(DedicatedServerEntry server) => server.Proxy ? server.Address : $"{server.Address}:{server.Port}";
@@ -429,6 +440,8 @@ namespace ONI_Together.UI
 				BuildAdd();
 			else if (_view == View.Edit && _selected != null)
 				BuildAdd(_selected);
+			else if (_view == View.Password && _selected != null)
+				BuildPassword(_selected);
 			else if (_view == View.Upload && LoggedIn)
 				BuildUpload();
 			else if (_inGame || _selected != null)
@@ -443,16 +456,19 @@ namespace ONI_Together.UI
 			}
 		}
 
-		private Transform Page(float bottom = 72f)
+		private Transform Page(float bottom = 0f)
 		{
-			GameObject page = Vertical(Node(_main, "Page"), 16f, 28, 24);
+			GameObject page = Vertical(Box(_main, "Page", DedicatedServerUI.Page, false), 0f);
 			Fill(page, 0f, bottom);
 			return page.transform;
 		}
 
+		// Rows reach the edges of the window, everything else keeps a distance
+		private static GameObject Padded(Transform page, float spacing = 12f) => Vertical(Node(page, "Padded"), spacing, 20, 16);
+
 		private Transform ScrollPage(Transform page)
 		{
-			var (scroll, content) = Scroll(page, 8f, 0);
+			var (scroll, content) = Scroll(page, 0f, 0);
 			var element = scroll.gameObject.AddComponent<LayoutElement>();
 			element.flexibleHeight = 1f;
 			element.minHeight = 50f;
@@ -471,11 +487,11 @@ namespace ONI_Together.UI
 
 		private void BuildAdd(DedicatedServerEntry edited = null)
 		{
-			Transform page = Page();
+			Transform page = Padded(Page()).transform;
 			Text(page, edited != null ? T.EDIT_TITLE : T.ADD_TITLE, 28f, Bright);
 			Text(page, T.ADD_HELP, 16f, Dim, TextAlignmentOptions.TopLeft, true);
 
-			GameObject form = Vertical(Box(page, "Form", Card), 8f, 24, 20);
+			GameObject form = Vertical(Box(page, "Form", Card), 8f, 20, 16);
 			Text(form.transform, T.ADDRESS, 16f, Dim);
 			FInputField2 address = NewInput(form.transform, edited?.Address ?? string.Empty, T.ADDRESS_HINT, 253, TMP_InputField.ContentType.Standard);
 			Text(form.transform, T.PORT, 16f, Dim);
@@ -546,8 +562,32 @@ namespace ONI_Together.UI
 			ResetView();
 		}
 
+		private void BuildPassword(DedicatedServerEntry server)
+		{
+			Transform page = Padded(Page()).transform;
+			Text(page, T.JOIN_PASSWORD_TITLE, 28f, Bright);
+			Text(page, T.JOIN_PASSWORD_HELP, 16f, Dim, TextAlignmentOptions.TopLeft, true);
+			GameObject row = Horizontal(Box(page, "Form", Card), 8f, 20, 16);
+			FInputField2 password = NewInput(row.transform, string.Empty, T.JOIN_PASSWORD, 128, TMP_InputField.ContentType.Password);
+			void Submit()
+			{
+				if (password.Text.Length == 0)
+					return;
+				RelayJoin.Set(Target(server), server.Port, password.Text);
+				Join(server);
+			}
+			password.OnSubmit.AddListener(_ => Submit());
+			Button(row.transform, A.CANCEL, Kind.Quiet, 120f, () => Go(View.Server));
+			Button(row.transform, T.JOIN, Kind.Primary, 150f, Submit);
+		}
+
 		private void Join(DedicatedServerEntry server)
 		{
+			if (_infos.TryGetValue(server, out ManageInfoFrame info) && info.NeedsJoinPassword && !RelayJoin.Knows(Target(server), server.Port))
+			{
+				Go(View.Password);
+				return;
+			}
 			Show(false);
 			Configuration.Instance.Host.LanSettings.Transport = LanTransportType.LiteNetLib;
 			Configuration.Instance.Client.LanSettings.Ip = Target(server);
@@ -559,13 +599,13 @@ namespace ONI_Together.UI
 
 		private void BuildServer()
 		{
-			Transform page = Page(LoggedIn ? 16f : 72f);
+			Transform page = Page();
 			JObject state = LoggedIn ? RelayAdminClient.State : null;
 			ManageInfoFrame info = null;
 			if (!_inGame)
 				_infos.TryGetValue(_selected, out info);
 
-			GameObject head = Horizontal(Node(page, "Head"), 8f);
+			GameObject head = Horizontal(Box(page, "Head", Window, false), 8f, 16, 12);
 			GameObject titles = Vertical(Size(Node(head.transform, "Titles"), 40f, -1f, 1f), 4f);
 			string name = (string)state?["settings"]?["ServerName"];
 			Text(titles.transform, name != null ? RelayProtocol.Plain(name) : _inGame ? A.TITLE : NameOf(_selected), 28f, Bright);
@@ -589,10 +629,15 @@ namespace ONI_Together.UI
 			}
 
 			if (info != null)
-				BuildTiles(page, (T.TILE_COLONY, info.Colony.Length > 0 ? info.Colony : T.NO_COLONY), (T.TILE_CYCLE, info.Cycle > 0 ? info.Cycle.ToString() : "-"), (A.PLAYERS, $"{info.Players} / {info.MaxPlayers}"));
+			{
+				Transform colony = Fold(page, T.TILE_COLONY);
+				Pair(colony, T.COLONY_NAME, info.Colony.Length > 0 ? info.Colony : T.NO_COLONY);
+				Pair(colony, T.TILE_CYCLE, info.Cycle > 0 ? info.Cycle.ToString() : "-");
+				Pair(colony, A.PLAYERS, $"{info.Players} / {info.MaxPlayers}");
+			}
 			if (!_inGame && info == null)
 			{
-				GameObject note = Vertical(Box(page, "Note", Card), 8f, 24, 20);
+				GameObject note = Vertical(RowBox(page, "Note", Card), 8f, 16, 16);
 				bool off = _offline.Contains(_selected);
 				Text(note.transform, off ? T.OFFLINE_TITLE : T.ASKING, 20f, Bright);
 				if (off)
@@ -602,24 +647,18 @@ namespace ONI_Together.UI
 			BuildLogin(page, info == null || info.HasPassword);
 		}
 
-		private void BuildTiles(Transform page, params (string label, string value)[] tiles)
+		private static void Pair(Transform list, string label, string value)
 		{
-			GameObject row = Horizontal(Node(page, "Tiles"), 12f);
-			row.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = true;
-			foreach (var (label, value) in tiles)
-			{
-				GameObject tile = Vertical(Box(row.transform, "Tile", Card), 4f, 16, 12);
-				var element = tile.AddComponent<LayoutElement>();
-				element.minWidth = element.preferredWidth = 60f;
-				element.flexibleWidth = 1f;
-				Text(tile.transform, label, 14f, Dim);
-				Text(tile.transform, value, 20f, Bright);
-			}
+			GameObject row = Horizontal(Size(RowBox(list, "Pair", Shade(list)), -1f, 34f), 8f, 12, 0);
+			Size(Text(row.transform, label, 16f, Dim).gameObject, 40f, -1f, 1f);
+			Text(row.transform, value, 16f, Bright, TextAlignmentOptions.MidlineRight);
 		}
+
+		private static Color Shade(Transform list) => list.childCount % 2 == 0 ? Card : CardAlt;
 
 		private void BuildLogin(Transform page, bool hasPassword)
 		{
-			GameObject card = Vertical(Box(page, "Login", Card), 8f, 24, 20);
+			GameObject card = Vertical(RowBox(page, "Login", Card), 8f, 16, 16);
 			Text(card.transform, T.LOGIN_TITLE, 20f, Bright);
 			Text(card.transform, hasPassword ? T.LOGIN_HELP : T.NO_PASSWORD_HELP, 16f, Dim, TextAlignmentOptions.TopLeft, true);
 			if (!hasPassword)
@@ -731,10 +770,10 @@ namespace ONI_Together.UI
 
 		private void BuildTabs(Transform page)
 		{
-			GameObject row = Horizontal(Node(page, "Tabs"), 8f);
+			GameObject row = Horizontal(Node(page, "Tabs"), -2f);
 			row.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = true;
 			foreach (var (tab, label) in new (Tab, string)[] { (Tab.Overview, T.TAB_OVERVIEW), (Tab.Saves, T.TAB_SAVES), (Tab.Players, A.PLAYERS), (Tab.Mods, T.TAB_MODS), (Tab.Settings, A.SETTINGS) })
-				Button(row.transform, label, tab == _tab ? Kind.Selected : Kind.Quiet, 80f, () => Go(tab), 40f);
+				Button(row.transform, label, tab == _tab ? Kind.Selected : Kind.Quiet, 80f, () => Go(tab), 40f, 18f);
 		}
 
 		private void BuildTab(Transform page, JObject state)
@@ -761,38 +800,48 @@ namespace ONI_Together.UI
 
 		private GameObject Row(Transform parent, string title, string detail = null)
 		{
-			GameObject row = Horizontal(Box(parent, "Row", Card), 8f, 16, 8);
-			row.AddComponent<LayoutElement>().minHeight = 60f;
-			GameObject texts = Vertical(Size(Node(row.transform, "Texts"), 40f, -1f, 1f), 4f);
+			GameObject row = Horizontal(RowBox(parent, "Row", Shade(parent)), 8f, 12, 6);
+			row.AddComponent<LayoutElement>().minHeight = 48f;
+			GameObject texts = Vertical(Size(Node(row.transform, "Texts"), 40f, -1f, 1f), 2f);
 			Text(texts.transform, title, 16f, Bright);
 			if (!string.IsNullOrEmpty(detail))
 				Text(texts.transform, detail, 14f, Dim, TextAlignmentOptions.TopLeft, true);
 			return row;
 		}
 
-		private static void Header(Transform parent, string text) => Size(Text(parent, text, 20f, Bright, TextAlignmentOptions.BottomLeft).gameObject, -1f, 34f);
-
 		private void BuildOverview(Transform page, JObject state)
 		{
-			string colony = RelayProtocol.Plain((string)state["colony"]);
+			string colonyName = RelayProtocol.Plain((string)state["colony"]);
 			var settings = (JObject)state["settings"];
 			JToken host = state["players"].FirstOrDefault(p => (bool)p["host"]);
-			BuildTiles(page, (T.TILE_COLONY, colony.Length > 0 ? colony : T.NO_COLONY), (T.TILE_CYCLE, (int)state["cycle"] > 0 ? (string)state["cycle"] : "-"), (T.TILE_DUPLICANTS, (string)state["duplicants"]));
-			BuildTiles(page, (A.PLAYERS, $"{state["players"].Count()} / {settings["MaxLobbySize"]}"), (T.TILE_HOST, host != null ? PlayerName(host) : T.NOBODY), (T.TILE_MODS, (bool)state["modsKnown"] ? state["mods"].Count().ToString() : "-"));
-			if (colony.Length > 0 && (int)state["duplicants"] == 0)
-				Text(page, T.LOST, 16f, Warning, TextAlignmentOptions.TopLeft, true);
-			if (host == null)
-				Text(page, T.NO_HOST_HELP, 16f, Dim, TextAlignmentOptions.TopLeft, true);
+			Transform list = ScrollPage(page);
 
-			GameObject stop = Row(page, T.STOP_TITLE, T.STOP_HELP);
-			Button(stop.transform, T.STOP, Kind.Row, 190f, () => Ask(T.STOP_TITLE, A.CONFIRM_STOP, T.STOP, true, "stop"));
+			Transform colony = Fold(list, T.TILE_COLONY);
+			Pair(colony, T.COLONY_NAME, colonyName.Length > 0 ? colonyName : T.NO_COLONY);
+			Pair(colony, T.TILE_CYCLE, (int)state["cycle"] > 0 ? (string)state["cycle"] : "-");
+			Pair(colony, T.TILE_DUPLICANTS, (string)state["duplicants"]);
+			if (colonyName.Length > 0 && (int)state["duplicants"] == 0)
+				Note(colony, T.LOST, Warning);
+
+			Transform session = Fold(list, T.SESSION);
+			Pair(session, A.PLAYERS, $"{state["players"].Count()} / {settings["MaxLobbySize"]}");
+			Pair(session, T.TILE_HOST, host != null ? PlayerName(host) : T.NOBODY);
+			Pair(session, T.TILE_MODS, (bool)state["modsKnown"] ? state["mods"].Count().ToString() : "-");
+			if (host == null)
+				Note(session, T.NO_HOST_HELP, Dim);
+
+			Transform server = Fold(list, T.SERVER);
+			Button(Row(server, T.STOP_TITLE, T.STOP_HELP).transform, T.STOP, Kind.Row, 190f, () => Ask(T.STOP_TITLE, A.CONFIRM_STOP, T.STOP, true, "stop"));
 			if (!_inGame)
-				Button(Row(page, T.LOGOUT_TITLE, T.LOGOUT_HELP).transform, T.LOGOUT, Kind.Normal, 190f, () =>
+				Button(Row(server, T.LOGOUT_TITLE, T.LOGOUT_HELP).transform, T.LOGOUT, Kind.Normal, 190f, () =>
 				{
 					StopManaging();
 					_mainDirty = true;
 				});
 		}
+
+		private static void Note(Transform list, string text, Color color) =>
+			Text(Horizontal(RowBox(list, "Note", Shade(list)), 8f, 12, 8).transform, text, 16f, color, TextAlignmentOptions.TopLeft, true);
 
 		private static string Time12(string utc) =>
 			System.DateTime.TryParse(utc, CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out System.DateTime time) ? time.ToString("yyyy-MM-dd HH:mm") : utc;
@@ -800,52 +849,49 @@ namespace ONI_Together.UI
 		private void BuildSaves(Transform page, JObject state)
 		{
 			bool managing = Managed != null;
-			GameObject actions = Horizontal(Node(page, "Actions"), 8f);
-			if (managing)
-				Button(actions.transform, T.UPLOAD_SAVE, Kind.Normal, 230f, () => Go(View.Upload), 40f);
-			Button(actions.transform, A.SAVE_NOW, Kind.Normal, 170f, () =>
-			{
-				RelayAdminClient.Request("save");
-			}, 40f).SetInteractable(state["players"].Any(p => (bool)p["host"]));
-			if (managing)
-				Button(actions.transform, T.DOWNLOAD_CURRENT, Kind.Normal, 270f, () => Managed?.Download("current"), 40f);
 			if (Managed?.Transfer is { } transfer)
-				Text(page, string.Format(T.TRANSFER, transfer), 16f, Green);
+				Note(page, string.Format(T.TRANSFER, transfer), Green);
 
 			Transform list = ScrollPage(page);
-			Header(list, T.CURRENT);
+			Transform current = Fold(list, T.CURRENT);
 			string colony = RelayProtocol.Plain((string)state["colony"]);
+			GameObject now = colony.Length > 0 ? Row(current, colony, string.Format(T.CURRENT_INFO, (int)state["cycle"], (int)state["duplicants"])) : Row(current, T.NO_COLONY, T.NO_COLONY_HELP);
+			Button(now.transform, A.SAVE_NOW, Kind.Primary, 120f, () => RelayAdminClient.Request("save")).SetInteractable(state["players"].Any(p => (bool)p["host"]));
 			if (colony.Length > 0)
-				Button(Row(list, colony, string.Format(T.CURRENT_INFO, (int)state["cycle"], (int)state["duplicants"])).transform, T.KEEP, Kind.Normal, 150f, () =>
+			{
+				Button(now.transform, T.KEEP, Kind.Normal, 140f, () =>
 				{
 					RelayAdminClient.Request("keep");
 					Say(T.KEPT);
 				});
-			else
-				Row(list, T.NO_COLONY, T.NO_COLONY_HELP);
+				if (managing)
+					Button(now.transform, T.DOWNLOAD, Kind.Normal, 120f, () => Managed?.Download("current"));
+			}
 
-			Header(list, T.LIBRARY);
 			var library = state["library"] as JArray ?? new JArray();
+			Transform stored = Fold(list, T.LIBRARY, library.Count.ToString());
 			if (library.Count == 0)
-				Row(list, T.LIBRARY_EMPTY, managing ? T.LIBRARY_HELP : null);
+				Row(stored, T.LIBRARY_EMPTY);
 			foreach (JToken save in library)
 			{
 				string id = (string)save["name"];
 				string title = RelayProtocol.Plain(Path.GetFileNameWithoutExtension(id));
-				GameObject row = Row(list, title, string.Format(T.SAVE_INFO, (int)save["cycle"], (long)save["size"] / 1048576f, Time12((string)save["time"])));
+				GameObject row = Row(stored, title, string.Format(T.SAVE_INFO, (int)save["cycle"], (long)save["size"] / 1048576f, Time12((string)save["time"])));
 				Button(row.transform, T.LOAD, Kind.Normal, 100f, () => Ask(string.Format(T.LOAD_TITLE, title), T.CONFIRM_LOAD, T.LOAD_YES, false, "load", id));
 				AddStoredButtons(row.transform, id, title);
 			}
+			if (managing)
+				Button(Row(stored, T.UPLOAD_SAVE, T.UPLOAD_HELP).transform, T.UPLOAD, Kind.Normal, 120f, () => Go(View.Upload));
 
-			Header(list, T.BACKUPS);
 			var backups = state["backups"] as JArray ?? new JArray();
+			Transform kept = Fold(list, T.BACKUPS, backups.Count.ToString());
 			if (backups.Count == 0)
-				Row(list, T.BACKUPS_EMPTY);
+				Row(kept, T.BACKUPS_EMPTY);
 			foreach (JToken backup in backups)
 			{
 				string id = (string)backup["name"];
 				string when = Time12((string)backup["time"]);
-				GameObject row = Row(list, when, string.Format(T.BACKUP_INFO, (int)backup["cycle"], id.StartsWith("backups/") ? T.BACKUP_AUTO : T.BACKUP_CHANGE));
+				GameObject row = Row(kept, when, string.Format(T.BACKUP_INFO, (int)backup["cycle"], id.StartsWith("backups/") ? T.BACKUP_AUTO : id.StartsWith("scheduled/") ? T.BACKUP_PLAN : T.BACKUP_CHANGE));
 				Button(row.transform, A.RESTORE, Kind.Normal, 100f, () => Ask(T.RESTORE_TITLE, string.Format(A.CONFIRM_RESTORE, when), A.RESTORE, false, "restore", id));
 				AddStoredButtons(row.transform, id, when);
 			}
@@ -860,13 +906,14 @@ namespace ONI_Together.UI
 
 		private void BuildUpload()
 		{
-			Transform page = Page(16f);
-			GameObject head = Horizontal(Node(page, "Head"), 8f);
+			Transform page = Page();
+			Transform top = Padded(page).transform;
+			GameObject head = Horizontal(Node(top, "Head"), 8f);
 			Size(Text(head.transform, T.UPLOAD_TITLE, 28f, Bright).gameObject, 60f, 46f, 1f);
 			Button(head.transform, T.BACK, Kind.Quiet, 130f, () => Go(Tab.Saves), 40f);
 
 			bool cloudAvailable = SaveLoader.GetCloudSavesAvailable();
-			GameObject places = Horizontal(Node(page, "Places"), 8f);
+			GameObject places = Horizontal(Node(top, "Places"), 8f);
 			Button(places.transform, T.LOCAL_SAVES, _cloud ? Kind.Quiet : Kind.Selected, 190f, () => SetPlace(false), 40f);
 			FButton cloud = Button(places.transform, T.CLOUD_SAVES, _cloud ? Kind.Selected : Kind.Quiet, 190f, () => SetPlace(true), 40f);
 			cloud.SetInteractable(cloudAvailable);
@@ -919,50 +966,57 @@ namespace ONI_Together.UI
 			return name.Length > 0 ? name : string.Format(T.UNNAMED, (string)player["id"]);
 		}
 
+		private static string DiscordUser(string id, string name)
+		{
+			name = RelayProtocol.Plain(name);
+			return name.Length > 0 ? string.Format(T.DISCORD_USER, name, id) : id;
+		}
+
 		private void BuildPlayers(Transform page, JObject state)
 		{
 			Transform list = ScrollPage(page);
+			Transform connected = Fold(list, T.CONNECTED, $"{state["players"].Count()} / {state["settings"]["MaxLobbySize"]}");
 			if (!state["players"].Any())
-				Row(list, T.NO_PLAYERS, T.NO_HOST_HELP);
+				Row(connected, T.NO_PLAYERS, T.NO_HOST_HELP);
 			foreach (JToken player in state["players"])
 			{
 				string id = (string)player["id"];
 				string name = PlayerName(player);
 				bool host = (bool)player["host"];
 				string discord = (string)player["discord"];
-				GameObject row = Row(list, name, (host ? (string)T.IS_HOST : string.Format(T.PING, (int)player["ping"])) + (discord == "0" ? "   " + T.NO_DISCORD : string.Empty));
+				string user = discord == "0" ? T.NO_DISCORD : DiscordUser(discord, (string)player["discordName"]);
+				GameObject row = Row(connected, name, (host ? (string)T.IS_HOST : string.Format(T.PING, (int)player["ping"])) + "\n" + user);
 				if (discord != "0" && (bool)state["settings"]["WhitelistEnabled"] && state["whitelist"].All(p => (string)p["id"] != discord))
-					Button(row.transform, T.ALLOW, Kind.Normal, 100f, () => RelayAdminClient.Request("allow", discord));
+					Button(row.transform, T.ALLOW, Kind.Normal, 90f, () => RelayAdminClient.Request("allow", discord));
 				if (host)
 					continue;
+				Button(row.transform, A.MAKE_HOST, Kind.Normal, 130f, () => Ask(T.HOST_TITLE, string.Format(A.CONFIRM_HOST, name), A.MAKE_HOST, false, "host", id));
+				Button(row.transform, A.KICK, Kind.Row, 80f, () => Ask(T.KICK_TITLE, string.Format(A.CONFIRM_KICK, name), A.KICK, true, "kick", id));
 				if (discord != "0")
-					Button(row.transform, T.BAN, Kind.Row, 90f, () => Ask(T.BAN_TITLE, string.Format(T.CONFIRM_BAN, name), T.BAN, true, "ban", discord));
-				Button(row.transform, A.MAKE_HOST, Kind.Normal, 150f, () => Ask(T.HOST_TITLE, string.Format(A.CONFIRM_HOST, name), A.MAKE_HOST, false, "host", id));
-				Button(row.transform, A.KICK, Kind.Row, 110f, () => Ask(T.KICK_TITLE, string.Format(A.CONFIRM_KICK, name), A.KICK, true, "kick", id));
+					Button(row.transform, T.BAN, Kind.Row, 80f, () => Ask(T.BAN_TITLE, string.Format(T.CONFIRM_BAN, name), T.BAN, true, "ban", discord));
 			}
 
-			Header(list, T.WHITELIST);
-			AddSwitch(list, (JObject)state["settings"], "WhitelistEnabled", T.WHITELIST, T.WHITELIST_HELP);
-			AddListed(list, state["whitelist"], "allow", "disallow", T.ALLOW, T.REMOVE);
-			Header(list, T.BANNED);
-			Text(list, T.BANNED_HELP, 14f, Dim, TextAlignmentOptions.TopLeft, true);
-			AddListed(list, state["banlist"], "ban", "unban", T.BAN, T.UNBAN);
+			Transform allowed = Fold(list, T.WHITELIST, state["whitelist"].Count().ToString());
+			AddSwitch(allowed, (JObject)state["settings"], "WhitelistEnabled", T.WHITELIST, T.WHITELIST_HELP);
+			AddListed(allowed, state["whitelist"], "allow", "disallow", T.ALLOW, T.REMOVE);
+			Transform banned = Fold(list, T.BANNED, state["banlist"].Count().ToString());
+			Note(banned, T.BANNED_HELP, Dim);
+			AddListed(banned, state["banlist"], "ban", "unban", T.BAN, T.UNBAN);
 		}
 
 		private void AddListed(Transform list, JToken listed, string add, string remove, string addLabel, string removeLabel)
 		{
-			GameObject form = Horizontal(Node(list, "Add"), 8f);
+			GameObject form = Horizontal(RowBox(list, "Add", Shade(list)), 8f, 12, 6);
 			FInputField2 input = NewInput(form.transform, string.Empty, T.DISCORD_ID, 20, TMP_InputField.ContentType.IntegerNumber);
 			Button(form.transform, addLabel, Kind.Normal, 110f, () =>
 			{
 				_shown = string.Empty;
 				RelayAdminClient.Request(add, input.Text.Trim());
-			}, 40f);
+			});
 			foreach (JToken entry in listed)
 			{
 				string id = (string)entry["id"];
-				string name = RelayProtocol.Plain((string)entry["name"]);
-				Button(Row(list, name.Length > 0 ? name : id, name.Length > 0 ? id : null).transform, removeLabel, Kind.Row, 110f, () => RelayAdminClient.Request(remove, id));
+				Button(Row(list, DiscordUser(id, (string)entry["name"])).transform, removeLabel, Kind.Row, 110f, () => RelayAdminClient.Request(remove, id));
 			}
 		}
 
@@ -970,7 +1024,9 @@ namespace ONI_Together.UI
 		{
 			var settings = (JObject)state["settings"];
 			string mode = (string)settings["ModCheck"];
-			GameObject modes = Horizontal(Node(page, "Modes"), 8f);
+			Transform list = ScrollPage(page);
+			Transform check = Fold(list, A.MOD_CHECK);
+			GameObject modes = Horizontal(RowBox(check, "Modes", Shade(check)), 8f, 12, 6);
 			modes.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = true;
 			string description = string.Empty;
 			foreach (var (id, label, text) in new (string, string, string)[]
@@ -982,12 +1038,11 @@ namespace ONI_Together.UI
 			{
 				if (id == mode)
 					description = text;
-				Button(modes.transform, $"{A.MOD_CHECK}: {label}", id == mode ? Kind.Selected : Kind.Quiet, 100f, () => RelayAdminClient.Request("set", "ModCheck", id), 40f);
+				Button(modes.transform, label, id == mode ? Kind.Selected : Kind.Quiet, 100f, () => RelayAdminClient.Request("set", "ModCheck", id), 40f);
 			}
-			Text(page, description, 16f, Dim);
+			Note(check, description, Dim);
 
-			Transform list = ScrollPage(page);
-			Header(list, A.MODS_TITLE);
+			list = Fold(list, A.MODS_TITLE, (bool)state["modsKnown"] ? state["mods"].Count().ToString() : null);
 			if (!(bool)state["modsKnown"])
 				Row(list, T.MODS_UNKNOWN, T.MODS_UNKNOWN_HELP);
 			else if (!state["mods"].Any())
@@ -1005,15 +1060,30 @@ namespace ONI_Together.UI
 		private void BuildSettings(Transform page, JObject settings)
 		{
 			Transform list = ScrollPage(page);
-			AddSetting(list, settings, "ServerName", A.SERVER_NAME, null, 64, false, 320f);
-			AddSetting(list, settings, "MaxLobbySize", A.MAX_PLAYERS, "1 - 16", 2, true, 110f);
-			AddSetting(list, settings, "TimeoutSeconds", A.TIMEOUT, "5 - 120", 3, true, 110f);
-			AddSetting(list, settings, "SaveBackupCount", A.BACKUPS_KEPT, "0 - 100", 3, true, 110f);
-			AddSetting(list, settings, "HardSyncInterval", T.HARD_SYNC, T.HARD_SYNC_HELP, 4, true, 110f);
-			AddSetting(list, settings, "GameTickRate", T.TICK_RATE, T.TICK_RATE_HELP, 3, true, 110f);
-			AddSwitch(list, settings, "PauseOnDisconnect", T.PAUSE_ON_DISCONNECT, T.PAUSE_ON_DISCONNECT_HELP);
-			AddSwitch(list, settings, "PreferFastestHost", A.FASTEST_HOST, T.FASTEST_HOST_HELP);
-			AddSwitch(list, settings, "DiscoveryEnabled", A.DISCOVERY, T.DISCOVERY_HELP);
+			Transform server = Fold(list, T.SERVER);
+			AddSetting(server, settings, "ServerName", A.SERVER_NAME, null, 64, false, 320f);
+			AddSetting(server, settings, "MaxLobbySize", A.MAX_PLAYERS, "1 - 16", 2, true, 90f);
+			AddSetting(server, settings, "TimeoutSeconds", A.TIMEOUT, "5 - 120", 3, true, 90f);
+			AddSetting(server, settings, "SaveBackupCount", A.BACKUPS_KEPT, "0 - 100", 3, true, 90f);
+			AddSwitch(server, settings, "DiscoveryEnabled", A.DISCOVERY, T.DISCOVERY_HELP);
+
+			bool hasPassword = (bool)settings["JoinPassword"];
+			GameObject passwordRow = Row(server, T.JOIN_PASSWORD, hasPassword ? T.JOIN_PASSWORD_ON : T.JOIN_PASSWORD_OFF);
+			FInputField2 password = NewInput(passwordRow.transform, string.Empty, T.JOIN_PASSWORD, 128, TMP_InputField.ContentType.Password, 220f);
+			Button(passwordRow.transform, T.SET, Kind.Normal, 80f, () => RelayJoin.SetOnServer(password.Text));
+			if (hasPassword)
+				Button(passwordRow.transform, T.TURN_OFF, Kind.Row, 110f, () => RelayAdminClient.Request("set", "JoinPassword"));
+
+			Transform plan = Fold(list, T.PLAN);
+			AddSetting(plan, settings, "BackupIntervalMinutes", T.BACKUP_EVERY, T.BACKUP_EVERY_HELP, 5, true, 90f);
+			AddSetting(plan, settings, "BackupKeepDays", T.BACKUP_DAYS, "1 - 365", 3, true, 90f);
+			AddSetting(plan, settings, "RestartTimes", T.RESTART_AT, T.RESTART_AT_HELP, 160, false, 260f);
+
+			Transform lobby = Fold(list, T.LOBBY);
+			AddSetting(lobby, settings, "HardSyncInterval", T.HARD_SYNC, T.HARD_SYNC_HELP, 4, true, 90f);
+			Stepper(Row(lobby, T.TICK_RATE).transform, TickRates, (int)settings["GameTickRate"], T.TPS, rate => RelayAdminClient.Request("set", "GameTickRate", rate.ToString()));
+			AddSwitch(lobby, settings, "PauseOnDisconnect", T.PAUSE_ON_DISCONNECT, T.PAUSE_ON_DISCONNECT_HELP);
+			AddSwitch(lobby, settings, "PreferFastestHost", A.FASTEST_HOST, T.FASTEST_HOST_HELP);
 		}
 
 		private void AddSetting(Transform list, JObject settings, string key, string label, string detail, int limit, bool number, float width)

@@ -371,6 +371,7 @@ namespace ONI_Together
 
 					public class RELAY
 					{
+						public static LocString RESTART_IN = "The server restarts in {0} min. The colony is saved first.";
 						public static LocString LOADING_COLONY = "You are hosting for the dedicated server.\nDownloading its colony...";
 						public static LocString HOST_LOST = "The host left.\nAnother player is taking over, please wait...";
 						public static LocString WAITING_FOR_PLAYERS = "Waiting for the other players to load the world...";
@@ -440,13 +441,11 @@ namespace ONI_Together
 							public static LocString LOGOUT_HELP = "The admin password is not stored on this PC.";
 							public static LocString LOGOUT = "Log out";
 							public static LocString UPLOAD_SAVE = "Upload a save";
-							public static LocString DOWNLOAD_CURRENT = "Download this colony";
 							public static LocString CURRENT = "Played now";
 							public static LocString CURRENT_INFO = "cycle {0}, {1} duplicants";
 							public static LocString NO_COLONY_HELP = "Upload a save and load it.";
 							public static LocString LIBRARY = "Stored colonies";
 							public static LocString LIBRARY_EMPTY = "Nothing stored yet";
-							public static LocString LIBRARY_HELP = "Upload a save from this PC or the cloud.";
 							public static LocString SAVE_INFO = "cycle {0}   {1:0.0} MB   {2}";
 							public static LocString BACKUPS = "Backups";
 							public static LocString BACKUPS_EMPTY = "No backups yet";
@@ -493,16 +492,38 @@ namespace ONI_Together
 							public static LocString CLEAR_MODS_HELP = "The next save by the host sets it again.";
 							public static LocString FASTEST_HOST_HELP = "A player with a faster PC takes over hosting.";
 							public static LocString HARD_SYNC = "Hard sync interval (cycles)";
-							public static LocString HARD_SYNC_HELP = "0 is off. Whoever hosts uses this, not their own setting.";
+							public static LocString HARD_SYNC_HELP = "0 is off";
 							public static LocString PAUSE_ON_DISCONNECT = "Pause when a player disconnects";
 							public static LocString PAUSE_ON_DISCONNECT_HELP = "Not when a player only reloads the world.";
 							public static LocString TICK_RATE = "Server tick rate";
-							public static LocString TICK_RATE_HELP = "20, 30, 60, 90, 120 or 128";
 							public static LocString DISCOVERY_HELP = "The server answers searches on the local network.";
 							public static LocString WHITELIST = "Whitelist";
 							public static LocString WHITELIST_HELP = "Only listed players can join, and they need Discord. Whoever plays now stays until they reconnect.";
 							public static LocString BANNED = "Banned";
 							public static LocString BANNED_HELP = "While someone is banned, everyone needs Discord to join.";
+							public static LocString JOIN_PASSWORD = "Join password";
+							public static LocString JOIN_PASSWORD_TITLE = "This server needs a password";
+							public static LocString JOIN_PASSWORD_HELP = "You get it from the person who runs the server. It is not stored on this PC.";
+							public static LocString JOIN_PASSWORD_ON = "On. Who plays now stays until they reconnect.";
+							public static LocString JOIN_PASSWORD_OFF = "Off, at least 4 characters";
+							public static LocString SET = "Set";
+							public static LocString TURN_OFF = "Turn off";
+							public static LocString PLAN = "Backups and restarts";
+							public static LocString BACKUP_EVERY = "Backup every (minutes)";
+							public static LocString BACKUP_EVERY_HELP = "0 is off. Only if the colony changed.";
+							public static LocString BACKUP_DAYS = "Keep them for (days)";
+							public static LocString BACKUP_PLAN = "scheduled backup";
+							public static LocString RESTART_AT = "Restart at";
+							public static LocString RESTART_AT_HELP = "Time of the server, for example 04:00, 16:00. Players are warned 10, 5 and 1 minute before. Empty is off.";
+							public static LocString MY_SERVERS = "My servers";
+							public static LocString COLONY_NAME = "Name";
+							public static LocString SESSION = "Session";
+							public static LocString SERVER = "Server";
+							public static LocString LOBBY = "Lobby, used by whoever hosts";
+							public static LocString CONNECTED = "Connected";
+							public static LocString UPLOAD_HELP = "A save from this PC or Steam Cloud";
+							public static LocString TPS = "{0} TPS";
+							public static LocString DISCORD_USER = "{0} ({1})";
 							public static LocString DISCORD_ID = "Discord ID";
 							public static LocString NO_DISCORD = "no Discord";
 							public static LocString ALLOW = "Allow";
@@ -572,6 +593,9 @@ namespace ONI_Together
 							public static LocString KICKED = "You were removed from the server.";
 							public static LocString RESTORED = "The colony was reset to an earlier save.\nJoin again.";
 							public static LocString SERVER_STOPPED = "The server was stopped.";
+							public static LocString JOIN_PASSWORD = "This server needs a join password, or it was wrong.\nJoin through Multiplayer, Dedicated Servers and enter it there.";
+							public static LocString JOIN_LOCKED = "Too many wrong passwords.\nTry again in five minutes.";
+							public static LocString RESTARTING = "The server restarts.\nJoin again in a minute.";
 							public static LocString BANNED = "You are banned from this server.";
 							public static LocString NOT_WHITELISTED = "You are not on the whitelist of this server.\nAsk its admin to add your Discord ID.";
 							public static LocString NEEDS_DISCORD = "This server needs your Discord account.\nStart Discord, turn Rich Presence on in the mod settings, wait a few seconds and join again.";

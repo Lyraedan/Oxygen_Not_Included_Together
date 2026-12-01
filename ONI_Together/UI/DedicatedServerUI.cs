@@ -11,41 +11,60 @@ namespace ONI_Together.UI
 	{
 		internal enum Kind { Primary, Normal, Quiet, Row, Danger, Selected }
 
-		internal static readonly Color Window = Rgb(38, 41, 54);
-		internal static readonly Color Side = Rgb(31, 33, 44);
-		internal static readonly Color Card = Rgb(52, 56, 73);
-		internal static readonly Color CardHover = Rgb(62, 67, 88);
-		internal static readonly Color Field = Rgb(24, 26, 35);
-		internal static readonly Color Pink = Rgb(127, 61, 94);
-		internal static readonly Color PinkHover = Rgb(156, 78, 117);
-		internal static readonly Color Red = Rgb(150, 54, 62);
-		internal static readonly Color RedHover = Rgb(184, 70, 78);
+		internal static readonly Color Window = Rgb(34, 37, 47);
+		internal static readonly Color Page = Rgb(31, 34, 43);
+		internal static readonly Color Side = Rgb(26, 28, 36);
+		internal static readonly Color Card = Rgb(39, 42, 54);
+		internal static readonly Color CardAlt = Rgb(44, 48, 61);
+		internal static readonly Color CardOn = Rgb(90, 51, 72);
+		internal static readonly Color SectionColor = Rgb(52, 56, 73);
+		internal static readonly Color Field = Rgb(19, 21, 27);
+		internal static readonly Color Pink = Rgb(128, 61, 92);
+		internal static readonly Color PinkHover = Rgb(149, 73, 108);
+		internal static readonly Color Red = Rgb(138, 51, 60);
+		internal static readonly Color RedHover = Rgb(170, 64, 74);
+		internal static readonly Color RedText = Rgb(240, 163, 163);
 		internal static readonly Color Green = Rgb(104, 196, 128);
 		internal static readonly Color Warning = Rgb(232, 110, 110);
 		internal static readonly Color Bright = Rgb(240, 240, 245);
-		internal static readonly Color Dim = Rgb(164, 169, 188);
+		internal static readonly Color Dim = Rgb(180, 185, 204);
 
-		private static Sprite _rounded, _circle;
+		private static readonly Color Line = Rgb(11, 12, 16);
+		private static Sprite _frame, _bevel, _row, _arrow, _check;
 		private static GameObject _label, _input;
 
 		private static Color Rgb(int r, int g, int b) => new(r / 255f, g / 255f, b / 255f);
 
-		private static Sprite Rounded => _rounded != null ? _rounded : _rounded = Draw(32, 9f);
+		private static bool Edge(int x, int y, int width) => x < width || y < width || x >= 8 - width || y >= 8 - width;
 
-		private static Sprite Circle => _circle != null ? _circle : _circle = Draw(32, 16f);
+		// Black border, the inside takes the color of the image
+		private static Sprite Frame => _frame != null ? _frame : _frame = Draw(8, Vector4.one * 3f, (x, y) => Edge(x, y, 2) ? Line : Color.white);
 
-		private static Sprite Draw(int size, float radius)
+		// Like the buttons of the game: black border, lighter line inside
+		private static Sprite Bevel => _bevel != null ? _bevel : _bevel = Draw(8, Vector4.one * 3f, (x, y) => Edge(x, y, 2) ? Line : Edge(x, y, 3) ? Color.white : new Color(BevelShade, BevelShade, BevelShade));
+
+		private static Sprite RowSprite => _row != null ? _row : _row = Draw(8, new Vector4(0f, 1f, 0f, 0f), (_, y) => y == 0 ? Line : Color.white);
+
+		private static Sprite Arrow => _arrow != null ? _arrow : _arrow = Draw(16, Vector4.zero, (x, y) => Mathf.Abs(x - 7.5f) <= (y - 3f) * 0.7f && y is > 3 and < 13 ? Color.white : Color.clear);
+
+		private static Sprite Check => _check != null ? _check : _check = Draw(16, Vector4.zero, (x, y) => Near(x, y, 2f, 8f, 6f, 4f) || Near(x, y, 6f, 4f, 14f, 13f) ? Color.white : Color.clear);
+
+		private const float BevelShade = 0.82f;
+
+		private static bool Near(float x, float y, float x1, float y1, float x2, float y2)
 		{
-			var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+			float t = Mathf.Clamp01(((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / ((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)));
+			return Mathf.Abs(x - x1 - t * (x2 - x1)) + Mathf.Abs(y - y1 - t * (y2 - y1)) < 1.6f;
+		}
+
+		private static Sprite Draw(int size, Vector4 border, System.Func<int, int, Color> color)
+		{
+			var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp, filterMode = border == Vector4.zero ? FilterMode.Bilinear : FilterMode.Point };
 			for (int y = 0; y < size; y++)
 				for (int x = 0; x < size; x++)
-				{
-					float dx = Mathf.Max(radius - x - 0.5f, x + 0.5f - (size - radius), 0f);
-					float dy = Mathf.Max(radius - y - 0.5f, y + 0.5f - (size - radius), 0f);
-					texture.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(radius - Mathf.Sqrt(dx * dx + dy * dy) + 0.5f)));
-				}
+					texture.SetPixel(x, y, color(x, y));
 			texture.Apply();
-			var sprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, Vector4.one * (radius + 1f));
+			var sprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, border);
 			sprite.hideFlags = HideFlags.HideAndDontSave;
 			return sprite;
 		}
@@ -57,17 +76,70 @@ namespace ONI_Together.UI
 			return node;
 		}
 
-		internal static GameObject Box(Transform parent, string name, Color color, bool rounded = true)
+		internal static GameObject Box(Transform parent, string name, Color color, bool framed = true)
 		{
 			GameObject node = Node(parent, name);
 			var image = node.AddComponent<Image>();
 			image.color = color;
-			if (rounded)
-			{
-				image.sprite = Rounded;
-				image.type = Image.Type.Sliced;
-			}
+			if (framed)
+				Sliced(image, Frame);
 			return node;
+		}
+
+		private static Image Sliced(Image image, Sprite sprite)
+		{
+			image.sprite = sprite;
+			image.type = Image.Type.Sliced;
+			return image;
+		}
+
+		internal static GameObject RowBox(Transform parent, string name, Color color)
+		{
+			GameObject node = Box(parent, name, color, false);
+			Sliced(node.GetComponent<Image>(), RowSprite);
+			return node;
+		}
+
+		private static RectTransform Icon(Transform parent, Sprite sprite, float size)
+		{
+			GameObject node = Size(Box(parent, "Icon", Bright, false), size, size);
+			var image = node.GetComponent<Image>();
+			image.sprite = sprite;
+			image.raycastTarget = false;
+			return node.GetComponent<RectTransform>();
+		}
+
+		// A bar with a title that folds its rows in and out, like the panels of the game
+		internal static Transform Section(Transform parent, string title, string count, bool open, System.Action<bool> changed)
+		{
+			GameObject bar = Horizontal(Size(RowBox(parent, "Section", SectionColor), -1f, 32f), 8f, 12, 0);
+			RectTransform arrow = Icon(bar.transform, Arrow, 14f);
+			Size(Text(bar.transform, title, 18f, Bright).gameObject, 40f, -1f, 1f);
+			if (!string.IsNullOrEmpty(count))
+				Text(bar.transform, count, 16f, Dim, TextAlignmentOptions.MidlineRight);
+			GameObject rows = Vertical(Node(parent, "Rows"), 0f);
+			void Show()
+			{
+				rows.SetActive(open);
+				arrow.localRotation = Quaternion.Euler(0f, 0f, open ? 0f : 90f);
+			}
+			Show();
+			Paint(bar, SectionColor, CardOn).OnClick += () =>
+			{
+				open = !open;
+				Show();
+				changed(open);
+			};
+			return rows.transform;
+		}
+
+		internal static FButton Paint(GameObject node, Color normal, Color hover)
+		{
+			FButton button = node.AddOrGet<FButton>();
+			button.normalColor = normal;
+			button.hoverColor = hover;
+			node.GetComponent<Image>().color = normal;
+			return button;
 		}
 
 		internal static RectTransform Fill(GameObject node, float left = 0f, float bottom = 0f, float right = 0f, float top = 0f)
@@ -152,26 +224,13 @@ namespace ONI_Together.UI
 			fix.autoResize = false;
 		}
 
-		internal static FButton Button(Transform parent, string text, Kind kind, float width, System.Action click, float height = 40f, float size = 16f)
+		internal static FButton Button(Transform parent, string text, Kind kind, float width, System.Action click, float height = 36f, float size = 16f)
 		{
 			GameObject node = Size(Box(parent, "Button", Color.white), width, height);
-			LocText label = Text(node.transform, text, size, kind is Kind.Quiet or Kind.Row ? Dim : Bright, TextAlignmentOptions.Center);
+			LocText label = Text(node.transform, text, size, kind == Kind.Row ? RedText : kind == Kind.Quiet ? Dim : Bright, TextAlignmentOptions.Center);
 			Fill(label.gameObject, 8f, 2f, 8f, 2f);
-			if (kind == Kind.Selected)
-				Edge(node.transform, false);
+			Sliced(node.GetComponent<Image>(), Bevel);
 			return Clickable(node, kind, click);
-		}
-
-		internal static void Edge(Transform parent, bool left)
-		{
-			GameObject edge = Box(parent, "Edge", PinkHover, false);
-			edge.GetComponent<Image>().raycastTarget = false;
-			edge.AddComponent<LayoutElement>().ignoreLayout = true;
-			var rect = edge.GetComponent<RectTransform>();
-			rect.anchorMin = Vector2.zero;
-			rect.anchorMax = left ? new Vector2(0f, 1f) : new Vector2(1f, 0f);
-			rect.offsetMin = new Vector2(left ? 0f : 8f, left ? 8f : 0f);
-			rect.offsetMax = new Vector2(left ? 4f : -8f, left ? -8f : 4f);
 		}
 
 		internal static void Cross(Transform parent)
@@ -181,25 +240,23 @@ namespace ONI_Together.UI
 				GameObject bar = Box(parent, "Bar", Bright, false);
 				bar.GetComponent<Image>().raycastTarget = false;
 				var rect = bar.GetComponent<RectTransform>();
-				rect.sizeDelta = new Vector2(20f, 2f);
+				rect.sizeDelta = new Vector2(16f, 2f);
 				rect.localRotation = Quaternion.Euler(0f, 0f, angle);
 			}
 		}
 
-		internal static FButton Clickable(GameObject node, Kind kind, System.Action click)
+		private static FButton Clickable(GameObject node, Kind kind, System.Action click)
 		{
-			FButton button = node.AddOrGet<FButton>();
-			(button.normalColor, button.hoverColor) = kind switch
+			var (normal, hover) = kind switch
 			{
-				Kind.Primary => (Pink, PinkHover),
+				Kind.Primary or Kind.Selected => (Pink, PinkHover),
 				Kind.Danger => (Red, RedHover),
-				Kind.Selected => (CardHover, CardHover),
-				Kind.Row => (Window, Red),
-				Kind.Quiet => (Card, CardHover),
-				_ => (CardHover, new Color(0.31f, 0.34f, 0.45f)),
+				Kind.Row => (Rgb(47, 50, 66), Red),
+				Kind.Quiet => (Rgb(47, 50, 66), Rgb(62, 67, 87)),
+				_ => (Rgb(62, 67, 87), Rgb(74, 80, 105)),
 			};
+			FButton button = Paint(node, normal / BevelShade, hover / BevelShade);
 			button.disabledColor = new Color(0.2f, 0.21f, 0.27f);
-			node.GetComponent<Image>().color = button.normalColor;
 			button.OnClick += click;
 			return button;
 		}
@@ -210,7 +267,7 @@ namespace ONI_Together.UI
 			GameObject node = Util.KInstantiateUI(_input, parent.gameObject, true);
 			foreach (LayoutElement old in node.GetComponents<LayoutElement>())
 				Object.DestroyImmediate(old);
-			Size(node, width, 40f, width < 0f ? 1f : 0f);
+			Size(node, width, 36f, width < 0f ? 1f : 0f);
 			FInputField2 input = node.AddOrGet<FInputField2>();
 			input.Text = string.Empty;
 			TMP_InputField field = input.inputField;
@@ -229,9 +286,7 @@ namespace ONI_Together.UI
 				image.enabled = image.gameObject == node;
 			if (node.TryGetComponent<Image>(out var background))
 			{
-				background.sprite = Rounded;
-				background.type = Image.Type.Sliced;
-				background.color = Field;
+				Sliced(background, Frame).color = Field;
 			}
 			Fill(field.textViewport.gameObject, 12f, 2f, 12f, 2f);
 			foreach (LocText text in new[] { field.textComponent as LocText, field.placeholder as LocText })
@@ -247,38 +302,25 @@ namespace ONI_Together.UI
 			return input;
 		}
 
+		// Not only the color tells reachable from not reachable: a square and a diamond
 		internal static GameObject Dot(Transform parent, Color color, float size = 12f)
 		{
-			GameObject node = Size(Node(parent, "Dot"), size, size);
-			var image = node.AddComponent<Image>();
-			image.sprite = Circle;
-			image.color = color;
+			GameObject node = Size(Box(parent, "Dot", color), size, size);
+			if (color == Warning)
+				node.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
 			return node;
 		}
 
 		internal static FButton Switch(Transform parent, bool on, System.Action<bool> changed)
 		{
-			GameObject track = Size(Node(parent, "Switch"), 54f, 28f);
-			var image = track.AddComponent<Image>();
-			image.sprite = Circle;
-			image.type = Image.Type.Sliced;
-			image.pixelsPerUnitMultiplier = 1.15f;
-			GameObject knob = Node(track.transform, "Knob");
-			var knobImage = knob.AddComponent<Image>();
-			knobImage.sprite = Circle;
-			knobImage.raycastTarget = false;
-			var rect = knob.GetComponent<RectTransform>();
-			rect.sizeDelta = new Vector2(20f, 20f);
-
-			FButton button = track.AddOrGet<FButton>();
+			GameObject box = Size(Box(parent, "Switch", Field), 36f, 36f);
+			RectTransform check = Icon(box.transform, Check, 22f);
+			check.sizeDelta = new Vector2(22f, 22f);
+			FButton button = box.AddOrGet<FButton>();
 			void Show()
 			{
-				rect.anchorMin = rect.anchorMax = new Vector2(on ? 1f : 0f, 0.5f);
-				rect.anchoredPosition = new Vector2(on ? -14f : 14f, 0f);
-				knobImage.color = on ? Bright : Dim;
-				button.normalColor = on ? Pink : Field;
-				button.hoverColor = on ? PinkHover : Card;
-				image.color = button.normalColor;
+				check.gameObject.SetActive(on);
+				Paint(box, on ? Pink : Field, on ? PinkHover : CardAlt);
 			}
 			Show();
 			button.OnClick += () =>
@@ -288,6 +330,30 @@ namespace ONI_Together.UI
 				changed(on);
 			};
 			return button;
+		}
+
+		// One of a few values, with an arrow to each side
+		internal static void Stepper(Transform parent, int[] values, int value, string format, System.Action<int> changed)
+		{
+			int index = Mathf.Max(0, System.Array.IndexOf(values, value));
+			LocText label = null;
+			void Step(int by)
+			{
+				index = Mathf.Clamp(index + by, 0, values.Length - 1);
+				label.SetText(string.Format(format, values[index]));
+				changed(values[index]);
+			}
+			void ArrowButton(int by)
+			{
+				FButton button = Button(parent, string.Empty, Kind.Normal, 40f, () => Step(by));
+				RectTransform icon = Icon(button.transform, Arrow, 16f);
+				icon.sizeDelta = new Vector2(16f, 16f);
+				icon.localRotation = Quaternion.Euler(0f, 0f, by < 0 ? -90f : 90f);
+			}
+			ArrowButton(-1);
+			label = Text(parent, string.Format(format, values[index]), 16f, Bright, TextAlignmentOptions.Center);
+			Size(label.gameObject, 80f);
+			ArrowButton(1);
 		}
 
 		internal static (ScrollRect scroll, Transform content) Scroll(Transform parent, float spacing, int padding)
@@ -310,8 +376,8 @@ namespace ONI_Together.UI
 			barRect.anchorMin = new Vector2(1f, 0f);
 			barRect.anchorMax = Vector2.one;
 			barRect.pivot = new Vector2(1f, 0.5f);
-			barRect.offsetMin = new Vector2(-10f, 6f);
-			barRect.offsetMax = new Vector2(-2f, -6f);
+			barRect.offsetMin = new Vector2(-14f, 0f);
+			barRect.offsetMax = Vector2.zero;
 			GameObject handle = Box(bar.transform, "Handle", Pink);
 			Fill(handle);
 			var scrollbar = bar.AddComponent<Scrollbar>();

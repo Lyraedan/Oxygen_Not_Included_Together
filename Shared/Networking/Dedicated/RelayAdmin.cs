@@ -17,6 +17,7 @@ namespace Shared.Networking.Dedicated
 	public static class RelayAdmin
 	{
 		public const int MinPasswordLength = 8;
+		public const int MinJoinPasswordLength = 4;
 		public const int Iterations = 100_000;
 		public const int MinIterations = 10_000;
 		public const int MaxIterations = 1_000_000;

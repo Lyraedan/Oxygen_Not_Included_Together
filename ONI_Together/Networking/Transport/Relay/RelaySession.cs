@@ -114,6 +114,11 @@ namespace ONI_Together.Networking.Transport.Relay
 				case RelayRejectCode.Restored: return RejectText.RESTORED;
 				case RelayRejectCode.ServerStopped: return RejectText.SERVER_STOPPED;
 				case RelayRejectCode.Version: return RejectText.VERSION;
+				case RelayRejectCode.JoinPassword:
+					RelayJoin.Forget();
+					return RejectText.JOIN_PASSWORD;
+				case RelayRejectCode.JoinLocked: return RejectText.JOIN_LOCKED;
+				case RelayRejectCode.Restarting: return RejectText.RESTARTING;
 				case RelayRejectCode.Banned: return RejectText.BANNED;
 				case RelayRejectCode.NotWhitelisted: return RejectText.NOT_WHITELISTED;
 				case RelayRejectCode.NeedsDiscord: return RejectText.NEEDS_DISCORD;
@@ -139,7 +144,7 @@ namespace ONI_Together.Networking.Transport.Relay
 		{
 			using var _ = Profiler.Scope();
 
-			var hello = new RelayProtocol.Hello { InstanceToken = InstanceToken, Score = RelayBenchmark.Score, Name = Utils.GetLocalPlayerName(), DiscordId = DiscordRichPresence.UserId };
+			var hello = new RelayProtocol.Hello { InstanceToken = InstanceToken, Score = RelayBenchmark.Score, Name = Utils.GetLocalPlayerName(), DiscordId = DiscordRichPresence.UserId, DiscordName = DiscordRichPresence.UserId == 0 ? string.Empty : DiscordRichPresence.UserName };
 			hello.ActiveDlcIds.AddRange(DlcManager.GetActiveDLCIds());
 			hello.OwnedDlcIds.AddRange(DlcManager.GetOwnedDLCIds());
 			return hello.ToBytes();
@@ -333,6 +338,15 @@ namespace ONI_Together.Networking.Transport.Relay
 						(ServerSessionId, ServerPlayers, ServerMaxPlayers) = (sessionId, players, Math.Max(players, maxPlayers));
 					break;
 
+				case RelayFrameType.JoinChallenge:
+					RelayJoin.OnChallenge(frame);
+					break;
+
+				case RelayFrameType.RestartWarning:
+					if (frame.Length == RelayProtocol.HeaderSize + 4)
+						OxySync.Components.OxySyncChat.AddSystemMessage(string.Format(STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.RESTART_IN, BitConverter.ToInt32(frame, RelayProtocol.HeaderSize)));
+					break;
+
 				case RelayFrameType.HostSettings:
 					_hostSettings = RelayProtocol.ReadHostSettings(frame);
 					if (IsHosting)
@@ -524,7 +538,7 @@ namespace ONI_Together.Networking.Transport.Relay
 			}
 		}
 
-		private static void LeaveWithMessage(string message)
+		internal static void LeaveWithMessage(string message)
 		{
 			TransportClient link = NetworkConfig.TransportClient;
 			link.Disconnect();
