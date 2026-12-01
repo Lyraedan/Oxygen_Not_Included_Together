@@ -51,7 +51,11 @@ namespace ONI_Together.Networking.Rockets
 			if (craft == null || !inSession)
 				return;
 			if (isServer)
+			{
+				CaptureInterior(); // every frame: a client's habitat door waits for these
+				HostCapture();
 				return;
+			}
 			// SyncVars go out when they change: a rocket that appears here later (a join, a hard sync, a new
 			// rocket) asks for them once
 			if (!askedHost && GameClient.State == ClientState.InGame)
@@ -59,6 +63,7 @@ namespace ONI_Together.Networking.Rockets
 				askedHost = true;
 				CallCommand(nameof(CmdResend));
 			}
+			ClientFollow();
 		}
 
 		[Command]

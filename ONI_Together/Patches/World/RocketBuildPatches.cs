@@ -140,5 +140,29 @@ namespace ONI_Together.Patches.World
 				return false;
 			}
 		}
+
+		/// <summary>
+		/// A client makes no interior of its own when a habitat's door spawns: the id and place the game picks
+		/// depend on that peer's worlds in that frame. The rocket's syncer makes it where the host's is.
+		/// </summary>
+		[HarmonyPatch(typeof(ClusterManager), nameof(ClusterManager.CreateRocketInteriorWorld))]
+		public static class ClusterManager_CreateRocketInteriorWorld_Patch
+		{
+			public static bool Prefix(GameObject craft_go, string interiorTemplateName, System.Action callback, ref WorldContainer __result)
+			{
+				if (!MultiplayerSession.IsClient || craft_go == null || !craft_go.TryGetComponent<RocketSyncer>(out var syncer))
+					return true;
+				syncer.ClientAsksInterior(interiorTemplateName, callback);
+				__result = null;
+				return false;
+			}
+		}
+
+		/// <summary>A door that is removed before its interior came (a client, see above) has none to take down.</summary>
+		[HarmonyPatch(typeof(ClusterManager), nameof(ClusterManager.DestoryRocketInteriorWorld))]
+		public static class ClusterManager_DestoryRocketInteriorWorld_Patch
+		{
+			public static bool Prefix(int world_id) => world_id >= 0;
+		}
 	}
 }

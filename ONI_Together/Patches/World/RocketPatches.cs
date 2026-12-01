@@ -12,7 +12,7 @@ namespace ONI_Together.Patches.World
 		/// The rocket (Clustercraft) gets its NetworkIdentity in the prefab, so its NetId is saved and
 		/// loaded with it and a joining client has the host's. Before, an identity was added on demand,
 		/// with a random id on each peer, so packets about a rocket (its name, for one) did not find it on
-		/// the other side.
+		/// the other side. Its flight counters (<see cref="RocketCounters"/>) are saved the same way.
 		/// </summary>
 		[HarmonyPatch(typeof(ClustercraftConfig), nameof(ClustercraftConfig.CreatePrefab))]
 		public static class ClustercraftConfig_CreatePrefab_Patch
@@ -22,6 +22,7 @@ namespace ONI_Together.Patches.World
 				if (__result == null)
 					return;
 				__result.AddOrGet<NetworkIdentity>();
+				__result.AddOrGet<RocketCounters>();
 				__result.AddOrGet<RocketSyncer>();
 			}
 		}
