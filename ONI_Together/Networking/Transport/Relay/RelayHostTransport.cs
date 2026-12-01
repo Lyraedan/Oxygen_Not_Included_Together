@@ -90,6 +90,11 @@ namespace ONI_Together.Networking.Transport.Relay
 			MultiplayerSession.RefreshAllPlayerCursors();
 		}
 
+		public override float IncomingBandwidth => _link.IncomingBandwidth;
+		public override float OutgoingBandwidth => _link.OutgoingBandwidth;
+		public override int IncomingPps => _link.IncomingPps;
+		public override int OutgoingPps => _link.OutgoingPps;
+
 		public override void Update()
 		{
 			using var _ = Profiler.Scope();

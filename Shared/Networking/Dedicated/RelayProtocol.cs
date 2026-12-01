@@ -15,7 +15,7 @@ namespace Shared.Networking.Dedicated
 		public const string ManageKey = "ONI_RELAY_MANAGE";
 
 		public const string RejectKey = "ONI_RELAY_REJECT";
-		public const int Version = 8;
+		public const int Version = 9;
 
 		public const int Magic = 0x52594C52;
 
@@ -111,6 +111,10 @@ namespace Shared.Networking.Dedicated
 			using var reader = ReadBody(frame);
 			return (reader.ReadInt32(), reader.ReadBoolean(), reader.ReadInt32());
 		}
+
+		public const int UploadTestParts = 16;
+
+		public static byte[] UploadTestPart() => Build(RelayFrameType.UploadTest, w => w.Write(new byte[SaveChunkBytes]));
 
 		public static byte[] RestartWarning(int minutes) => Build(RelayFrameType.RestartWarning, w => w.Write(minutes));
 
@@ -393,6 +397,7 @@ namespace Shared.Networking.Dedicated
 		JoinChallenge = 35,
 		JoinProof = 36,
 		RestartWarning = 37,
+		UploadTest = 38,
 	}
 
 	public enum RelaySaveKind : byte

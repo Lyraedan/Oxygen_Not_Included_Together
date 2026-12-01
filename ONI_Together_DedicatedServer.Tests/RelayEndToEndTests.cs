@@ -596,6 +596,55 @@ public sealed class RelayEndToEndTests : IDisposable
         master.WaitFrame(this, RelayFrameType.PeerJoined);
     }
 
+    [Theory]
+    [InlineData(20, 0, 0, 1.0)]
+    [InlineData(20, 0, 5_000_000, 1.0)]
+    [InlineData(20, 0, 262_144, 0.25)]
+    [InlineData(20, 0, 10, 0.1)]
+    [InlineData(200, 0, 5_000_000, 0.7)]
+    [InlineData(20, 5, 5_000_000, 0.7)]
+    [InlineData(20, 20, 5_000_000, 0.4)]
+    public void The_connection_counts_for_hosting(int ping, long loss, double upload, double expected) =>
+        Assert.Equal(expected, ONI_Together_DedicatedServer.ONI.Player.Quality(ping, loss, upload), 3);
+
+    [Fact]
+    public void A_joining_player_is_asked_for_an_upload_test_once()
+    {
+        var master = Join(1);
+        master.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Ready(master);
+        var client = Join(2);
+        Pump(() => client.UploadTested);
+        for (int i = 0; i < RelayProtocol.UploadTestParts; i++)
+            client.Send(RelayProtocol.UploadTestPart(), DeliveryMethod.ReliableOrdered, RelayProtocol.SaveChannel(i));
+        Pump(() => _server.GetPlayers().Values.Any(p => !p.IsMaster && p.Upload > 0));
+        client.Server!.Disconnect();
+        Pump(() => _server.GetPlayers().Count == 1);
+
+        var back = Join(2);
+        PumpFor(200);
+        Assert.False(back.UploadTested);
+        Assert.Contains(_server.GetPlayers().Values, p => !p.IsMaster && p.Upload > 0);
+        Assert.False(master.Has(RelayFrameType.FromPeer));
+    }
+
+    [Fact]
+    public void A_slow_connection_loses_against_a_slower_pc_when_the_host_leaves()
+    {
+        var master = Join(1);
+        master.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Ready(master);
+        var fastPc = Join(2, 900);
+        master.WaitFrame(this, RelayFrameType.PeerJoined);
+        var goodLine = Join(3, 500);
+        master.WaitFrame(this, RelayFrameType.PeerJoined);
+        foreach (var player in _server.GetPlayers().Values)
+            player.Upload = player.Score == 900 ? 100 * 1024 : 4 * 1024 * 1024;
+        master.Server!.Disconnect();
+        goodLine.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Assert.False(fastPc.Has(RelayFrameType.MasterAssigned));
+    }
+
     private void RequirePassword(string password)
     {
         var (salt, key) = AdminAccess.Create(password);
@@ -1729,6 +1778,7 @@ public sealed class RelayEndToEndTests : IDisposable
         public List<RelayMod> Mods = new();
         public ColonyModsFrame? ColonyMods;
         public bool AutoReply = true;
+        public bool UploadTested;
         public ulong SessionId;
         public int Players, MaxPlayers;
         public byte[] SessionKey = new byte[32];
@@ -1763,6 +1813,11 @@ public sealed class RelayEndToEndTests : IDisposable
                     Assert.True(ColonyModsFrame.TryParse(data, out ColonyMods));
                     if (AutoReply)
                         Send(ModsReplyFrame.Build(Mods));
+                    return;
+                }
+                if (RelayProtocol.IsFrame(data) && RelayProtocol.TypeOf(data) == RelayFrameType.UploadTest)
+                {
+                    UploadTested = true;
                     return;
                 }
                 Received.Enqueue(data);

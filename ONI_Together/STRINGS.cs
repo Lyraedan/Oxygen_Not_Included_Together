@@ -482,6 +482,7 @@ namespace ONI_Together
 							public static LocString NO_PLAYERS = "Nobody is connected";
 							public static LocString IS_HOST = "Host: this PC simulates the colony";
 							public static LocString PING = "Ping {0} ms";
+							public static LocString UPLOAD_RATE = ", upload {0:0.0} MB/s";
 							public static LocString UNNAMED = "Player {0}";
 							public static LocString HOST_TITLE = "Change the host?";
 							public static LocString KICK_TITLE = "Remove this player?";
@@ -490,7 +491,7 @@ namespace ONI_Together
 							public static LocString MODS_NONE = "The colony uses no mods";
 							public static LocString CLEAR_MODS_TITLE = "Reset the list of required mods";
 							public static LocString CLEAR_MODS_HELP = "The next save by the host sets it again.";
-							public static LocString FASTEST_HOST_HELP = "A player with a faster PC takes over hosting.";
+							public static LocString FASTEST_HOST_HELP = "A clearly better player takes over. PC, ping, packet loss and upload count.";
 							public static LocString HARD_SYNC = "Hard sync interval (cycles)";
 							public static LocString HARD_SYNC_HELP = "0 is off";
 							public static LocString PAUSE_ON_DISCONNECT = "Pause when a player disconnects";
@@ -550,7 +551,7 @@ namespace ONI_Together
 							public static LocString MAX_PLAYERS = "Maximum players";
 							public static LocString TIMEOUT = "Connection timeout (seconds)";
 							public static LocString BACKUPS_KEPT = "Backups kept";
-							public static LocString FASTEST_HOST = "Fastest PC hosts";
+							public static LocString FASTEST_HOST = "Best PC and connection hosts";
 							public static LocString DISCOVERY = "Visible on the local network";
 							public static LocString MOD_CHECK = "Mod check";
 							public static LocString MOD_CHECK_OFF = "Off";

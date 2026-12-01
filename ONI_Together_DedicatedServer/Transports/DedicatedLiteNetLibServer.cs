@@ -71,6 +71,10 @@ namespace ONI_Together_DedicatedServer.Transports
         public AdminAccess Admin { get; } = new();
         public AdminAccess Join { get; } = new();
         private readonly HashSet<int> _owesPassword = new();
+        private readonly Dictionary<int, (int parts, DateTime firstUtc)> _uploadTests = new();
+        // By game, so that a player keeps its value when it connects again after loading
+        private readonly Dictionary<ulong, double> _uploadByToken = new();
+        private DateTime _uploadBeganUtc;
         public Func<ulong, string, string>? AdminCommand { get; set; }
         private const int MaxBufferedPackets = 256;
 
@@ -415,6 +419,32 @@ namespace ONI_Together_DedicatedServer.Transports
                 : Refusal(RelayRejectCode.JoinPassword, "Wrong join password."));
         }
 
+        private void OnUploadTest(NetPeer peer, ulong clientId, int length)
+        {
+            if (!_uploadTests.TryGetValue(peer.Id, out var test) || length != RelayProtocol.HeaderSize + RelayProtocol.SaveChunkBytes)
+                return;
+            var now = DateTime.UtcNow;
+            test = (test.parts + 1, test.parts == 0 ? now : test.firstUtc);
+            _uploadTests[peer.Id] = test;
+            if (test.parts < RelayProtocol.UploadTestParts)
+                return;
+            _uploadTests.Remove(peer.Id);
+            StoreUploadRate(peer, (RelayProtocol.UploadTestParts - 1) * RelayProtocol.SaveChunkBytes, now - test.firstUtc);
+        }
+
+        private void StoreUploadRate(NetPeer peer, int bytes, TimeSpan time)
+        {
+            double rate = bytes / Math.Max(0.005, time.TotalSeconds);
+            if (_uploadByToken.Count >= 1024)
+                _uploadByToken.Clear();
+            _uploadByToken[_tokenByPeerId.GetValueOrDefault(peer.Id)] = rate;
+            foreach (var player in _connectedPlayers.Values.Where(p => p.Connection == peer))
+            {
+                player.Upload = rate;
+                ServerLogger.Current.Info($"[DedicatedServer] Player {player.ClientID} uploads {rate / 1024:0} KB/s.");
+            }
+        }
+
         private void OnJoinProof(NetPeer peer, ulong clientId, byte[] data)
         {
             if (!_owesPassword.Contains(peer.Id))
@@ -504,6 +534,12 @@ namespace ONI_Together_DedicatedServer.Transports
             if (_late.Remove(token))
                 Forward(peer, RelayProtocol.Signal(RelayFrameType.ReloadRequired), 0, DeliveryMethod.ReliableOrdered);
 
+            if (!_uploadByToken.ContainsKey(token))
+            {
+                _uploadTests[peer.Id] = (0, DateTime.MinValue);
+                Forward(peer, RelayProtocol.Signal(RelayFrameType.UploadTest), 0, DeliveryMethod.ReliableOrdered);
+            }
+
             SendToMaster(RelayProtocol.PeerEvent(RelayFrameType.PeerJoined, clientId));
             foreach (var (packet, channel, method) in arriving.packets)
                 Forward(_masterPeer!, RelayProtocol.PeerData(RelayFrameType.FromPeer, clientId, packet), channel, method);
@@ -570,6 +606,7 @@ namespace ONI_Together_DedicatedServer.Transports
             _nameByPeerId.Remove(peer.Id);
             _discordByPeerId.Remove(peer.Id);
             _owesPassword.Remove(peer.Id);
+            _uploadTests.Remove(peer.Id);
             Join.Forget(peer.Id);
             Admin.Forget(peer.Id);
             if (_chosenHostPeerId == peer.Id)
@@ -706,7 +743,7 @@ namespace ONI_Together_DedicatedServer.Transports
         }
 
         private Player NewPlayer(NetPeer peer, bool isMaster, ulong clientId) =>
-            new(peer, isMaster, clientId) { Score = _scoreByPeerId.GetValueOrDefault(peer.Id), Name = _nameByPeerId.GetValueOrDefault(peer.Id) ?? string.Empty };
+            new(peer, isMaster, clientId) { Score = _scoreByPeerId.GetValueOrDefault(peer.Id), Name = _nameByPeerId.GetValueOrDefault(peer.Id) ?? string.Empty, Upload = _uploadByToken.GetValueOrDefault(_tokenByPeerId.GetValueOrDefault(peer.Id)) };
 
         private void CheckHandover()
         {
@@ -799,6 +836,12 @@ namespace ONI_Together_DedicatedServer.Transports
 
             if (config.VerbosePacketLogging)
                 ServerLogger.Current.Info($"[DedicatedServer] Packet from {senderId}: Size={rawData.Length}B, Channel={channelNumber}, Method={deliveryMethod}");
+
+            if (RelayProtocol.IsFrame(rawData) && RelayProtocol.TypeOf(rawData) == RelayFrameType.UploadTest)
+            {
+                OnUploadTest(peer, senderId, rawData.Length);
+                return;
+            }
 
             if (RelayProtocol.IsFrame(rawData) && RelayProtocol.TypeOf(rawData) == RelayFrameType.JoinProof)
             {
@@ -1009,8 +1052,12 @@ namespace ONI_Together_DedicatedServer.Transports
 
                 case RelayFrameType.SaveBegin:
                 case RelayFrameType.SaveData:
+                    if (!_upload.InProgress)
+                        _uploadBeganUtc = DateTime.UtcNow;
                     if (_hostReady && _upload.Accept(data, out string name, out byte[] save))
                     {
+                        if (save.Length >= 8 * RelayProtocol.SaveChunkBytes)
+                            StoreUploadRate(_masterPeer!, save.Length - RelayProtocol.SaveChunkBytes, DateTime.UtcNow - _uploadBeganUtc);
                         if (SaveHeader.TryRead(save) == null)
                         {
                             ServerLogger.Current.Warn($"[DedicatedServer] Ignored an upload by the host that is no save ({save.Length} bytes).");
@@ -1223,6 +1270,7 @@ namespace ONI_Together_DedicatedServer.Transports
             _nameByPeerId.Clear();
             _discordByPeerId.Clear();
             _owesPassword.Clear();
+            _uploadTests.Clear();
             _deliveries.Clear();
             _preloading.Clear();
             _late.Clear();

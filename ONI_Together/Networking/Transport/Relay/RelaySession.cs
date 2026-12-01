@@ -338,6 +338,11 @@ namespace ONI_Together.Networking.Transport.Relay
 						(ServerSessionId, ServerPlayers, ServerMaxPlayers) = (sessionId, players, Math.Max(players, maxPlayers));
 					break;
 
+				case RelayFrameType.UploadTest:
+					for (int i = 0; i < RelayProtocol.UploadTestParts; i++)
+						SendFrame(RelayProtocol.UploadTestPart(), RelayProtocol.SaveChannel(i));
+					break;
+
 				case RelayFrameType.JoinChallenge:
 					RelayJoin.OnChallenge(frame);
 					break;

@@ -263,6 +263,7 @@ namespace ONI_Together_DedicatedServer
                     ["host"] = p.IsMaster,
                     ["ping"] = p.PingMs,
                     ["score"] = p.Score,
+                    ["upload"] = (long)p.Upload,
                     ["discord"] = _server.DiscordIdOf(p).ToString(),
                     ["discordName"] = _server.DiscordNameOf(p),
                 })),

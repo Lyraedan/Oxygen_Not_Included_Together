@@ -985,7 +985,7 @@ namespace ONI_Together.UI
 				bool host = (bool)player["host"];
 				string discord = (string)player["discord"];
 				string user = discord == "0" ? T.NO_DISCORD : DiscordUser(discord, (string)player["discordName"]);
-				GameObject row = Row(connected, name, (host ? (string)T.IS_HOST : string.Format(T.PING, (int)player["ping"])) + "\n" + user);
+				GameObject row = Row(connected, name, (host ? (string)T.IS_HOST : string.Format(T.PING, (int)player["ping"]) + ((long)player["upload"] > 0 ? string.Format(T.UPLOAD_RATE, (long)player["upload"] / 1048576f) : string.Empty)) + "\n" + user);
 				if (discord != "0" && (bool)state["settings"]["WhitelistEnabled"] && state["whitelist"].All(p => (string)p["id"] != discord))
 					Button(row.transform, T.ALLOW, Kind.Normal, 90f, () => RelayAdminClient.Request("allow", discord));
 				if (host)
@@ -1185,6 +1185,7 @@ namespace ONI_Together.UI
 				case "menu": UnityMultiplayerScreen.OpenFromMainMenu(); break;
 				case "confirm": _instance?.ConfirmQuestion(); break;
 				case "focus": _instance?._inputs.Last(input => !input.IsNullOrDestroyed()).ExternalStartEditing(); break;
+				case "password": RelayJoin.Set(Target(_instance._selected), _instance._selected.Port, a[2]); break;
 				case "close": _instance?.Show(false); break;
 				case "joinselected": _instance?.Join(_instance._selected); break;
 			}

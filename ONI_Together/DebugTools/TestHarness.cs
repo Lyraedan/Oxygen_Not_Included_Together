@@ -271,6 +271,8 @@ namespace ONI_Together.DebugTools
 					SaveHelper.CaptureWorldSnapshot();
 					return $"saved in {watch.ElapsedMilliseconds} ms";
 				}
+				case "net":
+					return $"ping={NetworkConfig.TransportClient.GetPing()} in={NetworkConfig.TransportServer.IncomingPps} out={NetworkConfig.TransportServer.OutgoingPps} inBw={NetworkConfig.TransportServer.IncomingBandwidth:0} outBw={NetworkConfig.TransportServer.OutgoingBandwidth:0}";
 				case "quit":
 					if (PauseScreen.Instance != null) PauseScreen.Instance.OnDesktopQuitConfirm(false); else App.Quit();
 					return "quitting";

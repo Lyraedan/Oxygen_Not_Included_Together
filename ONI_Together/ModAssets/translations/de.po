@@ -317,8 +317,8 @@ msgstr "Behaltene Sicherungen"
 
 #. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.FASTEST_HOST
 msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.FASTEST_HOST"
-msgid "Fastest PC hosts"
-msgstr "Schnellster PC hostet"
+msgid "Best PC and connection hosts"
+msgstr "Bester PC und beste Leitung hostet"
 
 #. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.DISCOVERY
 msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.DISCOVERY"

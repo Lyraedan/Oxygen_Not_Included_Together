@@ -11,7 +11,18 @@ namespace ONI_Together_DedicatedServer.ONI
         public int Score { get; init; }
         public string Name { get; init; } = string.Empty;
 
-        public double Rank => Score * (PingMs > 300 ? 0.4 : PingMs > 150 ? 0.7 : 1.0);
+        // The host sends the world to everyone, below this a fast PC does not help
+        internal const double GoodUpload = 1024 * 1024;
+
+        // Bytes per second, 0 = not measured yet
+        public double Upload { get; set; }
+
+        public double Rank => Score * Quality(PingMs, Connection?.Statistics.PacketLossPercent ?? 0, Upload);
+
+        internal static double Quality(int pingMs, long lossPercent, double upload) =>
+            (pingMs > 300 ? 0.4 : pingMs > 150 ? 0.7 : 1.0)
+            * (lossPercent >= 10 ? 0.4 : lossPercent >= 3 ? 0.7 : 1.0)
+            * (upload <= 0 ? 1.0 : Math.Clamp(upload / GoodUpload, 0.1, 1.0));
         public DateTime ConnectedAtUtc { get; }
 
         /// <summary>
