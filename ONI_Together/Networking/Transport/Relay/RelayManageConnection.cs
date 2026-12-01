@@ -14,6 +14,8 @@ namespace ONI_Together.Networking.Transport.Relay
 {
 	internal sealed class RelayManageConnection
 	{
+		// Answers that take longer than the ping interval are not counted, so nothing above this can be measured
+		internal const int SlowPing = 500;
 		private const int MaxSaveBytes = 256 * 1024 * 1024;
 
 		private readonly EventBasedNetListener _listener = new();
@@ -21,6 +23,8 @@ namespace ONI_Together.Networking.Transport.Relay
 		private NetPeer _peer;
 		private RelayTunnel _tunnel;
 		private bool _closed;
+		private int _pings;
+		private System.DateTime _infoUtc;
 		private byte[] _upload;
 		private string _uploadName;
 		private int _uploads;
@@ -31,7 +35,12 @@ namespace ONI_Together.Networking.Transport.Relay
 		public bool Proxy { get; set; }
 		public ManageInfoFrame Info { get; private set; }
 		public bool Failed { get; private set; }
-		public int Ping => _peer?.RoundTripTime ?? 0;
+
+		// It answered, but too many status questions come from this address right now
+		public bool Busy { get; private set; }
+		public int Ping => _pings > 0 && _peer != null ? _peer.RoundTripTime : -1;
+
+		public bool PingKnown => Info != null && (_pings > 0 || System.DateTime.UtcNow - _infoUtc > TimeSpan.FromSeconds(1.5));
 		public string Transfer { get; private set; }
 
 		public System.Action Changed;
@@ -50,12 +59,19 @@ namespace ONI_Together.Networking.Transport.Relay
 					return;
 
 				_listener.NetworkReceiveEvent += (_, reader, _, _) => OnFrame(reader.GetRemainingBytes());
-				_listener.PeerDisconnectedEvent += (_, info) => OnLost(info.Reason);
+				_listener.NetworkLatencyUpdateEvent += (_, _) => _pings++;
+				_listener.PeerDisconnectedEvent += (_, info) =>
+				{
+					Busy = info.Reason == DisconnectReason.ConnectionRejected && info.AdditionalData != null && info.AdditionalData.TryGetString(out string key) && key == RelayProtocol.RejectKey
+						&& info.AdditionalData.TryGetInt(out int code) && code == (int)RelayRejectCode.ServerFull;
+					OnLost(info.Reason);
+				};
 				_net = new NetManager(_listener)
 				{
 					AutoRecycle = true,
 					ChannelsCount = RelayProtocol.ChannelCount,
 					MtuDiscovery = true,
+					PingInterval = SlowPing,
 					UpdateTime = 5,
 					ReconnectDelay = 250,
 					MaxConnectAttempts = 10,
@@ -172,7 +188,7 @@ namespace ONI_Together.Networking.Transport.Relay
 			{
 				case RelayFrameType.ManageInfo:
 					if (ManageInfoFrame.TryParse(frame, out ManageInfoFrame info))
-						Info = info;
+						Info = info; _infoUtc = System.DateTime.UtcNow;
 					Changed?.Invoke();
 					break;
 				case RelayFrameType.AdminChallenge:

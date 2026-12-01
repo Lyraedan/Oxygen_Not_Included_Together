@@ -1597,7 +1597,7 @@ public sealed class RelayEndToEndTests : IDisposable
     public void Management_connections_are_limited_and_take_no_player_slot()
     {
         _config.MaxLobbySize = 1;
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < 16; i++)
             ConnectManager().WaitFrame(this, RelayFrameType.ManageInfo);
         AssertRefused(ConnectManager());
         AssertRefused(ConnectManager(99));

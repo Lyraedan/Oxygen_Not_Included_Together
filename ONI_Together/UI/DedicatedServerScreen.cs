@@ -45,11 +45,12 @@ namespace ONI_Together.UI
 
 		private readonly Dictionary<DedicatedServerEntry, RelayManageConnection> _queries = new();
 		private readonly Dictionary<DedicatedServerEntry, ManageInfoFrame> _infos = new();
+		private readonly Dictionary<DedicatedServerEntry, int> _pings = new();
 		private readonly HashSet<DedicatedServerEntry> _offline = new();
 		private readonly HashSet<DedicatedServerEntry> _tried = new();
 		private readonly List<FInputField2> _inputs = new();
 
-		private Transform _side, _main, _root;
+		private Transform _side, _main, _root, _line;
 		private ScrollRect _scroll;
 		private GameObject _question, _message;
 		private LocText _messageText;
@@ -57,7 +58,7 @@ namespace ONI_Together.UI
 		private DedicatedServerEntry _selected;
 		private View _view;
 		private Tab _tab;
-		private bool _inGame, _cloud, _sideDirty, _mainDirty;
+		private bool _inGame, _cloud, _sideDirty, _mainDirty, _lineDirty;
 		private string _shown = string.Empty, _error = string.Empty, _search = string.Empty, _place = string.Empty;
 		private string _pendingPassword;
 		private float _nextQuery, _nextState, _messageUntil;
@@ -221,6 +222,8 @@ namespace ONI_Together.UI
 			{
 				_nextState = Time.unscaledTime + StateSeconds;
 				RelayAdminClient.Request("refresh");
+				if (_inGame)
+					BuildLine();
 			}
 			else if (!LoggedIn && _shown.Length > 0)
 			{
@@ -232,6 +235,9 @@ namespace ONI_Together.UI
 			{
 				if (_sideDirty && _side != null)
 					BuildSide();
+				if (_lineDirty)
+					BuildLine();
+				_lineDirty = false;
 				if (_mainDirty && !IsTyping)
 					BuildMain();
 			}
@@ -247,12 +253,13 @@ namespace ONI_Together.UI
 			foreach (var (server, query) in _queries.Select(q => (q.Key, q.Value)).ToList())
 			{
 				query.Poll();
-				if (query.Info == null && !query.Failed)
+				if (!query.PingKnown && !query.Failed)
 					continue;
 
 				_queries.Remove(server);
 				query.Close();
 				bool changed;
+				int ping = query.Ping < 0 ? RelayManageConnection.SlowPing : query.Ping;
 				if (query.Info != null)
 				{
 					_tried.Remove(server);
@@ -263,7 +270,12 @@ namespace ONI_Together.UI
 						Configuration.Instance.Save();
 					}
 					_infos[server] = query.Info;
+					_pings[server] = ping;
 					_offline.Remove(server);
+				}
+				else if (query.Busy)
+				{
+					continue;
 				}
 				else if (MayHaveProxy(server) && _tried.Add(server))
 				{
@@ -278,6 +290,7 @@ namespace ONI_Together.UI
 					_offline.Add(server);
 				}
 				_sideDirty = true;
+				_lineDirty |= server == _selected;
 				if (changed && server == _selected && !LoggedIn && _view == View.Server)
 					_mainDirty = true;
 			}
@@ -397,15 +410,37 @@ namespace ONI_Together.UI
 				Paint(card, active ? CardOn : Card, active ? CardOn : CardAlt).OnClick += () => Select(server);
 				Horizontal(card, 12f, 14, 8);
 				_infos.TryGetValue(server, out ManageInfoFrame info);
-				Dot(card.transform, info != null ? Green : _offline.Contains(server) ? Warning : Dim);
+				var (reach, ping) = StatusOf(server);
+				Bars(card.transform, reach, ping);
 				GameObject texts = Vertical(Size(Node(card.transform, "Texts"), 40f, -1f, 1f), 2f);
 				Text(texts.transform, NameOf(server), 18f, Bright);
 				if (NameOf(server) != AddressOf(server))
 					Text(texts.transform, AddressOf(server), 14f, Dim);
 				Text(texts.transform, info != null ? string.Format(T.CARD, info.Players, info.MaxPlayers, info.Colony.Length > 0 ? info.Colony : (string)T.NO_COLONY) : _offline.Contains(server) ? T.OFFLINE : T.ASKING, 14f, Dim);
+				Text(card.transform, PingText(reach, ping), 16f, PingColor(reach, ping), TextAlignmentOptions.MidlineRight);
 			}
 			if (Servers.Count == 0)
 				Row(list, T.NONE);
+		}
+
+		private (Reach reach, int ping) StatusOf(DedicatedServerEntry server) =>
+			_offline.Contains(server) ? (Reach.Offline, -1)
+			: _infos.ContainsKey(server) ? (Reach.Online, _pings.TryGetValue(server, out int ping) ? ping : -1)
+			: (Reach.Asking, -1);
+
+		private static string PingText(Reach reach, int ping) => reach == Reach.Offline ? T.PING_OFFLINE : ping >= RelayManageConnection.SlowPing ? string.Format(T.MS_OVER, RelayManageConnection.SlowPing) : ping >= 0 ? string.Format(T.MS, ping) : string.Empty;
+
+		private void BuildLine()
+		{
+			if (_line == null)
+				return;
+			Clear(_line);
+			var (reach, ping) = _inGame ? (Reach.Online, NetworkConfig.TransportClient?.GetPing() ?? -1) : LoggedIn && Managed != null ? (Reach.Online, Managed.Ping) : StatusOf(_selected);
+			Bars(_line, reach, ping);
+			if (PingText(reach, ping).Length > 0)
+				Text(_line, PingText(reach, ping), 16f, PingColor(reach, ping));
+			if (!_inGame)
+				Text(_line, $"{AddressOf(_selected)}   {(reach == Reach.Online ? (string)T.ONLINE : reach == Reach.Asking ? (string)T.ASKING : string.Empty)}", 16f, Dim);
 		}
 
 		private static string AddressOf(DedicatedServerEntry server) => server.Proxy ? server.Address : $"{server.Address}:{server.Port}";
@@ -547,6 +582,7 @@ namespace ONI_Together.UI
 		{
 			StopManaging();
 			_infos.Remove(server);
+			_pings.Remove(server);
 			_offline.Remove(server);
 			_tried.Remove(server);
 			if (_queries.TryGetValue(server, out RelayManageConnection query))
@@ -609,12 +645,11 @@ namespace ONI_Together.UI
 			GameObject titles = Vertical(Size(Node(head.transform, "Titles"), 40f, -1f, 1f), 4f);
 			string name = (string)state?["settings"]?["ServerName"];
 			Text(titles.transform, name != null ? RelayProtocol.Plain(name) : _inGame ? A.TITLE : NameOf(_selected), 28f, Bright);
+			_line = Horizontal(Node(titles.transform, "Line"), 10f).transform;
+			BuildLine();
 			if (!_inGame)
 			{
-				GameObject line = Horizontal(Node(titles.transform, "Line"), 8f);
 				bool off = _offline.Contains(_selected) && state == null;
-				Dot(line.transform, off ? Warning : info != null || state != null ? Green : Dim);
-				Text(line.transform, $"{AddressOf(_selected)}   {(off ? T.OFFLINE : info != null || state != null ? T.ONLINE : T.ASKING)}", 16f, Dim);
 				FButton join = Button(head.transform, T.JOIN, Kind.Primary, 150f, () => Join(_selected), 40f);
 				join.SetInteractable(!off);
 				Button(head.transform, T.EDIT, Kind.Quiet, 90f, () => Go(View.Edit), 40f);

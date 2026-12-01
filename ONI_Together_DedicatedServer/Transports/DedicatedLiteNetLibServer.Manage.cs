@@ -13,8 +13,8 @@ namespace ONI_Together_DedicatedServer.Transports
 {
     public partial class DedicatedLiteNetLibServer
     {
-        private const int MaxManagers = 8;
-        private const int MaxManagersPerAddress = 3;
+        private const int MaxManagers = 64;
+        private const int MaxManagersPerAddress = 16;
 
         private sealed class Manager
         {

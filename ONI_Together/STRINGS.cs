@@ -516,6 +516,9 @@ namespace ONI_Together
 							public static LocString BACKUP_PLAN = "scheduled backup";
 							public static LocString RESTART_AT = "Restart at";
 							public static LocString RESTART_AT_HELP = "Time of the server, for example 04:00, 16:00. Players are warned 10, 5 and 1 minute before. Empty is off.";
+							public static LocString MS = "{0} ms";
+							public static LocString MS_OVER = "{0}+ ms";
+							public static LocString PING_OFFLINE = "offline";
 							public static LocString MY_SERVERS = "My servers";
 							public static LocString COLONY_NAME = "Name";
 							public static LocString SESSION = "Session";

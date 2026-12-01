@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using ONI_Together.Networking;
 using TMPro;
 using UI.lib;
 using UI.lib.UIcmp;
@@ -26,6 +27,7 @@ namespace ONI_Together.UI
 		internal static readonly Color RedText = Rgb(240, 163, 163);
 		internal static readonly Color Green = Rgb(104, 196, 128);
 		internal static readonly Color Warning = Rgb(232, 110, 110);
+		internal static readonly Color Yellow = Rgb(240, 199, 102);
 		internal static readonly Color Bright = Rgb(240, 240, 245);
 		internal static readonly Color Dim = Rgb(180, 185, 204);
 
@@ -302,13 +304,42 @@ namespace ONI_Together.UI
 			return input;
 		}
 
-		// Not only the color tells reachable from not reachable: a square and a diamond
-		internal static GameObject Dot(Transform parent, Color color, float size = 12f)
+		internal enum Reach { Asking, Online, Offline }
+
+		internal static Color PingColor(Reach reach, int ping) =>
+			reach == Reach.Offline ? Warning
+			: reach == Reach.Asking || ping < 0 ? Dim
+			: ping <= NetworkConfig.PingRanges.DEGRADED ? Green
+			: ping <= NetworkConfig.PingRanges.BAD ? Yellow : Warning;
+
+		// Four bars, the number of lit ones tells the same as their color. Offline has a cross.
+		internal static void Bars(Transform parent, Reach reach, int ping)
 		{
-			GameObject node = Size(Box(parent, "Dot", color), size, size);
-			if (color == Warning)
-				node.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-			return node;
+			GameObject node = Size(Node(parent, "Bars"), 30f, 24f);
+			int lit = reach != Reach.Online ? 0 : ping <= NetworkConfig.PingRanges.DEGRADED / 2 ? 4 : ping <= NetworkConfig.PingRanges.DEGRADED ? 3 : ping <= NetworkConfig.PingRanges.BAD ? 2 : 1;
+			for (int i = 0; i < 4; i++)
+			{
+				GameObject bar = Box(node.transform, "Bar", i < lit ? (ping < 0 ? Green : PingColor(reach, ping)) : SectionColor);
+				bar.GetComponent<Image>().raycastTarget = false;
+				var rect = bar.GetComponent<RectTransform>();
+				rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.zero;
+				rect.anchoredPosition = new Vector2(i * 7f, 0f);
+				rect.sizeDelta = new Vector2(9f, 9f + i * 5f);
+			}
+			if (reach == Reach.Asking)
+				node.AddComponent<PingSweep>();
+			if (reach != Reach.Offline)
+				return;
+			foreach (var (angle, size, color) in new[] { (45f, new Vector2(20f, 7f), Line), (-45f, new Vector2(20f, 7f), Line), (45f, new Vector2(16f, 3f), Warning), (-45f, new Vector2(16f, 3f), Warning) })
+			{
+				GameObject stroke = Box(node.transform, "Cross", color, false);
+				stroke.GetComponent<Image>().raycastTarget = false;
+				var rect = stroke.GetComponent<RectTransform>();
+				rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
+				rect.anchoredPosition = new Vector2(8f, -8f);
+				rect.sizeDelta = size;
+				rect.localRotation = Quaternion.Euler(0f, 0f, angle);
+			}
 		}
 
 		internal static FButton Switch(Transform parent, bool on, System.Action<bool> changed)
@@ -408,6 +439,38 @@ namespace ONI_Together.UI
 				child.SetActive(false);
 				Object.Destroy(child);
 			}
+		}
+	}
+
+	// A white bar runs from left to right until there is a first answer
+	internal class PingSweep : MonoBehaviour
+	{
+		private const float StepSeconds = 0.12f;
+
+		private Image[] _bars;
+		private Color[] _colors;
+		private int _shown = -1;
+
+		private void Start()
+		{
+			_bars = new Image[4];
+			_colors = new Color[4];
+			for (int i = 0; i < 4; i++)
+			{
+				_bars[i] = transform.GetChild(i).GetComponent<Image>();
+				_colors[i] = _bars[i].color;
+			}
+		}
+
+		private void Update()
+		{
+			// From the clock, so that it goes on smoothly when the list is built again
+			int at = (int)(Time.unscaledTime / StepSeconds) % 5;
+			if (at == _shown)
+				return;
+			_shown = at;
+			for (int i = 0; i < 4; i++)
+				_bars[i].color = i == at ? Color.white : _colors[i];
 		}
 	}
 }
