@@ -4,6 +4,7 @@ using HarmonyLib;
 using ONI_Together.DebugTools;
 using ONI_Together.Networking;
 using ONI_Together.Networking.Packets.Tools.Deconstruct;
+using ONI_Together.Networking.Rockets;
 using Shared.Profiling;
 using UnityEngine;
 
@@ -55,6 +56,22 @@ namespace ONI_Together.Patches.ToolPatches.Deconstruct
 		public static bool ClearSent(GameObject go)
 		{
 			return sent.Remove(go.GetInstanceID());
+		}
+	}
+
+	/// <summary>
+	/// ReorderableBuilding.ConvertModule drops the old module's materials (ForceDestroyAndGetMaterials). The
+	/// host's drops reach the clients as spawns, so a client that replays the change drops none of its own.
+	/// </summary>
+	[HarmonyPatch(typeof(Deconstructable), nameof(Deconstructable.SpawnItemsFromConstruction), typeof(float), typeof(byte), typeof(int), typeof(WorkerBase))]
+	public static class Deconstructable_SpawnItemsFromConstruction_Patch
+	{
+		public static bool Prefix(ref List<GameObject> __result)
+		{
+			if (!MultiplayerSession.IsClient || !RocketModuleOps.Replaying)
+				return true;
+			__result = new List<GameObject>();
+			return false;
 		}
 	}
 }

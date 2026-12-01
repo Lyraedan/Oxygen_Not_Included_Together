@@ -23,6 +23,9 @@ namespace ONI_Together.Patches.ToolPatches.Deconstruct
 			{
 				if (!MultiplayerSession.InActiveSession) return;
 				if (BuildingActionPacket.ProcessingIncoming) return;
+				// a client replaying the host's rocket change (a module moved or converted) cancels
+				// the modules' deconstruction itself; the host has sent that already
+				if (ONI_Together.Networking.Rockets.RocketModuleOps.Replaying) return;
 				// Drag path already syncs via CancelPacket; skip here to avoid double-send.
 				if (DragToolPacket.ProcessingIncoming) return;
 
