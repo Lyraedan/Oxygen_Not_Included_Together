@@ -296,5 +296,123 @@ namespace ONI_Together.Patches.World
 					SpawnUtils.BroadcastSpawn(__result, __result.activeSelf);
 			}
 		}
+
+		// --- Beeta Hive larva and adult bee spawns ---
+
+		[HarmonyPatch(typeof(BeeHive.StatesInstance), nameof(BeeHive.StatesInstance.SpawnNewLarvaFromHive))]
+		internal static class BeeHive_SpawnNewLarvaFromHive_Patch
+		{
+			static bool Prefix()
+			{
+				if (!MultiplayerSession.InActiveSession)
+					return true;
+
+				if (MultiplayerSession.IsClient)
+					return false;
+
+				BeginCapture();
+				return true;
+			}
+
+			static void Postfix()
+			{
+				if (_capturingHostSpawns)
+					EndCaptureAndBroadcast();
+			}
+		}
+
+		[HarmonyPatch(typeof(BeeHive.StatesInstance), nameof(BeeHive.StatesInstance.SpawnNewBeeFromHive))]
+		internal static class BeeHive_SpawnNewBeeFromHive_Patch
+		{
+			static bool Prefix()
+			{
+				if (!MultiplayerSession.InActiveSession)
+					return true;
+
+				if (MultiplayerSession.IsClient)
+					return false;
+
+				BeginCapture();
+				return true;
+			}
+
+			static void Postfix()
+			{
+				if (_capturingHostSpawns)
+					EndCaptureAndBroadcast();
+			}
+		}
+
+		// --- Sea Tree Branch critter spawns ---
+
+		[HarmonyPatch(typeof(SeaTreeBranch.Instance), nameof(SeaTreeBranch.Instance.SpawnCritter))]
+		internal static class SeaTreeBranch_SpawnCritter_Patch
+		{
+			static bool Prefix()
+			{
+				if (!MultiplayerSession.InActiveSession)
+					return true;
+
+				if (MultiplayerSession.IsClient)
+					return false;
+
+				BeginCapture();
+				return true;
+			}
+
+			static void Postfix()
+			{
+				if (_capturingHostSpawns)
+					EndCaptureAndBroadcast();
+			}
+		}
+
+		// --- Gameplay event critter spawns ---
+
+		[HarmonyPatch(typeof(Klei.AI.CreatureSpawnEvent.StatesInstance), nameof(Klei.AI.CreatureSpawnEvent.StatesInstance.SpawnCreature))]
+		internal static class CreatureSpawnEvent_SpawnCreature_Patch
+		{
+			static bool Prefix()
+			{
+				if (!MultiplayerSession.InActiveSession)
+					return true;
+
+				if (MultiplayerSession.IsClient)
+					return false;
+
+				BeginCapture();
+				return true;
+			}
+
+			static void Postfix()
+			{
+				if (_capturingHostSpawns)
+					EndCaptureAndBroadcast();
+			}
+		}
+
+		// --- Biobot Builder (MorbRoverMaker) rover spawns ---
+
+		[HarmonyPatch(typeof(MorbRoverMaker), nameof(MorbRoverMaker.SpawnRover))]
+		internal static class MorbRoverMaker_SpawnRover_Patch
+		{
+			static bool Prefix()
+			{
+				if (!MultiplayerSession.InActiveSession)
+					return true;
+
+				if (MultiplayerSession.IsClient)
+					return false;
+
+				BeginCapture();
+				return true;
+			}
+
+			static void Postfix()
+			{
+				if (_capturingHostSpawns)
+					EndCaptureAndBroadcast();
+			}
+		}
 	}
 }
