@@ -41,7 +41,7 @@ namespace ONI_Together.Networking.Packets.World
                 return; // skip
 
             // Never destroy living critters (e.g. wrangled critters) on pickup.
-            if (pickupable.GetComponent<CreatureBrain>() != null || pickupable.GetComponent<Baggable>() != null)
+            if (pickupable.TryGetComponent<CreatureBrain>(out var brain) || pickupable.TryGetComponent<Baggable>(out var baggable))
                 return;
 
             DisplayFX(pickupable.gameObject);

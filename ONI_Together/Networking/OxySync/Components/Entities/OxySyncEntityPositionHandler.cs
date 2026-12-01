@@ -94,14 +94,19 @@ namespace ONI_Together.Networking.OxySync.Components
 
             // Safety net: if a living critter was hidden while carried or stored in a trap/container
             // and the host resumes broadcasting its position, reactivate it on the client.
-            if (!isServer && !gameObject.activeSelf && fieldHash == NetPositionHash && !_isMinion &&
-                (GetComponent<CreatureBrain>() != null || GetComponent<Baggable>() != null))
+            if (!isServer && !gameObject.activeSelf && fieldHash == NetPositionHash && !_isMinion)
             {
-                transform.SetPosition(_netPosition);
-                ResetSnapshots(_netPosition, _netRotation, _netScale);
-                gameObject.SetActive(true);
-                if (TryGetComponent<Baggable>(out var baggable) && baggable != null)
-                    baggable.SetVisible(true);
+                bool hasBaggable = TryGetComponent<Baggable>(out var baggable);
+                if (TryGetComponent<CreatureBrain>(out _) || hasBaggable)
+                {
+                    gameObject.SetActive(true);
+                    transform.SetPosition(_netPosition);
+                    if (TryGetComponent<KCollider2D>(out var collider))
+                        collider.MarkDirty(force: true);
+                    ResetSnapshots(_netPosition, _netRotation, _netScale);
+                    if (hasBaggable && baggable != null)
+                        baggable.SetVisible(true);
+                }
             }
         }
 

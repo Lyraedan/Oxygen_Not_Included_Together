@@ -92,7 +92,8 @@ namespace ONI_Together.Networking.Packets.World
                 return;
             }
 
-            bool isLivingCritter = pickupable.GetComponent<CreatureBrain>() != null || pickupable.GetComponent<Baggable>() != null;
+            bool hasBaggable = pickupable.TryGetComponent<Baggable>(out var baggable);
+            bool isLivingCritter = pickupable.TryGetComponent<CreatureBrain>(out var brain) || hasBaggable;
 
             if (!NetworkIdentityRegistry.TryGetComponent<Storage>(StorageNetId, out var storage))
             {
@@ -109,16 +110,18 @@ namespace ONI_Together.Networking.Packets.World
             // re-spawning it, so destroying it here makes the critter vanish permanently on clients.
             if (isLivingCritter)
             {
-                if (storage.GetComponent<CreatureDeliveryPoint>() != null)
+                if (storage.TryGetComponent<CreatureDeliveryPoint>(out var deliveryPoint))
                 {
-                    pickupable.transform.SetPosition(storage.transform.position);
                     pickupable.gameObject.SetActive(true);
-                    if (pickupable.TryGetComponent<Baggable>(out var baggable) && baggable != null)
+                    pickupable.transform.SetPosition(storage.transform.position);
+                    if (pickupable.TryGetComponent<KCollider2D>(out var collider))
+                        collider.MarkDirty(force: true);
+                    if (hasBaggable && baggable != null)
                         baggable.SetVisible(true);
                 }
                 else
                 {
-                    if (pickupable.TryGetComponent<Baggable>(out var baggable) && baggable != null)
+                    if (hasBaggable && baggable != null)
                         baggable.SetVisible(false);
                     pickupable.gameObject.SetActive(false);
                 }

@@ -175,8 +175,10 @@ namespace ONI_Together.Networking.Packets.DuplicantActions
 				carriedIdentity != null &&
 				IsLivingCritter(carriedIdentity.gameObject))
 			{
-				carriedIdentity.transform.SetPosition(netIdentity.transform.position);
 				carriedIdentity.gameObject.SetActive(true);
+				carriedIdentity.transform.SetPosition(netIdentity.transform.position);
+				if (carriedIdentity.TryGetComponent<KCollider2D>(out var collider))
+					collider.MarkDirty(force: true);
 				if (carriedIdentity.TryGetComponent<Baggable>(out var baggable) && baggable != null)
 					baggable.SetVisible(true);
 			}
@@ -184,7 +186,7 @@ namespace ONI_Together.Networking.Packets.DuplicantActions
 
 		private static bool IsLivingCritter(GameObject go)
 		{
-			return go != null && (go.GetComponent<CreatureBrain>() != null || go.GetComponent<Baggable>() != null);
+			return go != null && (go.TryGetComponent<CreatureBrain>(out _) || go.TryGetComponent<Baggable>(out _));
 		}
 
 		private static void CleanupExistingProxy(Transform dupeTransform)
