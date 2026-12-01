@@ -520,6 +520,7 @@ namespace ONI_Together
 							public static LocString OTHER_VERSION_TITLE = "The server runs, but with another version";
 							public static LocString SERVER_OLDER = "The server is older than your mod. Whoever runs it has to update it.";
 							public static LocString MOD_OLDER = "Your mod is older than the server. Update ONI Together.";
+							public static LocString REFRESH = "Refresh";
 							public static LocString MS = "{0} ms";
 							public static LocString MS_OVER = "{0}+ ms";
 							public static LocString PING_OFFLINE = "offline";

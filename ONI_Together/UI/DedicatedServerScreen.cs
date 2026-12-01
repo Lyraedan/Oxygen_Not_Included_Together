@@ -36,6 +36,7 @@ namespace ONI_Together.UI
 		private const float Height = 760f;
 		private const float SideWidth = 330f;
 		private const int MaxShownSaves = 100;
+		private const float RefreshSeconds = 1f;
 		private const float TitleHeight = 36f;
 
 		private static readonly int[] TickRates = { 20, 30, 60, 90, 120, 128 };
@@ -62,7 +63,7 @@ namespace ONI_Together.UI
 		private bool _inGame, _cloud, _sideDirty, _mainDirty, _lineDirty;
 		private string _shown = string.Empty, _error = string.Empty, _search = string.Empty, _place = string.Empty;
 		private string _pendingPassword;
-		private float _nextQuery, _nextState, _messageUntil;
+		private float _nextQuery, _nextState, _messageUntil, _refreshed = -RefreshSeconds;
 
 		internal static RelayManageConnection Managed { get; private set; }
 
@@ -154,10 +155,12 @@ namespace ONI_Together.UI
 				var (scroll, content) = Scroll(side.transform, 0f, 0);
 				Fill(scroll.gameObject, 2f, 62f, 2f, 2f);
 				_side = content;
-				FButton add = Button(side.transform, T.ADD_TITLE, Kind.Normal, 0f, () => Go(View.Add), 36f, 18f);
-				var addRect = Fill(add.gameObject, 12f, 12f, 12f);
-				addRect.anchorMax = new Vector2(1f, 0f);
-				addRect.offsetMax = new Vector2(-12f, 52f);
+				GameObject buttons = Horizontal(Node(side.transform, "Buttons"), 8f);
+				var buttonsRect = Fill(buttons, 12f, 12f, 12f);
+				buttonsRect.anchorMax = new Vector2(1f, 0f);
+				buttonsRect.offsetMax = new Vector2(-12f, 52f);
+				Button(buttons.transform, T.REFRESH, Kind.Normal, 110f, Refresh, 40f, 18f);
+				Size(Button(buttons.transform, T.ADD_TITLE, Kind.Normal, 100f, () => Go(View.Add), 40f, 18f).gameObject, -1f, -1f, 1f);
 			}
 
 			_message = Box(_root, "Message", Pink);
@@ -328,6 +331,23 @@ namespace ONI_Together.UI
 
 		private static bool MayHaveProxy(DedicatedServerEntry server) =>
 			server.Address.Contains('.') && !RelayTunnel.IsUrl(server.Address) && !System.Net.IPAddress.TryParse(server.Address, out _);
+
+		// Forgets what is known, so that the bars show which servers have not answered yet
+		private void Refresh()
+		{
+			if (Time.unscaledTime - _refreshed < RefreshSeconds)
+				return;
+			_refreshed = Time.unscaledTime;
+			StopQueries();
+			_infos.Clear();
+			_pings.Clear();
+			_otherVersion.Clear();
+			_offline.Clear();
+			_nextQuery = 0f;
+			_sideDirty = _lineDirty = true;
+			if (_view == View.Server && !LoggedIn)
+				_mainDirty = true;
+		}
 
 		private void StopQueries()
 		{
