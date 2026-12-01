@@ -1,21 +1,31 @@
-﻿using System.Linq;
+﻿using System.Collections.Generic;
+using System.Linq;
 using HarmonyLib;
 using ONI_Together.DebugTools;
 using ONI_Together.Networking;
 using ONI_Together.Networking.Packets.Tools.Deconstruct;
 using Shared.Profiling;
+using UnityEngine;
 
 namespace ONI_Together.Patches.ToolPatches.Deconstruct
 {
 	[HarmonyPatch(typeof(Deconstructable), "OnCompleteWork")]
 	public static class DeconstructablePatch
 	{
-		public static void Prefix(Deconstructable __instance)
+		// buildings whose removal went out from here; their BuildingComplete.OnCleanUp sends nothing more
+		private static readonly HashSet<int> sent = new HashSet<int>();
+
+		public static bool Prefix(Deconstructable __instance)
 		{
 			using var _ = Profiler.Scope();
 
+			// a rocket module completes the work again from its own cleanup (ReorderableBuilding.RemoveModule):
+			// the host has sent it already, and on clients there is nothing left to do
+			if (__instance.HasBeenDestroyed)
+				return !MultiplayerSession.IsClient;
+
 			if (!MultiplayerSession.IsHost || !MultiplayerSession.InActiveSession)
-				return;
+				return true;
 
 			int cell = __instance.NaturalBuildingCell();
 			int objectLayer = (int) ObjectLayer.Building;
@@ -32,10 +42,19 @@ namespace ONI_Together.Patches.ToolPatches.Deconstruct
                 objectLayer = (int)occupier.objectLayers.FirstOrDefault();
             }
 
-            var packet = new DeconstructCompletePacket { Cell = cell, ObjectLayer = objectLayer };
+            var packet = new DeconstructCompletePacket { Cell = cell, ObjectLayer = objectLayer, NetId = __instance.GetNetId() };
             PacketSender.SendToAllClients(packet);
+            if (__instance.GetComponent<BuildingComplete>() != null)
+                sent.Add(__instance.gameObject.GetInstanceID());
 
 			DebugConsole.Log($"[DeconstructComplete] Host sent DeconstructCompletePacket for cell {cell}");
+			return true;
+		}
+
+		// true once for a building whose removal this patch has sent
+		public static bool ClearSent(GameObject go)
+		{
+			return sent.Remove(go.GetInstanceID());
 		}
 	}
 }
