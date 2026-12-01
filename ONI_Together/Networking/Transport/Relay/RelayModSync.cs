@@ -198,7 +198,7 @@ namespace ONI_Together.Networking.Transport.Relay
 			MultiplayerOverlay.Close();
 
 			bool canSync = toEnable.Count + diff.Extra.Count > 0;
-			PendingSync = canSync ? () => Sync(diff, toEnable) : null;
+			PendingSync = canSync ? () => Sync(diff, toEnable, ip, port) : null;
 			PendingJoin = mayJoinAnyway ? () => { Accepted.Add(key); GameClient.ConnectToHost(ip: ip, port: port); } : null;
 
 			float shown = UnityEngine.Time.unscaledTime;
@@ -223,7 +223,7 @@ namespace ONI_Together.Networking.Transport.Relay
 
 		private static void MP_TimerAbort() => global::Shared.MP_Timer.Instance.Abort();
 
-		private static void Sync(RelayModDiff diff, List<KMod.Mod> toEnable)
+		private static void Sync(RelayModDiff diff, List<KMod.Mod> toEnable, string ip, int port)
 		{
 			using var _ = Profiler.Scope();
 
@@ -241,6 +241,7 @@ namespace ONI_Together.Networking.Transport.Relay
 			}
 			DebugConsole.Log($"[RelayMods] Saved the mod list to {KMod.Manager.GetDirectory()}");
 
+			RelayRejoin.Remember(ip, port);
 			App.instance.Restart();
 		}
 	}

@@ -639,12 +639,28 @@ namespace ONI_Together.UI
 				return;
 			}
 			Show(false);
+			Connect(Target(server), server.Port);
+		}
+
+		internal static void Connect(string target, int port)
+		{
 			Configuration.Instance.Host.LanSettings.Transport = LanTransportType.LiteNetLib;
-			Configuration.Instance.Client.LanSettings.Ip = Target(server);
-			Configuration.Instance.Client.LanSettings.Port = server.Port;
+			Configuration.Instance.Client.LanSettings.Ip = target;
+			Configuration.Instance.Client.LanSettings.Port = port;
 			Configuration.Instance.Save();
 			NetworkConfig.UpdateLanTransport();
-			GameClient.ConnectToHost(ip: Target(server), port: server.Port);
+			GameClient.ConnectToHost(ip: target, port: port);
+		}
+
+		internal static bool AskPassword(string target, int port)
+		{
+			DedicatedServerEntry server = Servers.FirstOrDefault(s => Target(s) == target && s.Port == port);
+			if (server == null)
+				return false;
+			OpenList();
+			_instance.Select(server);
+			_instance.Go(View.Password);
+			return true;
 		}
 
 		private void BuildServer()
