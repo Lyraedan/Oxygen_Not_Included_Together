@@ -304,15 +304,16 @@ namespace ONI_Together.UI
 			return input;
 		}
 
-		internal enum Reach { Asking, Online, Offline }
+		internal enum Reach { Asking, Online, Offline, OtherVersion }
 
 		internal static Color PingColor(Reach reach, int ping) =>
 			reach == Reach.Offline ? Warning
+			: reach == Reach.OtherVersion ? Yellow
 			: reach == Reach.Asking || ping < 0 ? Dim
 			: ping <= NetworkConfig.PingRanges.DEGRADED ? Green
 			: ping <= NetworkConfig.PingRanges.BAD ? Yellow : Warning;
 
-		// Four bars, the number of lit ones tells the same as their color. Offline has a cross.
+		// Four bars, the number of lit ones tells the same as their color. Offline has a cross, another version an exclamation mark.
 		internal static void Bars(Transform parent, Reach reach, int ping)
 		{
 			GameObject node = Size(Node(parent, "Bars"), 30f, 24f);
@@ -328,6 +329,17 @@ namespace ONI_Together.UI
 			}
 			if (reach == Reach.Asking)
 				node.AddComponent<PingSweep>();
+			if (reach == Reach.OtherVersion)
+			{
+				foreach (var (y, height) in new[] { (-9f, 15f), (-20f, 7f) })
+				{
+					var mark = Box(node.transform, "Mark", Yellow).GetComponent<RectTransform>();
+					mark.GetComponent<Image>().raycastTarget = false;
+					mark.anchorMin = mark.anchorMax = new Vector2(0f, 1f);
+					mark.anchoredPosition = new Vector2(6f, y);
+					mark.sizeDelta = new Vector2(8f, height);
+				}
+			}
 			if (reach != Reach.Offline)
 				return;
 			foreach (var (angle, size, color) in new[] { (45f, new Vector2(20f, 7f), Line), (-45f, new Vector2(20f, 7f), Line), (45f, new Vector2(16f, 3f), Warning), (-45f, new Vector2(16f, 3f), Warning) })

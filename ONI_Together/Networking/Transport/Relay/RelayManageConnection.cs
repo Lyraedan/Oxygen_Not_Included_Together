@@ -38,6 +38,9 @@ namespace ONI_Together.Networking.Transport.Relay
 
 		// It answered, but too many status questions come from this address right now
 		public bool Busy { get; private set; }
+
+		// The protocol of a server that refused this one, 0 = it did not say (before 10 servers did not). -1 = not refused
+		public int OtherVersion { get; private set; } = -1;
 		public int Ping => _pings > 0 && _peer != null ? _peer.RoundTripTime : -1;
 
 		public bool PingKnown => Info != null && (_pings > 0 || System.DateTime.UtcNow - _infoUtc > TimeSpan.FromSeconds(1.5));
@@ -62,8 +65,13 @@ namespace ONI_Together.Networking.Transport.Relay
 				_listener.NetworkLatencyUpdateEvent += (_, _) => _pings++;
 				_listener.PeerDisconnectedEvent += (_, info) =>
 				{
-					Busy = info.Reason == DisconnectReason.ConnectionRejected && info.AdditionalData != null && info.AdditionalData.TryGetString(out string key) && key == RelayProtocol.RejectKey
-						&& info.AdditionalData.TryGetInt(out int code) && code == (int)RelayRejectCode.ServerFull;
+					NetDataReader data = info.AdditionalData;
+					if (info.Reason == DisconnectReason.ConnectionRejected && data != null && data.TryGetString(out string key) && key == RelayProtocol.RejectKey && data.TryGetInt(out int code))
+					{
+						Busy = code == (int)RelayRejectCode.ServerFull;
+						if (code == (int)RelayRejectCode.Version)
+							OtherVersion = data.TryGetString(out string _) && data.TryGetStringArray(out string[] args) && args.Length > 0 && int.TryParse(args[0], out int version) ? Math.Max(0, version) : 0;
+					}
 					OnLost(info.Reason);
 				};
 				_net = new NetManager(_listener)

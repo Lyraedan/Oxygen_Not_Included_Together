@@ -239,7 +239,7 @@ namespace ONI_Together_DedicatedServer.Transports
                     || hello.ProtocolVersion != RelayProtocol.Version)
                 {
                     ServerLogger.Current.Warn($"[DedicatedServer] Connection rejected: {request.RemoteEndPoint} sent no matching relay hello (mod version too old or too new).");
-                    Refuse(request, RelayRejectCode.Version, "Your ONI Together version does not fit this server. Update the older one.");
+                    Refuse(request, RelayRejectCode.Version, "Your ONI Together version does not fit this server. Update the older one.", new[] { RelayProtocol.Version.ToString() });
                     return;
                 }
 

@@ -46,6 +46,7 @@ namespace ONI_Together.UI
 		private readonly Dictionary<DedicatedServerEntry, RelayManageConnection> _queries = new();
 		private readonly Dictionary<DedicatedServerEntry, ManageInfoFrame> _infos = new();
 		private readonly Dictionary<DedicatedServerEntry, int> _pings = new();
+		private readonly Dictionary<DedicatedServerEntry, int> _otherVersion = new();
 		private readonly HashSet<DedicatedServerEntry> _offline = new();
 		private readonly HashSet<DedicatedServerEntry> _tried = new();
 		private readonly List<FInputField2> _inputs = new();
@@ -271,6 +272,16 @@ namespace ONI_Together.UI
 					}
 					_infos[server] = query.Info;
 					_pings[server] = ping;
+					changed |= _otherVersion.Remove(server);
+					_offline.Remove(server);
+				}
+				else if (query.OtherVersion >= 0)
+				{
+					_tried.Remove(server);
+					changed = !_otherVersion.TryGetValue(server, out int version) || version != query.OtherVersion;
+					_otherVersion[server] = query.OtherVersion;
+					server.Proxy = query.Proxy;
+					_infos.Remove(server);
 					_offline.Remove(server);
 				}
 				else if (query.Busy)
@@ -287,6 +298,7 @@ namespace ONI_Together.UI
 					_tried.Remove(server);
 					changed = !_offline.Contains(server);
 					_infos.Remove(server);
+					_otherVersion.Remove(server);
 					_offline.Add(server);
 				}
 				_sideDirty = true;
@@ -416,7 +428,7 @@ namespace ONI_Together.UI
 				Text(texts.transform, NameOf(server), 18f, Bright);
 				if (NameOf(server) != AddressOf(server))
 					Text(texts.transform, AddressOf(server), 14f, Dim);
-				Text(texts.transform, info != null ? string.Format(T.CARD, info.Players, info.MaxPlayers, info.Colony.Length > 0 ? info.Colony : (string)T.NO_COLONY) : _offline.Contains(server) ? T.OFFLINE : T.ASKING, 14f, Dim);
+				Text(texts.transform, info != null ? string.Format(T.CARD, info.Players, info.MaxPlayers, info.Colony.Length > 0 ? info.Colony : (string)T.NO_COLONY) : _offline.Contains(server) ? T.OFFLINE : reach == Reach.OtherVersion ? string.Empty : (string)T.ASKING, 14f, Dim);
 				Text(card.transform, PingText(reach, ping), 16f, PingColor(reach, ping), TextAlignmentOptions.MidlineRight);
 			}
 			if (Servers.Count == 0)
@@ -425,10 +437,11 @@ namespace ONI_Together.UI
 
 		private (Reach reach, int ping) StatusOf(DedicatedServerEntry server) =>
 			_offline.Contains(server) ? (Reach.Offline, -1)
+			: _otherVersion.ContainsKey(server) ? (Reach.OtherVersion, -1)
 			: _infos.ContainsKey(server) ? (Reach.Online, _pings.TryGetValue(server, out int ping) ? ping : -1)
 			: (Reach.Asking, -1);
 
-		private static string PingText(Reach reach, int ping) => reach == Reach.Offline ? T.PING_OFFLINE : ping >= RelayManageConnection.SlowPing ? string.Format(T.MS_OVER, RelayManageConnection.SlowPing) : ping >= 0 ? string.Format(T.MS, ping) : string.Empty;
+		private static string PingText(Reach reach, int ping) => reach == Reach.Offline ? T.PING_OFFLINE : reach == Reach.OtherVersion ? T.OTHER_VERSION : ping >= RelayManageConnection.SlowPing ? string.Format(T.MS_OVER, RelayManageConnection.SlowPing) : ping >= 0 ? string.Format(T.MS, ping) : string.Empty;
 
 		private void BuildLine()
 		{
@@ -583,6 +596,7 @@ namespace ONI_Together.UI
 			StopManaging();
 			_infos.Remove(server);
 			_pings.Remove(server);
+			_otherVersion.Remove(server);
 			_offline.Remove(server);
 			_tried.Remove(server);
 			if (_queries.TryGetValue(server, out RelayManageConnection query))
@@ -649,7 +663,7 @@ namespace ONI_Together.UI
 			BuildLine();
 			if (!_inGame)
 			{
-				bool off = _offline.Contains(_selected) && state == null;
+				bool off = (_offline.Contains(_selected) || _otherVersion.ContainsKey(_selected)) && state == null;
 				FButton join = Button(head.transform, T.JOIN, Kind.Primary, 150f, () => Join(_selected), 40f);
 				join.SetInteractable(!off);
 				Button(head.transform, T.EDIT, Kind.Quiet, 90f, () => Go(View.Edit), 40f);
@@ -674,8 +688,11 @@ namespace ONI_Together.UI
 			{
 				GameObject note = Vertical(RowBox(page, "Note", Card), 8f, 16, 16);
 				bool off = _offline.Contains(_selected);
-				Text(note.transform, off ? T.OFFLINE_TITLE : T.ASKING, 20f, Bright);
-				if (off)
+				bool other = _otherVersion.TryGetValue(_selected, out int version);
+				Text(note.transform, other ? T.OTHER_VERSION_TITLE : off ? T.OFFLINE_TITLE : T.ASKING, 20f, Bright);
+				if (other)
+					Text(note.transform, version > RelayProtocol.Version ? T.MOD_OLDER : T.SERVER_OLDER, 16f, Dim, TextAlignmentOptions.TopLeft, true);
+				else if (off)
 					Text(note.transform, T.OFFLINE_HELP, 16f, Dim, TextAlignmentOptions.TopLeft, true);
 				return;
 			}

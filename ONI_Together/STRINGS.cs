@@ -516,6 +516,10 @@ namespace ONI_Together
 							public static LocString BACKUP_PLAN = "scheduled backup";
 							public static LocString RESTART_AT = "Restart at";
 							public static LocString RESTART_AT_HELP = "Time of the server, for example 04:00, 16:00. Players are warned 10, 5 and 1 minute before. Empty is off.";
+							public static LocString OTHER_VERSION = "other version";
+							public static LocString OTHER_VERSION_TITLE = "The server runs, but with another version";
+							public static LocString SERVER_OLDER = "The server is older than your mod. Whoever runs it has to update it.";
+							public static LocString MOD_OLDER = "Your mod is older than the server. Update ONI Together.";
 							public static LocString MS = "{0} ms";
 							public static LocString MS_OVER = "{0}+ ms";
 							public static LocString PING_OFFLINE = "offline";

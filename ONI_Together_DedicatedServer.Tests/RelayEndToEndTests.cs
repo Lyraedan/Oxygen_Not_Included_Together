@@ -1743,6 +1743,7 @@ public sealed class RelayEndToEndTests : IDisposable
         peer.Server = peer.Net.Connect("127.0.0.1", _port, writer);
         Pump(() => peer.Disconnected);
         Assert.Equal(RelayRejectCode.Version, peer.RejectCode);
+        Assert.Equal(new[] { RelayProtocol.Version.ToString() }, peer.RejectArgs);
     }
 
     [Fact]
