@@ -24,11 +24,15 @@ namespace ONI_Together.Networking.Transport.Relay
 
 		internal static void Forget() => (_server, _password, _keyFor, _key) = (null, null, null, null);
 
-		internal static async void OnChallenge(byte[] frame)
+		internal static void OnChallenge(byte[] frame) =>
+			Answer(MultiplayerSession.ServerIp, MultiplayerSession.ServerPort, frame, proof => RelaySession.SendFrame(proof),
+				() => RelaySession.LeaveWithMessage(STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.REJECT.JOIN_PASSWORD));
+
+		internal static async void Answer(string address, int port, byte[] frame, System.Action<byte[]> send, System.Action unknown)
 		{
-			if (!Knows(MultiplayerSession.ServerIp, MultiplayerSession.ServerPort) || !RelayAdmin.TryReadChallenge(frame, out byte[] salt, out int iterations, out byte[] nonce))
+			if (!Knows(address, port) || !RelayAdmin.TryReadChallenge(frame, out byte[] salt, out int iterations, out byte[] nonce))
 			{
-				RelaySession.LeaveWithMessage(STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.REJECT.JOIN_PASSWORD);
+				unknown();
 				return;
 			}
 
@@ -41,7 +45,7 @@ namespace ONI_Together.Networking.Transport.Relay
 					return;
 				(_keyFor, _key) = (keyFor, key);
 				byte[] mine = RelayAdmin.RandomBytes(RelayAdmin.NonceBytes);
-				RelaySession.SendFrame(RelayAdmin.Login(mine, RelayAdmin.Proof(key, "login", nonce, mine)).As(RelayFrameType.JoinProof));
+				send(RelayAdmin.Login(mine, RelayAdmin.Proof(key, "login", nonce, mine)).As(RelayFrameType.JoinProof));
 			}
 			catch (Exception ex)
 			{

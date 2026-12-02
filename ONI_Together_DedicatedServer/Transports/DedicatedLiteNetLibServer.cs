@@ -1073,6 +1073,10 @@ namespace ONI_Together_DedicatedServer.Transports
                     }
                     break;
 
+                case RelayFrameType.ModData:
+                    PassModData(data, channelNumber);
+                    break;
+
                 case RelayFrameType.DeliverSave:
                     if (data.Length == RelayProtocol.PeerHeaderSize + 4)
                     {

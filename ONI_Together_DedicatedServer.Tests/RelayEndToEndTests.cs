@@ -694,6 +694,59 @@ public sealed class RelayEndToEndTests : IDisposable
     }
 
     [Fact]
+    public void Mods_are_asked_from_the_host_and_passed_on_only_to_the_one_who_asked()
+    {
+        var master = Join(token: 1);
+        master.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Ready(master);
+        var manager = ConnectManager();
+        var other = ConnectManager();
+        manager.WaitFrame(this, RelayFrameType.ManageInfo);
+        other.WaitFrame(this, RelayFrameType.ManageInfo);
+
+        manager.Send(RelayProtocol.ModRequest(0, new[] { "SomeLocalMod" }));
+        Assert.True(RelayProtocol.TryReadModRequest(master.WaitFrame(this, RelayFrameType.ModRequest), out ulong asker, out var ids));
+        Assert.Equal(new[] { "SomeLocalMod" }, ids);
+
+        byte[] zip = MakeBytes(70_000);
+        int index = 0;
+        foreach (byte[] part in RelayProtocol.SaveFrames("mods", zip, 1, RelaySaveKind.Mods))
+            master.Send(RelayProtocol.PeerData(RelayFrameType.ModData, asker, part), channel: RelayProtocol.SaveChannel(index++));
+        var assembler = new RelaySaveAssembler(1_000_000);
+        byte[] received = Array.Empty<byte>();
+        Pump(() =>
+        {
+            while (manager.Received.Count > 0)
+                if (assembler.Accept(manager.Received.Dequeue(), out _, out received))
+                    return true;
+            return false;
+        });
+        Assert.Equal(zip, received);
+        Assert.Equal(RelaySaveKind.Mods, assembler.Kind);
+        PumpFor(200);
+        Assert.False(other.Has(RelayFrameType.SaveBegin) || other.Has(RelayFrameType.SaveData));
+    }
+
+    [Fact]
+    public void Mods_need_the_join_password_too()
+    {
+        RequirePassword("sesame");
+        var master = Connect(1);
+        AnswerChallenge(master, "sesame");
+        master.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Ready(master);
+        var manager = ConnectManager();
+        manager.WaitFrame(this, RelayFrameType.ManageInfo);
+
+        manager.Send(RelayProtocol.ModRequest(0, new[] { "SomeLocalMod" }));
+        Pump(() => manager.Has(RelayFrameType.JoinChallenge));
+        PumpFor(200);
+        Assert.False(master.Has(RelayFrameType.ModRequest));
+        AnswerChallenge(manager, "sesame");
+        master.WaitFrame(this, RelayFrameType.ModRequest);
+    }
+
+    [Fact]
     public void Too_many_wrong_join_passwords_lock_the_address()
     {
         RequirePassword("sesame");

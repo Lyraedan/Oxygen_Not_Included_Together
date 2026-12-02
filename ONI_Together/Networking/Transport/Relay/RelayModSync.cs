@@ -20,6 +20,9 @@ namespace ONI_Together.Networking.Transport.Relay
 	{
 		private const ulong OwnWorkshopId = 3630759126;
 		private const string OwnStaticId = "ONI_Together";
+
+		// The Mod Updater is never turned on by a synchronization
+		private const ulong ModUpdaterId = 2018291283;
 		private const int MaxListed = 12;
 		private const float MinDialogSeconds = 1f;
 
@@ -70,6 +73,8 @@ namespace ONI_Together.Networking.Transport.Relay
 
 		private static ulong WorkshopId(KMod.Mod mod) =>
 			mod.label.distribution_platform == KMod.Label.DistributionPlatform.Steam && ulong.TryParse(mod.label.id, out ulong id) ? id : 0;
+
+		internal static bool Is(KMod.Mod mod, RelayMod wanted) => wanted.Matches(new RelayMod { StaticId = mod.staticID ?? string.Empty, SteamId = WorkshopId(mod) });
 
 		private static KMod.Mod Installed(RelayMod wanted)
 		{
@@ -177,14 +182,18 @@ namespace ONI_Together.Networking.Transport.Relay
 
 		private static void Ask(RelayModDiff diff, bool mayJoinAnyway, string key, string ip, int port)
 		{
-			List<KMod.Mod> toEnable = diff.Missing.Select(Installed).Where(mod => mod != null).ToList();
-			List<RelayMod> unavailable = diff.Missing.Where(mod => Installed(mod) == null).ToList();
+			List<KMod.Mod> toEnable = diff.Missing.Select(Installed).Where(mod => mod != null && WorkshopId(mod) != ModUpdaterId).ToList();
+			List<RelayMod> unavailable = diff.Missing.Where(mod => Installed(mod) == null && mod.SteamId != ModUpdaterId).ToList();
+			List<RelayMod> workshop = unavailable.Where(mod => mod.SteamId != 0).ToList();
+			List<RelayMod> fromHost = unavailable.Where(mod => mod.SteamId == 0).ToList();
 
 			string text = ModText.TEXT;
 			if (toEnable.Count > 0)
-				text += "\n\n" + string.Format(ModText.ENABLE, List(diff.Missing.Where(mod => Installed(mod) != null)));
-			if (unavailable.Count > 0)
-				text += "\n\n" + string.Format(ModText.UNAVAILABLE, List(unavailable));
+				text += "\n\n" + string.Format(ModText.ENABLE, List(diff.Missing.Where(mod => toEnable.Any(m => Is(m, mod)))));
+			if (workshop.Count > 0)
+				text += "\n\n" + string.Format(ModText.WORKSHOP, List(workshop));
+			if (fromHost.Count > 0)
+				text += "\n\n" + string.Format(ModText.FROM_HOST, List(fromHost));
 			if (diff.Extra.Count > 0)
 				text += "\n\n" + string.Format(ModText.DISABLE, List(diff.Extra));
 
@@ -197,8 +206,8 @@ namespace ONI_Together.Networking.Transport.Relay
 			MultiplayerSession.Clear();
 			MultiplayerOverlay.Close();
 
-			bool canSync = toEnable.Count + diff.Extra.Count > 0;
-			PendingSync = canSync ? () => Sync(diff, toEnable, ip, port) : null;
+			bool canSync = toEnable.Count + diff.Extra.Count + unavailable.Count > 0;
+			PendingSync = canSync ? () => Sync(diff, toEnable, workshop, fromHost, ip, port) : null;
 			PendingJoin = mayJoinAnyway ? () => { Accepted.Add(key); GameClient.ConnectToHost(ip: ip, port: port); } : null;
 
 			float shown = UnityEngine.Time.unscaledTime;
@@ -213,7 +222,7 @@ namespace ONI_Together.Networking.Transport.Relay
 				PendingSync = PendingJoin = null;
 			};
 			if (canSync)
-				DialogUtil.CreateConfirmDialogFrontend(ModText.TITLE, text, ModText.SYNC, () => PendingSync?.Invoke(), ModText.CANCEL, cancel,
+				DialogUtil.CreateConfirmDialogFrontend(ModText.TITLE, text, unavailable.Count > 0 ? ModText.DOWNLOAD : ModText.SYNC, () => PendingSync?.Invoke(), ModText.CANCEL, cancel,
 					mayJoinAnyway ? (string)ModText.JOIN_ANYWAY : null, mayJoinAnyway ? () => PendingJoin?.Invoke() : null);
 			else if (mayJoinAnyway)
 				DialogUtil.CreateConfirmDialogFrontend(ModText.TITLE, text, ModText.JOIN_ANYWAY, () => PendingJoin?.Invoke(), ModText.CANCEL, cancel);
@@ -223,11 +232,36 @@ namespace ONI_Together.Networking.Transport.Relay
 
 		private static void MP_TimerAbort() => global::Shared.MP_Timer.Instance.Abort();
 
-		private static void Sync(RelayModDiff diff, List<KMod.Mod> toEnable, string ip, int port)
+		private static void Sync(RelayModDiff diff, List<KMod.Mod> toEnable, List<RelayMod> workshop, List<RelayMod> fromHost, string ip, int port)
+		{
+			if (fromHost.Count == 0)
+			{
+				Sync(diff, toEnable, workshop, fromHost, ip, port, null);
+				return;
+			}
+
+			DialogUtil.CreateConfirmDialogFrontend(ModText.DOWNLOAD_TITLE, string.Format(ModText.DOWNLOAD_WARNING, List(fromHost)), ModText.DOWNLOAD_YES,
+				() => CoroutineRunner.RunOne(RelayModShare.Fetch(ip, port, fromHost.Select(mod => mod.StaticId).ToList(),
+					error => Sync(diff, toEnable, workshop, fromHost, ip, port, error))),
+				ModText.CANCEL, () => PendingSync = PendingJoin = null);
+		}
+
+		private static void Sync(RelayModDiff diff, List<KMod.Mod> toEnable, List<RelayMod> workshop, List<RelayMod> fromHost, string ip, int port, string error)
 		{
 			using var _ = Profiler.Scope();
 
+			if (error != null)
+			{
+				DebugConsole.LogWarning($"[RelayMods] {error}");
+				DialogUtil.CreateConfirmDialogFrontend(ModText.DOWNLOAD_TITLE, error);
+				return;
+			}
+
 			DebugConsole.Log("[RelayMods] Synchronizing the mods.");
+			foreach (RelayMod mod in workshop)
+				global::Steamworks.SteamUGC.SubscribeItem(new global::Steamworks.PublishedFileId_t(mod.SteamId));
+			if (workshop.Count + fromHost.Count > 0)
+				RelayModShare.EnableAfterRestart(workshop.Concat(fromHost));
 			KMod.Manager manager = Global.Instance.modManager;
 			foreach (KMod.Mod mod in toEnable)
 				mod.SetEnabledForActiveDlc(true);

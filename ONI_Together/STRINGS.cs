@@ -387,6 +387,15 @@ namespace ONI_Together
 							public static LocString DISABLE = "Will be disabled:\n{0}";
 							public static LocString MORE = "... and {0} more";
 							public static LocString SYNC = "Synchronize and restart";
+							public static LocString WORKSHOP = "Will be subscribed in the Workshop:\n{0}";
+							public static LocString FROM_HOST = "Not in the Workshop, the host sends them:\n{0}";
+							public static LocString DOWNLOAD = "Download, synchronize and restart";
+							public static LocString DOWNLOAD_TITLE = "Mods from the host";
+							public static LocString DOWNLOAD_WARNING = "These mods are not in the Workshop, so the game of the player who hosts sends their files:\n{0}\n\nMods run code on your PC. Only download them if you trust the people on this server.";
+							public static LocString DOWNLOAD_YES = "I trust them, download";
+							public static LocString DOWNLOADING = "Downloading mods from the host...";
+							public static LocString DOWNLOAD_FAILED = "The mods could not be downloaded from the host.";
+							public static LocString NOT_SENT = "The host did not send the mods. Maybe nobody hosts right now, or the host does not have them.";
 							public static LocString JOIN_ANYWAY = "Join anyway";
 							public static LocString SAVE_FAILED = "The game could not save the list of mods.\nCheck that the folder Documents/Klei/OxygenNotIncluded/mods can be written to.";
 							public static LocString CANCEL = "Cancel";

@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 
 namespace Shared.Networking.Dedicated
@@ -15,7 +16,7 @@ namespace Shared.Networking.Dedicated
 		public const string ManageKey = "ONI_RELAY_MANAGE";
 
 		public const string RejectKey = "ONI_RELAY_REJECT";
-		public const int Version = 9;
+		public const int Version = 10;
 
 		public const int Magic = 0x52594C52;
 
@@ -126,6 +127,38 @@ namespace Shared.Networking.Dedicated
 		}
 
 		public static byte[] Signal(RelayFrameType type) => Build(type);
+
+		public const int MaxRequestedMods = 64;
+
+		// Mods that are not in the Workshop, asked from the host by a player who lacks them
+		public static byte[] ModRequest(ulong peerId, IReadOnlyCollection<string> staticIds) => Build(RelayFrameType.ModRequest, w =>
+		{
+			w.Write(peerId);
+			w.Write(Math.Min(staticIds.Count, MaxRequestedMods));
+			foreach (string id in staticIds.Take(MaxRequestedMods))
+				w.Write(id);
+		});
+
+		public static bool TryReadModRequest(byte[] frame, out ulong peerId, out List<string> staticIds)
+		{
+			peerId = 0;
+			staticIds = new List<string>();
+			try
+			{
+				using var reader = ReadBody(frame);
+				peerId = reader.ReadUInt64();
+				int count = reader.ReadInt32();
+				if (count < 0 || count > MaxRequestedMods)
+					return false;
+				for (int i = 0; i < count; i++)
+					staticIds.Add(reader.ReadString());
+				return true;
+			}
+			catch (Exception ex) when (ex is IOException || ex is FormatException || ex is ArgumentException)
+			{
+				return false;
+			}
+		}
 
 		public static byte[] PeerEvent(RelayFrameType type, ulong peerId) => Build(type, w => w.Write(peerId));
 
@@ -398,6 +431,8 @@ namespace Shared.Networking.Dedicated
 		JoinProof = 36,
 		RestartWarning = 37,
 		UploadTest = 38,
+		ModRequest = 39,
+		ModData = 40,
 	}
 
 	public enum RelaySaveKind : byte
@@ -407,6 +442,7 @@ namespace Shared.Networking.Dedicated
 		ForTakeover = 2,
 		Upload = 3,
 		Download = 4,
+		Mods = 5,
 	}
 
 	public sealed class RelaySaveAssembler

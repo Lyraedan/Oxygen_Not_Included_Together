@@ -25,10 +25,13 @@ namespace ONI_Together_DedicatedServer.Transports
             public DateTime UploadSinceUtc;
             public string UploadName = string.Empty;
             public byte[] UploadHash = Array.Empty<byte>();
+            public bool Joined, AskedMods;
+            public List<string>? WantedMods;
         }
 
         private readonly Dictionary<int, Manager> _managers = new();
         private int _sentDownloads;
+        private static readonly TimeSpan ModTransferTime = TimeSpan.FromMinutes(5);
 
         internal TimeSpan ManagerLoginTime { get; set; } = TimeSpan.FromSeconds(60);
         internal TimeSpan UploadTimeout { get; set; } = TimeSpan.FromSeconds(30);
@@ -78,6 +81,7 @@ namespace ONI_Together_DedicatedServer.Transports
             if (!_managers.Remove(peer.Id))
                 return false;
             Admin.Forget(peer.Id);
+            Join.Forget(peer.Id);
             _floodLimiter.Reset(peer.Id.ToString());
             return true;
         }
@@ -142,9 +146,65 @@ namespace ONI_Together_DedicatedServer.Transports
                     }
                     OnManagerRequest(peer, manager, json);
                     break;
+
+                case RelayFrameType.ModRequest:
+                    if (manager.AskedMods || manager.WantedMods != null || !RelayProtocol.TryReadModRequest(data, out _, out List<string> ids))
+                        break;
+                    if (!Join.Enabled || manager.Joined)
+                    {
+                        AskMods(peer, manager, ids);
+                        break;
+                    }
+                    byte[] challenge = Join.Challenge(peer.Id, manager.Address);
+                    if (RelayProtocol.TypeOf(challenge) != RelayFrameType.AdminChallenge)
+                    {
+                        peer.Disconnect(Refusal(RelayRejectCode.JoinLocked, "Too many wrong passwords. Try again in five minutes."));
+                        break;
+                    }
+                    manager.WantedMods = ids;
+                    Reply(challenge.As(RelayFrameType.JoinChallenge));
+                    break;
+
+                case RelayFrameType.JoinProof:
+                    if (manager.WantedMods == null)
+                        break;
+                    var joined = Join.Login(peer.Id, manager.Address, data);
+                    if (joined != AdminLoginResult.Ok && joined != AdminLoginResult.Disabled)
+                    {
+                        peer.Disconnect(Refusal(joined == AdminLoginResult.Locked ? RelayRejectCode.JoinLocked : RelayRejectCode.JoinPassword, "Wrong join password."));
+                        break;
+                    }
+                    manager.Joined = true;
+                    AskMods(peer, manager, manager.WantedMods);
+                    break;
             }
 
             void Reply(byte[] frame) => Forward(peer, frame, 0, DeliveryMethod.ReliableOrdered);
+        }
+
+        // The host's game sends the files, the server only passes them on
+        private void AskMods(NetPeer peer, Manager manager, List<string> ids)
+        {
+            manager.AskedMods = true;
+            manager.WantedMods = null;
+            manager.DeadlineUtc = DateTime.UtcNow + ModTransferTime;
+            if (_masterPeer == null || !_hostReady || ids.Count == 0)
+            {
+                Forward(peer, RelayProtocol.PeerData(RelayFrameType.ModData, 0, Array.Empty<byte>()), 0, DeliveryMethod.ReliableOrdered);
+                return;
+            }
+            ServerLogger.Current.Info($"[DedicatedServer] {manager.Address} asks the host for mods: {string.Join(", ", ids.Select(RelayProtocol.Plain))}");
+            SendToMaster(RelayProtocol.ModRequest((ulong)peer.Id, ids));
+        }
+
+        private void PassModData(byte[] data, byte channelNumber)
+        {
+            if (!RelayProtocol.TryReadPeerData(data, out ulong target, out byte[] payload) || target > int.MaxValue || !_managers.TryGetValue((int)target, out var manager) || !manager.AskedMods)
+                return;
+            if (payload.Length > 0 && (!RelayProtocol.IsFrame(payload) || RelayProtocol.TypeOf(payload) is not (RelayFrameType.SaveBegin or RelayFrameType.SaveData)))
+                return;
+            if (_server?.GetPeerById((int)target) is { } peer)
+                Forward(peer, payload.Length > 0 ? payload : data, channelNumber, DeliveryMethod.ReliableOrdered);
         }
 
         private void LogOut(Manager manager)

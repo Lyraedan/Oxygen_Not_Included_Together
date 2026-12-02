@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
@@ -29,6 +30,9 @@ namespace ONI_Together.Networking.Transport.Relay
 		private string _uploadName;
 		private int _uploads;
 		private RelaySaveAssembler _download;
+		private RelaySaveAssembler _mods;
+		private string _address;
+		private int _port;
 		private string _downloadName;
 		private string _downloadHash;
 
@@ -50,8 +54,12 @@ namespace ONI_Together.Networking.Transport.Relay
 		public System.Action Lost;
 		public System.Action<string, byte[]> Downloaded;
 
+		// The zipped mods from the host, null if it sent none
+		public System.Action<byte[]> ModsReceived;
+
 		public async void Connect(string host, int port)
 		{
+			(_address, _port) = (host, port);
 			try
 			{
 				_tunnel = RelayTunnel.Open(ref host, ref port);
@@ -160,6 +168,13 @@ namespace ONI_Together.Networking.Transport.Relay
 			}
 		}
 
+		public void RequestMods(List<string> staticIds)
+		{
+			_mods = new RelaySaveAssembler(RelayModShare.MaxZipBytes);
+			if (!Send(RelayProtocol.ModRequest(0, staticIds)))
+				ModsReceived?.Invoke(null);
+		}
+
 		public void Download(string name) => RelayAdminClient.Request("download", value: name);
 
 		public void OnState(JObject state)
@@ -210,7 +225,16 @@ namespace ONI_Together.Networking.Transport.Relay
 					break;
 				case RelayFrameType.SaveBegin:
 				case RelayFrameType.SaveData:
-					OnSave(frame);
+					if (_mods == null)
+						OnSave(frame);
+					else if (_mods.Accept(frame, out _, out byte[] zip))
+						ModsReceived?.Invoke(zip);
+					break;
+				case RelayFrameType.ModData:
+					ModsReceived?.Invoke(null);
+					break;
+				case RelayFrameType.JoinChallenge:
+					RelayJoin.Answer(_address, _port, frame, proof => Send(proof), () => ModsReceived?.Invoke(null));
 					break;
 			}
 		}
