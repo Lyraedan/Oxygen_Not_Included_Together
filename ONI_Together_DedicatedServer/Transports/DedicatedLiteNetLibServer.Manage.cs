@@ -28,6 +28,7 @@ namespace ONI_Together_DedicatedServer.Transports
             public bool Joined, AskedMods;
             public List<string>? WantedMods;
             public RelayMod? UploadMod;
+            public long UploadWorkshopUpdated;
         }
 
         private readonly Dictionary<int, Manager> _managers = new();
@@ -255,16 +256,19 @@ namespace ONI_Together_DedicatedServer.Transports
             }
         }
 
-        // value: size:hash:steamId:version:title
+        // value: size:hash:steamId:workshopUpdated:version:title
         private string BeginModUpload(Manager manager, string id, string value)
         {
-            string[] parts = value.Split(':', 5);
-            if (ModLibrary == null || !ModLibrary.IsSafeId(id) || parts.Length != 5 || !int.TryParse(parts[0], out int size) || size <= 0 || size > ModLibrary.MaxModBytes
-                || parts[1].Length != 64 || !ulong.TryParse(parts[2], out ulong steamId))
+            string[] parts = value.Split(':', 6);
+            if (ModLibrary == null || !ModLibrary.IsSafeId(id) || parts.Length != 6 || !int.TryParse(parts[0], out int size) || size <= 0 || size > ModLibrary.MaxModBytes
+                || parts[1].Length != 64 || !ulong.TryParse(parts[2], out ulong steamId) || !long.TryParse(parts[3], out long updated))
                 return "invalid";
             string result = BeginUpload(manager, id, $"{size}:{parts[1]}", ModLibrary.MaxModBytes);
             if (result == "upload")
-                manager.UploadMod = new RelayMod { StaticId = id, SteamId = steamId, Version = RelayMods.Cut(parts[3]), Title = RelayMods.Cut(RelayProtocol.Plain(parts[4])) };
+            {
+                manager.UploadMod = new RelayMod { StaticId = id, SteamId = steamId, Version = RelayMods.Cut(parts[4]), Title = RelayMods.Cut(RelayProtocol.Plain(parts[5])) };
+                manager.UploadWorkshopUpdated = updated;
+            }
             return result;
         }
 
@@ -297,7 +301,7 @@ namespace ONI_Together_DedicatedServer.Transports
             {
                 manager.UploadMod = null;
                 if (CryptographicOperations.FixedTimeEquals(SHA256.HashData(save), manager.UploadHash))
-                    result = ModLibrary?.Add(mod, save) ?? "failed";
+                    result = ModLibrary?.Add(mod, save, manager.UploadWorkshopUpdated) ?? "failed";
                 ServerLogger.Current.Info($"[Mods] {manager.Address} uploaded the mod {mod.StaticId} ({save.Length} B): {result}");
             }
             else if (CryptographicOperations.FixedTimeEquals(SHA256.HashData(save), manager.UploadHash) && SaveHeader.TryRead(save) != null)

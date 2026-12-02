@@ -790,7 +790,7 @@ public sealed class RelayEndToEndTests : IDisposable
         var (manager, _) = Manager();
         var library = Library();
         byte[] zip = ModZip("LocalMod", ("LocalMod/mod.yaml", "x"));
-        var reply = Ask(manager, 1, "modupload", "LocalMod", $"{zip.Length}:{Sha(zip)}:0:1.2:Local: mod");
+        var reply = Ask(manager, 1, "modupload", "LocalMod", $"{zip.Length}:{Sha(zip)}:123:1000:1.2:Local: mod");
         Assert.Equal("upload", (string?)reply["result"]);
         int index = 0;
         foreach (byte[] frame in RelayProtocol.SaveFrames("LocalMod", zip, 1, RelaySaveKind.Upload))
@@ -799,7 +799,20 @@ public sealed class RelayEndToEndTests : IDisposable
         var entry = Assert.Single(library.Entries);
         Assert.Equal("Local: mod", entry.Mod.Title);
         Assert.Equal("1.2", entry.Mod.Version);
-        Assert.Equal("invalid", (string?)Ask(manager, 2, "modupload", "../x", $"{zip.Length}:{Sha(zip)}:0:1:x")["result"]);
+        Assert.Equal(1000, entry.WorkshopUpdated);
+        Assert.False(library.IsOutdated(entry));
+        library.SetLatest(123, 1000);
+        Assert.False(library.IsOutdated(entry));
+        library.SetLatest(123, 2000);
+        Assert.True(library.IsOutdated(entry));
+        Assert.Equal("invalid", (string?)Ask(manager, 2, "modupload", "../x", $"{zip.Length}:{Sha(zip)}:0:0:1:x")["result"]);
+    }
+
+    [Fact]
+    public void The_workshop_answer_gives_the_update_time_of_each_mod()
+    {
+        string json = "{\"response\":{\"result\":1,\"resultcount\":2,\"publishedfiledetails\":[{\"publishedfileid\":\"123\",\"result\":1,\"time_updated\":2000},{\"publishedfileid\":\"456\",\"result\":9}]}}";
+        Assert.Equal(new[] { (123UL, 2000L) }, ONI_Together_DedicatedServer.ONI.WorkshopCheck.Parse(json));
     }
 
     [Fact]

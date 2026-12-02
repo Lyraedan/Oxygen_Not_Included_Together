@@ -290,6 +290,7 @@ namespace ONI_Together_DedicatedServer
                     ["size"] = e.Size,
                     ["hash"] = e.Hash,
                     ["enabled"] = e.Enabled,
+                    ["outdated"] = Library.IsOutdated(e),
                 })),
                 ["library"] = new JArray(_store.ListLibrary().Take(SaveStore.MaxLibrarySaves).Select(s => new JObject
                 {

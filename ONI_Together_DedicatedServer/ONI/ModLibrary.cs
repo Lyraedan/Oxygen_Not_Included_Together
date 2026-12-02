@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -23,7 +24,18 @@ namespace ONI_Together_DedicatedServer.ONI
             public bool Enabled = true;
             public long Size;
             public string Hash = string.Empty;
+
+            // When the uploaded Workshop copy was last updated in the Workshop, 0 for other mods
+            public long WorkshopUpdated;
         }
+
+        // The newest Workshop update times Steam reported, kept only in memory
+        private readonly ConcurrentDictionary<ulong, long> _latest = new();
+
+        public void SetLatest(ulong steamId, long updated) => _latest[steamId] = updated;
+
+        public bool IsOutdated(Entry entry) =>
+            entry.Mod.SteamId != 0 && entry.WorkshopUpdated > 0 && _latest.TryGetValue(entry.Mod.SteamId, out long latest) && latest > entry.WorkshopUpdated;
 
         private readonly string _root;
         private List<Entry> _entries;
@@ -79,7 +91,7 @@ namespace ONI_Together_DedicatedServer.ONI
             }
         }
 
-        public string Add(RelayMod mod, byte[] zip)
+        public string Add(RelayMod mod, byte[] zip, long workshopUpdated = 0)
         {
             if (!IsSafeId(mod.StaticId) || !IsValidZip(mod.StaticId, zip))
                 return "invalid";
@@ -91,7 +103,7 @@ namespace ONI_Together_DedicatedServer.ONI
             File.WriteAllBytes(tmp, zip);
             File.Move(tmp, path, true);
             _entries.RemoveAll(e => e.Mod.StaticId == mod.StaticId);
-            _entries.Add(new Entry { Mod = mod, Size = zip.Length, Hash = Convert.ToHexString(SHA256.HashData(zip)) });
+            _entries.Add(new Entry { Mod = mod, Size = zip.Length, Hash = Convert.ToHexString(SHA256.HashData(zip)), WorkshopUpdated = mod.SteamId == 0 ? 0 : workshopUpdated });
             Save();
             return "uploaded";
         }

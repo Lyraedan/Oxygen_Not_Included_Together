@@ -1154,7 +1154,11 @@ namespace ONI_Together.UI
 			{
 				string id = (string)mod["id"];
 				string title = RelayProtocol.Plain((string)mod["title"]);
-				GameObject row = Row(offered, title, string.Format(A.MOD_INFO, RelayProtocol.Plain((string)mod["version"]), (long)mod["size"] / 1048576f));
+				string info = string.Format(A.MOD_INFO, RelayProtocol.Plain((string)mod["version"]), (long)mod["size"] / 1048576f);
+				GameObject row = Row(offered, title, (bool?)mod["outdated"] == true ? info + "\n" + A.MOD_OUTDATED : info);
+				KMod.Mod installed = Managed == null ? null : Global.Instance.modManager.mods.FirstOrDefault(m => m.IsActive() && m.staticID == id);
+				if (installed != null && (bool?)mod["outdated"] == true)
+					Button(row.transform, T.UPLOAD, Kind.Primary, 120f, () => Managed?.UploadMod(installed));
 				Switch(row.transform, (bool)mod["enabled"], on => RelayAdminClient.Request("modenable", id, on.ToString()));
 				Button(row.transform, T.DELETE, Kind.Row, 90f, () => Ask(string.Format(T.DELETE_TITLE, title), A.CONFIRM_MOD_DELETE, T.DELETE, true, "moddelete", id));
 			}

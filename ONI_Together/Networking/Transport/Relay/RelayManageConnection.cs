@@ -190,7 +190,7 @@ namespace ONI_Together.Networking.Transport.Relay
 				string hash = await Task.Run(() => Hash(data));
 				_upload = data;
 				ulong.TryParse(mod.label.distribution_platform == KMod.Label.DistributionPlatform.Steam ? mod.label.id : "0", out ulong steamId);
-				RelayAdminClient.Request("modupload", mod.staticID, $"{data.Length}:{hash}:{steamId}:{(mod.packagedModInfo?.version ?? string.Empty).Replace(':', '.')}:{mod.label.title}".Replace("\n", " "));
+				RelayAdminClient.Request("modupload", mod.staticID, $"{data.Length}:{hash}:{steamId}:{(steamId == 0 ? 0 : mod.label.version)}:{(mod.packagedModInfo?.version ?? string.Empty).Replace(':', '.')}:{mod.label.title}".Replace("\n", " "));
 			}
 			catch (Exception ex)
 			{

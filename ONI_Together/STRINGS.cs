@@ -586,6 +586,7 @@ namespace ONI_Together
 							public static LocString SERVER_MODS_HELP = "Players who lack one download it from here. While one is turned on, these are the mods every player needs, not the host's.";
 							public static LocString SERVER_MODS_NONE = "No mods uploaded";
 							public static LocString MOD_INFO = "{0}   {1:0.0} MB";
+							public static LocString MOD_OUTDATED = "<color=#F0C766>A newer version is in the Workshop. Steam updates it in your game, then upload it again.</color>";
 							public static LocString UPLOAD_MOD = "Upload a mod";
 							public static LocString UPLOAD_MOD_HELP = "Your active mods. Only upload mods you are allowed to share.";
 							public static LocString CONFIRM_MOD_DELETE = "Players can no longer download it from this server.";

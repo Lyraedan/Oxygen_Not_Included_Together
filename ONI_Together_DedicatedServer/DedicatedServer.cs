@@ -158,6 +158,7 @@ namespace ONI_Together.DedicatedServer
                     relay.ColonyProvider = () => _saveFile;
                     var library = new ModLibrary(Path.Combine(ServerConfiguration.ConfigDirectory, "mods"));
                     relay.ModLibrary = library;
+                    _ = WorkshopCheck.Run(library);
                     relay.ModsProvider = () => library.Required() ?? _colonyMods;
                     _relay = relay;
                     ConfigureAdmin();
