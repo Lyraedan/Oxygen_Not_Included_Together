@@ -95,6 +95,7 @@ namespace ONI_Together_DedicatedServer.Transports
         public event Action<SaveFile>? ColonyReceived;
 
         public Func<IReadOnlyList<RelayMod>?>? ModsProvider { get; set; }
+        public ModLibrary? ModLibrary { get; set; }
 
         internal TimeSpan ModsReplyTime { get; set; } = TimeSpan.FromSeconds(20);
 
@@ -469,7 +470,8 @@ namespace ONI_Together_DedicatedServer.Transports
                 MustHost = isMaster,
                 Known = mods != null,
                 Ignored = config.IgnoredMods.ToList(),
-                Mods = mods?.ToList() ?? new()
+                Mods = mods?.ToList() ?? new(),
+                Offered = mods?.Where(m => ModLibrary?.Offers(m.StaticId) == true).Select(m => m.StaticId).ToList() ?? new()
             }.ToBytes(), 0, DeliveryMethod.ReliableOrdered);
         }
 
@@ -1071,10 +1073,6 @@ namespace ONI_Together_DedicatedServer.Transports
                         foreach (ulong waiting in _deliveries.Keys.ToList())
                             Deliver(waiting);
                     }
-                    break;
-
-                case RelayFrameType.ModData:
-                    PassModData(data, channelNumber);
                     break;
 
                 case RelayFrameType.DeliverSave:

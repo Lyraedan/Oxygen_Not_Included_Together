@@ -168,6 +168,37 @@ namespace ONI_Together.Networking.Transport.Relay
 			}
 		}
 
+		public async void UploadMod(KMod.Mod mod)
+		{
+			if (_upload != null)
+				return;
+
+			try
+			{
+				Transfer = string.Empty;
+				_uploadName = mod.staticID;
+				_upload = Array.Empty<byte>();
+				Changed?.Invoke();
+				byte[] data = await RelayModShare.Pack(mod);
+				if (_closed)
+					return;
+				if (data == null || data.Length > RelayModShare.MaxZipBytes)
+				{
+					StopTransfer();
+					return;
+				}
+				string hash = await Task.Run(() => Hash(data));
+				_upload = data;
+				ulong.TryParse(mod.label.distribution_platform == KMod.Label.DistributionPlatform.Steam ? mod.label.id : "0", out ulong steamId);
+				RelayAdminClient.Request("modupload", mod.staticID, $"{data.Length}:{hash}:{steamId}:{(mod.packagedModInfo?.version ?? string.Empty).Replace(':', '.')}:{mod.label.title}".Replace("\n", " "));
+			}
+			catch (Exception ex)
+			{
+				DebugConsole.LogWarning($"[RelayManage] Mod upload: {ex.Message}");
+				StopTransfer();
+			}
+		}
+
 		public void RequestMods(List<string> staticIds)
 		{
 			_mods = new RelaySaveAssembler(RelayModShare.MaxZipBytes);

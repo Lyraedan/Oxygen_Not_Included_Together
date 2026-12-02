@@ -184,8 +184,10 @@ namespace ONI_Together.Networking.Transport.Relay
 		{
 			List<KMod.Mod> toEnable = diff.Missing.Select(Installed).Where(mod => mod != null && WorkshopId(mod) != ModUpdaterId).ToList();
 			List<RelayMod> unavailable = diff.Missing.Where(mod => Installed(mod) == null && mod.SteamId != ModUpdaterId).ToList();
-			List<RelayMod> workshop = unavailable.Where(mod => mod.SteamId != 0).ToList();
-			List<RelayMod> fromHost = unavailable.Where(mod => mod.SteamId == 0).ToList();
+			List<string> offered = _colony?.Offered ?? new List<string>();
+			List<RelayMod> fromHost = unavailable.Where(mod => offered.Contains(mod.StaticId)).ToList();
+			List<RelayMod> workshop = unavailable.Where(mod => !fromHost.Contains(mod) && mod.SteamId != 0 && SteamManager.Initialized).ToList();
+			List<RelayMod> manual = unavailable.Except(fromHost).Except(workshop).ToList();
 
 			string text = ModText.TEXT;
 			if (toEnable.Count > 0)
@@ -193,7 +195,9 @@ namespace ONI_Together.Networking.Transport.Relay
 			if (workshop.Count > 0)
 				text += "\n\n" + string.Format(ModText.WORKSHOP, List(workshop));
 			if (fromHost.Count > 0)
-				text += "\n\n" + string.Format(ModText.FROM_HOST, List(fromHost));
+				text += "\n\n" + string.Format(ModText.FROM_SERVER, List(fromHost));
+			if (manual.Count > 0)
+				text += "\n\n" + string.Format(ModText.UNAVAILABLE, List(manual));
 			if (diff.Extra.Count > 0)
 				text += "\n\n" + string.Format(ModText.DISABLE, List(diff.Extra));
 
@@ -206,7 +210,7 @@ namespace ONI_Together.Networking.Transport.Relay
 			MultiplayerSession.Clear();
 			MultiplayerOverlay.Close();
 
-			bool canSync = toEnable.Count + diff.Extra.Count + unavailable.Count > 0;
+			bool canSync = toEnable.Count + diff.Extra.Count + workshop.Count + fromHost.Count > 0;
 			PendingSync = canSync ? () => Sync(diff, toEnable, workshop, fromHost, ip, port) : null;
 			PendingJoin = mayJoinAnyway ? () => { Accepted.Add(key); GameClient.ConnectToHost(ip: ip, port: port); } : null;
 
@@ -222,7 +226,7 @@ namespace ONI_Together.Networking.Transport.Relay
 				PendingSync = PendingJoin = null;
 			};
 			if (canSync)
-				DialogUtil.CreateConfirmDialogFrontend(ModText.TITLE, text, unavailable.Count > 0 ? ModText.DOWNLOAD : ModText.SYNC, () => PendingSync?.Invoke(), ModText.CANCEL, cancel,
+				DialogUtil.CreateConfirmDialogFrontend(ModText.TITLE, text, workshop.Count + fromHost.Count > 0 ? ModText.DOWNLOAD : ModText.SYNC, () => PendingSync?.Invoke(), ModText.CANCEL, cancel,
 					mayJoinAnyway ? (string)ModText.JOIN_ANYWAY : null, mayJoinAnyway ? () => PendingJoin?.Invoke() : null);
 			else if (mayJoinAnyway)
 				DialogUtil.CreateConfirmDialogFrontend(ModText.TITLE, text, ModText.JOIN_ANYWAY, () => PendingJoin?.Invoke(), ModText.CANCEL, cancel);

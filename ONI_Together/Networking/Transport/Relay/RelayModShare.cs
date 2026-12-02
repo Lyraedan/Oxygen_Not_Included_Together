@@ -9,7 +9,6 @@ using HarmonyLib;
 using Newtonsoft.Json;
 using ONI_Together.DebugTools;
 using ONI_Together.Menus;
-using ONI_Together.Misc;
 using Shared.Networking.Dedicated;
 using UnityEngine;
 
@@ -17,7 +16,7 @@ using ModText = ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.MODS;
 
 namespace ONI_Together.Networking.Transport.Relay
 {
-	// Mods that are not in the Workshop: the host's game sends their files through the server to a player who asked for them
+	// Mods the server owner uploaded: a player who lacks them downloads them from the server, never from the host
 	internal static class RelayModShare
 	{
 		internal const int MaxZipBytes = 64 * 1024 * 1024;
@@ -27,40 +26,13 @@ namespace ONI_Together.Networking.Transport.Relay
 		private const string PendingKey = "ONI_Together.EnableMods";
 		private const double PendingMinutes = 15;
 
-		private static int _sent;
-
-		// The local, active mods of this game with these ids, never ONI Together itself and never Workshop mods
-		internal static async void SendToPeer(byte[] frame)
+		// Zips one installed mod for the server owner's upload, every file below "<staticId>/"
+		internal static Task<byte[]> Pack(KMod.Mod mod)
 		{
-			if (!RelayProtocol.TryReadModRequest(frame, out ulong peerId, out List<string> ids))
-				return;
-
-			var folders = Global.Instance.modManager.mods
-				.Where(mod => mod.IsActive() && !RelayModSync.IsOwn(mod) && mod.label.distribution_platform != KMod.Label.DistributionPlatform.Steam
-					&& ids.Contains(mod.staticID) && IsSafeName(mod.staticID) && Directory.Exists(mod.label.install_path))
-				.GroupBy(mod => mod.staticID)
-				.ToDictionary(group => group.Key, group => group.First().label.install_path);
-
-			byte[] zip = null;
-			try
-			{
-				zip = folders.Count == 0 ? null : await Task.Run(() => Pack(folders));
-			}
-			catch (Exception ex)
-			{
-				DebugConsole.LogWarning($"[RelayMods] Could not pack the mods: {ex.Message}");
-			}
-
-			if (zip == null || zip.Length > MaxZipBytes)
-			{
-				RelaySession.SendFrame(RelayProtocol.PeerData(RelayFrameType.ModData, peerId, Array.Empty<byte>()));
-				return;
-			}
-
-			DebugConsole.Log($"[RelayMods] Sending {string.Join(", ", folders.Keys)} ({Utils.FormatBytes(zip.Length)}) to a player who lacks them.");
-			int index = 0;
-			foreach (byte[] part in RelayProtocol.SaveFrames("mods", zip, ++_sent, RelaySaveKind.Mods))
-				RelaySession.SendFrame(RelayProtocol.PeerData(RelayFrameType.ModData, peerId, part), RelayProtocol.SaveChannel(index++));
+			string id = mod.staticID, folder = mod.label.install_path;
+			if (!IsSafeName(id) || !Directory.Exists(folder))
+				return Task.FromResult<byte[]>(null);
+			return Task.Run(() => Pack(new Dictionary<string, string> { [id] = folder }));
 		}
 
 		private static byte[] Pack(Dictionary<string, string> folders)
@@ -84,7 +56,7 @@ namespace ONI_Together.Networking.Transport.Relay
 		private static bool IsSafeName(string id) =>
 			!string.IsNullOrEmpty(id) && id != "." && id != ".." && id.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
 
-		// Asks the server's host for the files, unpacks them into mods/local. Calls done with null or an error text.
+		// Asks the server for the files, unpacks them into mods/local. Calls done with null or an error text.
 		internal static IEnumerator Fetch(string address, int port, List<string> ids, System.Action<string> done)
 		{
 			ids = ids.Where(IsSafeName).ToList();

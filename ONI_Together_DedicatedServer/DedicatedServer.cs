@@ -156,12 +156,15 @@ namespace ONI_Together.DedicatedServer
                 if (_server is DedicatedLiteNetLibServer relay)
                 {
                     relay.ColonyProvider = () => _saveFile;
-                    relay.ModsProvider = () => _colonyMods;
+                    var library = new ModLibrary(Path.Combine(ServerConfiguration.ConfigDirectory, "mods"));
+                    relay.ModLibrary = library;
+                    relay.ModsProvider = () => library.Required() ?? _colonyMods;
                     _relay = relay;
                     ConfigureAdmin();
                     ConfigureJoin();
                     var admin = new AdminConsole(relay, _saveStore)
                     {
+                        Library = library,
                         Colony = () => _saveFile,
                         Mods = () => _colonyMods,
                         ClearMods = () => ShowMods(new[] { "clear" }),

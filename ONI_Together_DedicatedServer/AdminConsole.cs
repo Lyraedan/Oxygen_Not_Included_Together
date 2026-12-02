@@ -19,6 +19,7 @@ namespace ONI_Together_DedicatedServer
 
         public Func<SaveFile?> Colony { get; set; } = () => null;
         public Func<IReadOnlyList<RelayMod>?> Mods { get; set; } = () => null;
+        public ModLibrary? Library { get; set; }
         public Action ClearMods { get; set; } = () => { };
         public Action ConfigChanged { get; set; } = () => { };
         public Func<string, bool> Restore { get; set; } = _ => false;
@@ -82,6 +83,10 @@ namespace ONI_Together_DedicatedServer
                     return ulong.TryParse(value, out ulong heir) && _server.RequestHandover(heir) ? "ok" : "invalid";
                 case "save":
                     return _server.RequestSave() ? "ok" : "nohost";
+                case "moddelete":
+                    return Library?.Remove(value) == true ? "ok" : "invalid";
+                case "modenable":
+                    return bool.TryParse(value, out bool enabled) && Library?.SetEnabled(key, enabled) == true ? "ok" : "invalid";
                 case "clearmods":
                     ClearMods();
                     return "ok";
@@ -276,6 +281,15 @@ namespace ONI_Together_DedicatedServer
                     ["title"] = m.Title,
                     ["version"] = m.Version,
                     ["ignored"] = config.IgnoredMods.Contains(m.StaticId) || (m.SteamId != 0 && config.IgnoredMods.Contains(m.SteamId.ToString())),
+                })),
+                ["serverMods"] = new JArray((Library?.Entries ?? Array.Empty<ModLibrary.Entry>()).Select(e => new JObject
+                {
+                    ["id"] = e.Mod.StaticId,
+                    ["title"] = e.Mod.Title,
+                    ["version"] = e.Mod.Version,
+                    ["size"] = e.Size,
+                    ["hash"] = e.Hash,
+                    ["enabled"] = e.Enabled,
                 })),
                 ["library"] = new JArray(_store.ListLibrary().Take(SaveStore.MaxLibrarySaves).Select(s => new JObject
                 {

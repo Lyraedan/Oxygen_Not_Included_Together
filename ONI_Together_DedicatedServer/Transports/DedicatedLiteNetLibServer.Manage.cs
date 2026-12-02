@@ -27,6 +27,7 @@ namespace ONI_Together_DedicatedServer.Transports
             public byte[] UploadHash = Array.Empty<byte>();
             public bool Joined, AskedMods;
             public List<string>? WantedMods;
+            public RelayMod? UploadMod;
         }
 
         private readonly Dictionary<int, Manager> _managers = new();
@@ -182,29 +183,24 @@ namespace ONI_Together_DedicatedServer.Transports
             void Reply(byte[] frame) => Forward(peer, frame, 0, DeliveryMethod.ReliableOrdered);
         }
 
-        // The host's game sends the files, the server only passes them on
+        // Only from the server's own mod folder, which the owner fills, never from the host
         private void AskMods(NetPeer peer, Manager manager, List<string> ids)
         {
             manager.AskedMods = true;
             manager.WantedMods = null;
             manager.DeadlineUtc = DateTime.UtcNow + ModTransferTime;
-            if (_masterPeer == null || !_hostReady || ids.Count == 0)
+            byte[]? zip = null;
+            try { zip = ModLibrary?.Pack(ids); }
+            catch (Exception ex) { ServerLogger.Current.Warn($"[Mods] Could not pack the mods: {ex.Message}"); }
+            if (zip == null)
             {
                 Forward(peer, RelayProtocol.PeerData(RelayFrameType.ModData, 0, Array.Empty<byte>()), 0, DeliveryMethod.ReliableOrdered);
                 return;
             }
-            ServerLogger.Current.Info($"[DedicatedServer] {manager.Address} asks the host for mods: {string.Join(", ", ids.Select(RelayProtocol.Plain))}");
-            SendToMaster(RelayProtocol.ModRequest((ulong)peer.Id, ids));
-        }
-
-        private void PassModData(byte[] data, byte channelNumber)
-        {
-            if (!RelayProtocol.TryReadPeerData(data, out ulong target, out byte[] payload) || target > int.MaxValue || !_managers.TryGetValue((int)target, out var manager) || !manager.AskedMods)
-                return;
-            if (payload.Length > 0 && (!RelayProtocol.IsFrame(payload) || RelayProtocol.TypeOf(payload) is not (RelayFrameType.SaveBegin or RelayFrameType.SaveData)))
-                return;
-            if (_server?.GetPeerById((int)target) is { } peer)
-                Forward(peer, payload.Length > 0 ? payload : data, channelNumber, DeliveryMethod.ReliableOrdered);
+            ServerLogger.Current.Info($"[Mods] {manager.Address} downloads {string.Join(", ", ids.Select(RelayProtocol.Plain))} ({zip.Length} B)");
+            int index = 0;
+            foreach (byte[] frame in RelayProtocol.SaveFrames("mods", zip, ++_sentDownloads, RelaySaveKind.Mods))
+                peer.Send(frame, RelayProtocol.SaveChannel(index++), DeliveryMethod.ReliableOrdered);
         }
 
         private void LogOut(Manager manager)
@@ -227,6 +223,10 @@ namespace ONI_Together_DedicatedServer.Transports
             {
                 case "upload":
                     ReplySealed(peer, BeginUpload(manager, request["key"]?.ToString() ?? string.Empty, value));
+                    break;
+
+                case "modupload":
+                    ReplySealed(peer, BeginModUpload(manager, request["key"]?.ToString() ?? string.Empty, value));
                     break;
 
                 case "download":
@@ -255,10 +255,23 @@ namespace ONI_Together_DedicatedServer.Transports
             }
         }
 
-        private string BeginUpload(Manager manager, string name, string value)
+        // value: size:hash:steamId:version:title
+        private string BeginModUpload(Manager manager, string id, string value)
+        {
+            string[] parts = value.Split(':', 5);
+            if (ModLibrary == null || !ModLibrary.IsSafeId(id) || parts.Length != 5 || !int.TryParse(parts[0], out int size) || size <= 0 || size > ModLibrary.MaxModBytes
+                || parts[1].Length != 64 || !ulong.TryParse(parts[2], out ulong steamId))
+                return "invalid";
+            string result = BeginUpload(manager, id, $"{size}:{parts[1]}", ModLibrary.MaxModBytes);
+            if (result == "upload")
+                manager.UploadMod = new RelayMod { StaticId = id, SteamId = steamId, Version = RelayMods.Cut(parts[3]), Title = RelayMods.Cut(RelayProtocol.Plain(parts[4])) };
+            return result;
+        }
+
+        private string BeginUpload(Manager manager, string name, string value, long maxBytes = SaveFile.MaxSaveBytes)
         {
             string[] parts = value.Split(':');
-            if (parts.Length != 2 || !int.TryParse(parts[0], out int size) || size <= 0 || size > SaveFile.MaxSaveBytes || parts[1].Length != 64)
+            if (parts.Length != 2 || !int.TryParse(parts[0], out int size) || size <= 0 || size > maxBytes || parts[1].Length != 64)
                 return "invalid";
 
             byte[] hash;
@@ -272,6 +285,7 @@ namespace ONI_Together_DedicatedServer.Transports
             manager.UploadSinceUtc = DateTime.UtcNow;
             manager.UploadName = RelayProtocol.SanitizeColonyName(name);
             manager.UploadHash = hash;
+            manager.UploadMod = null;
             return "upload";
         }
 
@@ -279,7 +293,14 @@ namespace ONI_Together_DedicatedServer.Transports
         {
             manager.Upload = null;
             string result = "invalid";
-            if (CryptographicOperations.FixedTimeEquals(SHA256.HashData(save), manager.UploadHash) && SaveHeader.TryRead(save) != null)
+            if (manager.UploadMod is { } mod)
+            {
+                manager.UploadMod = null;
+                if (CryptographicOperations.FixedTimeEquals(SHA256.HashData(save), manager.UploadHash))
+                    result = ModLibrary?.Add(mod, save) ?? "failed";
+                ServerLogger.Current.Info($"[Mods] {manager.Address} uploaded the mod {mod.StaticId} ({save.Length} B): {result}");
+            }
+            else if (CryptographicOperations.FixedTimeEquals(SHA256.HashData(save), manager.UploadHash) && SaveHeader.TryRead(save) != null)
             {
                 result = StoreUpload?.Invoke(manager.UploadName, save) ?? "failed";
                 ServerLogger.Current.Info($"[Admin] {manager.Address} uploaded {manager.UploadName} ({save.Length} B): {result}");

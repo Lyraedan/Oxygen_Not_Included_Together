@@ -1113,6 +1113,7 @@ namespace ONI_Together.UI
 			var settings = (JObject)state["settings"];
 			string mode = (string)settings["ModCheck"];
 			Transform list = ScrollPage(page);
+			Transform content = list;
 			Transform check = Fold(list, A.MOD_CHECK);
 			GameObject modes = Horizontal(RowBox(check, "Modes", Shade(check)), 8f, 12, 6);
 			modes.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = true;
@@ -1143,6 +1144,29 @@ namespace ONI_Together.UI
 			}
 			if (state["mods"].Any())
 				Button(Row(list, T.CLEAR_MODS_TITLE, T.CLEAR_MODS_HELP).transform, A.CLEAR_MODS, Kind.Row, 190f, () => Ask(T.CLEAR_MODS_TITLE, A.CONFIRM_CLEAR, A.CLEAR_MODS, true, "clearmods"));
+
+			var uploaded = state["serverMods"] as JArray ?? new JArray();
+			Transform offered = Fold(content, A.SERVER_MODS, uploaded.Count.ToString());
+			Note(offered, A.SERVER_MODS_HELP, Dim);
+			if (uploaded.Count == 0)
+				Row(offered, A.SERVER_MODS_NONE);
+			foreach (JToken mod in uploaded)
+			{
+				string id = (string)mod["id"];
+				string title = RelayProtocol.Plain((string)mod["title"]);
+				GameObject row = Row(offered, title, string.Format(A.MOD_INFO, RelayProtocol.Plain((string)mod["version"]), (long)mod["size"] / 1048576f));
+				Switch(row.transform, (bool)mod["enabled"], on => RelayAdminClient.Request("modenable", id, on.ToString()));
+				Button(row.transform, T.DELETE, Kind.Row, 90f, () => Ask(string.Format(T.DELETE_TITLE, title), A.CONFIRM_MOD_DELETE, T.DELETE, true, "moddelete", id));
+			}
+
+			if (Managed == null)
+				return;
+			if (Managed.Transfer is { } transfer)
+				Note(offered, string.Format(T.TRANSFER, transfer), Green);
+			Transform mine = Fold(content, A.UPLOAD_MOD);
+			Note(mine, A.UPLOAD_MOD_HELP, Dim);
+			foreach (KMod.Mod mod in Global.Instance.modManager.mods.Where(m => m.IsActive() && !RelayModSync.IsOwn(m) && !m.HasOnlyTranslationContent()))
+				Button(Row(mine, mod.label.title, mod.packagedModInfo?.version).transform, T.UPLOAD, Kind.Normal, 120f, () => Managed?.UploadMod(mod));
 		}
 
 		private void BuildSettings(Transform page, JObject settings)

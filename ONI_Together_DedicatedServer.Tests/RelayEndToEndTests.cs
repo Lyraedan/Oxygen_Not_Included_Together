@@ -693,57 +693,113 @@ public sealed class RelayEndToEndTests : IDisposable
         owner.WaitFrame(this, RelayFrameType.MasterAssigned);
     }
 
-    [Fact]
-    public void Mods_are_asked_from_the_host_and_passed_on_only_to_the_one_who_asked()
+    private static byte[] ModZip(string id, params (string name, string text)[] files)
     {
-        var master = Join(token: 1);
-        master.WaitFrame(this, RelayFrameType.MasterAssigned);
-        Ready(master);
-        var manager = ConnectManager();
-        var other = ConnectManager();
-        manager.WaitFrame(this, RelayFrameType.ManageInfo);
-        other.WaitFrame(this, RelayFrameType.ManageInfo);
+        using var memory = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(memory, System.IO.Compression.ZipArchiveMode.Create, true))
+            foreach (var (name, text) in files)
+            {
+                using var writer = new StreamWriter(zip.CreateEntry(name).Open());
+                writer.Write(text);
+            }
+        return memory.ToArray();
+    }
 
-        manager.Send(RelayProtocol.ModRequest(0, new[] { "SomeLocalMod" }));
-        Assert.True(RelayProtocol.TryReadModRequest(master.WaitFrame(this, RelayFrameType.ModRequest), out ulong asker, out var ids));
-        Assert.Equal(new[] { "SomeLocalMod" }, ids);
+    private ModLibrary Library()
+    {
+        var library = new ModLibrary(Path.Combine(_root, "mods"));
+        _server.ModLibrary = library;
+        _server.ModsProvider = () => library.Required();
+        return library;
+    }
 
-        byte[] zip = MakeBytes(70_000);
-        int index = 0;
-        foreach (byte[] part in RelayProtocol.SaveFrames("mods", zip, 1, RelaySaveKind.Mods))
-            master.Send(RelayProtocol.PeerData(RelayFrameType.ModData, asker, part), channel: RelayProtocol.SaveChannel(index++));
-        var assembler = new RelaySaveAssembler(1_000_000);
+    private byte[] ReceiveMods(FakePeer peer)
+    {
+        var assembler = new RelaySaveAssembler(10_000_000);
         byte[] received = Array.Empty<byte>();
         Pump(() =>
         {
-            while (manager.Received.Count > 0)
-                if (assembler.Accept(manager.Received.Dequeue(), out _, out received))
+            while (peer.Received.Count > 0)
+                if (assembler.Accept(peer.Received.Dequeue(), out _, out received))
                     return true;
             return false;
         });
-        Assert.Equal(zip, received);
         Assert.Equal(RelaySaveKind.Mods, assembler.Kind);
-        PumpFor(200);
-        Assert.False(other.Has(RelayFrameType.SaveBegin) || other.Has(RelayFrameType.SaveData));
+        return received;
+    }
+
+    [Fact]
+    public void A_mod_library_only_takes_zips_that_stay_in_their_folder()
+    {
+        var library = Library();
+        Assert.Null(library.Required());
+        Assert.Equal("invalid", library.Add(new RelayMod { StaticId = "Good" }, ModZip("Good", ("Bad/mod.yaml", "x"))));
+        Assert.Equal("invalid", library.Add(new RelayMod { StaticId = "Good" }, ModZip("Good", ("Good/../../evil.dll", "x"))));
+        Assert.Equal("invalid", library.Add(new RelayMod { StaticId = "../Good" }, ModZip("../Good", ("../Good/mod.yaml", "x"))));
+        Assert.Equal("invalid", library.Add(new RelayMod { StaticId = "Good" }, new byte[] { 1, 2, 3 }));
+        Assert.Equal("uploaded", library.Add(new RelayMod { StaticId = "Good", Title = "Good mod" }, ModZip("Good", ("Good/mod.yaml", "x"), ("Good/sub/a.dll", "y"))));
+        Assert.Equal("Good", Assert.Single(library.Required()!).StaticId);
+        Assert.True(library.SetEnabled("Good", false));
+        Assert.Null(library.Required());
+        Assert.Null(library.Pack(new[] { "Good" }));
+        Assert.True(library.Remove("Good"));
+        Assert.Empty(new ModLibrary(Path.Combine(_root, "mods")).Entries);
+    }
+
+    [Fact]
+    public void Players_download_missing_mods_from_the_server_not_from_the_host()
+    {
+        var library = Library();
+        library.Add(new RelayMod { StaticId = "LocalMod", Title = "Local mod" }, ModZip("LocalMod", ("LocalMod/mod.yaml", "title: x")));
+        var client = Connect(2);
+        Pump(() => client.ColonyMods != null);
+        Assert.Equal(new[] { "LocalMod" }, client.ColonyMods!.Offered);
+
+        var manager = ConnectManager();
+        manager.WaitFrame(this, RelayFrameType.ManageInfo);
+        manager.Send(RelayProtocol.ModRequest(0, new[] { "LocalMod", "Unknown" }));
+        using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(ReceiveMods(manager)));
+        Assert.Equal("LocalMod/mod.yaml", Assert.Single(zip.Entries).FullName);
+
+        var other = ConnectManager();
+        other.WaitFrame(this, RelayFrameType.ManageInfo);
+        other.Send(RelayProtocol.ModRequest(0, new[] { "Unknown" }));
+        other.WaitFrame(this, RelayFrameType.ModData);
     }
 
     [Fact]
     public void Mods_need_the_join_password_too()
     {
         RequirePassword("sesame");
-        var master = Connect(1);
-        AnswerChallenge(master, "sesame");
-        master.WaitFrame(this, RelayFrameType.MasterAssigned);
-        Ready(master);
+        var library = Library();
+        library.Add(new RelayMod { StaticId = "LocalMod" }, ModZip("LocalMod", ("LocalMod/mod.yaml", "x")));
         var manager = ConnectManager();
         manager.WaitFrame(this, RelayFrameType.ManageInfo);
 
-        manager.Send(RelayProtocol.ModRequest(0, new[] { "SomeLocalMod" }));
+        manager.Send(RelayProtocol.ModRequest(0, new[] { "LocalMod" }));
         Pump(() => manager.Has(RelayFrameType.JoinChallenge));
         PumpFor(200);
-        Assert.False(master.Has(RelayFrameType.ModRequest));
+        Assert.False(manager.Has(RelayFrameType.SaveBegin));
         AnswerChallenge(manager, "sesame");
-        master.WaitFrame(this, RelayFrameType.ModRequest);
+        ReceiveMods(manager);
+    }
+
+    [Fact]
+    public void The_owner_uploads_a_mod_from_the_game()
+    {
+        var (manager, _) = Manager();
+        var library = Library();
+        byte[] zip = ModZip("LocalMod", ("LocalMod/mod.yaml", "x"));
+        var reply = Ask(manager, 1, "modupload", "LocalMod", $"{zip.Length}:{Sha(zip)}:0:1.2:Local: mod");
+        Assert.Equal("upload", (string?)reply["result"]);
+        int index = 0;
+        foreach (byte[] frame in RelayProtocol.SaveFrames("LocalMod", zip, 1, RelaySaveKind.Upload))
+            manager.Send(frame, channel: RelayProtocol.SaveChannel(index++));
+        Assert.Equal("uploaded", (string?)Answer(manager)["result"]);
+        var entry = Assert.Single(library.Entries);
+        Assert.Equal("Local: mod", entry.Mod.Title);
+        Assert.Equal("1.2", entry.Mod.Version);
+        Assert.Equal("invalid", (string?)Ask(manager, 2, "modupload", "../x", $"{zip.Length}:{Sha(zip)}:0:1:x")["result"]);
     }
 
     [Fact]

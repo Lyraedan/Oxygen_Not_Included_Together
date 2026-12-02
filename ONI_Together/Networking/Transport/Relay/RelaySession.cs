@@ -370,11 +370,6 @@ namespace ONI_Together.Networking.Transport.Relay
 					RelayAdminClient.OnReply(frame);
 					break;
 
-				case RelayFrameType.ModRequest:
-					if (IsHosting)
-						RelayModShare.SendToPeer(frame);
-					break;
-
 				case RelayFrameType.SaveNow:
 					if (IsHosting && Utils.IsInGame() && !GameServerHardSync.IsHardSyncInProgress)
 						SaveHelper.CaptureWorldSnapshot();

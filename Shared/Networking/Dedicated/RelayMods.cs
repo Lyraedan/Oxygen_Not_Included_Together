@@ -102,6 +102,9 @@ namespace Shared.Networking.Dedicated
 		public List<string> Ignored = new List<string>();
 		public List<RelayMod> Mods = new List<RelayMod>();
 
+		// Mods a player who lacks them can download from the server
+		public List<string> Offered = new List<string>();
+
 		public byte[] ToBytes()
 		{
 			return RelayProtocol.Build(RelayFrameType.ColonyMods, w =>
@@ -113,6 +116,9 @@ namespace Shared.Networking.Dedicated
 				foreach (string id in Ignored.Take(RelayMods.MaxMods))
 					w.Write(RelayMods.Cut(id));
 				RelayMods.Write(w, Mods);
+				w.Write(Math.Min(Offered.Count, RelayMods.MaxMods));
+				foreach (string id in Offered.Take(RelayMods.MaxMods))
+					w.Write(RelayMods.Cut(id));
 			});
 		}
 
@@ -131,6 +137,11 @@ namespace Shared.Networking.Dedicated
 				for (int i = 0; i < count; i++)
 					frame.Ignored.Add(reader.ReadString());
 				frame.Mods = RelayMods.Read(reader);
+				int offered = reader.ReadInt32();
+				if (offered < 0 || offered > RelayMods.MaxMods)
+					return false;
+				for (int i = 0; i < offered; i++)
+					frame.Offered.Add(reader.ReadString());
 				return true;
 			}
 			catch (Exception ex) when (ex is IOException || ex is FormatException || ex is ArgumentException)
