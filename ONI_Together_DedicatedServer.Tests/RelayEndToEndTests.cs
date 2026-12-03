@@ -709,7 +709,7 @@ public sealed class RelayEndToEndTests : IDisposable
     {
         var library = new ModLibrary(Path.Combine(_root, "mods"));
         _server.ModLibrary = library;
-        _server.ModsProvider = () => library.Required();
+        _server.ModsProvider = () => library.With(null);
         return library;
     }
 
@@ -732,15 +732,18 @@ public sealed class RelayEndToEndTests : IDisposable
     public void A_mod_library_only_takes_zips_that_stay_in_their_folder()
     {
         var library = Library();
-        Assert.Null(library.Required());
+        Assert.Null(library.With(null));
         Assert.Equal("invalid", library.Add(new RelayMod { StaticId = "Good" }, ModZip("Good", ("Bad/mod.yaml", "x"))));
         Assert.Equal("invalid", library.Add(new RelayMod { StaticId = "Good" }, ModZip("Good", ("Good/../../evil.dll", "x"))));
         Assert.Equal("invalid", library.Add(new RelayMod { StaticId = "../Good" }, ModZip("../Good", ("../Good/mod.yaml", "x"))));
         Assert.Equal("invalid", library.Add(new RelayMod { StaticId = "Good" }, new byte[] { 1, 2, 3 }));
         Assert.Equal("uploaded", library.Add(new RelayMod { StaticId = "Good", Title = "Good mod" }, ModZip("Good", ("Good/mod.yaml", "x"), ("Good/sub/a.dll", "y"))));
-        Assert.Equal("Good", Assert.Single(library.Required()!).StaticId);
+        Assert.Equal("Good", Assert.Single(library.With(null)!).StaticId);
+        // Uploaded mods add to the colony's mods, they do not replace them
+        Assert.Equal(new[] { "a", "Good" }, library.With(new[] { Mod("a") })!.Select(m => m.StaticId));
         Assert.True(library.SetEnabled("Good", false));
-        Assert.Null(library.Required());
+        Assert.Null(library.With(null));
+        Assert.Equal(new[] { "a" }, library.With(new[] { Mod("a") })!.Select(m => m.StaticId));
         Assert.Null(library.Pack(new[] { "Good" }));
         Assert.True(library.Remove("Good"));
         Assert.Empty(new ModLibrary(Path.Combine(_root, "mods")).Entries);
@@ -782,6 +785,26 @@ public sealed class RelayEndToEndTests : IDisposable
         Assert.False(manager.Has(RelayFrameType.SaveBegin));
         AnswerChallenge(manager, "sesame");
         ReceiveMods(manager);
+    }
+
+    [Fact]
+    public void Players_see_the_colonys_mods_before_they_join_behind_the_join_password()
+    {
+        RequirePassword("sesame");
+        Require(ModCheckMode.Warn, "a");
+        _config.RequiredMods = new[] { "a" };
+        var manager = ConnectManager();
+        manager.WaitFrame(this, RelayFrameType.ManageInfo);
+
+        manager.Send(RelayProtocol.Signal(RelayFrameType.ModList));
+        Pump(() => manager.Has(RelayFrameType.JoinChallenge));
+        Assert.Null(manager.ColonyMods);
+        AnswerChallenge(manager, "sesame");
+        Pump(() => manager.ColonyMods != null);
+        var colony = manager.ColonyMods!;
+        Assert.Equal("a", Assert.Single(colony.Mods).StaticId);
+        Assert.Equal(new[] { "a" }, colony.Strict);
+        Assert.False(colony.MustHost);
     }
 
     [Fact]
@@ -1009,6 +1032,43 @@ public sealed class RelayEndToEndTests : IDisposable
             Assert.False(master.Has(RelayFrameType.PeerJoined));
             Assert.False(master.Has(RelayFrameType.PeerLeft));
         }
+    }
+
+    [Fact]
+    public void A_required_mod_refuses_players_even_with_warn()
+    {
+        Require(ModCheckMode.Warn, "a", "b");
+        _config.RequiredMods = new[] { "b" };
+        var master = Join(1, 0, "a", "b");
+        master.WaitFrame(this, RelayFrameType.MasterAssigned);
+        Ready(master);
+        Assert.Equal(new[] { "b" }, master.ColonyMods!.Strict);
+
+        Join(2, 0, "b");
+        master.WaitFrame(this, RelayFrameType.PeerJoined);
+        AssertModsRefused(Join(3, 0, "a"), "b title");
+    }
+
+    [Fact]
+    public void The_admin_sets_a_rule_per_mod()
+    {
+        Require(ModCheckMode.Warn, "a", "b");
+        var console = Console(new SaveStore(Path.Combine(_root, "saves")));
+        string Set(string value) => (string)Newtonsoft.Json.Linq.JObject.Parse(console.Execute(1,
+            new Newtonsoft.Json.Linq.JObject { ["cmd"] = "set", ["key"] = "ModRule", ["value"] = value }.ToString()))["result"]!;
+
+        Assert.Equal("ok", Set("required:a"));
+        Assert.Equal("ok", Set("ignored:b"));
+        Assert.Equal(new[] { "a" }, _config.RequiredMods);
+        Assert.Equal(new[] { "b" }, _config.IgnoredMods);
+        Assert.Equal("ok", Set("ignored:a"));
+        Assert.Empty(_config.RequiredMods);
+        Assert.Equal(new[] { "b", "a" }, _config.IgnoredMods);
+        Assert.Equal("ok", Set("optional:a"));
+        Assert.Equal(new[] { "b" }, _config.IgnoredMods);
+        Assert.Equal("invalid", Set("required:unknown"));
+        Assert.Equal("invalid", Set("always:a"));
+        Assert.Equal("invalid", Set("a"));
     }
 
     [Theory]

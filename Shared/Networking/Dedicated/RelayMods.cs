@@ -32,9 +32,12 @@ namespace Shared.Networking.Dedicated
 		public List<RelayMod> Missing = new List<RelayMod>();
 		public List<RelayMod> Extra = new List<RelayMod>();
 
+		// Missing mods the owner marked as required: these refuse even in Warn
+		public List<RelayMod> MissingRequired = new List<RelayMod>();
+
 		public bool IsEmpty => Missing.Count == 0 && Extra.Count == 0;
 
-		public bool MayJoin(ModCheckMode mode) => mode != ModCheckMode.Strict || IsEmpty;
+		public bool MayJoin(ModCheckMode mode) => mode == ModCheckMode.Off || IsEmpty || (mode == ModCheckMode.Warn && MissingRequired.Count == 0);
 
 		public bool MayHost(ModCheckMode mode) => mode == ModCheckMode.Off || (Missing.Count == 0 && MayJoin(mode));
 	}
@@ -44,16 +47,20 @@ namespace Shared.Networking.Dedicated
 		public const int MaxMods = 1024;
 		private const int MaxText = 256;
 
-		public static RelayModDiff Compare(IReadOnlyCollection<RelayMod> required, IReadOnlyCollection<RelayMod> actual, IReadOnlyCollection<string> ignored)
+		public static RelayModDiff Compare(IReadOnlyCollection<RelayMod> required, IReadOnlyCollection<RelayMod> actual, IReadOnlyCollection<string> ignored, IReadOnlyCollection<string>? strict = null)
 		{
-			bool Counts(RelayMod mod) => !ignored.Contains(mod.StaticId) && !(mod.SteamId != 0 && ignored.Contains(mod.SteamId.ToString()));
-
+			var missing = required.Where(r => !IsListed(r, ignored) && !actual.Any(r.Matches)).ToList();
 			return new RelayModDiff
 			{
-				Missing = required.Where(r => Counts(r) && !actual.Any(r.Matches)).ToList(),
-				Extra = actual.Where(a => Counts(a) && !required.Any(a.Matches)).ToList(),
+				Missing = missing,
+				Extra = actual.Where(a => !IsListed(a, ignored) && !required.Any(a.Matches)).ToList(),
+				MissingRequired = strict == null ? new List<RelayMod>() : missing.Where(m => IsListed(m, strict)).ToList(),
 			};
 		}
+
+		// A list of static or Workshop ids names this mod
+		public static bool IsListed(RelayMod mod, IReadOnlyCollection<string> ids) =>
+			ids.Contains(mod.StaticId) || (mod.SteamId != 0 && ids.Contains(mod.SteamId.ToString()));
 
 		internal static string Cut(string? text)
 		{
@@ -105,6 +112,9 @@ namespace Shared.Networking.Dedicated
 		// Mods a player who lacks them can download from the server
 		public List<string> Offered = new List<string>();
 
+		// Mods every player needs, even in Warn
+		public List<string> Strict = new List<string>();
+
 		public byte[] ToBytes()
 		{
 			return RelayProtocol.Build(RelayFrameType.ColonyMods, w =>
@@ -118,6 +128,9 @@ namespace Shared.Networking.Dedicated
 				RelayMods.Write(w, Mods);
 				w.Write(Math.Min(Offered.Count, RelayMods.MaxMods));
 				foreach (string id in Offered.Take(RelayMods.MaxMods))
+					w.Write(RelayMods.Cut(id));
+				w.Write(Math.Min(Strict.Count, RelayMods.MaxMods));
+				foreach (string id in Strict.Take(RelayMods.MaxMods))
 					w.Write(RelayMods.Cut(id));
 			});
 		}
@@ -142,6 +155,11 @@ namespace Shared.Networking.Dedicated
 					return false;
 				for (int i = 0; i < offered; i++)
 					frame.Offered.Add(reader.ReadString());
+				int strict = reader.ReadInt32();
+				if (strict < 0 || strict > RelayMods.MaxMods)
+					return false;
+				for (int i = 0; i < strict; i++)
+					frame.Strict.Add(reader.ReadString());
 				return true;
 			}
 			catch (Exception ex) when (ex is IOException || ex is FormatException || ex is ArgumentException)

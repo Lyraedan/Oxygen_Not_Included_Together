@@ -99,6 +99,7 @@ Stored in `multiplayer_settings.json`, created on the first start. The most usef
 | `PreferFastestHost` | `ONI_PREFER_FASTEST_HOST` | true |
 | `ModCheck` (`Off`, `Warn`, `Strict`) | `ONI_MOD_CHECK` | Warn |
 | `IgnoredMods` (static or Workshop ids) | `ONI_IGNORED_MODS` | none |
+| `RequiredMods` (static or Workshop ids every player needs, also in `Warn`) | `ONI_REQUIRED_MODS` | none |
 | admin password, stored only as a derived key | `ONI_ADMIN_PASSWORD` | none (off) |
 | `SaveBackupCount` | `ONI_SAVE_BACKUP_COUNT` | 5 |
 | `RateLimitMessagesPerSecond` | `ONI_RATE_LIMIT_MESSAGES_PER_SECOND` | 600 |

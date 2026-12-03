@@ -55,11 +55,15 @@ namespace ONI_Together_DedicatedServer.ONI
 
         public IReadOnlyList<Entry> Entries => _entries;
 
-        // The mods every player needs, null while the owner has not chosen any
-        public List<RelayMod>? Required()
+        // The colony's mods plus the turned on uploaded ones, null while neither is known
+        public List<RelayMod>? With(IReadOnlyList<RelayMod>? colony)
         {
             var enabled = _entries.Where(e => e.Enabled).Select(e => e.Mod).ToList();
-            return enabled.Count == 0 ? null : enabled;
+            if (enabled.Count == 0)
+                return colony?.ToList();
+            if (colony == null)
+                return enabled;
+            return colony.Concat(enabled.Where(m => !colony.Any(m.Matches))).ToList();
         }
 
         public bool Offers(string id) => _entries.Any(e => e.Enabled && e.Mod.StaticId == id);

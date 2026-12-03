@@ -159,7 +159,7 @@ namespace ONI_Together.DedicatedServer
                     var library = new ModLibrary(Path.Combine(ServerConfiguration.ConfigDirectory, "mods"));
                     relay.ModLibrary = library;
                     _ = WorkshopCheck.Run(library);
-                    relay.ModsProvider = () => library.Required() ?? _colonyMods;
+                    relay.ModsProvider = () => library.With(_colonyMods);
                     _relay = relay;
                     ConfigureAdmin();
                     ConfigureJoin();
@@ -167,7 +167,8 @@ namespace ONI_Together.DedicatedServer
                     {
                         Library = library,
                         Colony = () => _saveFile,
-                        Mods = () => _colonyMods,
+                        Mods = relay.ModsProvider,
+                        SavedMods = () => _colonyMods,
                         ClearMods = () => ShowMods(new[] { "clear" }),
                         ConfigChanged = () => { relay.ReloadConfiguration(); _saveStore.BackupCount = ServerConfiguration.Instance.Config.SaveBackupCount; AnnounceColony(); },
                         Restore = RestoreBackup,

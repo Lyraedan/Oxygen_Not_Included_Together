@@ -570,7 +570,6 @@ namespace ONI_Together
 							public static LocString BACKUPS_KEPT = "Backups kept";
 							public static LocString FASTEST_HOST = "Best PC and connection hosts";
 							public static LocString DISCOVERY = "Visible on the local network";
-							public static LocString MOD_CHECK = "Mod check";
 							public static LocString MOD_CHECK_OFF = "Off";
 							public static LocString MOD_CHECK_WARN = "Warn";
 							public static LocString MOD_CHECK_STRICT = "Strict";
@@ -581,17 +580,7 @@ namespace ONI_Together
 							public static LocString HOST = "{0}  (host)";
 							public static LocString KICK = "Kick";
 							public static LocString MAKE_HOST = "Make host";
-							public static LocString MODS_TITLE = "Required mods";
-							public static LocString SERVER_MODS = "Mods on this server";
-							public static LocString SERVER_MODS_HELP = "Players who lack one download it from here. While one is turned on, these are the mods every player needs, not the host's.";
-							public static LocString SERVER_MODS_NONE = "No mods uploaded";
-							public static LocString MOD_INFO = "{0}   {1:0.0} MB";
-							public static LocString MOD_OUTDATED = "<color=#F0C766>A newer version is in the Workshop. Steam updates it in your game, then upload it again.</color>";
-							public static LocString UPLOAD_MOD = "Upload a mod";
-							public static LocString UPLOAD_MOD_HELP = "Your active mods. Only upload mods you are allowed to share.";
 							public static LocString CONFIRM_MOD_DELETE = "Players can no longer download it from this server.";
-							public static LocString MODS_UNKNOWN = "Set by the next save";
-							public static LocString MODS_NONE = "None";
 							public static LocString CLEAR_MODS = "Reset mod list";
 							public static LocString SAVE_NOW = "Save now";
 							public static LocString RESTORE = "Restore";
@@ -605,6 +594,59 @@ namespace ONI_Together
 							public static LocString INVALID = "The server did not accept this.";
 							public static LocString NO_HOST = "Nobody is hosting right now.";
 							public static LocString FAILED = "The server could not do this. See its log.";
+						}
+
+						// The mods window of a dedicated server, for its owner and for players
+						public class MODS_WINDOW
+						{
+							public static LocString TITLE = "Mods on {0}";
+							public static LocString OPEN = "Mods";
+							public static LocString OPEN_TITLE = "Mods of this server";
+							public static LocString OPEN_HELP = "See which mods you need before you join.";
+							public static LocString ON_SERVER = "On this server";
+							public static LocString ON_SERVER_HELP = "Required: every player needs it, also when the host changes. Optional: follows the mod check above. Ignore: never checked.";
+							public static LocString REQUIRED = "Required";
+							public static LocString OPTIONAL = "Optional";
+							public static LocString IGNORE = "Ignore";
+							public static LocString OFFER = "Offer";
+							public static LocString WORKSHOP = "Workshop";
+							public static LocString LOCAL = "Local file";
+							public static LocString ON_SERVER_SIZE = "{0:0.0} MB on the server";
+							public static LocString NOT_UPLOADED = "not uploaded";
+							public static LocString NOT_OFFERED = "uploaded, not offered";
+							public static LocString OUTDATED = "<color=#F0C766>Newer in the Workshop</color>";
+							public static LocString SAVE_NEEDS = "<color=#F0A3A3>The save uses it, players cannot download it</color>";
+							public static LocString UPDATE = "Update";
+							public static LocString YOUR_MODS = "Your mods";
+							public static LocString YOUR_MODS_HELP = "All installed mods, also turned off ones. Only upload mods you may share.";
+							public static LocString ALL = "All";
+							public static LocString ENABLED = "Enabled";
+							public static LocString NOT_ON_SERVER = "Not on server";
+							public static LocString DISABLED = "turned off";
+							public static LocString ON_SERVER_TAG = "On server";
+							public static LocString SELECTED = "{0} selected";
+							public static LocString UPLOAD_SELECTED = "Upload {0}";
+							public static LocString UPLOADING = "Uploading {0}, {1} more after it";
+							public static LocString MORE = "{0} more, search to find them";
+							public static LocString NO_MATCH = "No mod matches";
+							public static LocString UPLOAD_IN_MENU = "Mods are uploaded from the server list in the main menu.";
+							public static LocString PLAYER_HELP = "Missing mods come from this server when you join. A mod that is not on the Workshop was uploaded by the server owner: only take it if you trust them.";
+							public static LocString LOADING = "Asking the server...";
+							public static LocString NO_ANSWER = "The server did not answer.";
+							public static LocString PASSWORD_HELP = "This server has a join password. Enter it to see its mods.";
+							public static LocString SHOW = "Show";
+							public static LocString REQUIRED_FILTER = "Required";
+							public static LocString MISSING = "Missing";
+							public static LocString HAVE = "<color=#68C480>You have it</color>";
+							public static LocString TURN_ON = "<color=#68C480>You have it, it is turned on when you join</color>";
+							public static LocString FROM_SERVER = "Downloaded from the server when you join";
+							public static LocString FROM_WORKSHOP = "Subscribed in the Workshop when you join";
+							public static LocString GET_YOURSELF = "<color=#F0A3A3>Not on this server, get it yourself</color>";
+							public static LocString VIEW_WORKSHOP = "View on Workshop";
+							public static LocString NOT_WORKSHOP = "Not on the Workshop";
+							public static LocString ALL_THERE = "You have every mod";
+							public static LocString MISSING_COUNT = "{0} missing";
+							public static LocString CHECK_OFF = "This server does not check mods.";
 						}
 
 						public class REJECT

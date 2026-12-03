@@ -18,7 +18,11 @@ namespace ONI_Together_DedicatedServer
         private readonly SaveStore _store;
 
         public Func<SaveFile?> Colony { get; set; } = () => null;
+        // The mods players are checked against: the colony's plus the turned on uploaded ones
         public Func<IReadOnlyList<RelayMod>?> Mods { get; set; } = () => null;
+
+        // The mods the colony's save uses
+        public Func<IReadOnlyList<RelayMod>?> SavedMods { get; set; } = () => null;
         public ModLibrary? Library { get; set; }
         public Action ClearMods { get; set; } = () => { };
         public Action ConfigChanged { get; set; } = () => { };
@@ -211,20 +215,25 @@ namespace ONI_Together_DedicatedServer
                         return false;
                     config.ModCheck = mode;
                     break;
-                case "IgnoreMod":
-                case "RequireMod":
-                    var mod = Mods()?.FirstOrDefault(m => m.StaticId == value);
-                    if (mod == null)
+                // value: rule:staticId, rule = required (refuses even in Warn), optional (follows ModCheck) or ignored (never checked)
+                case "ModRule":
+                    string[] rule = value.Split(':', 2);
+                    var mod = rule.Length == 2 ? Mods()?.FirstOrDefault(m => m.StaticId == rule[1]) : null;
+                    if (mod == null || (rule[0] != "required" && rule[0] != "optional" && rule[0] != "ignored"))
                         return false;
-                    var ignored = config.IgnoredMods.Where(id => id != mod.StaticId && id != mod.SteamId.ToString());
-                    config.IgnoredMods = (key == "IgnoreMod" ? ignored.Append(mod.StaticId) : ignored).ToArray();
+                    bool Other(string id) => id != mod.StaticId && id != mod.SteamId.ToString();
+                    config.IgnoredMods = config.IgnoredMods.Where(Other).Concat(rule[0] == "ignored" ? new[] { mod.StaticId } : Array.Empty<string>()).ToArray();
+                    config.RequiredMods = config.RequiredMods.Where(Other).Concat(rule[0] == "required" ? new[] { mod.StaticId } : Array.Empty<string>()).ToArray();
                     break;
                 default:
                     return false;
             }
 
             config.Sanitize();
-            ServerConfiguration.Instance.SaveValues(key == "IgnoreMod" || key == "RequireMod" ? "IgnoredMods" : key);
+            if (key == "ModRule")
+                ServerConfiguration.Instance.SaveValues("IgnoredMods", "RequiredMods");
+            else
+                ServerConfiguration.Instance.SaveValues(key);
             ConfigChanged();
             return true;
         }
@@ -280,13 +289,16 @@ namespace ONI_Together_DedicatedServer
                     ["id"] = m.StaticId,
                     ["title"] = m.Title,
                     ["version"] = m.Version,
-                    ["ignored"] = config.IgnoredMods.Contains(m.StaticId) || (m.SteamId != 0 && config.IgnoredMods.Contains(m.SteamId.ToString())),
+                    ["steam"] = m.SteamId.ToString(),
+                    ["rule"] = RelayMods.IsListed(m, config.IgnoredMods) ? "ignored" : RelayMods.IsListed(m, config.RequiredMods) ? "required" : "optional",
+                    ["saved"] = SavedMods()?.Any(m.Matches) == true,
                 })),
                 ["serverMods"] = new JArray((Library?.Entries ?? Array.Empty<ModLibrary.Entry>()).Select(e => new JObject
                 {
                     ["id"] = e.Mod.StaticId,
                     ["title"] = e.Mod.Title,
                     ["version"] = e.Mod.Version,
+                    ["steam"] = e.Mod.SteamId.ToString(),
                     ["size"] = e.Size,
                     ["hash"] = e.Hash,
                     ["enabled"] = e.Enabled,

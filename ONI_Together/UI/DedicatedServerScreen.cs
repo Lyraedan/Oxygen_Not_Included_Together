@@ -19,10 +19,11 @@ using static ONI_Together.UI.DedicatedServerUI;
 
 using T = ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.SERVERS;
 using A = ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN;
+using W = ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.MODS_WINDOW;
 
 namespace ONI_Together.UI
 {
-	internal class DedicatedServerScreen : FScreen
+	internal partial class DedicatedServerScreen : FScreen
 	{
 		private enum View { Server, Add, Edit, Upload, Password }
 
@@ -71,7 +72,7 @@ namespace ONI_Together.UI
 
 		private static bool LoggedIn => RelayAdminClient.LoggedIn;
 
-		private bool IsTyping => _inputs.Any(input => !input.IsNullOrDestroyed() && input.inputField.isFocused);
+		private bool IsTyping => _inputs.Concat(_modInputs).Any(input => !input.IsNullOrDestroyed() && input.inputField.isFocused);
 
 		internal static void Open() => Open(true);
 
@@ -184,6 +185,7 @@ namespace ONI_Together.UI
 			if (show)
 				return;
 			CloseQuestion();
+			CloseMods();
 			StopQueries();
 			StopManaging();
 		}
@@ -192,6 +194,7 @@ namespace ONI_Together.UI
 		{
 			RelayAdminClient.OnLogin -= OnLogin;
 			RelayAdminClient.OnState -= OnState;
+			CloseMods();
 			StopQueries();
 			StopManaging();
 			base.OnCleanUp();
@@ -203,6 +206,8 @@ namespace ONI_Together.UI
 			{
 				if (_question != null)
 					CloseQuestion();
+				else if (ModsOpen)
+					CloseMods();
 				else if (_view != View.Server && (_inGame || Servers.Count > 0))
 					Go(View.Server);
 				else
@@ -233,6 +238,7 @@ namespace ONI_Together.UI
 			{
 				_shown = string.Empty;
 				_mainDirty = true;
+				CloseMods();
 			}
 
 			try
@@ -244,10 +250,11 @@ namespace ONI_Together.UI
 				_lineDirty = false;
 				if (_mainDirty && !IsTyping)
 					BuildMain();
+				UpdateMods();
 			}
 			catch (Exception ex)
 			{
-				_sideDirty = _mainDirty = false;
+				_sideDirty = _mainDirty = _modsDirty = false;
 				DebugConsole.LogError($"[DedicatedServerScreen] {ex}");
 			}
 		}
@@ -488,7 +495,10 @@ namespace ONI_Together.UI
 		private void Select(DedicatedServerEntry server)
 		{
 			if (server != _selected)
+			{
 				StopManaging();
+				CloseMods();
+			}
 			_selected = server;
 			_tab = Tab.Overview;
 			Go(View.Server);
@@ -719,6 +729,8 @@ namespace ONI_Together.UI
 				Pair(colony, T.COLONY_NAME, info.Colony.Length > 0 ? info.Colony : T.NO_COLONY);
 				Pair(colony, T.TILE_CYCLE, info.Cycle > 0 ? info.Cycle.ToString() : "-");
 				Pair(colony, A.PLAYERS, $"{info.Players} / {info.MaxPlayers}");
+				if (!_inGame)
+					Button(Row(colony, W.OPEN_TITLE, W.OPEN_HELP).transform, W.OPEN, Kind.Normal, 150f, OpenMods);
 			}
 			if (!_inGame && info == null)
 			{
@@ -852,6 +864,7 @@ namespace ONI_Together.UI
 			if (signature == _shown)
 				return;
 			_shown = signature;
+			_modsDirty = true;
 			if (_view != View.Upload)
 				_mainDirty = true;
 		}
@@ -861,7 +874,14 @@ namespace ONI_Together.UI
 			GameObject row = Horizontal(Node(page, "Tabs"), -2f);
 			row.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = true;
 			foreach (var (tab, label) in new (Tab, string)[] { (Tab.Overview, T.TAB_OVERVIEW), (Tab.Saves, T.TAB_SAVES), (Tab.Players, A.PLAYERS), (Tab.Mods, T.TAB_MODS), (Tab.Settings, A.SETTINGS) })
-				Button(row.transform, label, tab == _tab ? Kind.Selected : Kind.Quiet, 80f, () => Go(tab), 40f, 18f);
+				Button(row.transform, label, tab == _tab ? Kind.Selected : Kind.Quiet, 80f, () =>
+				{
+					// Mods have their own window, they need the room
+					if (tab == Tab.Mods)
+						OpenMods();
+					else
+						Go(tab);
+				}, 40f, 18f);
 		}
 
 		private void BuildTab(Transform page, JObject state)
@@ -876,9 +896,6 @@ namespace ONI_Together.UI
 					break;
 				case Tab.Players:
 					BuildPlayers(page, state);
-					break;
-				case Tab.Mods:
-					BuildMods(page, state);
 					break;
 				default:
 					BuildSettings(page, (JObject)state["settings"]);
@@ -1108,71 +1125,6 @@ namespace ONI_Together.UI
 			}
 		}
 
-		private void BuildMods(Transform page, JObject state)
-		{
-			var settings = (JObject)state["settings"];
-			string mode = (string)settings["ModCheck"];
-			Transform list = ScrollPage(page);
-			Transform content = list;
-			Transform check = Fold(list, A.MOD_CHECK);
-			GameObject modes = Horizontal(RowBox(check, "Modes", Shade(check)), 8f, 12, 6);
-			modes.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = true;
-			string description = string.Empty;
-			foreach (var (id, label, text) in new (string, string, string)[]
-			{
-				(nameof(ModCheckMode.Off), A.MOD_CHECK_OFF, A.MOD_CHECK_OFF_DESC),
-				(nameof(ModCheckMode.Warn), A.MOD_CHECK_WARN, A.MOD_CHECK_WARN_DESC),
-				(nameof(ModCheckMode.Strict), A.MOD_CHECK_STRICT, A.MOD_CHECK_STRICT_DESC),
-			})
-			{
-				if (id == mode)
-					description = text;
-				Button(modes.transform, label, id == mode ? Kind.Selected : Kind.Quiet, 100f, () => RelayAdminClient.Request("set", "ModCheck", id), 40f);
-			}
-			Note(check, description, Dim);
-
-			list = Fold(list, A.MODS_TITLE, (bool)state["modsKnown"] ? state["mods"].Count().ToString() : null);
-			if (!(bool)state["modsKnown"])
-				Row(list, T.MODS_UNKNOWN, T.MODS_UNKNOWN_HELP);
-			else if (!state["mods"].Any())
-				Row(list, T.MODS_NONE);
-			foreach (JToken mod in state["mods"])
-			{
-				string id = (string)mod["id"];
-				GameObject row = Row(list, RelayProtocol.Plain((string)mod["title"]), RelayProtocol.Plain((string)mod["version"]));
-				Switch(row.transform, !(bool)mod["ignored"], on => RelayAdminClient.Request("set", on ? "RequireMod" : "IgnoreMod", id));
-			}
-			if (state["mods"].Any())
-				Button(Row(list, T.CLEAR_MODS_TITLE, T.CLEAR_MODS_HELP).transform, A.CLEAR_MODS, Kind.Row, 190f, () => Ask(T.CLEAR_MODS_TITLE, A.CONFIRM_CLEAR, A.CLEAR_MODS, true, "clearmods"));
-
-			var uploaded = state["serverMods"] as JArray ?? new JArray();
-			Transform offered = Fold(content, A.SERVER_MODS, uploaded.Count.ToString());
-			Note(offered, A.SERVER_MODS_HELP, Dim);
-			if (uploaded.Count == 0)
-				Row(offered, A.SERVER_MODS_NONE);
-			foreach (JToken mod in uploaded)
-			{
-				string id = (string)mod["id"];
-				string title = RelayProtocol.Plain((string)mod["title"]);
-				string info = string.Format(A.MOD_INFO, RelayProtocol.Plain((string)mod["version"]), (long)mod["size"] / 1048576f);
-				GameObject row = Row(offered, title, (bool?)mod["outdated"] == true ? info + "\n" + A.MOD_OUTDATED : info);
-				KMod.Mod installed = Managed == null ? null : Global.Instance.modManager.mods.FirstOrDefault(m => m.IsActive() && m.staticID == id);
-				if (installed != null && (bool?)mod["outdated"] == true)
-					Button(row.transform, T.UPLOAD, Kind.Primary, 120f, () => Managed?.UploadMod(installed));
-				Switch(row.transform, (bool)mod["enabled"], on => RelayAdminClient.Request("modenable", id, on.ToString()));
-				Button(row.transform, T.DELETE, Kind.Row, 90f, () => Ask(string.Format(T.DELETE_TITLE, title), A.CONFIRM_MOD_DELETE, T.DELETE, true, "moddelete", id));
-			}
-
-			if (Managed == null)
-				return;
-			if (Managed.Transfer is { } transfer)
-				Note(offered, string.Format(T.TRANSFER, transfer), Green);
-			Transform mine = Fold(content, A.UPLOAD_MOD);
-			Note(mine, A.UPLOAD_MOD_HELP, Dim);
-			foreach (KMod.Mod mod in Global.Instance.modManager.mods.Where(m => m.IsActive() && !RelayModSync.IsOwn(m) && !m.HasOnlyTranslationContent()))
-				Button(Row(mine, mod.label.title, mod.packagedModInfo?.version).transform, T.UPLOAD, Kind.Normal, 120f, () => Managed?.UploadMod(mod));
-		}
-
 		private void BuildSettings(Transform page, JObject settings)
 		{
 			Transform list = ScrollPage(page);
@@ -1296,6 +1248,7 @@ namespace ONI_Together.UI
 				case "download": Managed?.Download(string.Join(" ", a.Skip(2))); break;
 				case "view": _instance?.Go((View)Enum.Parse(typeof(View), a[2])); break;
 				case "tab": _instance?.Go((Tab)Enum.Parse(typeof(Tab), a[2])); break;
+				case "mods": _instance?.OpenMods(); break;
 				case "login": _instance?.StartLogin(a[2]); break;
 				case "ask": _instance?.Question(string.Format(T.LOAD_TITLE, "The Gentle Lab"), T.CONFIRM_LOAD, T.LOAD_YES, false, () => { }); break;
 				case "menu": UnityMultiplayerScreen.OpenFromMainMenu(); break;

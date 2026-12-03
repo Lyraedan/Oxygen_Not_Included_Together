@@ -57,6 +57,10 @@ namespace ONI_Together.Networking.Transport.Relay
 		// The zipped mods from the host, null if it sent none
 		public System.Action<byte[]> ModsReceived;
 
+		// The colony's mods for the player view; NeedsPassword when the join password is not known
+		public System.Action<ColonyModsFrame> ModListReceived;
+		public bool NeedsPassword { get; private set; }
+
 		public async void Connect(string host, int port)
 		{
 			(_address, _port) = (host, port);
@@ -206,6 +210,12 @@ namespace ONI_Together.Networking.Transport.Relay
 				ModsReceived?.Invoke(null);
 		}
 
+		public void RequestModList()
+		{
+			if (!Send(RelayProtocol.Signal(RelayFrameType.ModList)))
+				ModListReceived?.Invoke(null);
+		}
+
 		public void Download(string name) => RelayAdminClient.Request("download", value: name);
 
 		public void OnState(JObject state)
@@ -265,7 +275,17 @@ namespace ONI_Together.Networking.Transport.Relay
 					ModsReceived?.Invoke(null);
 					break;
 				case RelayFrameType.JoinChallenge:
-					RelayJoin.Answer(_address, _port, frame, proof => Send(proof), () => ModsReceived?.Invoke(null));
+					RelayJoin.Answer(_address, _port, frame, proof => Send(proof), () =>
+					{
+						NeedsPassword = true;
+						if (_mods != null)
+							ModsReceived?.Invoke(null);
+						else
+							ModListReceived?.Invoke(null);
+					});
+					break;
+				case RelayFrameType.ColonyMods:
+					ModListReceived?.Invoke(ColonyModsFrame.TryParse(frame, out ColonyModsFrame colony) ? colony : null);
 					break;
 			}
 		}

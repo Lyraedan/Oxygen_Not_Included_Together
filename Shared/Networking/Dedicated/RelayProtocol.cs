@@ -16,7 +16,7 @@ namespace Shared.Networking.Dedicated
 		public const string ManageKey = "ONI_RELAY_MANAGE";
 
 		public const string RejectKey = "ONI_RELAY_REJECT";
-		public const int Version = 10;
+		public const int Version = 11;
 
 		public const int Magic = 0x52594C52;
 
@@ -433,6 +433,9 @@ namespace Shared.Networking.Dedicated
 		UploadTest = 38,
 		ModRequest = 39,
 		ModData = 40,
+
+		// Asks for the colony's mod list without joining, answered with ColonyMods
+		ModList = 41,
 	}
 
 	public enum RelaySaveKind : byte

@@ -25,7 +25,7 @@ namespace ONI_Together_DedicatedServer.Transports
             public DateTime UploadSinceUtc;
             public string UploadName = string.Empty;
             public byte[] UploadHash = Array.Empty<byte>();
-            public bool Joined, AskedMods;
+            public bool Joined, AskedMods, WantsList;
             public List<string>? WantedMods;
             public RelayMod? UploadMod;
             public long UploadWorkshopUpdated;
@@ -152,23 +152,26 @@ namespace ONI_Together_DedicatedServer.Transports
                 case RelayFrameType.ModRequest:
                     if (manager.AskedMods || manager.WantedMods != null || !RelayProtocol.TryReadModRequest(data, out _, out List<string> ids))
                         break;
-                    if (!Join.Enabled || manager.Joined)
-                    {
-                        AskMods(peer, manager, ids);
-                        break;
-                    }
-                    byte[] challenge = Join.Challenge(peer.Id, manager.Address);
-                    if (RelayProtocol.TypeOf(challenge) != RelayFrameType.AdminChallenge)
-                    {
-                        peer.Disconnect(Refusal(RelayRejectCode.JoinLocked, "Too many wrong passwords. Try again in five minutes."));
-                        break;
-                    }
                     manager.WantedMods = ids;
-                    Reply(challenge.As(RelayFrameType.JoinChallenge));
+                    if (!Join.Enabled || manager.Joined)
+                        Answer();
+                    else
+                        Challenge();
+                    break;
+
+                // Players look at the colony's mods before they join, behind the join password like the game
+                case RelayFrameType.ModList:
+                    if (manager.WantsList || manager.AskedMods)
+                        break;
+                    manager.WantsList = true;
+                    if (!Join.Enabled || manager.Joined)
+                        Answer();
+                    else
+                        Challenge();
                     break;
 
                 case RelayFrameType.JoinProof:
-                    if (manager.WantedMods == null)
+                    if (manager.WantedMods == null && !manager.WantsList)
                         break;
                     var joined = Join.Login(peer.Id, manager.Address, data);
                     if (joined != AdminLoginResult.Ok && joined != AdminLoginResult.Disabled)
@@ -177,8 +180,31 @@ namespace ONI_Together_DedicatedServer.Transports
                         break;
                     }
                     manager.Joined = true;
-                    AskMods(peer, manager, manager.WantedMods);
+                    Answer();
                     break;
+            }
+
+            void Challenge()
+            {
+                byte[] challenge = Join.Challenge(peer.Id, manager.Address);
+                if (RelayProtocol.TypeOf(challenge) != RelayFrameType.AdminChallenge)
+                    peer.Disconnect(Refusal(RelayRejectCode.JoinLocked, "Too many wrong passwords. Try again in five minutes."));
+                else
+                    Reply(challenge.As(RelayFrameType.JoinChallenge));
+            }
+
+            void Answer()
+            {
+                if (manager.WantsList && manager.WantedMods == null)
+                {
+                    // Once per connection, the list is sent once
+                    manager.AskedMods = true;
+                    Reply(ColonyMods(false));
+                }
+                else if (manager.WantedMods != null)
+                {
+                    AskMods(peer, manager, manager.WantedMods);
+                }
             }
 
             void Reply(byte[] frame) => Forward(peer, frame, 0, DeliveryMethod.ReliableOrdered);

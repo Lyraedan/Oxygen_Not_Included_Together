@@ -74,6 +74,8 @@ namespace ONI_Together.Networking.Transport.Relay
 		private static ulong WorkshopId(KMod.Mod mod) =>
 			mod.label.distribution_platform == KMod.Label.DistributionPlatform.Steam && ulong.TryParse(mod.label.id, out ulong id) ? id : 0;
 
+		internal static ulong SteamIdOf(KMod.Mod mod) => WorkshopId(mod);
+
 		internal static bool Is(KMod.Mod mod, RelayMod wanted) => wanted.Matches(new RelayMod { StaticId = mod.staticID ?? string.Empty, SteamId = WorkshopId(mod) });
 
 		private static KMod.Mod Installed(RelayMod wanted)
@@ -100,7 +102,7 @@ namespace ONI_Together.Networking.Transport.Relay
 			_colony = colony;
 			if (colony.Mode != ModCheckMode.Off && colony.Known && Utils.IsInMenu())
 			{
-				RelayModDiff diff = RelayMods.Compare(colony.Mods, ActiveMods(), colony.Ignored);
+				RelayModDiff diff = RelayMods.Compare(colony.Mods, ActiveMods(), colony.Ignored, colony.Strict);
 				bool allowed = colony.MustHost ? diff.MayHost(colony.Mode) : diff.MayJoin(colony.Mode);
 				if (!diff.IsEmpty && (!allowed || !Accepted.Contains(Key(colony.Mods))))
 				{
@@ -120,7 +122,7 @@ namespace ONI_Together.Networking.Transport.Relay
 				return true;
 
 			List<RelayMod> saved = ReadSavedMods(save);
-			RelayModDiff diff = RelayMods.Compare(saved, ActiveMods(), _colony.Ignored);
+			RelayModDiff diff = RelayMods.Compare(saved, ActiveMods(), _colony.Ignored, _colony.Strict);
 			diff.Extra.Clear();
 			if (diff.IsEmpty || Accepted.Contains(Key(saved)))
 				return true;

@@ -460,19 +460,22 @@ namespace ONI_Together_DedicatedServer.Transports
             SendColonyMods(peer, clientId == MasterClientId);
         }
 
-        private void SendColonyMods(NetPeer peer, bool isMaster)
+        private void SendColonyMods(NetPeer peer, bool isMaster) => Forward(peer, ColonyMods(isMaster), 0, DeliveryMethod.ReliableOrdered);
+
+        private byte[] ColonyMods(bool isMaster)
         {
             var config = ServerConfiguration.Instance.Config;
             var mods = ModsProvider?.Invoke();
-            Forward(peer, new ColonyModsFrame
+            return new ColonyModsFrame
             {
                 Mode = config.ModCheck,
                 MustHost = isMaster,
                 Known = mods != null,
                 Ignored = config.IgnoredMods.ToList(),
                 Mods = mods?.ToList() ?? new(),
-                Offered = mods?.Where(m => ModLibrary?.Offers(m.StaticId) == true).Select(m => m.StaticId).ToList() ?? new()
-            }.ToBytes(), 0, DeliveryMethod.ReliableOrdered);
+                Offered = mods?.Where(m => ModLibrary?.Offers(m.StaticId) == true).Select(m => m.StaticId).ToList() ?? new(),
+                Strict = config.RequiredMods.ToList()
+            }.ToBytes();
         }
 
         private RelayModDiff CompareMods(NetPeer peer)
@@ -480,7 +483,7 @@ namespace ONI_Together_DedicatedServer.Transports
             var required = ModsProvider?.Invoke();
             if (required == null || !_modsByPeerId.TryGetValue(peer.Id, out var mods))
                 return new RelayModDiff();
-            return RelayMods.Compare(required, mods, ServerConfiguration.Instance.Config.IgnoredMods);
+            return RelayMods.Compare(required, mods, ServerConfiguration.Instance.Config.IgnoredMods, ServerConfiguration.Instance.Config.RequiredMods);
         }
 
         private bool MayHost(NetPeer peer) => CompareMods(peer).MayHost(ServerConfiguration.Instance.Config.ModCheck);

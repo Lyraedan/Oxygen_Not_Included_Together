@@ -205,6 +205,8 @@ namespace ONI_Together_DedicatedServer
                 Config.ModCheck = modMode;
             if (TryGetEnv("ONI_IGNORED_MODS", out string? ignoredMods))
                 Config.IgnoredMods = SplitCsv(ignoredMods);
+            if (TryGetEnv("ONI_REQUIRED_MODS", out string? requiredMods))
+                Config.RequiredMods = SplitCsv(requiredMods);
             if (TryGetEnvBool("ONI_WEBSOCKET_ENABLED", out bool webSocket))
                 Config.WebSocketEnabled = webSocket;
             if (TryGetEnv("ONI_TRUSTED_PROXIES", out string? proxies))
@@ -327,6 +329,9 @@ namespace ONI_Together_DedicatedServer
         public ModCheckMode ModCheck { get; set; } = ModCheckMode.Warn;
         public string[] IgnoredMods { get; set; } = Array.Empty<string>();
 
+        // Mods every player needs even in Warn (static or Workshop ids)
+        public string[] RequiredMods { get; set; } = Array.Empty<string>();
+
         // Discord user id -> name
         // shortcut: the player's own game declares the id, so a changed mod can fake it. Bind it to a key per player if that happens.
         public const int MaxListed = 500;
@@ -386,6 +391,7 @@ namespace ONI_Together_DedicatedServer
             SaveFileName = string.IsNullOrWhiteSpace(SaveFileName) ? "current" : SaveFileName.Trim();
             if (!Enum.IsDefined(ModCheck)) ModCheck = ModCheckMode.Warn;
             IgnoredMods = (IgnoredMods ?? Array.Empty<string>()).Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id.Trim()).ToArray();
+            RequiredMods = (RequiredMods ?? Array.Empty<string>()).Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id.Trim()).ToArray();
             Whitelist = CleanListed(Whitelist);
             Banlist = CleanListed(Banlist);
             LogLevel = string.IsNullOrWhiteSpace(LogLevel) ? "Info" : LogLevel.Trim();
