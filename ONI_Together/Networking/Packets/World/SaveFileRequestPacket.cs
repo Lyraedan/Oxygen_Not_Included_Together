@@ -62,6 +62,9 @@ namespace ONI_Together.Networking.Packets.World
 
 			try
 			{
+				if (Transport.Relay.RelaySession.TryDeliverSave(requester))
+					return;
+
 				string name = SaveHelper.WorldName;
 				byte[] data = SaveHelper.GetWorldSave();
 				string fileName = name + ".sav";

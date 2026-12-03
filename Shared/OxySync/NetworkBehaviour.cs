@@ -29,6 +29,17 @@ namespace Shared.OxySync
 
         private static readonly Dictionary<Type, int> BehaviourIdCache = new();
 
+        private sealed class TypeInfoCache
+        {
+            public List<SyncVarField> SyncVars = new();
+            public Dictionary<int, int> HashToIndex = new();
+            public Dictionary<int, CachedMethod>? Commands;
+            public Dictionary<int, CachedMethod>? ClientRpcs;
+            public Dictionary<int, CachedMethod>? TargetRpcs;
+        }
+
+        private static readonly Dictionary<Type, TypeInfoCache> TypeCache = new();
+
         private List<SyncVarField>? _syncVarFields;
         private Dictionary<int, CachedMethod>? _commandMethods;
         private Dictionary<int, CachedMethod>? _clientRpcMethods;
@@ -89,8 +100,7 @@ namespace Shared.OxySync
         {
             base.OnSpawn();
             BehaviourId = ResolveBehaviourId(GetType());
-            DiscoverSyncVars();
-            DiscoverRpcs();
+            Discover();
             OnSpawned?.Invoke(this);
         }
 
@@ -130,6 +140,46 @@ namespace Shared.OxySync
 
                 type_ = type_.BaseType;
             }
+        }
+
+        private void Discover()
+        {
+            if (TypeCache.TryGetValue(GetType(), out var known))
+            {
+                var fields = new List<SyncVarField>(known.SyncVars.Count);
+                foreach (var template in known.SyncVars)
+                {
+                    var field = template;
+                    field.LastSentValue = field.Info.GetValue(this);
+                    fields.Add(field);
+                }
+
+                _syncVarFields = fields;
+                _syncVarHashToIndex = known.HashToIndex;
+                _syncVarDirtyBits = 0;
+                _commandMethods = known.Commands;
+                _clientRpcMethods = known.ClientRpcs;
+                _targetRpcMethods = known.TargetRpcs;
+                return;
+            }
+
+            DiscoverSyncVars();
+            DiscoverRpcs();
+
+            var cache = new TypeInfoCache
+            {
+                HashToIndex = _syncVarHashToIndex!,
+                Commands = _commandMethods,
+                ClientRpcs = _clientRpcMethods,
+                TargetRpcs = _targetRpcMethods
+            };
+            foreach (var discovered in _syncVarFields!)
+            {
+                var template = discovered;
+                template.LastSentValue = null;
+                cache.SyncVars.Add(template);
+            }
+            TypeCache[GetType()] = cache;
         }
 
         private void DiscoverSyncVars()

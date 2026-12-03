@@ -31,6 +31,7 @@ namespace ONI_Together.DebugTools
 	internal static class TestHarness
 	{
 		internal static readonly string Dir = Environment.GetEnvironmentVariable("ONI_TOGETHER_TEST_DIR");
+		internal static bool ReadingMods;
 		internal static readonly string KleiRoot = Environment.GetEnvironmentVariable("ONI_TOGETHER_KLEI_ROOT");
 		internal static readonly string Auto = Environment.GetEnvironmentVariable("ONI_TOGETHER_AUTO");
 		internal static bool Enabled => !string.IsNullOrEmpty(Dir);
@@ -78,6 +79,8 @@ namespace ONI_Together.DebugTools
 		{
 			if (!Enabled) return;
 			RedirectActive = !string.IsNullOrEmpty(KleiRoot);
+			if (RedirectActive)
+				AccessTools.Field(typeof(KPlayerPrefs), nameof(KPlayerPrefs.PATH))?.SetValue(null, Path.Combine(KleiRoot, "OxygenNotIncluded", "kplayerprefs.yaml"));
 			if (_autoDone || string.IsNullOrEmpty(Auto)) return;
 			_autoDone = true;
 			try
@@ -239,8 +242,39 @@ namespace ONI_Together.DebugTools
 				}
 				case "log":
 					return "logged";
+				case "leave":
+					PauseScreen.Instance.OnQuitConfirm(a.Length > 1);
+					return "leaving";
+				case "mods":
+					if (a.Length > 1 && a[1] == "sync") Networking.Transport.Relay.RelayModSync.PendingSync?.Invoke();
+					if (a.Length > 1 && a[1] == "join") Networking.Transport.Relay.RelayModSync.PendingJoin?.Invoke();
+					return $"active=[{string.Join(", ", Networking.Transport.Relay.RelayModSync.ActiveMods().Select(m => m.StaticId))}] canSync={Networking.Transport.Relay.RelayModSync.PendingSync != null} canJoin={Networking.Transport.Relay.RelayModSync.PendingJoin != null}";
+				case "admin":
+					if (a.Length > 2 && a[1] == "login") Networking.Transport.Relay.RelayAdminClient.Login(a[2]);
+					else if (a.Length > 1 && a[1] == "open") UI.DedicatedServerScreen.Open();
+					else if (a.Length > 1) Networking.Transport.Relay.RelayAdminClient.Request(a[1], a.Length > 2 ? a[2] : "", a.Length > 3 ? string.Join(" ", a.Skip(3)) : "");
+					return $"loggedIn={Networking.Transport.Relay.RelayAdminClient.LoggedIn} {Networking.Transport.Relay.RelayAdminClient.State?.ToString(Newtonsoft.Json.Formatting.None)}";
+				case "servers":
+					return UI.DedicatedServerScreen.Test(a);
+				case "crash":
+					UnityEngine.Debug.LogException(new System.Exception("Test crash"));
+					return "crashed";
+				case "presence":
+					NetworkConfig.GetPartySizes(out int partySize, out int partyMax);
+					return $"{PresenceInfo.Capture().Details} | {PresenceInfo.Capture().State} | {partySize}/{partyMax}";
+				case "pausemenu":
+					PauseScreen.Instance.Show(true);
+					return "buttons: " + string.Join(", ", PauseScreen.Instance.buttons.Select(b => b.text));
+				case "savetime":
+				{
+					var watch = System.Diagnostics.Stopwatch.StartNew();
+					SaveHelper.CaptureWorldSnapshot();
+					return $"saved in {watch.ElapsedMilliseconds} ms";
+				}
+				case "net":
+					return $"ping={NetworkConfig.TransportClient.GetPing()} in={NetworkConfig.TransportServer.IncomingPps} out={NetworkConfig.TransportServer.OutgoingPps} inBw={NetworkConfig.TransportServer.IncomingBandwidth:0} outBw={NetworkConfig.TransportServer.OutgoingBandwidth:0}";
 				case "quit":
-					App.Quit();
+					if (PauseScreen.Instance != null) PauseScreen.Instance.OnDesktopQuitConfirm(false); else App.Quit();
 					return "quitting";
 				case "fps":
 					Application.targetFrameRate = int.Parse(a[1]);
@@ -652,12 +686,20 @@ namespace ONI_Together.DebugTools
 		}
 	}
 
+	[HarmonyPatch(typeof(KMod.Manager), nameof(KMod.Manager.GetDirectory))]
+	internal static class TestHarness_ModsPatch
+	{
+		private static void Prefix() => TestHarness.ReadingMods = true;
+
+		private static void Finalizer() => TestHarness.ReadingMods = false;
+	}
+
 	[HarmonyPatch(typeof(Util), nameof(Util.GetKleiRootPath))]
 	internal static class TestHarness_KleiRootPatch
 	{
 		private static bool Prefix(ref string __result)
 		{
-			if (!TestHarness.RedirectActive || string.IsNullOrEmpty(TestHarness.KleiRoot)) return true;
+			if (!TestHarness.RedirectActive || TestHarness.ReadingMods || string.IsNullOrEmpty(TestHarness.KleiRoot)) return true;
 			__result = TestHarness.KleiRoot;
 			return false;
 		}

@@ -206,6 +206,8 @@ namespace ONI_Together.Networking.Overlay
 			{
 				if (identity == null || identity.NetId == 0) continue;
 				if (layerTargets.Contains(identity)) continue;
+				// The game highlights through the anim controller and fails on objects without one
+				if (!identity.TryGetComponent(out KBatchedAnimController _)) continue;
 
 				int cell = Grid.PosToCell(identity.transform.GetPosition());
 				if (cell < 0 || cell >= Grid.CellCount) continue;
@@ -421,7 +423,7 @@ namespace ONI_Together.Networking.Overlay
 					Color.white, null, null, displaySprite: false),
 			};
 
-			if (MultiplayerSession.IsClient && NetworkConfig.TransportClient != null)
+			if ((MultiplayerSession.IsClient || Transport.Relay.RelaySession.IsHosting) && NetworkConfig.TransportClient != null)
 			{
 				int ping = NetworkConfig.TransportClient.GetPing();
 				entries.Add(new LegendEntry(ping >= 0 ? string.Format("Ping: {0}ms", ping) : "Ping: --",

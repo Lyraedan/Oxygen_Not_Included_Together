@@ -27,10 +27,24 @@ namespace ONI_Together.Patches
 			if (!MultiplayerSession.InActiveSession)
 				return;
 
+			if (!saveFirst)
+				Networking.Transport.Relay.RelaySession.LeaveWithoutSaving();
+			Networking.Transport.Relay.RelaySession.SaveBeforeLeaving();
 			MultiplayerSession.IsQuitting = true;
 
 			NetworkConfig.Stop();
 			MultiplayerSession.Clear();
+		}
+
+		[HarmonyPatch(typeof(PauseScreen), "OnDesktopQuitConfirm")]
+		[HarmonyPrefix]
+		[UsedImplicitly]
+		public static void OnDesktopQuitConfirm_Prefix(bool saveFirst)
+		{
+			using var _ = Profiler.Scope();
+
+			if (!saveFirst)
+				Networking.Transport.Relay.RelaySession.LeaveWithoutSaving();
 		}
 
 		// This prevents the game from pausing when the PauseScreen opens in multiplayer
@@ -77,6 +91,19 @@ namespace ONI_Together.Patches
 						}
                     });
                     return;
+				}
+
+				if (Networking.Transport.Relay.RelayModSync.Checked)
+				{
+					AddButton(__instance, STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.BUTTON, () =>
+					{
+						PauseScreen.Instance.Show(false);
+						DedicatedServerScreen.Open();
+					});
+				}
+				else
+				{
+					__instance.buttons = __instance.buttons.Where(b => b.text != STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.ADMIN.BUTTON).ToArray();
 				}
 
 				// In multiplayer session - show single Multiplayer button

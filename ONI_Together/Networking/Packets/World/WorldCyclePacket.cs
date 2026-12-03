@@ -38,22 +38,9 @@ namespace ONI_Together.Networking.Packets.World
 
 			if (GameClock.Instance != null)
 			{
-				float clientTime = GameClock.Instance.GetTime();
-				float diff = hostTotalTime - clientTime;
-
-				if (UnityEngine.Mathf.Abs(diff) > 1.0f || GameClock.Instance.GetCycle() != Cycle)
-				{
-					GameClockPatch.allowAddTimeForSetTime = true;
-					GameClock.Instance.SetTime(hostTotalTime);
-					GameClockPatch.allowAddTimeForSetTime = false;
-				}
-				else if (UnityEngine.Mathf.Abs(diff) > 0.05f)
-				{
-					float correctedTime = UnityEngine.Mathf.Lerp(clientTime, hostTotalTime, 0.5f);
-					GameClockPatch.allowAddTimeForSetTime = true;
-					GameClock.Instance.SetTime(correctedTime);
-					GameClockPatch.allowAddTimeForSetTime = false;
-				}
+				GameClockPatch.allowAddTimeForSetTime = true;
+				GameClock.Instance.SetTime(hostTotalTime);
+				GameClockPatch.allowAddTimeForSetTime = false;
 			}
 			else
 			{
