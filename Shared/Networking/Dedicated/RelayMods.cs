@@ -115,6 +115,9 @@ namespace Shared.Networking.Dedicated
 		// Mods every player needs, even in Warn
 		public List<string> Strict = new List<string>();
 
+		// The download size of each offered mod, in the order of Offered
+		public List<long> OfferedSizes = new List<long>();
+
 		public byte[] ToBytes()
 		{
 			return RelayProtocol.Build(RelayFrameType.ColonyMods, w =>
@@ -132,6 +135,9 @@ namespace Shared.Networking.Dedicated
 				w.Write(Math.Min(Strict.Count, RelayMods.MaxMods));
 				foreach (string id in Strict.Take(RelayMods.MaxMods))
 					w.Write(RelayMods.Cut(id));
+				w.Write(Math.Min(OfferedSizes.Count, RelayMods.MaxMods));
+				foreach (long size in OfferedSizes.Take(RelayMods.MaxMods))
+					w.Write(size);
 			});
 		}
 
@@ -160,6 +166,11 @@ namespace Shared.Networking.Dedicated
 					return false;
 				for (int i = 0; i < strict; i++)
 					frame.Strict.Add(reader.ReadString());
+				int sizes = reader.ReadInt32();
+				if (sizes < 0 || sizes > RelayMods.MaxMods)
+					return false;
+				for (int i = 0; i < sizes; i++)
+					frame.OfferedSizes.Add(reader.ReadInt64());
 				return true;
 			}
 			catch (Exception ex) when (ex is IOException || ex is FormatException || ex is ArgumentException)

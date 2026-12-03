@@ -50,6 +50,9 @@ namespace ONI_Together.Networking.Transport.Relay
 		public bool PingKnown => Info != null && (_pings > 0 || System.DateTime.UtcNow - _infoUtc > TimeSpan.FromSeconds(1.5));
 		public string Transfer { get; private set; }
 
+		// How much of the current upload has left, 0 to 1
+		public float UploadProgress { get; private set; }
+
 		public System.Action Changed;
 		public System.Action Lost;
 		public System.Action<string, byte[]> Downloaded;
@@ -308,7 +311,8 @@ namespace ONI_Together.Networking.Transport.Relay
 			for (byte channel = 0; channel < RelayProtocol.SaveChannelCount; channel++)
 				waiting += _peer.GetPacketsCountInReliableQueue((byte)(RelayProtocol.FirstSaveChannel + channel), true);
 			float left = waiting * (float)_peer.Mtu / Math.Max(1, _upload.Length);
-			string text = _uploads == 0 ? string.Empty : $"{Math.Max(0f, Math.Min(1f, 1f - left)):P0}";
+			UploadProgress = _uploads == 0 ? 0f : Math.Max(0f, Math.Min(1f, 1f - left));
+			string text = _uploads == 0 ? string.Empty : $"{UploadProgress:P0}";
 			if (text == Transfer)
 				return;
 			Transfer = text;

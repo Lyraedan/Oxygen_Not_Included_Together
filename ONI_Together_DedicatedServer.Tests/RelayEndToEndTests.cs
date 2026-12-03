@@ -757,6 +757,7 @@ public sealed class RelayEndToEndTests : IDisposable
         var client = Connect(2);
         Pump(() => client.ColonyMods != null);
         Assert.Equal(new[] { "LocalMod" }, client.ColonyMods!.Offered);
+        Assert.True(Assert.Single(client.ColonyMods.OfferedSizes) > 0);
 
         var manager = ConnectManager();
         manager.WaitFrame(this, RelayFrameType.ManageInfo);
@@ -1590,9 +1591,32 @@ public sealed class RelayEndToEndTests : IDisposable
             store.KeepBeforeModChange("current");
             Thread.Sleep(5);
         }
-        Assert.Equal(2, Directory.GetFiles(Path.Combine(_root, "saves", "before-mod-change")).Length);
-        File.WriteAllText(Path.Combine(_root, "saves", "current.mods.json"), "{broken");
+        Assert.Equal(2, Directory.GetFiles(Path.Combine(_root, "saves", "backups"), "before-mods-*.sav").Length);
+        File.WriteAllText(Path.Combine(_root, "saves", "current.json"), "{broken");
         Assert.Null(store.TryReadMods("current"));
+    }
+
+    [Fact]
+    public void An_older_save_folder_is_moved_into_backups_and_one_colony_file()
+    {
+        string saves = Path.Combine(_root, "saves");
+        Directory.CreateDirectory(Path.Combine(saves, "scheduled"));
+        Directory.CreateDirectory(Path.Combine(saves, "before-mod-change"));
+        File.WriteAllBytes(Path.Combine(saves, "scheduled", "20260101-000000-000.sav"), new byte[] { 1 });
+        File.WriteAllBytes(Path.Combine(saves, "before-mod-change", "20260102-000000-000.sav"), new byte[] { 2 });
+        File.WriteAllBytes(Path.Combine(saves, "current.sav"), new byte[] { 3 });
+        File.WriteAllText(Path.Combine(saves, "current.colony"), "My Base");
+        File.WriteAllText(Path.Combine(saves, "current.mods.json"), "[{\"StaticId\":\"a\"}]");
+
+        var store = new SaveStore(saves);
+
+        Assert.Equal(new[] { "backups/before-mods-20260102-000000-000.sav", "backups/timed-20260101-000000-000.sav" }, store.ListBackups().Select(b => b.name).OrderBy(n => n));
+        Assert.False(Directory.Exists(Path.Combine(saves, "scheduled")));
+        Assert.False(Directory.Exists(Path.Combine(saves, "before-mod-change")));
+        Assert.False(File.Exists(Path.Combine(saves, "current.colony")));
+        Assert.False(File.Exists(Path.Combine(saves, "current.mods.json")));
+        Assert.Equal("My Base.sav", store.TryLoadColony("current")!.Name);
+        Assert.Equal("a", Assert.Single(store.TryReadMods("current")!).StaticId);
     }
 
     [Fact]

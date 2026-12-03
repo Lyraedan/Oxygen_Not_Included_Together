@@ -996,7 +996,7 @@ namespace ONI_Together.UI
 			{
 				string id = (string)backup["name"];
 				string when = Time12((string)backup["time"]);
-				GameObject row = Row(kept, when, string.Format(T.BACKUP_INFO, (int)backup["cycle"], id.StartsWith("backups/") ? T.BACKUP_AUTO : id.StartsWith("scheduled/") ? T.BACKUP_PLAN : T.BACKUP_CHANGE));
+				GameObject row = Row(kept, when, string.Format(T.BACKUP_INFO, (int)backup["cycle"], id.StartsWith("backups/timed-") ? T.BACKUP_PLAN : id.StartsWith("backups/before-mods-") ? T.BACKUP_CHANGE : T.BACKUP_AUTO));
 				Button(row.transform, A.RESTORE, Kind.Normal, 100f, () => Ask(T.RESTORE_TITLE, string.Format(A.CONFIRM_RESTORE, when), A.RESTORE, false, "restore", id));
 				AddStoredButtons(row.transform, id, when);
 			}

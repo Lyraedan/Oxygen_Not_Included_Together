@@ -466,6 +466,7 @@ namespace ONI_Together_DedicatedServer.Transports
         {
             var config = ServerConfiguration.Instance.Config;
             var mods = ModsProvider?.Invoke();
+            var offered = mods?.Where(m => ModLibrary?.Offers(m.StaticId) == true).Select(m => m.StaticId).ToList() ?? new();
             return new ColonyModsFrame
             {
                 Mode = config.ModCheck,
@@ -473,7 +474,8 @@ namespace ONI_Together_DedicatedServer.Transports
                 Known = mods != null,
                 Ignored = config.IgnoredMods.ToList(),
                 Mods = mods?.ToList() ?? new(),
-                Offered = mods?.Where(m => ModLibrary?.Offers(m.StaticId) == true).Select(m => m.StaticId).ToList() ?? new(),
+                Offered = offered,
+                OfferedSizes = offered.Select(id => ModLibrary?.Entries.FirstOrDefault(e => e.Mod.StaticId == id)?.Size ?? 0).ToList(),
                 Strict = config.RequiredMods.ToList()
             }.ToBytes();
         }

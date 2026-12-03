@@ -59,6 +59,26 @@ The first match wins:
 
 Do not put the `data` folder inside the mod folder, mod updates replace it.
 
+What is in it:
+
+```
+data/
+├── multiplayer_settings.json   all settings, also the admin and join password (only as derived keys)
+├── heartbeat                   touched while the server runs, for health checks
+├── logs/server.log             only with LogToFile
+├── mods/                       mods the owner uploaded: <id>.zip and mods.json (which are offered)
+└── saves/
+    ├── current.sav             the colony
+    ├── current.json            its real name and the mods it uses
+    ├── library/                saves you keep: uploaded, or kept before another colony was loaded
+    └── backups/                every automatic backup
+        ├── current.1.sav …     the last saves, newest is 1 (SaveBackupCount)
+        ├── timed-*.sav         every BackupIntervalMinutes, kept BackupKeepDays
+        └── before-mods-*.sav   the save before the host changed the mods
+```
+
+Older servers had `saves/scheduled/`, `saves/before-mod-change/`, `current.colony` and `current.mods.json`. They are moved into this layout on start.
+
 ## Command line
 
 | Option | Meaning |

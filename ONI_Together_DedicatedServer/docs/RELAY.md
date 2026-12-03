@@ -52,7 +52,7 @@ Right after connecting, the server sends `ColonyMods` and the player answers wit
 | `Warn` | everyone, after a question | players with all mods |
 | `Strict` | exactly the same mods | exactly the same mods |
 
-Mods match by Workshop id or static id. ONI Together itself and pure translations are left out. Versions are stored but not compared. If nobody connected may host, the remaining players are disconnected with the reason. The list is stored in `current.mods.json` and follows the host; when it changes, the previous save is kept in `saves/before-mod-change`. Without a list, the first host's game compares the mods stored in the save itself.
+Mods match by Workshop id or static id. ONI Together itself and pure translations are left out. Versions are stored but not compared. If nobody connected may host, the remaining players are disconnected with the reason. The list is stored in `current.json` with the colony's name and follows the host; when it changes, the previous save is kept in `saves/backups` as `before-mods-*.sav`. Without a list, the first host's game compares the mods stored in the save itself.
 
 Packets of mods that use the ONI Together API are forwarded like any other. Joining anyway without such a mod fails at the packet check of the host.
 

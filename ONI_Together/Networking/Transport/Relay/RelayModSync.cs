@@ -172,9 +172,9 @@ namespace ONI_Together.Networking.Transport.Relay
 
 		private static bool IsOldDevBuild(RelayMod mod) => mod.StaticId.StartsWith(OwnStaticId + "_dev", StringComparison.Ordinal);
 
-		private static string List(IEnumerable<RelayMod> mods)
+		private static string List(IEnumerable<RelayMod> mods, Func<RelayMod, bool> optional = null)
 		{
-			List<string> titles = mods.Select(mod => "• " + mod.Title).ToList();
+			List<string> titles = mods.Select(mod => "• " + mod.Title + (optional?.Invoke(mod) == true ? (string)ModText.OPTIONAL : string.Empty)).ToList();
 			string text = string.Join("\n", titles.Take(MaxListed));
 			return titles.Count > MaxListed ? text + "\n" + string.Format(ModText.MORE, titles.Count - MaxListed) : text;
 		}
@@ -184,26 +184,25 @@ namespace ONI_Together.Networking.Transport.Relay
 
 		private static void Ask(RelayModDiff diff, bool mayJoinAnyway, string key, string ip, int port)
 		{
-			List<KMod.Mod> toEnable = diff.Missing.Select(Installed).Where(mod => mod != null && WorkshopId(mod) != ModUpdaterId).ToList();
-			List<RelayMod> unavailable = diff.Missing.Where(mod => Installed(mod) == null && mod.SteamId != ModUpdaterId).ToList();
-			List<string> offered = _colony?.Offered ?? new List<string>();
-			List<RelayMod> fromHost = unavailable.Where(mod => offered.Contains(mod.StaticId)).ToList();
-			List<RelayMod> workshop = unavailable.Where(mod => !fromHost.Contains(mod) && mod.SteamId != 0 && SteamManager.Initialized).ToList();
-			List<RelayMod> manual = unavailable.Except(fromHost).Except(workshop).ToList();
+			// Mods a player may play without are never forced: "Only the required mods" leaves them out
+			List<RelayMod> needed = _colony?.Mode == ModCheckMode.Strict ? diff.Missing : diff.MissingRequired;
+			bool Optional(RelayMod mod) => _colony?.Mode == ModCheckMode.Warn && !needed.Contains(mod);
+			var all = Plan(diff.Missing);
+			var required = Plan(needed);
 
 			string text = ModText.TEXT;
-			if (toEnable.Count > 0)
-				text += "\n\n" + string.Format(ModText.ENABLE, List(diff.Missing.Where(mod => toEnable.Any(m => Is(m, mod)))));
-			if (workshop.Count > 0)
-				text += "\n\n" + string.Format(ModText.WORKSHOP, List(workshop));
-			if (fromHost.Count > 0)
-				text += "\n\n" + string.Format(ModText.FROM_SERVER, List(fromHost));
-			if (manual.Count > 0)
-				text += "\n\n" + string.Format(ModText.UNAVAILABLE, List(manual));
+			if (all.toEnable.Count > 0)
+				text += "\n\n" + string.Format(ModText.ENABLE, List(diff.Missing.Where(mod => all.toEnable.Any(m => Is(m, mod))), Optional));
+			if (all.workshop.Count > 0)
+				text += "\n\n" + string.Format(ModText.WORKSHOP, List(all.workshop, Optional));
+			if (all.fromHost.Count > 0)
+				text += "\n\n" + string.Format(ModText.FROM_SERVER, List(all.fromHost, Optional));
+			if (all.manual.Count > 0)
+				text += "\n\n" + string.Format(ModText.UNAVAILABLE, List(all.manual, Optional));
 			if (diff.Extra.Count > 0)
 				text += "\n\n" + string.Format(ModText.DISABLE, List(diff.Extra));
 
-			DebugConsole.Log($"[RelayMods] Mods differ: {diff.Missing.Count} missing, {diff.Extra.Count} additional; may join anyway: {mayJoinAnyway}. Missing: {string.Join(", ", diff.Missing.Select(mod => mod.Title))}. Additional: {string.Join(", ", diff.Extra.Select(mod => mod.Title))}");
+			DebugConsole.Log($"[RelayMods] Mods differ: {diff.Missing.Count} missing ({needed.Count} required), {diff.Extra.Count} additional; may join anyway: {mayJoinAnyway}. Missing: {string.Join(", ", diff.Missing.Select(mod => mod.Title))}. Additional: {string.Join(", ", diff.Extra.Select(mod => mod.Title))}");
 
 			MP_TimerAbort();
 			GameClient.Disconnect();
@@ -212,9 +211,12 @@ namespace ONI_Together.Networking.Transport.Relay
 			MultiplayerSession.Clear();
 			MultiplayerOverlay.Close();
 
-			bool canSync = toEnable.Count + diff.Extra.Count + workshop.Count + fromHost.Count > 0;
-			PendingSync = canSync ? () => Sync(diff, toEnable, workshop, fromHost, ip, port) : null;
+			bool canSync = all.toEnable.Count + diff.Extra.Count + all.workshop.Count + all.fromHost.Count > 0;
+			// Extra mods only matter in Strict, where nothing is optional, so the required choice never turns mods off
+			bool onlyRequired = !mayJoinAnyway && needed.Count > 0 && needed.Count < diff.Missing.Count && required.manual.Count == 0;
+			PendingSync = canSync ? () => Sync(diff, all.toEnable, all.workshop, all.fromHost, ip, port) : null;
 			PendingJoin = mayJoinAnyway ? () => { Accepted.Add(key); GameClient.ConnectToHost(ip: ip, port: port); } : null;
+			System.Action syncRequired = () => Sync(new RelayModDiff { Missing = needed }, required.toEnable, required.workshop, required.fromHost, ip, port);
 
 			float shown = UnityEngine.Time.unscaledTime;
 			System.Action cancel = () =>
@@ -227,13 +229,28 @@ namespace ONI_Together.Networking.Transport.Relay
 				DebugConsole.Log("[RelayMods] Cancelled.");
 				PendingSync = PendingJoin = null;
 			};
-			if (canSync)
-				DialogUtil.CreateConfirmDialogFrontend(ModText.TITLE, text, workshop.Count + fromHost.Count > 0 ? ModText.DOWNLOAD : ModText.SYNC, () => PendingSync?.Invoke(), ModText.CANCEL, cancel,
-					mayJoinAnyway ? (string)ModText.JOIN_ANYWAY : null, mayJoinAnyway ? () => PendingJoin?.Invoke() : null);
+			string syncLabel = all.workshop.Count + all.fromHost.Count > 0 ? ModText.DOWNLOAD : ModText.SYNC;
+			if (canSync && mayJoinAnyway)
+				DialogUtil.CreateConfirmDialogFrontend(ModText.TITLE, text, syncLabel, () => PendingSync?.Invoke(), ModText.CANCEL, cancel, ModText.JOIN_ANYWAY, () => PendingJoin?.Invoke());
+			else if (canSync && onlyRequired)
+				DialogUtil.CreateConfirmDialogFrontend(ModText.TITLE, text, syncLabel, () => PendingSync?.Invoke(), ModText.CANCEL, cancel, ModText.ONLY_REQUIRED, syncRequired);
+			else if (canSync)
+				DialogUtil.CreateConfirmDialogFrontend(ModText.TITLE, text, syncLabel, () => PendingSync?.Invoke(), ModText.CANCEL, cancel);
 			else if (mayJoinAnyway)
 				DialogUtil.CreateConfirmDialogFrontend(ModText.TITLE, text, ModText.JOIN_ANYWAY, () => PendingJoin?.Invoke(), ModText.CANCEL, cancel);
 			else
 				DialogUtil.CreateConfirmDialogFrontend(ModText.TITLE, text, ModText.CANCEL, cancel);
+		}
+
+		// What a synchronization does with missing mods: turn on, subscribe, download from the server, or leave to the player
+		private static (List<KMod.Mod> toEnable, List<RelayMod> workshop, List<RelayMod> fromHost, List<RelayMod> manual) Plan(List<RelayMod> missing)
+		{
+			List<KMod.Mod> toEnable = missing.Select(Installed).Where(mod => mod != null && WorkshopId(mod) != ModUpdaterId).ToList();
+			List<RelayMod> unavailable = missing.Where(mod => Installed(mod) == null && mod.SteamId != ModUpdaterId).ToList();
+			List<string> offered = _colony?.Offered ?? new List<string>();
+			List<RelayMod> fromHost = unavailable.Where(mod => offered.Contains(mod.StaticId)).ToList();
+			List<RelayMod> workshop = unavailable.Where(mod => !fromHost.Contains(mod) && mod.SteamId != 0 && SteamManager.Initialized).ToList();
+			return (toEnable, workshop, fromHost, unavailable.Except(fromHost).Except(workshop).ToList());
 		}
 
 		private static void MP_TimerAbort() => global::Shared.MP_Timer.Instance.Abort();

@@ -6,6 +6,7 @@ using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.Overlay;
 using ONI_Together.Networking.Packets.Architecture;
 using ONI_Together.Networking.Transport.Lan;
+using Shared;
 using Shared.Networking.Dedicated;
 using Shared.Profiling;
 
@@ -76,15 +77,25 @@ namespace ONI_Together.Networking.Transport.Relay
 
 			ClientList.Remove(clientId);
 
+			MultiplayerSession.ConnectedPlayers.TryGetValue(clientId, out var player);
 			if (!IsMarkedLoading(clientId))
+			{
+				// Like the other transports: the host tells the chat, players who were still loading never showed up
+				string name = player?.PlayerName ?? (MultiplayerSession.KnownPlayerNames.TryGetValue(clientId, out string known) ? known : $"Player {clientId}");
+				OxySyncChat.AddSystemMessage(string.Format(STRINGS.UI.MP_CHATWINDOW.CHAT_CLIENT_LEFT, name));
 				Utils.PauseSimOnPlayerLeft();
+			}
 
-			if (MultiplayerSession.ConnectedPlayers.TryGetValue(clientId, out var player))
+			if (player != null)
 			{
 				player.Connection = null;
 				MultiplayerSession.ConnectedPlayers.Remove(clientId);
 				DebugConsole.Log($"[RelayHost] Player {clientId} disconnected.");
 			}
+
+			var boxedId = Boxed<ulong>.Get(clientId);
+			Game.Instance?.Trigger(MP_HASHES.OnPlayerLeft, boxedId);
+			boxedId.Release();
 
 			ReadyManager.RefreshReadyState();
 			MultiplayerSession.RefreshAllPlayerCursors();

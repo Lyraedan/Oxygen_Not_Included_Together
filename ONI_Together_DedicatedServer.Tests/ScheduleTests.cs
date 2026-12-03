@@ -67,7 +67,7 @@ public class ScheduleTests
             Assert.True(store.KeepScheduled(new byte[] { 3 }, now, hour, keep));
             Assert.False(store.KeepScheduled(new byte[] { 4 }, now.AddMinutes(30), hour, keep));
             Assert.Equal(new[] { 2, 3 }, store.ListBackups().Select(b => (int)store.ReadBackup(b.name)![0]).OrderBy(b => b));
-            Assert.All(store.ListBackups(), b => Assert.StartsWith("scheduled/", b.name));
+            Assert.All(store.ListBackups(), b => Assert.StartsWith("backups/timed-", b.name));
         }
         finally
         {

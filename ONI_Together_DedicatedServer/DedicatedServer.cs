@@ -644,7 +644,7 @@ namespace ONI_Together.DedicatedServer
                 if (diff is { IsEmpty: false })
                 {
                     _saveStore.KeepBeforeModChange(name);
-                    ServerLogger.Current.Info($"[Mods] The host changed the colony's mods ({diff.Extra.Count} added, {diff.Missing.Count} removed). The last save was kept in 'before-mod-change'.");
+                    ServerLogger.Current.Info($"[Mods] The host changed the colony's mods ({diff.Extra.Count} added, {diff.Missing.Count} removed). The last save was kept in 'backups'.");
                 }
 
                 _saveStore.WriteMods(name, hostMods);

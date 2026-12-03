@@ -27,7 +27,70 @@ namespace ONI_Together_DedicatedServer.ONI
             BackupCount = Math.Max(0, backupCount);
             MaxSaveBytes = Math.Max(1024, maxSaveBytes);
             Directory.CreateDirectory(SavesDirectory);
+            MoveOldLayout();
         }
+
+        // Older servers kept timed backups and backups before mod changes in folders of their own,
+        // and the colony's name and mods in two files. Now all backups are in backups/, and <name>.json holds both.
+        private void MoveOldLayout()
+        {
+            foreach (var (folder, prefix) in new[] { ("scheduled", TimedPrefix), ("before-mod-change", ModsPrefix) })
+            {
+                string old = Path.Combine(SavesDirectory, folder);
+                if (!Directory.Exists(old))
+                    continue;
+                Directory.CreateDirectory(BackupsDirectory);
+                foreach (string file in Directory.GetFiles(old, "*.sav"))
+                {
+                    string target = Path.Combine(BackupsDirectory, prefix + Path.GetFileName(file));
+                    if (!File.Exists(target))
+                        File.Move(file, target);
+                }
+                if (!Directory.EnumerateFileSystemEntries(old).Any())
+                    Directory.Delete(old);
+            }
+
+            foreach (string name in Directory.GetFiles(SavesDirectory, "*.colony").Concat(Directory.GetFiles(SavesDirectory, "*.mods.json")))
+            {
+                string stem = name.EndsWith(".mods.json", StringComparison.Ordinal) ? Path.GetFileName(name)[..^".mods.json".Length] : Path.GetFileNameWithoutExtension(name);
+                if (!PathSandbox.IsSafeFileName(stem) || !File.Exists(name))
+                    continue;
+                string colony = Path.Combine(SavesDirectory, stem + ".colony"), mods = Path.Combine(SavesDirectory, stem + ".mods.json");
+                if (!File.Exists(InfoPath(stem)))
+                {
+                    var info = new ColonyInfo { Name = File.Exists(colony) ? File.ReadAllText(colony, Encoding.UTF8) : null };
+                    try { info.Mods = File.Exists(mods) ? JsonConvert.DeserializeObject<List<RelayMod>>(File.ReadAllText(mods, Encoding.UTF8)) : null; }
+                    catch (JsonException) { }
+                    WriteInfo(stem, info);
+                }
+                TryDelete(colony);
+                TryDelete(mods);
+            }
+        }
+
+        private const string TimedPrefix = "timed-";
+        private const string ModsPrefix = "before-mods-";
+
+        // The colony's real name and its mods, next to its save
+        private sealed class ColonyInfo
+        {
+            public string? Name;
+            public List<RelayMod>? Mods;
+        }
+
+        private string InfoPath(string baseName) => Path.Combine(SavesDirectory, (PathSandbox.IsSafeFileName(baseName) ? baseName : "current") + ".json");
+
+        private ColonyInfo? TryReadInfo(string baseName)
+        {
+            string path = InfoPath(baseName);
+            if (!File.Exists(path))
+                return null;
+            try { return JsonConvert.DeserializeObject<ColonyInfo>(File.ReadAllText(path, Encoding.UTF8)); }
+            catch (JsonException) { return null; }
+        }
+
+        private void WriteInfo(string baseName, ColonyInfo info) =>
+            AtomicWrite(InfoPath(baseName), Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(info, Formatting.Indented)));
 
         public string CurrentSavePath => Path.Combine(SavesDirectory, "current.sav");
 
@@ -95,33 +158,27 @@ namespace ONI_Together_DedicatedServer.ONI
 
         public void WriteColonyName(string baseName, string colonyName)
         {
-            AtomicWrite(ColonyNamePath(baseName), Encoding.UTF8.GetBytes(colonyName));
+            var info = TryReadInfo(baseName) ?? new ColonyInfo();
+            info.Name = colonyName;
+            WriteInfo(baseName, info);
         }
-
-        private string ModsPath(string baseName) => Path.ChangeExtension(ColonyNamePath(baseName), ".mods.json");
 
         public void WriteMods(string baseName, IReadOnlyList<RelayMod> mods)
         {
-            AtomicWrite(ModsPath(baseName), Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(mods, Formatting.Indented)));
+            var info = TryReadInfo(baseName) ?? new ColonyInfo();
+            info.Mods = mods.ToList();
+            WriteInfo(baseName, info);
         }
 
-        public List<RelayMod>? TryReadMods(string baseName)
+        public List<RelayMod>? TryReadMods(string baseName) => TryReadInfo(baseName)?.Mods?.Where(m => m != null).ToList();
+
+        public void DeleteMods(string baseName)
         {
-            string path = ModsPath(baseName);
-            if (!File.Exists(path))
-                return null;
-
-            try
-            {
-                return JsonConvert.DeserializeObject<List<RelayMod>>(File.ReadAllText(path, Encoding.UTF8))?.Where(m => m != null).ToList();
-            }
-            catch (JsonException)
-            {
-                return null;
-            }
+            if (TryReadInfo(baseName) is not { Mods: not null } info)
+                return;
+            info.Mods = null;
+            WriteInfo(baseName, info);
         }
-
-        public void DeleteMods(string baseName) => TryDelete(ModsPath(baseName));
 
         public void KeepBeforeModChange(string baseName)
         {
@@ -129,28 +186,25 @@ namespace ONI_Together_DedicatedServer.ONI
             if (current == null)
                 return;
 
-            string folder = Path.Combine(SavesDirectory, "before-mod-change");
-            AtomicWrite(Path.Combine(folder, DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff") + ".sav"), current);
-            foreach (string old in Directory.GetFiles(folder, "*.sav").OrderByDescending(f => f, StringComparer.Ordinal).Skip(Math.Max(1, BackupCount)))
+            AtomicWrite(Path.Combine(BackupsDirectory, ModsPrefix + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff") + ".sav"), current);
+            foreach (string old in Directory.GetFiles(BackupsDirectory, ModsPrefix + "*.sav").OrderByDescending(f => f, StringComparer.Ordinal).Skip(Math.Max(1, BackupCount)))
                 TryDelete(old);
         }
 
         public const int MaxScheduledBackups = 1000;
 
-        public string ScheduledDirectory => Path.Combine(SavesDirectory, "scheduled");
-
         // The newest file tells when the last backup was, so a restart does not start the interval again
         public bool KeepScheduled(byte[] data, DateTime nowUtc, TimeSpan interval, TimeSpan keep)
         {
-            var files = Directory.Exists(ScheduledDirectory)
-                ? Directory.GetFiles(ScheduledDirectory, "*.sav").OrderByDescending(f => f, StringComparer.Ordinal).ToList()
+            var files = Directory.Exists(BackupsDirectory)
+                ? Directory.GetFiles(BackupsDirectory, TimedPrefix + "*.sav").OrderByDescending(f => f, StringComparer.Ordinal).ToList()
                 : new List<string>();
             foreach (string old in files.Skip(1).Where(f => nowUtc - File.GetLastWriteTimeUtc(f) > keep).Concat(files.Skip(MaxScheduledBackups - 1)).Distinct().ToList())
                 TryDelete(old);
 
             if (files.Count > 0 && (nowUtc - File.GetLastWriteTimeUtc(files[0]) < interval || File.ReadAllBytes(files[0]).AsSpan().SequenceEqual(data)))
                 return false;
-            string path = Path.Combine(ScheduledDirectory, nowUtc.ToString("yyyyMMdd-HHmmss-fff") + ".sav");
+            string path = Path.Combine(BackupsDirectory, TimedPrefix + nowUtc.ToString("yyyyMMdd-HHmmss-fff") + ".sav");
             AtomicWrite(path, data);
             File.SetLastWriteTimeUtc(path, nowUtc);
             return true;
@@ -158,7 +212,7 @@ namespace ONI_Together_DedicatedServer.ONI
 
         public IEnumerable<(string name, DateTime timeUtc, int cycle)> ListBackups()
         {
-            return new[] { BackupsDirectory, ScheduledDirectory, Path.Combine(SavesDirectory, "before-mod-change") }
+            return new[] { BackupsDirectory }
                 .Where(Directory.Exists)
                 .SelectMany(dir => Directory.EnumerateFiles(dir, "*.sav"))
                 .OrderByDescending(File.GetLastWriteTimeUtc)
@@ -260,15 +314,8 @@ namespace ONI_Together_DedicatedServer.ONI
             byte[]? data = TryReadSave(fileName);
             if (data == null || data.Length == 0) return null;
 
-            string namePath = ColonyNamePath(fileName);
-            string colonyName = File.Exists(namePath) ? File.ReadAllText(namePath, Encoding.UTF8) : fileName;
+            string colonyName = TryReadInfo(fileName)?.Name ?? fileName;
             return new SaveFile(RelayProtocol.SanitizeColonyName(colonyName) + ".sav", data);
-        }
-
-        private string ColonyNamePath(string baseName)
-        {
-            string fileName = PathSandbox.IsSafeFileName(baseName) ? baseName : "current";
-            return Path.Combine(SavesDirectory, fileName + ".colony");
         }
 
         public void RotateBackups(string targetPath)

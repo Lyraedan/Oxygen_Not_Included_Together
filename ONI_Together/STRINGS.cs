@@ -397,6 +397,8 @@ namespace ONI_Together
 							public static LocString DOWNLOAD_FAILED = "The mods could not be downloaded from the server.";
 							public static LocString NOT_SENT = "The server did not send the mods. Maybe its owner removed them.";
 							public static LocString JOIN_ANYWAY = "Join anyway";
+							public static LocString ONLY_REQUIRED = "Only the required mods";
+							public static LocString OPTIONAL = " (optional)";
 							public static LocString SAVE_FAILED = "The game could not save the list of mods.\nCheck that the folder Documents/Klei/OxygenNotIncluded/mods can be written to.";
 							public static LocString CANCEL = "Cancel";
 						}
@@ -604,16 +606,16 @@ namespace ONI_Together
 							public static LocString OPEN_TITLE = "Mods of this server";
 							public static LocString OPEN_HELP = "See which mods you need before you join.";
 							public static LocString ON_SERVER = "On this server";
-							public static LocString ON_SERVER_HELP = "Required: every player needs it, also when the host changes. Optional: follows the mod check above. Ignore: never checked.";
+							public static LocString ON_SERVER_HELP = "Required: every player needs it, also when the host changes. Optional: follows the mod check above. Ignore: never checked. Uploaded mods can be downloaded by players who lack them while \"Players can download it\" is on.";
 							public static LocString REQUIRED = "Required";
 							public static LocString OPTIONAL = "Optional";
 							public static LocString IGNORE = "Ignore";
-							public static LocString OFFER = "Offer";
+							public static LocString OFFER = "Players can download it";
 							public static LocString WORKSHOP = "Workshop";
 							public static LocString LOCAL = "Local file";
 							public static LocString ON_SERVER_SIZE = "{0:0.0} MB on the server";
 							public static LocString NOT_UPLOADED = "not uploaded";
-							public static LocString NOT_OFFERED = "uploaded, not offered";
+							public static LocString NOT_OFFERED = "uploaded, players cannot download it";
 							public static LocString OUTDATED = "<color=#F0C766>Newer in the Workshop</color>";
 							public static LocString SAVE_NEEDS = "<color=#F0A3A3>The save uses it, players cannot download it</color>";
 							public static LocString UPDATE = "Update";
@@ -639,7 +641,7 @@ namespace ONI_Together
 							public static LocString MISSING = "Missing";
 							public static LocString HAVE = "<color=#68C480>You have it</color>";
 							public static LocString TURN_ON = "<color=#68C480>You have it, it is turned on when you join</color>";
-							public static LocString FROM_SERVER = "Downloaded from the server when you join";
+							public static LocString FROM_SERVER = "Downloaded from the server when you join ({0:0.0} MB)";
 							public static LocString FROM_WORKSHOP = "Subscribed in the Workshop when you join";
 							public static LocString GET_YOURSELF = "<color=#F0A3A3>Not on this server, get it yourself</color>";
 							public static LocString VIEW_WORKSHOP = "View on Workshop";

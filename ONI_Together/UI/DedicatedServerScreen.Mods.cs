@@ -32,6 +32,8 @@ namespace ONI_Together.UI
 		private Transform _modsBody;
 		private ScrollRect _serverScroll, _localScroll;
 		private LocText _uploadNote;
+		private RectTransform _uploadBar;
+		private int _uploadTotal;
 		private bool _modsDirty, _modListFailed;
 		private string _modSearch = string.Empty, _uploading;
 		private Filter _localFilter = Filter.All, _playerFilter = Filter.All;
@@ -98,7 +100,14 @@ namespace ONI_Together.UI
 				Managed.UploadMod(next);
 			}
 			if (_uploadNote != null)
-				_uploadNote.SetText(Managed?.Transfer != null ? string.Format(W.UPLOADING, _uploading, _uploads.Count) + "   " + Managed.Transfer : string.Empty);
+			{
+				bool busy = Managed?.Transfer != null;
+				_uploadNote.SetText(busy ? string.Format(W.UPLOADING, _uploading, _uploads.Count) + "   " + Managed.Transfer : string.Empty);
+				// All picked mods together: the finished ones plus the share of the one on its way
+				float done = busy ? (_uploadTotal - _uploads.Count - 1 + Managed.UploadProgress) / Mathf.Max(1, _uploadTotal) : 0f;
+				_uploadBar.parent.gameObject.SetActive(busy);
+				_uploadBar.anchorMax = new Vector2(Mathf.Clamp01(done), 1f);
+			}
 			if (_modsDirty && ModsOpen && !IsTyping)
 				BuildModsWindow();
 		}
@@ -241,20 +250,26 @@ namespace ONI_Together.UI
 				else if (upload == null && steam == 0)
 					text += "\n" + W.SAVE_NEEDS;
 
-				GameObject row = Row(rows, title, text);
+				// Name and details on top, the controls on their own line below, so long names keep their room
+				GameObject card = Vertical(RowBox(rows, "Mod", Shade(rows)), 4f, 12, 6);
+				GameObject texts = Vertical(Node(card.transform, "Texts"), 2f);
+				Text(texts.transform, title, 16f, Bright);
+				Text(texts.transform, text, 14f, Dim, TextAlignmentOptions.TopLeft, true);
+				Transform controls = Horizontal(Node(card.transform, "Controls"), 6f).transform;
 				if (check != null)
 				{
 					string rule = (string)check["rule"];
 					foreach (var (value, label) in new (string, string)[] { ("required", W.REQUIRED), ("optional", W.OPTIONAL), ("ignored", W.IGNORE) })
-						Small(row.transform, label, rule == value ? Kind.Selected : Kind.Quiet, () => RelayAdminClient.Request("set", "ModRule", $"{value}:{id}"), 76f);
+						Small(controls, label, rule == value ? Kind.Selected : Kind.Quiet, () => RelayAdminClient.Request("set", "ModRule", $"{value}:{id}"), 90f);
 				}
+				Size(Node(controls, "Gap"), 0f, 1f, 1f);
 				if (local != null && (upload == null || outdated))
-					Small(row.transform, upload == null ? (string)T.UPLOAD : W.UPDATE, Kind.Primary, () => Queue(local));
+					Small(controls, upload == null ? (string)T.UPLOAD : W.UPDATE, Kind.Primary, () => Queue(local));
 				if (upload == null)
 					continue;
-				Text(row.transform, W.OFFER, 14f, Dim);
-				Switch(row.transform, (bool)upload["enabled"], on => RelayAdminClient.Request("modenable", id, on.ToString()));
-				Small(row.transform, T.DELETE, Kind.Row, () => Ask(string.Format(T.DELETE_TITLE, title), A.CONFIRM_MOD_DELETE, T.DELETE, true, "moddelete", id), 80f);
+				Text(controls, W.OFFER, 14f, Dim);
+				Switch(controls, (bool)upload["enabled"], on => RelayAdminClient.Request("modenable", id, on.ToString()));
+				Small(controls, T.DELETE, Kind.Row, () => Ask(string.Format(T.DELETE_TITLE, title), A.CONFIRM_MOD_DELETE, T.DELETE, true, "moddelete", id), 80f);
 			}
 
 			if (checkedMods.Any())
@@ -263,8 +278,12 @@ namespace ONI_Together.UI
 
 		private void Queue(KMod.Mod mod)
 		{
-			if (!_uploads.Contains(mod))
-				_uploads.Enqueue(mod);
+			if (_uploads.Contains(mod))
+				return;
+			if (_uploads.Count == 0 && Managed?.Transfer == null)
+				_uploadTotal = 0;
+			_uploadTotal++;
+			_uploads.Enqueue(mod);
 		}
 
 		private void BuildLocalMods(Transform column, JObject state)
@@ -288,13 +307,15 @@ namespace ONI_Together.UI
 			GameObject tools = Vertical(RowBox(column, "Tools", Card), 8f, 12, 8);
 			FInputField2 search = Input(tools.transform, _modSearch, T.SEARCH, 64, TMP_InputField.ContentType.Standard);
 			_modInputs.Add(search);
+			// The buttons share the row instead of a fixed width each, which was wider than the column and pushed the search out of it
 			GameObject filters = Horizontal(Node(tools.transform, "Filters"), 4f);
+			filters.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = true;
 			foreach (var (filter, label) in new (Filter, string)[] { (Filter.All, W.ALL), (Filter.Enabled, W.ENABLED), (Filter.Workshop, W.WORKSHOP), (Filter.Local, W.LOCAL), (Filter.NotOnServer, W.NOT_ON_SERVER) })
-				Small(filters.transform, label, filter == _localFilter ? Kind.Selected : Kind.Quiet, () =>
+				Size(Small(filters.transform, label, filter == _localFilter ? Kind.Selected : Kind.Quiet, () =>
 				{
 					_localFilter = filter;
 					_modsDirty = true;
-				}, 104f);
+				}, 56f).gameObject, -1f, -1f, 1f);
 
 			var (scroll, list) = ColumnScroll(column);
 			_localScroll = scroll;
@@ -308,8 +329,13 @@ namespace ONI_Together.UI
 				_picked.Clear();
 				_modsDirty = true;
 			}, 36f);
-			_uploadNote = Text(column, string.Empty, 14f, Green);
-			Size(_uploadNote.gameObject, -1f, 22f);
+			GameObject track = Size(Box(column, "Progress", Field), -1f, 24f);
+			GameObject fill = Box(track.transform, "Done", Pink);
+			_uploadBar = Fill(fill);
+			_uploadBar.anchorMax = new Vector2(0f, 1f);
+			_uploadNote = Text(track.transform, string.Empty, 14f, Bright, TextAlignmentOptions.Center);
+			Fill(_uploadNote.gameObject, 8f, 0f, 8f, 0f);
+			track.SetActive(false);
 
 			void Footer()
 			{
@@ -427,7 +453,7 @@ namespace ONI_Together.UI
 			}))
 			{
 				string where = have != null ? (have.IsEnabledForActiveDlc() ? (string)W.HAVE : W.TURN_ON)
-					: colony.Offered.Contains(mod.StaticId) ? (string)W.FROM_SERVER
+					: colony.Offered.IndexOf(mod.StaticId) is int at && at >= 0 ? string.Format(W.FROM_SERVER, (at < colony.OfferedSizes.Count ? colony.OfferedSizes[at] : 0) / 1048576f)
 					: mod.SteamId != 0 && SteamManager.Initialized ? (string)W.FROM_WORKSHOP
 					: W.GET_YOURSELF;
 				string tag = required ? "<color=#E6A0C2>" + W.REQUIRED + "</color>" : "<color=#B4B9CC>" + W.OPTIONAL + "</color>";
