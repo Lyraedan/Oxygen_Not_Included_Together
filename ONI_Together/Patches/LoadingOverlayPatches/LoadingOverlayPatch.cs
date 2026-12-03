@@ -8,6 +8,11 @@ using UnityEngine.UI;
 [HarmonyPatch(typeof(LoadingOverlay), nameof(LoadingOverlay.Load))]
 public class LoadingOverlayPatch
 {
+    internal static bool IsChristmasSeason(System.DateTime date)
+    {
+        return date.Month == 12 || (date.Month == 1 && date.Day <= 6);
+    }
+
     public static void Postfix()
     {
         // Replace loading dupe face with custom icon
@@ -28,7 +33,10 @@ public class LoadingOverlayPatch
         if (usePuft)
         {
             var image = instance.transform.Find("Image").GetComponent<Image>();
-            var replacementImage = ResourceLoader.LoadEmbeddedSprite("ONI_Together.Assets.mod_mascot.png", out var texture);
+            string mascotResource = IsChristmasSeason(System.DateTime.Now)
+                ? "ONI_Together.Assets.mod_mascot_christmas.png"
+                : "ONI_Together.Assets.mod_mascot.png";
+            var replacementImage = ResourceLoader.LoadEmbeddedSprite(mascotResource, out var texture);
             if (replacementImage == null)
                 return;
 
