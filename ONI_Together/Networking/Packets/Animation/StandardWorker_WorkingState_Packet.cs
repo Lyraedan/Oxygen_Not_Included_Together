@@ -30,6 +30,7 @@ namespace ONI_Together.Networking.Packets.Animation
 				WorkableType = workable.GetType().AssemblyQualifiedName;
 				WorkerPosition = worker.transform.GetPosition();
 				FacingLeft = worker.TryGetComponent(out Facing facing) && facing.GetFacing();
+				NavType = worker.TryGetComponent(out Navigator navigator) ? navigator.CurrentNavType : NavType.NumNavTypes;
 			}
 		}
 
@@ -37,9 +38,10 @@ namespace ONI_Together.Networking.Packets.Animation
 		string WorkableType;
 		bool StartingToWork;
 
-		// Where the duplicant stands and faces on the host when it starts working
+		// Where the duplicant stands, faces and how it moves (floor, ladder, pole...) on the host when it starts working
 		Vector3 WorkerPosition;
 		bool FacingLeft;
+		NavType NavType = NavType.NumNavTypes;
 
 		public void Serialize(BinaryWriter writer)
 		{
@@ -55,6 +57,7 @@ namespace ONI_Together.Networking.Packets.Animation
 				writer.Write(WorkerPosition.y);
 				writer.Write(WorkerPosition.z);
 				writer.Write(FacingLeft);
+				writer.Write((int)NavType);
 			}
 		}
 		public void Deserialize(BinaryReader reader)
@@ -69,6 +72,7 @@ namespace ONI_Together.Networking.Packets.Animation
 				WorkableType = reader.ReadString();
 				WorkerPosition = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
 				FacingLeft = reader.ReadBoolean();
+				NavType = (NavType)reader.ReadInt32();
 			}
 		}
 
@@ -179,12 +183,15 @@ namespace ONI_Together.Networking.Packets.Animation
 
 		// The game picks the multitool's angle once, in StartWork, from where the duplicant stands at that moment.
 		// On a client the duplicant is still interpolating towards the host's spot, so it would aim from the wrong place
-		// for the whole job. Aim from the host's position and facing, then let the interpolation finish the walk.
+		// for the whole job. The angle also depends on how it moves (from a ladder or pole it uses other animations),
+		// which reaches the client later too. Aim from the host's position, facing and way of moving, then let the interpolation finish the walk.
 		private void StartWorkAimed(StandardWorker worker, Workable workable)
 		{
 			Vector3 shown = worker.transform.GetPosition();
 			if (worker.TryGetComponent(out Facing facing))
 				facing.SetFacing(FacingLeft);
+			if (NavType != NavType.NumNavTypes && worker.TryGetComponent(out Navigator navigator))
+				navigator.SetCurrentNavType(NavType);
 			worker.transform.SetPosition(WorkerPosition);
 			try
 			{
@@ -205,7 +212,8 @@ namespace ONI_Together.Networking.Packets.Animation
 				WorkableType = WorkableType,
 				StartingToWork = StartingToWork,
 				WorkerPosition = WorkerPosition,
-				FacingLeft = FacingLeft
+				FacingLeft = FacingLeft,
+				NavType = NavType
 			};
 		}
 
