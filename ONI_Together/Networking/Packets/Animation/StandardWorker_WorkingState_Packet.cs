@@ -28,12 +28,18 @@ namespace ONI_Together.Networking.Packets.Animation
 			{
 				WorkableNetId = workable.GetNetId();
 				WorkableType = workable.GetType().AssemblyQualifiedName;
+				WorkerPosition = worker.transform.GetPosition();
+				FacingLeft = worker.TryGetComponent(out Facing facing) && facing.GetFacing();
 			}
 		}
 
 		int WorkerNetId, WorkableNetId;
 		string WorkableType;
 		bool StartingToWork;
+
+		// Where the duplicant stands and faces on the host when it starts working
+		Vector3 WorkerPosition;
+		bool FacingLeft;
 
 		public void Serialize(BinaryWriter writer)
 		{
@@ -45,6 +51,10 @@ namespace ONI_Together.Networking.Packets.Animation
 			{
 				writer.Write(WorkableNetId);
 				writer.Write(WorkableType);
+				writer.Write(WorkerPosition.x);
+				writer.Write(WorkerPosition.y);
+				writer.Write(WorkerPosition.z);
+				writer.Write(FacingLeft);
 			}
 		}
 		public void Deserialize(BinaryReader reader)
@@ -57,6 +67,8 @@ namespace ONI_Together.Networking.Packets.Animation
 			{
 				WorkableNetId = reader.ReadInt32();
 				WorkableType = reader.ReadString();
+				WorkerPosition = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+				FacingLeft = reader.ReadBoolean();
 			}
 		}
 
@@ -151,7 +163,7 @@ namespace ONI_Together.Networking.Packets.Animation
 				{
 					worker.StopWork();
 				}
-				worker.StartWork(new(workable));
+				StartWorkAimed(worker, workable);
 			}
 			catch (System.Exception ex)
 			{
@@ -165,6 +177,25 @@ namespace ONI_Together.Networking.Packets.Animation
 			return true;
 		}
 
+		// The game picks the multitool's angle once, in StartWork, from where the duplicant stands at that moment.
+		// On a client the duplicant is still interpolating towards the host's spot, so it would aim from the wrong place
+		// for the whole job. Aim from the host's position and facing, then let the interpolation finish the walk.
+		private void StartWorkAimed(StandardWorker worker, Workable workable)
+		{
+			Vector3 shown = worker.transform.GetPosition();
+			if (worker.TryGetComponent(out Facing facing))
+				facing.SetFacing(FacingLeft);
+			worker.transform.SetPosition(WorkerPosition);
+			try
+			{
+				worker.StartWork(new(workable));
+			}
+			finally
+			{
+				worker.transform.SetPosition(shown);
+			}
+		}
+
 		private StandardWorker_WorkingState_Packet Clone()
 		{
 			return new StandardWorker_WorkingState_Packet
@@ -172,7 +203,9 @@ namespace ONI_Together.Networking.Packets.Animation
 				WorkerNetId = WorkerNetId,
 				WorkableNetId = WorkableNetId,
 				WorkableType = WorkableType,
-				StartingToWork = StartingToWork
+				StartingToWork = StartingToWork,
+				WorkerPosition = WorkerPosition,
+				FacingLeft = FacingLeft
 			};
 		}
 
