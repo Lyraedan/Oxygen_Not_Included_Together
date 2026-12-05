@@ -53,7 +53,12 @@ namespace ONI_Together.Patches.DuplicantActions
 				foreach (Type workableType in workablesToSkip)
 				{
                     if (start_work_info.workable.GetType() == workableType)
+                    {
+                        // Picking things up is not mirrored with StartWork, so clients only get its multitool
+                        if (start_work_info.workable is Pickupable && __instance.smi is MultitoolController.Instance multitool)
+                            PacketSender.SendToAllClients(new MultiToolSyncPacket(__instance, multitool));
                         return;
+                    }
                 }
 
                 PacketSender.SendToAllClients(new StandardWorker_WorkingState_Packet(__instance, start_work_info.workable, true));
