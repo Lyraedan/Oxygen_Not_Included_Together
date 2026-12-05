@@ -13,7 +13,7 @@ namespace ONI_Together.Networking.Packets.Animation
 		int WorkerNetId, WorkableNetId;
 		string HitEffectPrefabId;
 		HashedString Context;
-		Vector3 WorkerPosition;
+		Vector3 WorkerPosition, TargetPoint;
 		bool FacingLeft;
 		NavType NavType = NavType.NumNavTypes;
 
@@ -27,6 +27,7 @@ namespace ONI_Together.Networking.Packets.Animation
 			HitEffectPrefabId = smi.hitEffectPrefab != null ? smi.hitEffectPrefab.PrefabID().ToString() : string.Empty;
 			Context = worker.GetComponent<AnimEventHandler>().context;
 			WorkerPosition = worker.transform.GetPosition();
+			TargetPoint = smi.workable != null ? smi.workable.GetTargetPoint() : WorkerPosition;
 			FacingLeft = worker.TryGetComponent(out Facing facing) && facing.GetFacing();
 			NavType = worker.TryGetComponent(out Navigator navigator) ? navigator.CurrentNavType : NavType.NumNavTypes;
 		}
@@ -42,6 +43,9 @@ namespace ONI_Together.Networking.Packets.Animation
 			writer.Write(WorkerPosition.x);
 			writer.Write(WorkerPosition.y);
 			writer.Write(WorkerPosition.z);
+			writer.Write(TargetPoint.x);
+			writer.Write(TargetPoint.y);
+			writer.Write(TargetPoint.z);
 			writer.Write(FacingLeft);
 			writer.Write((int)NavType);
 		}
@@ -55,6 +59,7 @@ namespace ONI_Together.Networking.Packets.Animation
 			HitEffectPrefabId = reader.ReadString();
 			Context = new HashedString(reader.ReadInt32());
 			WorkerPosition = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+			TargetPoint = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
 			FacingLeft = reader.ReadBoolean();
 			NavType = (NavType)reader.ReadInt32();
 		}
@@ -82,7 +87,7 @@ namespace ONI_Together.Networking.Packets.Animation
 			}
 
 			worker.smi?.StopSM("multitool sync");
-			StandardWorker_WorkingState_Packet.Aimed(worker, WorkerPosition, FacingLeft, NavType, () =>
+			StandardWorker_WorkingState_Packet.Aimed(worker, workable, WorkerPosition, TargetPoint, FacingLeft, NavType, () =>
 			{
 				worker.smi = new MultitoolController.Instance(workable, worker, Context, hitEffect);
 				worker.smi.StartSM();

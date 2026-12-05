@@ -29,6 +29,7 @@ namespace ONI_Together.Networking.Packets.Animation
 				WorkableNetId = workable.GetNetId();
 				WorkableType = workable.GetType().AssemblyQualifiedName;
 				WorkerPosition = worker.transform.GetPosition();
+				TargetPoint = workable.GetTargetPoint();
 				FacingLeft = worker.TryGetComponent(out Facing facing) && facing.GetFacing();
 				NavType = worker.TryGetComponent(out Navigator navigator) ? navigator.CurrentNavType : NavType.NumNavTypes;
 			}
@@ -39,7 +40,7 @@ namespace ONI_Together.Networking.Packets.Animation
 		bool StartingToWork;
 
 		// Where the duplicant stands, faces and how it moves (floor, ladder, pole...) on the host when it starts working
-		Vector3 WorkerPosition;
+		Vector3 WorkerPosition, TargetPoint;
 		bool FacingLeft;
 		NavType NavType = NavType.NumNavTypes;
 
@@ -56,6 +57,9 @@ namespace ONI_Together.Networking.Packets.Animation
 				writer.Write(WorkerPosition.x);
 				writer.Write(WorkerPosition.y);
 				writer.Write(WorkerPosition.z);
+				writer.Write(TargetPoint.x);
+				writer.Write(TargetPoint.y);
+				writer.Write(TargetPoint.z);
 				writer.Write(FacingLeft);
 				writer.Write((int)NavType);
 			}
@@ -71,6 +75,7 @@ namespace ONI_Together.Networking.Packets.Animation
 				WorkableNetId = reader.ReadInt32();
 				WorkableType = reader.ReadString();
 				WorkerPosition = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+				TargetPoint = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
 				FacingLeft = reader.ReadBoolean();
 				NavType = (NavType)reader.ReadInt32();
 			}
@@ -192,16 +197,18 @@ namespace ONI_Together.Networking.Packets.Animation
 		// for the whole job. The angle also depends on how it moves (from a ladder or pole it uses other animations),
 		// which reaches the client later too. Aim from the host's position, facing and way of moving, then let the interpolation finish the walk.
 		private void StartWorkAimed(StandardWorker worker, Workable workable) =>
-			Aimed(worker, WorkerPosition, FacingLeft, NavType, () => worker.StartWork(new(workable)));
+			Aimed(worker, workable, WorkerPosition, TargetPoint, FacingLeft, NavType, () => worker.StartWork(new(workable)));
 
-		internal static void Aimed(StandardWorker worker, Vector3 position, bool facingLeft, NavType navType, System.Action start)
+		// The angle comes from the way from the duplicant to the target. A target that moves, like an item on the floor,
+		// can lie somewhere else on the client, so the duplicant is put where it has the host's way to the client's target.
+		internal static void Aimed(StandardWorker worker, Workable workable, Vector3 hostWorker, Vector3 hostTarget, bool facingLeft, NavType navType, System.Action start)
 		{
 			Vector3 shown = worker.transform.GetPosition();
 			if (worker.TryGetComponent(out Facing facing))
 				facing.SetFacing(facingLeft);
 			if (navType != NavType.NumNavTypes && worker.TryGetComponent(out Navigator navigator))
 				navigator.SetCurrentNavType(navType);
-			worker.transform.SetPosition(position);
+			worker.transform.SetPosition(workable.GetTargetPoint() - hostTarget + hostWorker);
 			try
 			{
 				start();
@@ -221,6 +228,7 @@ namespace ONI_Together.Networking.Packets.Animation
 				WorkableType = WorkableType,
 				StartingToWork = StartingToWork,
 				WorkerPosition = WorkerPosition,
+				TargetPoint = TargetPoint,
 				FacingLeft = FacingLeft,
 				NavType = NavType
 			};
