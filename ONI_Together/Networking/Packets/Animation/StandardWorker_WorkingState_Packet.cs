@@ -108,6 +108,12 @@ namespace ONI_Together.Networking.Packets.Animation
 			GameObject workableGO = null;
 			if (!StartingToWork)
 			{
+				// A multitool from MultiToolSyncPacket runs without StartWork, so an idle worker would keep showing it
+				if (worker.state == StandardWorker.State.Idle && worker.smi is MultitoolController.Instance multitool)
+				{
+					multitool.StopSM("work stopped on the host");
+					worker.smi = null;
+				}
 				worker.StopWork();
 				return true;
 			}
@@ -185,17 +191,20 @@ namespace ONI_Together.Networking.Packets.Animation
 		// On a client the duplicant is still interpolating towards the host's spot, so it would aim from the wrong place
 		// for the whole job. The angle also depends on how it moves (from a ladder or pole it uses other animations),
 		// which reaches the client later too. Aim from the host's position, facing and way of moving, then let the interpolation finish the walk.
-		private void StartWorkAimed(StandardWorker worker, Workable workable)
+		private void StartWorkAimed(StandardWorker worker, Workable workable) =>
+			Aimed(worker, WorkerPosition, FacingLeft, NavType, () => worker.StartWork(new(workable)));
+
+		internal static void Aimed(StandardWorker worker, Vector3 position, bool facingLeft, NavType navType, System.Action start)
 		{
 			Vector3 shown = worker.transform.GetPosition();
 			if (worker.TryGetComponent(out Facing facing))
-				facing.SetFacing(FacingLeft);
-			if (NavType != NavType.NumNavTypes && worker.TryGetComponent(out Navigator navigator))
-				navigator.SetCurrentNavType(NavType);
-			worker.transform.SetPosition(WorkerPosition);
+				facing.SetFacing(facingLeft);
+			if (navType != NavType.NumNavTypes && worker.TryGetComponent(out Navigator navigator))
+				navigator.SetCurrentNavType(navType);
+			worker.transform.SetPosition(position);
 			try
 			{
-				worker.StartWork(new(workable));
+				start();
 			}
 			finally
 			{
