@@ -31,7 +31,7 @@ namespace ONI_Together.Networking.Packets.Animation
 				WorkerPosition = worker.transform.GetPosition();
 				TargetPoint = workable.GetTargetPoint();
 				FacingLeft = worker.TryGetComponent(out Facing facing) && facing.GetFacing();
-				NavType = worker.TryGetComponent(out Navigator navigator) ? navigator.CurrentNavType : NavType.NumNavTypes;
+				NavType = worker.TryGetComponent(out Navigator navigator) && navigator.CurrentNavType != NavType.NumNavTypes ? navigator.CurrentNavType : NavType.Floor;
 			}
 		}
 
@@ -42,7 +42,7 @@ namespace ONI_Together.Networking.Packets.Animation
 		// Where the duplicant stands, faces and how it moves (floor, ladder, pole...) on the host when it starts working
 		Vector3 WorkerPosition, TargetPoint;
 		bool FacingLeft;
-		NavType NavType = NavType.NumNavTypes;
+		NavType NavType = NavType.Floor;
 
 		public void Serialize(BinaryWriter writer)
 		{
@@ -54,12 +54,8 @@ namespace ONI_Together.Networking.Packets.Animation
 			{
 				writer.Write(WorkableNetId);
 				writer.Write(WorkableType);
-				writer.Write(WorkerPosition.x);
-				writer.Write(WorkerPosition.y);
-				writer.Write(WorkerPosition.z);
-				writer.Write(TargetPoint.x);
-				writer.Write(TargetPoint.y);
-				writer.Write(TargetPoint.z);
+				writer.Write(WorkerPosition);
+				writer.Write(TargetPoint);
 				writer.Write(FacingLeft);
 				writer.Write((int)NavType);
 			}
@@ -74,8 +70,8 @@ namespace ONI_Together.Networking.Packets.Animation
 			{
 				WorkableNetId = reader.ReadInt32();
 				WorkableType = reader.ReadString();
-				WorkerPosition = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
-				TargetPoint = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+				WorkerPosition = reader.ReadVector3();
+				TargetPoint = reader.ReadVector3();
 				FacingLeft = reader.ReadBoolean();
 				NavType = (NavType)reader.ReadInt32();
 			}
@@ -201,21 +197,24 @@ namespace ONI_Together.Networking.Packets.Animation
 
 		// The angle comes from the way from the duplicant to the target. A target that moves, like an item on the floor,
 		// can lie somewhere else on the client, so the duplicant is put where it has the host's way to the client's target.
+		// Only for this one call and back before anything else runs: a plain transform write, not SetPosition, so no cell
+		// change is reported and OxySyncEntityPositionHandler keeps driving the shown position as before.
 		internal static void Aimed(StandardWorker worker, Workable workable, Vector3 hostWorker, Vector3 hostTarget, bool facingLeft, NavType navType, System.Action start)
 		{
-			Vector3 shown = worker.transform.GetPosition();
+			Transform transform = worker.transform;
+			Vector3 shown = transform.position;
 			if (worker.TryGetComponent(out Facing facing))
 				facing.SetFacing(facingLeft);
-			if (navType != NavType.NumNavTypes && worker.TryGetComponent(out Navigator navigator))
+			if (worker.TryGetComponent(out Navigator navigator))
 				navigator.SetCurrentNavType(navType);
-			worker.transform.SetPosition(workable.GetTargetPoint() - hostTarget + hostWorker);
+			transform.position = workable.GetTargetPoint() - hostTarget + hostWorker;
 			try
 			{
 				start();
 			}
 			finally
 			{
-				worker.transform.SetPosition(shown);
+				transform.position = shown;
 			}
 		}
 

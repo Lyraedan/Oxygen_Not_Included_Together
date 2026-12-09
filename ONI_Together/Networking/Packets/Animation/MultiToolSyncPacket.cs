@@ -15,7 +15,7 @@ namespace ONI_Together.Networking.Packets.Animation
 		HashedString Context;
 		Vector3 WorkerPosition, TargetPoint;
 		bool FacingLeft;
-		NavType NavType = NavType.NumNavTypes;
+		NavType NavType = NavType.Floor;
 
 		public MultiToolSyncPacket() { }
 		public MultiToolSyncPacket(StandardWorker worker, MultitoolController.Instance smi)
@@ -29,7 +29,7 @@ namespace ONI_Together.Networking.Packets.Animation
 			WorkerPosition = worker.transform.GetPosition();
 			TargetPoint = smi.workable != null ? smi.workable.GetTargetPoint() : WorkerPosition;
 			FacingLeft = worker.TryGetComponent(out Facing facing) && facing.GetFacing();
-			NavType = worker.TryGetComponent(out Navigator navigator) ? navigator.CurrentNavType : NavType.NumNavTypes;
+			NavType = worker.TryGetComponent(out Navigator navigator) && navigator.CurrentNavType != NavType.NumNavTypes ? navigator.CurrentNavType : NavType.Floor;
 		}
 
 		public void Serialize(BinaryWriter writer)
@@ -40,12 +40,8 @@ namespace ONI_Together.Networking.Packets.Animation
 			writer.Write(WorkableNetId);
 			writer.Write(HitEffectPrefabId);
 			writer.Write(Context.hash);
-			writer.Write(WorkerPosition.x);
-			writer.Write(WorkerPosition.y);
-			writer.Write(WorkerPosition.z);
-			writer.Write(TargetPoint.x);
-			writer.Write(TargetPoint.y);
-			writer.Write(TargetPoint.z);
+			writer.Write(WorkerPosition);
+			writer.Write(TargetPoint);
 			writer.Write(FacingLeft);
 			writer.Write((int)NavType);
 		}
@@ -58,8 +54,8 @@ namespace ONI_Together.Networking.Packets.Animation
 			WorkableNetId = reader.ReadInt32();
 			HitEffectPrefabId = reader.ReadString();
 			Context = new HashedString(reader.ReadInt32());
-			WorkerPosition = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
-			TargetPoint = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+			WorkerPosition = reader.ReadVector3();
+			TargetPoint = reader.ReadVector3();
 			FacingLeft = reader.ReadBoolean();
 			NavType = (NavType)reader.ReadInt32();
 		}

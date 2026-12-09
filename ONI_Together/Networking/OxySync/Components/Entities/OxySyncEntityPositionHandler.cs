@@ -18,9 +18,9 @@ namespace ONI_Together.Networking.OxySync.Components
 
         // Reliable: the game turns a duplicant to its target when work starts, and the multitool's direction follows the facing.
         // A lost facing left the duplicant mirrored on a client, working the other way, until it turned again.
-        [SyncVar(SendMode = 9)]
+        [SyncVar(SendMode = (int)PacketSendMode.ReliableImmediate)]
         private bool _netFlipX;
-        [SyncVar(SendMode = 9)]
+        [SyncVar(SendMode = (int)PacketSendMode.ReliableImmediate)]
         private bool _netFlipY;
 
         [SyncVar(Hook = nameof(OnNavTypeChanged))]
