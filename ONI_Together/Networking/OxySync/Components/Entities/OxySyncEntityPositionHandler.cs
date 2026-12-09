@@ -20,18 +20,18 @@ namespace ONI_Together.Networking.OxySync.Components
 
         // Reliable: the game turns a duplicant to its target when work starts, and the tool's direction follows the facing.
         // A lost facing left the duplicant mirrored on a client, working the other way, until it turned again.
-        [SyncVar(SendMode = 9)]
+        [SyncVar(SendMode = (int)PacketSendMode.ReliableImmediate)]
         private bool _netFlipX;
-        [SyncVar(SendMode = 9)]
+        [SyncVar(SendMode = (int)PacketSendMode.ReliableImmediate)]
         private bool _netFlipY;
 
-        [SyncVar(Hook = nameof(OnNavTypeChanged), SendMode = 9)]
+        [SyncVar(Hook = nameof(OnNavTypeChanged), SendMode = (int)PacketSendMode.ReliableImmediate)]
         private NavType _netNavType;
 
         // A duplicant's animation, sampled in the same frame as its position so both arrive with one timestamp:
         // the game moves a duplicant up a step or onto a ladder in whole cells and lets the animation show the way,
         // so position and animation have to change at exactly the same moment on a client too.
-        [SyncVar(SendMode = 9)] // ReliableImmediate, an animation that never arrives stays wrong until the next one
+        [SyncVar(SendMode = (int)PacketSendMode.ReliableImmediate)] // an animation that never arrives stays wrong until the next one
         private long _netAnim;
 
         private const int VIEWPORT_MARGIN = 2;
