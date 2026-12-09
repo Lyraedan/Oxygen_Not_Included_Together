@@ -25,9 +25,10 @@ namespace ONI_Together.Networking.OxySync.Components
         private NavType _netNavType;
 
         private const int VIEWPORT_MARGIN = 2;
-        private const float STALE_THRESHOLD = 2f;
+        // Must stay above HEARTBEAT_INTERVAL: an idle duplicant legitimately sends only
+        // one position per heartbeat, and asking for a resync would just add traffic.
+        private const float STALE_THRESHOLD = 1.5f;
         private const float HEARTBEAT_INTERVAL = 1f;
-        private float _lastSyncReceivedTime;
         private float _lastHeartbeatTime;
         private Vector3 _lastPosition;
 
@@ -49,7 +50,7 @@ namespace ONI_Together.Networking.OxySync.Components
                 InterestGroup = -1;
             }
             _lastHeartbeatTime = Time.unscaledTime;
-            _lastSyncReceivedTime = Time.unscaledTime;
+            _lastAcceptedSnapshotTime = Time.unscaledTime;
             _lastPosition = transform.position;
         }
 
@@ -87,12 +88,6 @@ namespace ONI_Together.Networking.OxySync.Components
             }
         }
 
-        public override void ApplySyncVar(int fieldHash, object value, long timestamp)
-        {
-            base.ApplySyncVar(fieldHash, value, timestamp);
-            _lastSyncReceivedTime = Time.unscaledTime;
-        }
-
         [Client]
         protected override void ClientUpdate()
         {
@@ -117,7 +112,7 @@ namespace ONI_Together.Networking.OxySync.Components
             int cell = Grid.PosToCell(transform.position);
             int margin = WorldChunkHelper.ChunkSize * 2;
             if (!WorldStateSyncer.IsCellInRect(cell, viewport, margin)) return false;
-            return Time.unscaledTime - _lastSyncReceivedTime > STALE_THRESHOLD;
+            return Time.unscaledTime - _lastAcceptedSnapshotTime > STALE_THRESHOLD;
         }
 
         protected override void OnServerPositionRequest(ulong requesterId)
@@ -153,7 +148,7 @@ namespace ONI_Together.Networking.OxySync.Components
             if (navigator != null)
                 navigator.SetCurrentNavType(navType);
 
-            _lastSyncReceivedTime = Time.unscaledTime;
+            _lastAcceptedSnapshotTime = Time.unscaledTime;
             _lastRequestTime = Time.unscaledTime;
         }
 
