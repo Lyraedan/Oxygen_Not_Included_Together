@@ -496,9 +496,9 @@ namespace ONI_Together.Networking.Rockets
 		}
 
 		/// <summary>
-		/// The host's rocket blew itself up (CraftModuleInterface.CompleteSelfDestruct). Its modules in space have no
-		/// valid cell, so no deconstruct packet reaches the clients: a client removes the rocket here. The debris
-		/// come from the host as spawns.
+		/// The host's rocket blew itself up (CraftModuleInterface.CompleteSelfDestruct; sent by HostSelfDestructed,
+		/// after the pods of a habitat). Its modules in space have no valid cell, so no deconstruct packet reaches
+		/// the clients: a client removes the rocket here. The debris come from the host as spawns.
 		/// </summary>
 		public void SendSelfDestructed() => CallClientRpc(nameof(RpcSelfDestructed));
 

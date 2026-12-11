@@ -102,6 +102,11 @@ namespace ONI_Together.Patches.Duplicant
 
 			private static bool ShouldSendRemove(Effects effects, HashedString effectId)
 			{
+				// a dupe put into storage (MinionStorage.RedirectInstanceTracker hands its instance id to the stored
+				// copy and sets its own to -1) is destroyed this frame. Its monitors remove effects as they stop:
+				// no change for the clients, whose dupe goes into storage too, and the stored copy keeps them
+				if (effects.TryGetComponent<KPrefabID>(out var prefabId) && prefabId.InstanceID == -1)
+					return false;
 				if (effects.HasEffect(effectId))
 					return true;
 				var key = (effects.GetInstanceID(), effectId.HashValue);

@@ -265,7 +265,7 @@ namespace ONI_Together.Patches.World
 		{
 			public static bool Prefix() => !IsClient;
 
-			public static void Postfix(CraftModuleInterface __instance) => __instance.GetComponent<RocketSyncer>()?.SendSelfDestructed();
+			public static void Postfix(CraftModuleInterface __instance) => __instance.GetComponent<RocketSyncer>()?.HostSelfDestructed();
 		}
 
 		/// <summary>The self-destruct button after its warning: a request to the host.</summary>
