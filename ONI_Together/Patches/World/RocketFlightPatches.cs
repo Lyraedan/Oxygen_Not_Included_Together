@@ -100,25 +100,31 @@ namespace ONI_Together.Patches.World
 			}
 		}
 
-		/// <summary>A rocket's step; false, so ClusterTraveler.Sim200ms does not burn fuel for it either.</summary>
+		/// <summary>
+		/// A rocket's or a payload's step: the host's hex comes (RocketSyncer, PayloadSyncer). False, so
+		/// ClusterTraveler.Sim200ms does not burn fuel for it either.
+		/// </summary>
 		[HarmonyPatch(typeof(ClusterTraveler), nameof(ClusterTraveler.AdvancePathOneStep))]
 		public static class ClusterTraveler_AdvancePathOneStep_Patch
 		{
 			public static bool Prefix(ClusterTraveler __instance, ref bool __result)
 			{
-				if (!IsClient || !__instance.TryGetComponent<Clustercraft>(out _))
+				if (!IsClient || !FollowsHost(__instance))
 					return true;
 				__result = false;
 				return false;
 			}
 		}
 
-		/// <summary>A changed path would reset a rocket's destination here only.</summary>
+		/// <summary>A changed path would reset a rocket's or payload's destination here only.</summary>
 		[HarmonyPatch(typeof(ClusterTraveler), nameof(ClusterTraveler.RevalidatePath))]
 		public static class ClusterTraveler_RevalidatePath_Patch
 		{
-			public static bool Prefix(ClusterTraveler __instance) => !IsClient || !__instance.TryGetComponent<Clustercraft>(out _);
+			public static bool Prefix(ClusterTraveler __instance) => !IsClient || !FollowsHost(__instance);
 		}
+
+		private static bool FollowsHost(ClusterTraveler traveler)
+			=> traveler.TryGetComponent<Clustercraft>(out _) || traveler.TryGetComponent<PayloadSyncer>(out _);
 
 		/// <summary>Arrival, round trips, waiting for a harvest: the host's selector fields bring the result.</summary>
 		[HarmonyPatch(typeof(RocketClusterDestinationSelector), nameof(RocketClusterDestinationSelector.OnClusterLocationChanged))]
@@ -174,10 +180,32 @@ namespace ONI_Together.Patches.World
 
 		// cargo pods and landers would be made on this client only
 
+		/// <summary>The Deploy button of a client: the host drops the pods (OrbitalDeploySyncer).</summary>
 		[HarmonyPatch(typeof(OrbitalDeployCargoModule.StatesInstance), nameof(OrbitalDeployCargoModule.StatesInstance.EmptyCargo))]
 		public static class OrbitalDeployCargoModule_EmptyCargo_Patch
 		{
-			public static bool Prefix() => !IsClient;
+			public static bool Prefix(OrbitalDeployCargoModule.StatesInstance __instance)
+			{
+				if (!IsClient)
+					return true;
+				if (__instance.gameObject.TryGetComponent<OrbitalDeploySyncer>(out var syncer))
+					syncer.RequestDeploy();
+				return false;
+			}
+		}
+
+		/// <summary>The Auto-deploy toggle of a client: the host's value comes back (OrbitalDeploySyncer).</summary>
+		[HarmonyPatch(typeof(OrbitalDeployCargoModule.StatesInstance), nameof(OrbitalDeployCargoModule.StatesInstance.AutoDeploy), MethodType.Setter)]
+		public static class OrbitalDeployCargoModule_AutoDeploy_Patch
+		{
+			public static bool Prefix(OrbitalDeployCargoModule.StatesInstance __instance, bool value)
+			{
+				if (!IsClient)
+					return true;
+				if (__instance.gameObject.TryGetComponent<OrbitalDeploySyncer>(out var syncer))
+					syncer.RequestAutoDeploy(value);
+				return false;
+			}
 		}
 
 		[HarmonyPatch(typeof(OrbitalDeployCargoModule.StatesInstance), nameof(OrbitalDeployCargoModule.StatesInstance.DeployCargoPods))]

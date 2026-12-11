@@ -351,7 +351,7 @@ namespace ONI_Together.Networking.Rockets
 			GoToSpace(sms); // the host's launch has ended, here it still runs
 			var padLocation = ClusterUtil.GetMyWorldLocation(pad);
 			if (craft.Location != padLocation)
-				Hop(padLocation, 0f);
+				Hop(craft, padLocation, 0f);
 			// Clustercraft.Land(pad, false) without its check and fuel burn
 			craft.m_location = padLocation;
 			craft.SetCraftStatus(Clustercraft.CraftStatus.Landing);
@@ -368,20 +368,19 @@ namespace ONI_Together.Networking.Rockets
 				return;
 			if (IsUp(craft.Status) && HostUp)
 			{
-				Hop(HostLocation, _movePotential);
+				Hop(craft, HostLocation, _movePotential);
 				RocketLog.Detail($"client: rocket #{NetId} at {Hex(HostLocation)}");
 			}
 			else
 				WarnOnce($"loc:{Hex(HostLocation)}", $"client: rocket #{NetId} is at {Hex(craft.Location)} ({craft.Status}), on the host at {Hex(HostLocation)} ({HostStatus})");
 		}
 
-		/// <summary>ClusterTraveler.AdvancePathOneStep to a given hex, without fuel.</summary>
-		private void Hop(AxialI hex, float movePotential)
+		/// <summary>ClusterTraveler.AdvancePathOneStep to a given hex, without fuel (a rocket, a payload).</summary>
+		internal static void Hop(ClusterGridEntity entity, AxialI hex, float movePotential)
 		{
-			var t = craft.m_clusterTraveler;
-			if (t == null)
+			if (!entity.TryGetComponent<ClusterTraveler>(out var t))
 			{
-				craft.Location = hex;
+				entity.Location = hex;
 				return;
 			}
 			if (t.m_cachedPath != null && t.m_cachedPath.Count > 0 && t.m_cachedPath[0] == hex)
@@ -390,7 +389,7 @@ namespace ONI_Together.Networking.Rockets
 				t.m_cachedPath = null; // the path is made again from the new hex
 			if (t.revealsFogOfWarAsItTravels)
 				t.ForceRevealLocation(hex);
-			craft.Location = hex;
+			entity.Location = hex;
 			t.UpdateAnimationTags();
 			t.m_movePotential = movePotential;
 		}
