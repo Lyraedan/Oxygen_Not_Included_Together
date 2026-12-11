@@ -43,6 +43,10 @@ namespace ONI_Together.Patches.ToolPatches.Deconstruct
                 objectLayer = (int)occupier.objectLayers.FirstOrDefault();
             }
 
+            // a base-game rocket seat's dupe comes out first, while the clients still have the module
+            if (__instance.TryGetComponent<RocketSeatSyncer>(out var seat))
+                seat.HostDeconstructed();
+
             var packet = new DeconstructCompletePacket { Cell = cell, ObjectLayer = objectLayer, NetId = __instance.GetNetId() };
             PacketSender.SendToAllClients(packet);
             if (__instance.GetComponent<BuildingComplete>() != null)

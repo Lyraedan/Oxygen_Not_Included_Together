@@ -5,6 +5,7 @@ using ONI_Together.Networking.Components;
 using ONI_Together.Networking.Packets.World;
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using UnityEngine;
 
 namespace ONI_Together.Patches.World
@@ -12,7 +13,8 @@ namespace ONI_Together.Patches.World
 	/// <summary>
 	/// Makes critter and gameplay entity spawning host-authoritative (Issue #154):
 	/// blocks clients from locally rolling/spawning eggs, hatched babies, grown adults,
-	/// butcher drops, and plant seeds, and replicates host-side spawns via SpawnUtils.BroadcastSpawn.
+	/// butcher drops, plant seeds and a base-game rocket's landing loot, and replicates host-side
+	/// spawns via SpawnUtils.BroadcastSpawn.
 	/// </summary>
 	internal static class EntitySpawnSyncPatches
 	{
@@ -294,6 +296,48 @@ namespace ONI_Together.Patches.World
 			{
 				if (MultiplayerSession.IsHostInSession && __result != null && !__result.IsNullOrDestroyed())
 					SpawnUtils.BroadcastSpawn(__result, __result.activeSelf);
+			}
+		}
+
+		// --- Landing loot of a base-game rocket (each peer would roll its own) ---
+		// A cargo bay's contents reach the clients by its StorageSyncer (the host's solids also go out as Scenario
+		// spawns, which the host's Store packet removes there again); data banks, the rare item and artifacts are
+		// captured on the host and broadcast.
+
+		[HarmonyPatch(typeof(CargoBay), nameof(CargoBay.SpawnResources))]
+		internal static class CargoBay_SpawnResources_Patch
+		{
+			static bool Prefix()
+			{
+				return !MultiplayerSession.IsClient;
+			}
+		}
+
+		[HarmonyPatch]
+		internal static class RocketLandingLoot_Patch
+		{
+			static IEnumerable<MethodBase> TargetMethods()
+			{
+				yield return AccessTools.Method(typeof(ResearchModule), nameof(ResearchModule.OnLand));
+				yield return AccessTools.Method(typeof(ArtifactFinder), nameof(ArtifactFinder.OnLand));
+			}
+
+			static bool Prefix()
+			{
+				if (!MultiplayerSession.InActiveSession)
+					return true;
+
+				if (MultiplayerSession.IsClient)
+					return false;
+
+				BeginCapture();
+				return true;
+			}
+
+			static void Postfix()
+			{
+				if (_capturingHostSpawns)
+					EndCaptureAndBroadcast();
 			}
 		}
 	}

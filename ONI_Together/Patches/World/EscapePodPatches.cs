@@ -77,7 +77,8 @@ namespace ONI_Together.Patches.World
 		/// <summary>
 		/// A dupe taken out of storage is a new object; it registers its NetId when it spawns, a frame later, and the
 		/// effects restored here went to the clients with NetId 0. On the host it registers now. A lander's dupe is
-		/// announced to the clients here, before the packets about it; on a client it takes the host's NetId here.
+		/// announced to the clients here, before the packets about it; a base-game rocket seat (<see cref="RocketSeatSyncer"/>)
+		/// notes its dupe's NetId for them. On a client the dupe takes the host's NetId here.
 		/// </summary>
 		[HarmonyPatch(typeof(MinionStorage), nameof(MinionStorage.CopyMinion), new[] { typeof(StoredMinionIdentity), typeof(MinionIdentity) })]
 		public static class MinionStorage_CopyMinion_Patch
@@ -90,9 +91,13 @@ namespace ONI_Together.Patches.World
 				{
 					dest_id.gameObject.AddOrGet<NetworkIdentity>().RegisterIdentity();
 					DupeLanderSyncer.Releasing?.HostReleases(dest_id);
+					RocketSeatSyncer.Releasing?.HostReleases(dest_id);
 				}
 				else if (MultiplayerSession.IsClient)
+				{
 					DupeLanderSyncer.Releasing?.ClientReleases(dest_id);
+					RocketSeatSyncer.Releasing?.ClientReleases(dest_id);
+				}
 			}
 		}
 	}
