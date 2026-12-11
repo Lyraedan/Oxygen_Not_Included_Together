@@ -7,13 +7,25 @@ using UnityEngine;
 namespace ONI_Together.Patches.World
 {
 	/// <summary>
-	/// Escape pods of a habitat destroyed in space (see <see cref="DupeLanderSyncer"/>): the host's pods are the
-	/// ones, and a client's dupe comes out of its pod when the host's does.
+	/// Landers that bring a dupe down (see <see cref="DupeLanderSyncer"/>): escape pods of a habitat destroyed in space,
+	/// whose host's pods are the ones, and the Pioneer module's lander. A client's dupe comes out when the host's does.
 	/// </summary>
 	internal static class EscapePodPatches
 	{
 		[HarmonyPatch(typeof(EscapePodConfig), nameof(EscapePodConfig.CreatePrefab))]
 		public static class EscapePodConfig_CreatePrefab_Patch
+		{
+			public static void Postfix(GameObject __result)
+			{
+				if (__result == null)
+					return;
+				__result.AddOrGet<NetworkIdentity>();
+				__result.AddOrGet<DupeLanderSyncer>();
+			}
+		}
+
+		[HarmonyPatch(typeof(PioneerLanderConfig), nameof(PioneerLanderConfig.CreatePrefab))]
+		public static class PioneerLanderConfig_CreatePrefab_Patch
 		{
 			public static void Postfix(GameObject __result)
 			{
@@ -56,6 +68,26 @@ namespace ONI_Together.Patches.World
 			}
 		}
 
+		/// <summary>
+		/// A Pioneer or Scout module's lander coming down. Its exhaust is the host's, which reaches a client by the world
+		/// sync, so a client's lander makes none. A client's Pioneer lander that still holds its dupe waits just above the ground.
+		/// </summary>
+		[HarmonyPatch(typeof(CargoLander.StatesInstance), nameof(CargoLander.StatesInstance.LandingUpdate))]
+		public static class CargoLander_LandingUpdate_Patch
+		{
+			public static void Prefix(CargoLander.StatesInstance __instance)
+			{
+				if (MultiplayerSession.IsClient)
+					__instance.exhaustEmitRate = 0f;
+			}
+
+			public static void Postfix(CargoLander.StatesInstance __instance)
+			{
+				if (MultiplayerSession.InActiveSession && __instance.gameObject.TryGetComponent<DupeLanderSyncer>(out var lander))
+					lander.OnLandingTick(__instance);
+			}
+		}
+
 		/// <summary>A client's lander lets its dupe out when the host's does; the host's tells its clients which dupe it is.</summary>
 		[HarmonyPatch(typeof(CargoDropperMinion.StatesInstance), nameof(CargoDropperMinion.StatesInstance.JettisonCargo))]
 		public static class CargoDropperMinion_JettisonCargo_Patch
@@ -93,6 +125,22 @@ namespace ONI_Together.Patches.World
 				}
 				else if (MultiplayerSession.IsClient)
 					DupeLanderSyncer.Releasing?.ClientReleases(dest_id);
+			}
+		}
+
+		/// <summary>
+		/// The host's Pioneer lander, in its module's storage, takes its dupe (the callback of the deploy's move chore): the
+		/// dupe the game serializes is the one the clients put in theirs (LanderDeploySyncer).
+		/// </summary>
+		[HarmonyPatch(typeof(MinionStorage), nameof(MinionStorage.SerializeMinion))]
+		public static class MinionStorage_SerializeMinion_Patch
+		{
+			public static void Prefix(MinionStorage __instance, GameObject minion)
+			{
+				var module = __instance.transform.parent;
+				if (MultiplayerSession.IsHostInSession && module != null && module.TryGetComponent<LanderDeploySyncer>(out var syncer)
+					&& minion.TryGetComponent<MinionIdentity>(out var dupe))
+					syncer.HostLoadsDupe(dupe);
 			}
 		}
 	}

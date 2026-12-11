@@ -101,6 +101,8 @@ namespace ONI_Together.Patches.World
                         return;
                     if (SuitLockerEquipPacket.InHostCall > 0)
                         return; // a suit moving between a locker and a dupe; SuitLockerEquipPacket covers it
+                    if (Networking.Rockets.LanderDeploySyncer.HostDeploying)
+                        return; // a module's rover moving into its lander; the lander's clients move theirs (LanderDeploySyncer)
 
                     var storageIdentity = __instance.GetNetIdentity();
                     if (storageIdentity == null || storageIdentity.NetId == 0)

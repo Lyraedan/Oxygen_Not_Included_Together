@@ -2,6 +2,7 @@ using HarmonyLib;
 using ONI_Together.Networking;
 using ONI_Together.Networking.Packets.World;
 using ONI_Together.Networking.Rockets;
+using UnityEngine;
 
 namespace ONI_Together.Patches.World
 {
@@ -214,16 +215,48 @@ namespace ONI_Together.Patches.World
 			public static bool Prefix() => !IsClient;
 		}
 
-		[HarmonyPatch(typeof(JettisonableCargoModule.StatesInstance), nameof(JettisonableCargoModule.StatesInstance.EmptyCargo))]
-		public static class JettisonableCargoModule_EmptyCargo_Patch
+		/// <summary>
+		/// A client's player placed a Pioneer or Scout lander (the place tool's callback): the host deploys it
+		/// (LanderDeploySyncer).
+		/// </summary>
+		[HarmonyPatch(typeof(JettisonableCargoModule.StatesInstance), nameof(JettisonableCargoModule.StatesInstance.OnLanderPlaced))]
+		public static class JettisonableCargoModule_OnLanderPlaced_Patch
 		{
-			public static bool Prefix() => !IsClient;
+			public static bool Prefix(JettisonableCargoModule.StatesInstance __instance, int cell)
+			{
+				if (!IsClient)
+					return true;
+				if (__instance.gameObject.TryGetComponent<LanderDeploySyncer>(out var syncer))
+					syncer.ClientPlaced(__instance, cell);
+				return false;
+			}
 		}
 
+		/// <summary>
+		/// The lander leaves its module: on a client only when the host's did (LanderDeploySyncer), and the host tells its
+		/// clients which lander it was; what the host's moves into its lander goes with it, not as stores.
+		/// </summary>
 		[HarmonyPatch(typeof(JettisonableCargoModule.StatesInstance), nameof(JettisonableCargoModule.StatesInstance.FinalDeploy))]
 		public static class JettisonableCargoModule_FinalDeploy_Patch
 		{
-			public static bool Prefix() => !IsClient;
+			public static bool Prefix(JettisonableCargoModule.StatesInstance __instance, out GameObject __state)
+			{
+				__state = __instance.landerContainer.FindFirst(__instance.def.landerPrefabID);
+				if (!IsClient)
+				{
+					LanderDeploySyncer.HostDeployStarts();
+					return true;
+				}
+				return __instance.gameObject.TryGetComponent<LanderDeploySyncer>(out var syncer) && syncer.ClientMayDeploy;
+			}
+
+			public static void Postfix(JettisonableCargoModule.StatesInstance __instance, GameObject __state)
+			{
+				if (MultiplayerSession.IsHostInSession && __instance.gameObject.TryGetComponent<LanderDeploySyncer>(out var syncer))
+					syncer.HostDeployed(__instance, __state);
+			}
+
+			public static void Finalizer() => LanderDeploySyncer.HostDeployEnds();
 		}
 
 		/// <summary>The cells the exhaust breaks come from the host by the normal world sync.</summary>
