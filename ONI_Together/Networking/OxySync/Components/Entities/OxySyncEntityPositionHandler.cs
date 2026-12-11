@@ -34,17 +34,13 @@ namespace ONI_Together.Networking.OxySync.Components
         private float _lastHeartbeatTime;
         private Vector3 _lastPosition;
 
-        private bool _IsDuplicant = false;
         public bool IsDuplicant
         {
-            get
-            {
-                return _IsDuplicant;
-            }
+            get => field;
             set
             {
-                _IsDuplicant = value;
-                if (_IsDuplicant)
+                field = value;
+                if (field)
                 {
                     SyncInterval = 0.033f; // 30 Hz for duplicants
                     InterestGroup = -1; // Always broadcast duplicant transforms so chunk-edge dropouts never trigger 0.5s resync teleports
