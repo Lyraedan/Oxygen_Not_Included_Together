@@ -35,16 +35,6 @@ namespace ONI_Together.Patches.World
 			}
 		}
 
-		[HarmonyPatch(typeof(Clustercraft), nameof(Clustercraft.BurnFuelForTravel))]
-		public static class Clustercraft_BurnFuelForTravel_Patch
-		{
-			public static void Postfix(Clustercraft __instance)
-			{
-				if (__instance.TryGetComponent<RocketCounters>(out var counters))
-					counters.BurnCount++;
-			}
-		}
-
 		// ------------------------------------------------------------------ client: no flight decisions
 
 		[HarmonyPatch(typeof(Clustercraft), nameof(Clustercraft.RequestLaunch))]

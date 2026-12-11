@@ -19,6 +19,29 @@ namespace ONI_Together.Patches.World
 			public static void Postfix(LaunchPad __instance) => __instance.gameObject.AddOrGet<LaunchPadSyncer>();
 		}
 
+		/// <summary>
+		/// A landed rocket's pad moves cargo between the rocket and its ports (LaunchPadMaterialDistributor) on the host.
+		/// A client's pad works out the same state (loading, unloading, transfer complete) from the host's cargo bays and
+		/// port buffers, which are synced, but moves nothing: <see cref="PickupablePatches.PickupableTakePatch"/> takes
+		/// nothing while <see cref="ClientDryRun"/> is set.
+		/// </summary>
+		[HarmonyPatch]
+		public static class LaunchPadMaterialDistributor_Transfer_Patch
+		{
+			internal static bool ClientDryRun { get; private set; }
+
+			[HarmonyTargetMethods]
+			internal static IEnumerable<System.Reflection.MethodBase> TargetMethods()
+			{
+				yield return AccessTools.Method(typeof(LaunchPadMaterialDistributor.Instance), nameof(LaunchPadMaterialDistributor.Instance.EmptyRocket));
+				yield return AccessTools.Method(typeof(LaunchPadMaterialDistributor.Instance), nameof(LaunchPadMaterialDistributor.Instance.FillRocket));
+			}
+
+			public static void Prefix() => ClientDryRun = MultiplayerSession.IsClient;
+
+			public static void Finalizer() => ClientDryRun = false;
+		}
+
 		[HarmonyPatch(typeof(LaunchPad), nameof(LaunchPad.AddBaseModule))]
 		public static class LaunchPad_AddBaseModule_Patch
 		{
@@ -91,6 +114,29 @@ namespace ONI_Together.Patches.World
 		public static class RocketModuleCluster_OnNewConstruction_Patch
 		{
 			public static void Postfix(RocketModuleCluster __instance) => RocketModuleOps.OnHostModuleBuilt(__instance);
+		}
+
+		/// <summary>
+		/// The cargo, fuel, oxidizer, radbolts, drill diamonds and data banks of a rocket module are the host's.
+		/// Not here: modules whose storage holds a lander, a rover or a dupe, critters, an artifact (a receptacle) and
+		/// habitats (their conduit buffers).
+		/// </summary>
+		[HarmonyPatch(typeof(RocketModuleCluster), nameof(RocketModuleCluster.OnSpawn))]
+		public static class RocketModuleCluster_OnSpawn_Patch
+		{
+			public static void Postfix(RocketModuleCluster __instance)
+			{
+				var go = __instance.gameObject;
+				if (go.GetComponents<Storage>().Length > 1)
+					return;
+				// fuel, oxidizer and radbolt tanks, cargo bays, the robo pilot's data banks, the drill's diamonds,
+				// hex collectors (cargo bays and the data bank module take what lies in their hex), the orbital cargo module
+				if (go.TryGetComponent<FuelTank>(out _) || go.TryGetComponent<OxidizerTank>(out _) || go.TryGetComponent<HEPFuelTank>(out _)
+					|| go.TryGetComponent<CargoBayCluster>(out _) || go.TryGetComponent<RoboPilotModule>(out _)
+					|| go.GetDef<ResourceHarvestModule.Def>() != null || go.GetDef<RocketModuleHexCellCollector.Def>() != null
+					|| go.GetDef<OrbitalDeployCargoModule.Def>() != null)
+					go.AddOrGet<RocketModuleStorageSyncer>();
+			}
 		}
 
 		/// <summary>
