@@ -206,11 +206,20 @@ namespace ONI_Together.Patches.World
 			}
 		}
 
-		/// <summary>A door that is removed before its interior came (a client, see above) has none to take down.</summary>
+		/// <summary>
+		/// A door that is removed before its interior came (a client, see above) has none to take down. On the host,
+		/// the escape pods the interior's dupes went into go to the clients now, then a self-destruct that waits for them.
+		/// </summary>
 		[HarmonyPatch(typeof(ClusterManager), nameof(ClusterManager.DestoryRocketInteriorWorld))]
 		public static class ClusterManager_DestoryRocketInteriorWorld_Patch
 		{
 			public static bool Prefix(int world_id) => world_id >= 0;
+
+			public static void Postfix(ClustercraftExteriorDoor door)
+			{
+				if (MultiplayerSession.IsHostInSession)
+					RocketSyncer.Of(door)?.HostInteriorDestroyed();
+			}
 		}
 	}
 }
