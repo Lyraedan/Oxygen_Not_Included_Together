@@ -40,11 +40,11 @@ namespace ONI_Together.Networking.OxySync.Components
             set
             {
                 field = value;
-                if (field)
-                {
-                    SyncInterval = 0.033f; // 30 Hz for duplicants
-                    InterestGroup = -1; // Always broadcast duplicant transforms so chunk-edge dropouts never trigger 0.5s resync teleports
-                }
+                if (!field)
+                    return;
+                
+                SyncInterval = 0.033f; // 30 Hz for duplicants
+                InterestGroup = -1; // Always broadcast duplicant transforms so chunk-edge dropouts never trigger 0.5s resync teleports
             }
         }
 
