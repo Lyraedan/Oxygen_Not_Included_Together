@@ -9,6 +9,8 @@ namespace ONI_Together.Networking.OxySync.Components
     [SkipSaveFileSerialization]
     public class OxySyncEntityPositionHandler : NetworkTransform
     {
+        // In the future if its needed it could be worth adding a EntityType enum here so that we can distinguish between robots, duplicants, critters etc
+        
         [MyCmpGet]
         private KBatchedAnimController kbac;
         [MyCmpGet]
