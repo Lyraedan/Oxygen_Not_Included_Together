@@ -117,9 +117,9 @@ namespace ONI_Together.Patches.World
 		}
 
 		/// <summary>
-		/// The cargo, fuel, oxidizer, radbolts, drill diamonds and data banks of a rocket module are the host's.
-		/// Not here: modules whose storage holds a lander, a rover or a dupe, critters, an artifact (a receptacle) and
-		/// habitats (their conduit buffers).
+		/// The cargo, fuel, oxidizer, radbolts, drill diamonds and data banks of a rocket module are the host's, and so
+		/// is the artifact in an artifact bay (<see cref="ArtifactModuleSyncer"/>). Not here: modules whose storage
+		/// holds a lander, a rover or a dupe, critters and habitats (their conduit buffers).
 		/// </summary>
 		[HarmonyPatch(typeof(RocketModuleCluster), nameof(RocketModuleCluster.OnSpawn))]
 		public static class RocketModuleCluster_OnSpawn_Patch
@@ -127,6 +127,11 @@ namespace ONI_Together.Patches.World
 			public static void Postfix(RocketModuleCluster __instance)
 			{
 				var go = __instance.gameObject;
+				if (go.TryGetComponent<ArtifactModule>(out _))
+				{
+					go.AddOrGet<ArtifactModuleSyncer>();
+					return;
+				}
 				if (go.GetComponents<Storage>().Length > 1)
 					return;
 				// fuel, oxidizer and radbolt tanks, cargo bays, the robo pilot's data banks, the drill's diamonds,
