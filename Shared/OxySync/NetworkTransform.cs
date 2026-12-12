@@ -8,7 +8,7 @@ namespace Shared.OxySync
 {
     public class NetworkTransform : NetworkBehaviour
     {
-        [SyncVar(Epsilon = 0.01f, SendMode = (int)(PacketSendMode.Unreliable | PacketSendMode.Immediate))]
+        [SyncVar(Epsilon = 0.01f, Hook = nameof(OnNetPositionChanged), SendMode = (int)(PacketSendMode.Unreliable | PacketSendMode.Immediate))]
         protected Vector3 _netPosition;
 
         [SyncVar(Epsilon = 0.01f, SendMode = (int) PacketSendMode.Unreliable)]
@@ -101,6 +101,14 @@ namespace Shared.OxySync
 
         private static readonly double StopwatchTicksToMs = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
         private static long GetLocalTimeMs() => (long)(System.Diagnostics.Stopwatch.GetTimestamp() * StopwatchTicksToMs);
+
+        /// <summary>
+        /// Called on a client after <see cref="_netPosition"/> has been written for a received
+        /// packet, before the value is appended to the interpolation buffer.
+        /// </summary>
+        protected virtual void OnNetPositionChanged(Vector3 previousPosition, Vector3 newPosition)
+        {
+        }
 
         protected void ResetSnapshots(Vector3 position, Quaternion rotation, Vector3 scale)
         {
