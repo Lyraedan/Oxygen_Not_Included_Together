@@ -33,6 +33,8 @@ namespace ONI_Together.Networking.Transport.Lan
         public static NetManager ServerInstance => _server;
         public static ulong CLIENT_ID { get; private set; } = 1;
 
+        protected static void UseHostId() => CLIENT_ID = 1;
+
         /// <summary>
         /// MaxLobbySize is the total player count, including the host.
         /// </summary>
@@ -117,6 +119,8 @@ namespace ONI_Together.Networking.Transport.Lan
             return false;
         }
 
+        protected bool IsMarkedLoading(ulong clientId) => _loadingClients.Exists(c => c.ClientId == clientId);
+
         public override bool HasPendingLoadingClients()
         {
             PruneExpiredLoadingClients(Time.realtimeSinceStartup, notifyReadyManager: false);
@@ -137,7 +141,7 @@ namespace ONI_Together.Networking.Transport.Lan
             return names;
         }
 
-        private void PruneExpiredLoadingClients(float now, bool notifyReadyManager)
+        protected void PruneExpiredLoadingClients(float now, bool notifyReadyManager)
         {
             bool removedAny = false;
             for (int i = _loadingClients.Count - 1; i >= 0; i--)

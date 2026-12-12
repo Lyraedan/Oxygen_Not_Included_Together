@@ -6,6 +6,8 @@ using ONI_Together.Misc;
 using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.Packets.Architecture;
 using ONI_Together.Networking.States;
+using ONI_Together.Networking.Transport.Relay;
+using Shared.Networking.Dedicated;
 using Shared;
 using Shared.Profiling;
 using System;
@@ -24,6 +26,7 @@ namespace ONI_Together.Networking.Transport.Lan
         private static NetManager _client;
         private static EventBasedNetListener _listener;
         private static NetPeer _serverPeer;
+        private static RelayTunnel _tunnel;
 
         /// <summary>
         /// Set once OnConnectedToServer has run for the current connection attempt.
@@ -179,8 +182,11 @@ namespace ONI_Together.Networking.Transport.Lan
             {
                 AutoRecycle = true,
                 DisconnectTimeout = Configuration.Instance.Client.TimeoutSeconds * 1000,
+                UpdateTime = 5,
                 UnsyncedEvents = false,
-                ChannelsCount = 4,
+                ChannelsCount = RelayProtocol.ChannelCount,
+                MtuDiscovery = true,
+                PingInterval = 500,
                 EnableStatistics = true
             };
 
@@ -188,8 +194,11 @@ namespace ONI_Together.Networking.Transport.Lan
             DebugConsole.Log("[LiteNetLibClient] Connecting to " + ip + ":" + port + "...");
 
             var writer = new NetDataWriter();
-            writer.Put("ONI_TOGETHER");
+            writer.Put(RelayProtocol.ConnectionKey);
+            writer.Put(RelaySession.BuildHello());
             _connectedEventDelivered = false;
+            _tunnel?.Dispose();
+            _tunnel = RelayTunnel.Open(ref ip, ref port);
             _serverPeer = _client.Connect(ip, port, writer);
 
             int timeout = Configuration.Instance.Client.TimeoutSeconds;
@@ -198,12 +207,13 @@ namespace ONI_Together.Networking.Transport.Lan
 
         private IEnumerator WaitForConnectionSuccess(int timeoutSeconds)
         {
+            NetManager attempt = _client;
             float elapsed = 0f;
             float connectedWithoutEventSince = -1f;
 
             while (elapsed < timeoutSeconds)
             {
-                if (_connectedEventDelivered)
+                if (_connectedEventDelivered || _client != attempt)
                     yield break;
 
                 if (_serverPeer != null && _serverPeer.ConnectionState == ConnectionState.Connected)
@@ -225,7 +235,7 @@ namespace ONI_Together.Networking.Transport.Lan
                 elapsed += 0.5f;
             }
 
-            if (_serverPeer == null || _serverPeer.ConnectionState != ConnectionState.Connected)
+            if (_client == attempt && (_serverPeer == null || _serverPeer.ConnectionState != ConnectionState.Connected))
             {
                 DebugConsole.LogError("[LiteNetLibClient] Connection timed out.");
                 Disconnect();
@@ -247,6 +257,16 @@ namespace ONI_Together.Networking.Transport.Lan
             _connectedEventDelivered = true;
 
             _serverPeer = peer;
+
+            if (!Utils.IsInGame())
+            {
+                RelaySession.ForgetPendingHost();
+            }
+            else if (RelaySession.HostAfterLoad)
+            {
+                DebugConsole.Log("[LiteNetLibClient] Reconnected to the dedicated server to host the loaded colony.");
+                return;
+            }
             CLIENT_ID = (ulong)peer.RemoteId + 2;
 
             OnClientConnected?.Invoke();
@@ -268,13 +288,15 @@ namespace ONI_Together.Networking.Transport.Lan
             using var _ = Profiler.Scope();
 
             _serverPeer = null;
+            RelaySession.OnConnectionLost();
 
             OnClientDisconnected?.Invoke();
             MultiplayerSession.ConnectedPlayers.Clear();
 
             var (reason, message) = GetDisconnectInfo(disconnectInfo);
             DebugConsole.Log($"[LiteNetLibClient] Disconnected from server. Reason: {disconnectInfo.Reason} ({reason})");
-            OnReturnToMenu?.Invoke(reason, message);
+            if (!RelaySession.Crashed)
+                OnReturnToMenu?.Invoke(reason, message);
         }
 
         private (string reason, string message) GetDisconnectInfo(DisconnectInfo info)
@@ -287,6 +309,9 @@ namespace ONI_Together.Networking.Transport.Lan
                         STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.CONNECTION_TIMED_OUT_DESC
                     );
 
+                case DisconnectReason.RemoteConnectionClose when TryReadRejectReason(info, out string farewell):
+                    return (STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.HOST_DISCONNECTED, farewell);
+
                 case DisconnectReason.RemoteConnectionClose:
                 case DisconnectReason.DisconnectPeerCalled:
                     return (
@@ -295,6 +320,8 @@ namespace ONI_Together.Networking.Transport.Lan
                     );
 
                 case DisconnectReason.ConnectionRejected:
+                    if (TryReadRejectReason(info, out string why))
+                        return (STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.CONNECTION_REJECTED, why);
                     return (
                         STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.CONNECTION_REJECTED,
                         STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.CONNECTION_REJECTED_DESC
@@ -317,10 +344,34 @@ namespace ONI_Together.Networking.Transport.Lan
             }
         }
 
+        private static bool TryReadRejectReason(DisconnectInfo info, out string reason)
+        {
+            reason = string.Empty;
+            try
+            {
+                var data = info.AdditionalData;
+                if (data == null || data.AvailableBytes <= 0)
+                    return false;
+                if (!data.TryGetString(out string key) || key != RelayProtocol.RejectKey)
+                    return false;
+                if (!data.TryGetInt(out int code) || !data.TryGetString(out string english))
+                    return false;
+                string[] args = data.TryGetStringArray(out string[] values) ? values : Array.Empty<string>();
+
+                reason = RelaySession.DescribeRejection((RelayRejectCode)code, english, args);
+                return !string.IsNullOrEmpty(reason);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
         private void OnNetworkReceive(NetPeer peer, NetPacketReader reader, byte channelNumber, DeliveryMethod deliveryMethod)
         {
             byte[] rawData = reader.GetRemainingBytes();
-            _incomingPackets.Enqueue(rawData);
+            if (!RelaySession.TryHandleImmediately(rawData))
+                _incomingPackets.Enqueue(rawData);
         }
 
         private void OnNetworkError(IPEndPoint endPoint, SocketError socketError)
@@ -332,13 +383,30 @@ namespace ONI_Together.Networking.Transport.Lan
         {
             using var _ = Profiler.Scope();
 
+            RelaySession.Reset();
             _serverPeer?.Disconnect();
             _client?.Stop();
+            _tunnel?.Dispose();
+            _tunnel = null;
             _serverPeer = null;
             _connectedEventDelivered = false;
             _client = null;
 
             while (_incomingPackets.TryDequeue(out var _)) { }
+        }
+
+        internal static void ResumeAsClient()
+        {
+            while (_incomingPackets.TryDequeue(out var _)) { }
+
+            CLIENT_ID = (ulong)_serverPeer.RemoteId + 2;
+            MultiplayerSession.Clear();
+            MultiplayerSession.SetHost(1);
+            MultiplayerSession.InActiveSession = true;
+            MultiplayerSession.ConnectedPlayers[1] = new MultiplayerPlayer(1) { Connection = _serverPeer };
+            MultiplayerSession.KnownPlayerNames[CLIENT_ID] = Utils.GetLocalPlayerName();
+            PacketHandler.readyToProcess = true;
+            GameClient.SetState(ONI_Together.Networking.States.ClientState.Connected);
         }
 
         public override void ReconnectToSession()
@@ -371,7 +439,10 @@ namespace ONI_Together.Networking.Transport.Lan
             {
                 try
                 {
-                    PacketHandler.HandleIncoming(data);
+                    if (RelayProtocol.IsFrame(data))
+                        RelaySession.HandleFrame(data);
+                    else
+                        PacketHandler.HandleIncoming(data);
                 }
                 catch (Exception ex)
                 {

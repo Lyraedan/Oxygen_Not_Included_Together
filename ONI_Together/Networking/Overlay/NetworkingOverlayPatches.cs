@@ -155,7 +155,7 @@ namespace ONI_Together.Networking.Overlay
 					string hotkey = "<b><color=#F44A4A>[SHIFT + F5]</b></color>";
 					list.Add(new Tuple<string, TextStyleSetting>($"{STRINGS.UI.OVERLAYS.NETWORKACTIVITY.TOOLTIP} {hotkey}",
 						ToolTipScreen.Instance.defaultTooltipBodyStyle));
-					if (MultiplayerSession.IsClient && NetworkConfig.TransportClient != null)
+					if ((MultiplayerSession.IsClient || Transport.Relay.RelaySession.IsHosting) && NetworkConfig.TransportClient != null)
 					{
 						int ping = NetworkConfig.TransportClient.GetPing();
 						if (ping >= 0)

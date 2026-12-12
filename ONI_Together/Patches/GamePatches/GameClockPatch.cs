@@ -39,12 +39,12 @@ namespace ONI_Together.Patches.GamePatches
             GameServerHardSync.ResetCycleCounter();
         }
 
-		// Allow clients to advance time smoothly locally; host sync will correct drift
+		// Only the host decides what time it is, a client takes the time it is told
 		[HarmonyPatch(nameof(GameClock.AddTime))]
 		[HarmonyPrefix]
 		public static bool AddTime_Prefix()
 		{
-			return true;
+			return allowAddTimeForSetTime || !MultiplayerSession.InActiveSession || !MultiplayerSession.IsClient;
 		}
 
 		// Host logic: send WorldCyclePacket every 1s and trigger HardSync at cycle start
