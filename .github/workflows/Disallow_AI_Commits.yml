@@ -1,0 +1,37 @@
+name: Prohibit AI commits
+
+on:
+    pull_request:
+        branches: ["main"]
+
+jobs:
+    no-ai-commits:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v6
+              with:
+                  # Required so the full commit range is available
+                  fetch-depth: 0
+
+            - id: ai_check
+              uses: Jondolf/ai-commit-check@v1
+              with:
+                  fail-on-detection: false
+
+            - name: Warn about AI commits
+              if: steps.ai_check.outputs.ai-commits-found == 'true'
+              env:
+                  COUNT: ${{ steps.ai_check.outputs.count }}
+                  COMMITS: ${{ steps.ai_check.outputs.commits }}
+              run: |
+                  echo "::warning title=AI commits detected::Found ${COUNT} AI commit(s)"
+                  {
+                      echo "### AI-authored commits detected"
+                      echo ""
+                      echo "**Note:** Lyraedan to review and desloppify before merging."
+                      echo ""
+                      echo "${COUNT} commit(s) matched AI signatures:"
+                      echo '```'
+                      echo "${COMMITS}"
+                      echo '```'
+                  } >> "$GITHUB_STEP_SUMMARY"
