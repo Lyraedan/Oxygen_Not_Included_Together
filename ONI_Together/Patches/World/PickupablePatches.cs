@@ -101,6 +101,16 @@ namespace ONI_Together.Patches.World
         [HarmonyPatch(typeof(Pickupable), nameof(Pickupable.Take))]
         public static class PickupableTakePatch
         {
+            // a client's launch pad works out its transfer state but moves no cargo (the host does)
+            public static bool Prefix(ref Pickupable __result)
+            {
+                using var _ = Profiler.Scope();
+                if (!RocketBuildPatches.LaunchPadMaterialDistributor_Transfer_Patch.ClientDryRun)
+                    return true;
+                __result = null;
+                return false;
+            }
+
             public static void Postfix(Pickupable __instance)
             {
                 using var _ = Profiler.Scope();
