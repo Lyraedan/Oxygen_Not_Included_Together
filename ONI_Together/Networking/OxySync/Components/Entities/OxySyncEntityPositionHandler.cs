@@ -17,6 +17,10 @@ namespace ONI_Together.Networking.OxySync.Components
         private Navigator navigator;
         [MyCmpGet]
         private Facing facing;
+        [MyCmpGet]
+        private Baggable baggable;
+        [MyCmpGet]
+        private CreatureBrain brain;
 
         [SyncVar]
         private bool _netFlipX;
@@ -96,19 +100,19 @@ namespace ONI_Together.Networking.OxySync.Components
 
         protected override void OnNetPositionChanged(Vector3 previousPosition, Vector3 newPosition)
         {
-            // Safety net: if a living critter was hidden while carried or stored in a trap/container
-            // and the host resumes broadcasting its position, reactivate it on the client.
-            if (isServer || gameObject.activeSelf || IsDuplicant)
+            // Host never applies its own sync vars, and dupes manage their own visibility.
+            if (isServer || IsDuplicant || gameObject.activeSelf)
                 return;
 
-            bool hasBaggable = TryGetComponent<Baggable>(out var baggable);
-            if (!TryGetComponent<CreatureBrain>(out _) && !hasBaggable)
+            // If a living critter was hidden while carried or stored in a trap/container
+            // and the host resumes broadcasting its position, reactivate it on the client.
+            if (baggable == null && brain == null)
                 return;
 
             gameObject.SetActive(true);
             transform.SetPosition(newPosition);
             ResetSnapshots(newPosition, _netRotation, _netScale);
-            if (hasBaggable && baggable != null)
+            if (baggable != null)
                 baggable.SetVisible(true);
         }
 
