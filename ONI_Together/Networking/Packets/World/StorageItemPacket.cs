@@ -114,8 +114,6 @@ namespace ONI_Together.Networking.Packets.World
                 {
                     pickupable.gameObject.SetActive(true);
                     pickupable.transform.SetPosition(storage.transform.position);
-                    if (pickupable.TryGetComponent<KCollider2D>(out var collider))
-                        collider.MarkDirty(force: true);
                     if (hasBaggable && baggable != null)
                         baggable.SetVisible(true);
                 }

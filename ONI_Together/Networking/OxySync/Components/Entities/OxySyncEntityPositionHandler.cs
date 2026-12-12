@@ -94,27 +94,22 @@ namespace ONI_Together.Networking.OxySync.Components
             }
         }
 
-        public override void ApplySyncVar(int fieldHash, object value, long timestamp)
+        protected override void OnNetPositionChanged(Vector3 previousPosition, Vector3 newPosition)
         {
-            base.ApplySyncVar(fieldHash, value, timestamp);
-            _lastSyncReceivedTime = Time.unscaledTime;
-
             // Safety net: if a living critter was hidden while carried or stored in a trap/container
             // and the host resumes broadcasting its position, reactivate it on the client.
-            if (!isServer && !gameObject.activeSelf && fieldHash == NetPositionHash && !_isMinion)
-            {
-                bool hasBaggable = TryGetComponent<Baggable>(out var baggable);
-                if (TryGetComponent<CreatureBrain>(out _) || hasBaggable)
-                {
-                    gameObject.SetActive(true);
-                    transform.SetPosition(_netPosition);
-                    if (TryGetComponent<KCollider2D>(out var collider))
-                        collider.MarkDirty(force: true);
-                    ResetSnapshots(_netPosition, _netRotation, _netScale);
-                    if (hasBaggable && baggable != null)
-                        baggable.SetVisible(true);
-                }
-            }
+            if (isServer || gameObject.activeSelf || IsDuplicant)
+                return;
+
+            bool hasBaggable = TryGetComponent<Baggable>(out var baggable);
+            if (!TryGetComponent<CreatureBrain>(out _) && !hasBaggable)
+                return;
+
+            gameObject.SetActive(true);
+            transform.SetPosition(newPosition);
+            ResetSnapshots(newPosition, _netRotation, _netScale);
+            if (hasBaggable && baggable != null)
+                baggable.SetVisible(true);
         }
 
         [Client]

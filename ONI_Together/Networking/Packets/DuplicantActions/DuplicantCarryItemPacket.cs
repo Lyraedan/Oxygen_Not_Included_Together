@@ -177,8 +177,6 @@ namespace ONI_Together.Networking.Packets.DuplicantActions
 			{
 				carriedIdentity.gameObject.SetActive(true);
 				carriedIdentity.transform.SetPosition(netIdentity.transform.position);
-				if (carriedIdentity.TryGetComponent<KCollider2D>(out var collider))
-					collider.MarkDirty(force: true);
 				if (carriedIdentity.TryGetComponent<Baggable>(out var baggable) && baggable != null)
 					baggable.SetVisible(true);
 			}
