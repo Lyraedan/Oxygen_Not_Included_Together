@@ -28,12 +28,21 @@ namespace ONI_Together.Networking.Packets.Animation
 			{
 				WorkableNetId = workable.GetNetId();
 				WorkableType = workable.GetType().AssemblyQualifiedName;
+				WorkerPosition = worker.transform.GetPosition();
+				TargetPoint = workable.GetTargetPoint();
+				FacingLeft = worker.TryGetComponent(out Facing facing) && facing.GetFacing();
+				NavType = worker.TryGetComponent(out Navigator navigator) && navigator.CurrentNavType != NavType.NumNavTypes ? navigator.CurrentNavType : NavType.Floor;
 			}
 		}
 
 		int WorkerNetId, WorkableNetId;
 		string WorkableType;
 		bool StartingToWork;
+
+		// Where the duplicant stands, faces and how it moves (floor, ladder, pole...) on the host when it starts working
+		Vector3 WorkerPosition, TargetPoint;
+		bool FacingLeft;
+		NavType NavType = NavType.Floor;
 
 		public void Serialize(BinaryWriter writer)
 		{
@@ -45,6 +54,10 @@ namespace ONI_Together.Networking.Packets.Animation
 			{
 				writer.Write(WorkableNetId);
 				writer.Write(WorkableType);
+				writer.Write(WorkerPosition);
+				writer.Write(TargetPoint);
+				writer.Write(FacingLeft);
+				writer.Write((int)NavType);
 			}
 		}
 		public void Deserialize(BinaryReader reader)
@@ -57,6 +70,10 @@ namespace ONI_Together.Networking.Packets.Animation
 			{
 				WorkableNetId = reader.ReadInt32();
 				WorkableType = reader.ReadString();
+				WorkerPosition = reader.ReadVector3();
+				TargetPoint = reader.ReadVector3();
+				FacingLeft = reader.ReadBoolean();
+				NavType = (NavType)reader.ReadInt32();
 			}
 		}
 
@@ -92,6 +109,12 @@ namespace ONI_Together.Networking.Packets.Animation
 			GameObject workableGO = null;
 			if (!StartingToWork)
 			{
+				// A multitool from MultiToolSyncPacket runs without StartWork, so an idle worker would keep showing it
+				if (worker.state == StandardWorker.State.Idle && worker.smi is MultitoolController.Instance multitool)
+				{
+					multitool.StopSM("work stopped on the host");
+					worker.smi = null;
+				}
 				worker.StopWork();
 				return true;
 			}
@@ -151,7 +174,7 @@ namespace ONI_Together.Networking.Packets.Animation
 				{
 					worker.StopWork();
 				}
-				worker.StartWork(new(workable));
+				StartWorkAimed(worker, workable);
 			}
 			catch (System.Exception ex)
 			{
@@ -165,6 +188,36 @@ namespace ONI_Together.Networking.Packets.Animation
 			return true;
 		}
 
+		// The game picks the multitool's angle once, in StartWork, from where the duplicant stands at that moment.
+		// On a client the duplicant is still interpolating towards the host's spot, so it would aim from the wrong place
+		// for the whole job. The angle also depends on how it moves (from a ladder or pole it uses other animations),
+		// which reaches the client later too. Aim from the host's position, facing and way of moving, then let the interpolation finish the walk.
+		private void StartWorkAimed(StandardWorker worker, Workable workable) =>
+			Aimed(worker, workable, WorkerPosition, TargetPoint, FacingLeft, NavType, () => worker.StartWork(new(workable)));
+
+		// The angle comes from the way from the duplicant to the target. A target that moves, like an item on the floor,
+		// can lie somewhere else on the client, so the duplicant is put where it has the host's way to the client's target.
+		// Only for this one call and back before anything else runs: a plain transform write, not SetPosition, so no cell
+		// change is reported and OxySyncEntityPositionHandler keeps driving the shown position as before.
+		internal static void Aimed(StandardWorker worker, Workable workable, Vector3 hostWorker, Vector3 hostTarget, bool facingLeft, NavType navType, System.Action start)
+		{
+			Transform transform = worker.transform;
+			Vector3 shown = transform.position;
+			if (worker.TryGetComponent(out Facing facing))
+				facing.SetFacing(facingLeft);
+			if (worker.TryGetComponent(out Navigator navigator))
+				navigator.SetCurrentNavType(navType);
+			transform.position = workable.GetTargetPoint() - hostTarget + hostWorker;
+			try
+			{
+				start();
+			}
+			finally
+			{
+				transform.position = shown;
+			}
+		}
+
 		private StandardWorker_WorkingState_Packet Clone()
 		{
 			return new StandardWorker_WorkingState_Packet
@@ -172,7 +225,11 @@ namespace ONI_Together.Networking.Packets.Animation
 				WorkerNetId = WorkerNetId,
 				WorkableNetId = WorkableNetId,
 				WorkableType = WorkableType,
-				StartingToWork = StartingToWork
+				StartingToWork = StartingToWork,
+				WorkerPosition = WorkerPosition,
+				TargetPoint = TargetPoint,
+				FacingLeft = FacingLeft,
+				NavType = NavType
 			};
 		}
 

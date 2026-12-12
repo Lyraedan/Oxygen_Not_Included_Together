@@ -1,20 +1,21 @@
 ﻿using ONI_Together.DebugTools;
 using ONI_Together.Networking.Packets.Architecture;
-using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using Shared.Profiling;
+using UnityEngine;
 
 namespace ONI_Together.Networking.Packets.Animation
 {
+	// Shows the multitool of work a client does not mirror with StartWork, like picking things up from the floor:
+	// StartWork on a Pickupable crashes on a client, which does not run the fetch chore.
 	internal class MultiToolSyncPacket : IPacket
 	{
 		int WorkerNetId, WorkableNetId;
 		string HitEffectPrefabId;
 		HashedString Context;
+		Vector3 WorkerPosition, TargetPoint;
+		bool FacingLeft;
+		NavType NavType = NavType.Floor;
 
 		public MultiToolSyncPacket() { }
 		public MultiToolSyncPacket(StandardWorker worker, MultitoolController.Instance smi)
@@ -23,10 +24,13 @@ namespace ONI_Together.Networking.Packets.Animation
 
 			WorkerNetId = worker.GetNetId();
 			WorkableNetId = smi.workable?.GetNetId() ?? 0;
-			HitEffectPrefabId = smi.hitEffectPrefab.PrefabID().ToString();
+			HitEffectPrefabId = smi.hitEffectPrefab != null ? smi.hitEffectPrefab.PrefabID().ToString() : string.Empty;
 			Context = worker.GetComponent<AnimEventHandler>().context;
+			WorkerPosition = worker.transform.GetPosition();
+			TargetPoint = smi.workable != null ? smi.workable.GetTargetPoint() : WorkerPosition;
+			FacingLeft = worker.TryGetComponent(out Facing facing) && facing.GetFacing();
+			NavType = worker.TryGetComponent(out Navigator navigator) && navigator.CurrentNavType != NavType.NumNavTypes ? navigator.CurrentNavType : NavType.Floor;
 		}
-
 
 		public void Serialize(BinaryWriter writer)
 		{
@@ -36,7 +40,12 @@ namespace ONI_Together.Networking.Packets.Animation
 			writer.Write(WorkableNetId);
 			writer.Write(HitEffectPrefabId);
 			writer.Write(Context.hash);
+			writer.Write(WorkerPosition);
+			writer.Write(TargetPoint);
+			writer.Write(FacingLeft);
+			writer.Write((int)NavType);
 		}
+
 		public void Deserialize(BinaryReader reader)
 		{
 			using var _ = Profiler.Scope();
@@ -45,6 +54,10 @@ namespace ONI_Together.Networking.Packets.Animation
 			WorkableNetId = reader.ReadInt32();
 			HitEffectPrefabId = reader.ReadString();
 			Context = new HashedString(reader.ReadInt32());
+			WorkerPosition = reader.ReadVector3();
+			TargetPoint = reader.ReadVector3();
+			FacingLeft = reader.ReadBoolean();
+			NavType = (NavType)reader.ReadInt32();
 		}
 
 		public void OnDispatched()
@@ -58,16 +71,23 @@ namespace ONI_Together.Networking.Packets.Animation
 			|| !NetworkIdentityRegistry.TryGetComponent<Workable>(WorkableNetId, out var workable))
 				return;
 
-			var hiteffect = Assets.TryGetPrefab(HitEffectPrefabId);
-			if (hiteffect == null)
+			GameObject hitEffect = null;
+			if (HitEffectPrefabId.Length > 0)
 			{
-				DebugConsole.LogWarning("[MultiToolSyncPacket] " + HitEffectPrefabId + " was not found");
-				return;
+				hitEffect = Assets.TryGetPrefab(HitEffectPrefabId);
+				if (hitEffect == null)
+				{
+					DebugConsole.LogWarning("[MultiToolSyncPacket] " + HitEffectPrefabId + " was not found");
+					return;
+				}
 			}
 
-			worker.smi = new MultitoolController.Instance(workable, worker, Context, hiteffect);
-			worker.smi.StartSM();
-			//DebugConsole.Log("[MultiToolSyncPacket] Started multitool smi for " + workable.name + " on worker " + worker.name + " with context " + Context);
+			worker.smi?.StopSM("multitool sync");
+			StandardWorker_WorkingState_Packet.Aimed(worker, workable, WorkerPosition, TargetPoint, FacingLeft, NavType, () =>
+			{
+				worker.smi = new MultitoolController.Instance(workable, worker, Context, hitEffect);
+				worker.smi.StartSM();
+			});
 		}
 	}
 }
