@@ -35,10 +35,24 @@ namespace ONI_Together.Networking.Components
 				return;
 			}
 
+			// A rocket and its modules fly, land on other pads, and the next rocket is built where they stood,
+			// so their cells say nothing about them. An old save can hold two modules with one cell-based id:
+			// the second one to load gives it up here.
+			bool isRocket = GetComponent<Clustercraft>() != null || GetComponent<RocketModuleCluster>() != null;
+			if (isRocket && NetId != 0 && NetworkIdentityRegistry.Exists(NetId)
+				&& NetworkIdentityRegistry.TryGet(NetId, out var holder) && holder != this)
+			{
+				NetId = 0;
+			}
+
 			// Try to handle deterministic ID for buildings first
 			if (NetId == 0)
 			{
-				if (TryGetComponent<Building>(out var building))
+				if (isRocket)
+				{
+					// Like Minions: a unique random NetId below. It is saved with the rocket, and clients take the host's.
+				}
+				else if (TryGetComponent<Building>(out var building))
 				{
 					int detId = NetIdHelper.GetDeterministicBuildingId(gameObject);
 					if (detId != 0)
