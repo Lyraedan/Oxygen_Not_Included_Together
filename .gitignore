@@ -663,3 +663,6 @@ ONI_Together_DedicatedServer/testing/
 
 # Dedicated server secrets
 ONI_Together_DedicatedServer/.env
+
+# Local AI agent memory
+/AGENTS.local.md
