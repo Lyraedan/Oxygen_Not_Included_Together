@@ -9,6 +9,8 @@ namespace ONI_Together.Networking.OxySync.Components
     [SkipSaveFileSerialization]
     public class OxySyncEntityPositionHandler : NetworkTransform
     {
+        // In the future if its needed it could be worth adding a EntityType enum here so that we can distinguish between robots, duplicants, critters etc
+        
         [MyCmpGet]
         private KBatchedAnimController kbac;
         [MyCmpGet]
@@ -25,31 +27,36 @@ namespace ONI_Together.Networking.OxySync.Components
         private NavType _netNavType;
 
         private const int VIEWPORT_MARGIN = 2;
-        private const float STALE_THRESHOLD = 2f;
+        // Must stay above HEARTBEAT_INTERVAL: an idle duplicant legitimately sends only
+        // one position per heartbeat, and asking for a resync would just add traffic.
+        private const float STALE_THRESHOLD = 1.5f;
         private const float HEARTBEAT_INTERVAL = 1f;
-        private float _lastSyncReceivedTime;
         private float _lastHeartbeatTime;
         private Vector3 _lastPosition;
 
-        private bool _isMinion;
+        public bool IsDuplicant
+        {
+            get => field;
+            set
+            {
+                field = value;
+                if (!field)
+                    return;
+                
+                SyncInterval = 0.033f; // 30 Hz for duplicants
+                InterestGroup = -1; // Always broadcast duplicant transforms so chunk-edge dropouts never trigger 0.5s resync teleports
+            }
+        }
 
         public override void OnSpawn()
         {
-            _isMinion = TryGetComponent<MinionIdentity>(out _);
-            if (_isMinion)
-                InterestGroup = -1; // Always broadcast duplicant transforms so chunk-edge dropouts never trigger 0.5s resync teleports
             base.OnSpawn();
             syncRotation = false;
             syncScale = false;
             useSnapshotInterpolation = true;
             updateMethod = UpdateMethod.LateUpdate;
-            if (_isMinion)
-            {
-                SyncInterval = 0.033f; // 30 Hz for duplicants
-                InterestGroup = -1;
-            }
             _lastHeartbeatTime = Time.unscaledTime;
-            _lastSyncReceivedTime = Time.unscaledTime;
+            _lastAcceptedSnapshotTime = Time.unscaledTime;
             _lastPosition = transform.position;
         }
 
@@ -134,7 +141,7 @@ namespace ONI_Together.Networking.OxySync.Components
             int cell = Grid.PosToCell(transform.position);
             int margin = WorldChunkHelper.ChunkSize * 2;
             if (!WorldStateSyncer.IsCellInRect(cell, viewport, margin)) return false;
-            return Time.unscaledTime - _lastSyncReceivedTime > STALE_THRESHOLD;
+            return Time.unscaledTime - _lastAcceptedSnapshotTime > STALE_THRESHOLD;
         }
 
         protected override void OnServerPositionRequest(ulong requesterId)
@@ -170,7 +177,7 @@ namespace ONI_Together.Networking.OxySync.Components
             if (navigator != null)
                 navigator.SetCurrentNavType(navType);
 
-            _lastSyncReceivedTime = Time.unscaledTime;
+            _lastAcceptedSnapshotTime = Time.unscaledTime;
             _lastRequestTime = Time.unscaledTime;
         }
 
