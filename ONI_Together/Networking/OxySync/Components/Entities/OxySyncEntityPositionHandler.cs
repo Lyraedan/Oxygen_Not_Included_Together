@@ -134,6 +134,10 @@ namespace ONI_Together.Networking.OxySync.Components
 
         protected override bool ShouldRequestPosition()
         {
+            // Skip on global interest groups
+            if (InterestGroup == -1)
+                return false;
+            
             if (!WorldStateSyncer.TryGetLocalViewport(out var viewport))
                 return false;
 
