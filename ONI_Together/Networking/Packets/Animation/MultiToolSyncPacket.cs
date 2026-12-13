@@ -16,6 +16,7 @@ namespace ONI_Together.Networking.Packets.Animation
 		Vector3 WorkerPosition, TargetPoint;
 		bool FacingLeft;
 		NavType NavType = NavType.Floor;
+		string[] Anims;
 
 		public MultiToolSyncPacket() { }
 		public MultiToolSyncPacket(StandardWorker worker, MultitoolController.Instance smi)
@@ -30,6 +31,7 @@ namespace ONI_Together.Networking.Packets.Animation
 			TargetPoint = smi.workable != null ? smi.workable.GetTargetPoint() : WorkerPosition;
 			FacingLeft = worker.TryGetComponent(out Facing facing) && facing.GetFacing();
 			NavType = worker.TryGetComponent(out Navigator navigator) && navigator.CurrentNavType != NavType.NumNavTypes ? navigator.CurrentNavType : NavType.Floor;
+			Anims = smi.anims;
 		}
 
 		public void Serialize(BinaryWriter writer)
@@ -44,6 +46,7 @@ namespace ONI_Together.Networking.Packets.Animation
 			writer.Write(TargetPoint);
 			writer.Write(FacingLeft);
 			writer.Write((int)NavType);
+			StandardWorker_WorkingState_Packet.WriteAnims(writer, Anims);
 		}
 
 		public void Deserialize(BinaryReader reader)
@@ -58,6 +61,7 @@ namespace ONI_Together.Networking.Packets.Animation
 			TargetPoint = reader.ReadVector3();
 			FacingLeft = reader.ReadBoolean();
 			NavType = (NavType)reader.ReadInt32();
+			Anims = StandardWorker_WorkingState_Packet.ReadAnims(reader);
 		}
 
 		public void OnDispatched()
@@ -67,9 +71,21 @@ namespace ONI_Together.Networking.Packets.Animation
 			if (MultiplayerSession.IsHost)
 				return;
 
-			if (!NetworkIdentityRegistry.TryGetComponent<StandardWorker>(WorkerNetId, out var worker)
-			|| !NetworkIdentityRegistry.TryGetComponent<Workable>(WorkableNetId, out var workable))
+			if (!NetworkIdentityRegistry.TryGetComponent<StandardWorker>(WorkerNetId, out var worker))
 				return;
+
+			if (!NetworkIdentityRegistry.TryGetComponent<Workable>(WorkableNetId, out var workable))
+			{
+				int cell = Grid.PosToCell(TargetPoint);
+				if (!Grid.IsValidCell(cell))
+					return;
+				GameObject item = Grid.Objects[cell, (int)ObjectLayer.Pickupables];
+				GameObject building = Grid.Objects[cell, (int)ObjectLayer.Building];
+				workable = item != null && item.TryGetComponent(out Pickupable pickupable) ? pickupable
+					: building != null ? building.GetComponent<Workable>() : null;
+				if (workable == null)
+					return;
+			}
 
 			GameObject hitEffect = null;
 			if (HitEffectPrefabId.Length > 0)
@@ -83,7 +99,7 @@ namespace ONI_Together.Networking.Packets.Animation
 			}
 
 			worker.smi?.StopSM("multitool sync");
-			StandardWorker_WorkingState_Packet.Aimed(worker, workable, WorkerPosition, TargetPoint, FacingLeft, NavType, () =>
+			StandardWorker_WorkingState_Packet.Aimed(worker, workable, WorkerPosition, TargetPoint, FacingLeft, NavType, Anims, () =>
 			{
 				worker.smi = new MultitoolController.Instance(workable, worker, Context, hitEffect);
 				worker.smi.StartSM();

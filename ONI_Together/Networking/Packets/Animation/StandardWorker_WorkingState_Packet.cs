@@ -33,6 +33,7 @@ namespace ONI_Together.Networking.Packets.Animation
 				TargetPoint = workable.GetTargetPoint();
 				FacingLeft = worker.TryGetComponent(out Facing facing) && facing.GetFacing();
 				NavType = worker.TryGetComponent(out Navigator navigator) && navigator.CurrentNavType != NavType.NumNavTypes ? navigator.CurrentNavType : NavType.Floor;
+				Anims = (worker.smi as MultitoolController.Instance)?.anims;
 			}
 		}
 
@@ -49,6 +50,8 @@ namespace ONI_Together.Networking.Packets.Animation
 		bool FacingLeft;
 		NavType NavType = NavType.Floor;
 
+		string[] Anims;
+
 		public void Serialize(BinaryWriter writer)
 		{
 			using var _ = Profiler.Scope();
@@ -64,6 +67,7 @@ namespace ONI_Together.Networking.Packets.Animation
 				writer.Write(TargetPoint);
 				writer.Write(FacingLeft);
 				writer.Write((int)NavType);
+				WriteAnims(writer, Anims);
 			}
 		}
 		public void Deserialize(BinaryReader reader)
@@ -81,7 +85,27 @@ namespace ONI_Together.Networking.Packets.Animation
 				TargetPoint = reader.ReadVector3();
 				FacingLeft = reader.ReadBoolean();
 				NavType = (NavType)reader.ReadInt32();
+				Anims = ReadAnims(reader);
 			}
+		}
+
+		internal static void WriteAnims(BinaryWriter writer, string[] anims)
+		{
+			writer.Write(anims?.Length ?? 0);
+			if (anims != null)
+				foreach (var anim in anims)
+					writer.Write(anim);
+		}
+
+		internal static string[] ReadAnims(BinaryReader reader)
+		{
+			int count = reader.ReadInt32();
+			if (count == 0)
+				return null;
+			var anims = new string[count];
+			for (int i = 0; i < count; i++)
+				anims[i] = reader.ReadString();
+			return anims;
 		}
 
 		public void OnDispatched()
@@ -201,13 +225,13 @@ namespace ONI_Together.Networking.Packets.Animation
 		// for the whole job. The angle also depends on how it moves (from a ladder or pole it uses other animations),
 		// which reaches the client later too. Aim from the host's position, facing and way of moving, then let the interpolation finish the walk.
 		private void StartWorkAimed(StandardWorker worker, Workable workable) =>
-			Aimed(worker, workable, WorkerPosition, TargetPoint, FacingLeft, NavType, () => worker.StartWork(new(workable)));
+			Aimed(worker, workable, WorkerPosition, TargetPoint, FacingLeft, NavType, Anims, () => worker.StartWork(new(workable)));
 
 		// The angle comes from the way from the duplicant to the target. A target that moves, like an item on the floor,
 		// can lie somewhere else on the client, so the duplicant is put where it has the host's way to the client's target.
 		// Only for this one call and back before anything else runs: a plain transform write, not SetPosition, so no cell
 		// change is reported and OxySyncEntityPositionHandler keeps driving the shown position as before.
-		internal static void Aimed(StandardWorker worker, Workable workable, Vector3 hostWorker, Vector3 hostTarget, bool facingLeft, NavType navType, System.Action start)
+		internal static void Aimed(StandardWorker worker, Workable workable, Vector3 hostWorker, Vector3 hostTarget, bool facingLeft, NavType navType, string[] hostAnims, System.Action start)
 		{
 			Transform transform = worker.transform;
 			Vector3 shown = transform.position;
@@ -216,13 +240,30 @@ namespace ONI_Together.Networking.Packets.Animation
 			if (worker.TryGetComponent(out Navigator navigator))
 				navigator.SetCurrentNavType(navType);
 			transform.position = workable.GetTargetPoint() - hostTarget + hostWorker;
+			ForcedAnims = hostAnims;
 			try
 			{
 				start();
 			}
 			finally
 			{
+				ForcedAnims = null;
 				transform.position = shown;
+			}
+		}
+
+		internal static string[] ForcedAnims;
+
+		[HarmonyPatch]
+		static class MultitoolController_Instance_Patch
+		{
+			static System.Reflection.MethodBase TargetMethod() =>
+				AccessTools.FirstConstructor(typeof(MultitoolController.Instance), c => c.GetParameters().Length > 0);
+
+			static void Postfix(MultitoolController.Instance __instance)
+			{
+				if (ForcedAnims != null && __instance.anims != null && ForcedAnims.Length == __instance.anims.Length)
+					__instance.anims = ForcedAnims;
 			}
 		}
 
@@ -238,7 +279,8 @@ namespace ONI_Together.Networking.Packets.Animation
 				WorkerPosition = WorkerPosition,
 				TargetPoint = TargetPoint,
 				FacingLeft = FacingLeft,
-				NavType = NavType
+				NavType = NavType,
+				Anims = Anims
 			};
 		}
 
