@@ -4,14 +4,9 @@ using Shared.Profiling;
 
 namespace ONI_Together.Patches.Critters
 {
-	/// <summary>
-	/// Prevents client-side NullReferenceExceptions in <see cref="OvercrowdingMonitor"/>
-	/// when a newly spawned critter (e.g. PacuBaby) evaluates overcrowding in a room/cavity
-	/// containing an egg whose <see cref="IncubationMonitor.Instance"/> is not initialized.
-	/// </summary>
 	internal static class OvercrowdingMonitorPatches
 	{
-		[HarmonyPatch(typeof(OvercrowdingMonitor), "FetchEggPersonalSpace")]
+		[HarmonyPatch(typeof(OvercrowdingMonitor), nameof(OvercrowdingMonitor.FetchEggPersonalSpace))]
 		public static class FetchEggPersonalSpace_Patch
 		{
 			public static bool Prefix(KPrefabID egg, ref int __result)
@@ -45,7 +40,7 @@ namespace ONI_Together.Patches.Critters
 			}
 		}
 
-		[HarmonyPatch(typeof(OvercrowdingMonitor), "FetchIsFishEgg")]
+		[HarmonyPatch(typeof(OvercrowdingMonitor), nameof(OvercrowdingMonitor.FetchIsFishEgg))]
 		public static class FetchIsFishEgg_Patch
 		{
 			public static bool Prefix(KPrefabID egg, ref bool __result)
