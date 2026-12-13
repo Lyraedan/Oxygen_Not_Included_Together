@@ -28,6 +28,7 @@ namespace ONI_Together.Networking.Packets.Animation
 			{
 				WorkableNetId = workable.GetNetId();
 				WorkableType = workable.GetType().AssemblyQualifiedName;
+				WorkableIndex = System.Array.IndexOf(workable.GetComponents(workable.GetType()), workable);
 				WorkerPosition = worker.transform.GetPosition();
 				TargetPoint = workable.GetTargetPoint();
 				FacingLeft = worker.TryGetComponent(out Facing facing) && facing.GetFacing();
@@ -37,6 +38,10 @@ namespace ONI_Together.Networking.Packets.Animation
 
 		int WorkerNetId, WorkableNetId;
 		string WorkableType;
+
+		// Which of several workables of that type, a building often has more than one Storage (input, output, building material)
+		// and only the one delivered to uses the multitool
+		int WorkableIndex;
 		bool StartingToWork;
 
 		// Where the duplicant stands, faces and how it moves (floor, ladder, pole...) on the host when it starts working
@@ -54,6 +59,7 @@ namespace ONI_Together.Networking.Packets.Animation
 			{
 				writer.Write(WorkableNetId);
 				writer.Write(WorkableType);
+				writer.Write(WorkableIndex);
 				writer.Write(WorkerPosition);
 				writer.Write(TargetPoint);
 				writer.Write(FacingLeft);
@@ -70,6 +76,7 @@ namespace ONI_Together.Networking.Packets.Animation
 			{
 				WorkableNetId = reader.ReadInt32();
 				WorkableType = reader.ReadString();
+				WorkableIndex = reader.ReadInt32();
 				WorkerPosition = reader.ReadVector3();
 				TargetPoint = reader.ReadVector3();
 				FacingLeft = reader.ReadBoolean();
@@ -140,7 +147,8 @@ namespace ONI_Together.Networking.Packets.Animation
 				return false;
 			}
 
-			var targetWorkableCmp = workableGO.GetComponent(workableType);
+			var candidates = workableGO.GetComponents(workableType);
+			var targetWorkableCmp = candidates.Length == 0 ? null : candidates[Mathf.Clamp(WorkableIndex, 0, candidates.Length - 1)];
 			if (targetWorkableCmp == null || targetWorkableCmp is not Workable workable)
 			{
 				if (logFailure)
@@ -225,6 +233,7 @@ namespace ONI_Together.Networking.Packets.Animation
 				WorkerNetId = WorkerNetId,
 				WorkableNetId = WorkableNetId,
 				WorkableType = WorkableType,
+				WorkableIndex = WorkableIndex,
 				StartingToWork = StartingToWork,
 				WorkerPosition = WorkerPosition,
 				TargetPoint = TargetPoint,
