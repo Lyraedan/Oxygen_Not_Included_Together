@@ -25,9 +25,11 @@ namespace ONI_Together.Networking.OxySync.Components
         [MyCmpGet]
         private CreatureBrain brain;
 
-        [SyncVar]
+        // Reliable: the game turns a duplicant to its target when work starts, and the multitool's direction follows the facing.
+        // A lost facing left the duplicant mirrored on a client, working the other way, until it turned again.
+        [SyncVar(SendMode = (int)PacketSendMode.ReliableImmediate)]
         private bool _netFlipX;
-        [SyncVar]
+        [SyncVar(SendMode = (int)PacketSendMode.ReliableImmediate)]
         private bool _netFlipY;
 
         [SyncVar(Hook = nameof(OnNavTypeChanged))]
@@ -97,6 +99,9 @@ namespace ONI_Together.Networking.OxySync.Components
             {
                 //MarkAllDirty();
                 MarkSyncVarAsDirty(NetPositionHash);
+                // The facing is sent only when it changes, a client that lost it would keep the wrong one
+                MarkSyncVarAsDirty(nameof(_netFlipX).GetHashCode());
+                MarkSyncVarAsDirty(nameof(_netFlipY).GetHashCode());
                 _lastHeartbeatTime = Time.unscaledTime;
             }
         }
