@@ -7,31 +7,15 @@ using UnityEngine;
 
 namespace ONI_Together.Patches.World
 {
-	/// <summary>
-	/// Makes critter and gameplay entity spawning host-authoritative (Issue #154) by blocking
-	/// clients from locally rolling or spawning eggs, hatched babies, grown adults, butcher drops
-	/// and plant seeds.
-	///
-	/// It does not replicate anything itself: host-side creatures are announced by
-	/// CreatureMultiplayerInitializer, which EntityTemplatesPatch attaches to every creature
-	/// prefab, and loose items by PickupablePatches and ScenarioSpawnPrefabPatch.
-	/// </summary>
 	internal static class EntitySpawnSyncPatches
 	{
-		/// <summary>
-		/// The client skips the vanilla delete that some spawns end with, so the replaced entity
-		/// has to be removed by packet. PickupablePatches filters creatures out, which leaves this
-		/// packet as the only path that covers them.
-		/// </summary>
 		private static void NotifyDestroyedOnClients(GameObject go)
 		{
 			using var _ = Profiler.Scope();
 
 			if (!MultiplayerSession.IsHostInSession || go == null)
 				return;
-
-			// Asking only: registering an identity here would mint a NetId the clients were never
-			// sent, and the packet would queue in PendingPickupNetIds forever.
+			
 			var identity = go.GetExistingNetIdentity();
 			if (identity == null || identity.NetId == 0)
 				return;
@@ -106,9 +90,6 @@ namespace ONI_Together.Patches.World
 
 		// --- Plant seed drops (including digging up wild plants / buried seeds) ---
 
-		// ProduceSeed returns null on clients, but vanilla callers such as
-		// CropPickedInternal and DropSeed assume a non-null result and immediately
-		// call EventExtensions.Trigger on it. Skip those callers before they can run.
 		[HarmonyPatch(typeof(SeedProducer), nameof(SeedProducer.CropPickedInternal),
 			new[] { typeof(WorkerBase), typeof(bool) })]
 		internal static class SeedProducer_CropPickedInternal_Patch
