@@ -72,8 +72,9 @@ namespace ONI_Together.Networking.Rockets
 		private void ReadHost()
 		{
 			var harvestable = gameObject.GetSMI<HarvestablePOIStates.Instance>();
+			// the last harvest can take it below 0, and -1 here means "not read yet"
 			if (harvestable != null)
-				_capacity = harvestable.poiCapacity;
+				_capacity = UnityEngine.Mathf.Max(0f, harvestable.poiCapacity);
 			var artifact = gameObject.GetSMI<ArtifactPOIStates.Instance>();
 			if (artifact != null)
 				_charge = artifact.poiCharge;
