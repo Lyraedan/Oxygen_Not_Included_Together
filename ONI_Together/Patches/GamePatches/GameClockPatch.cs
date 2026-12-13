@@ -47,7 +47,7 @@ namespace ONI_Together.Patches.GamePatches
 			return true;
 		}
 
-		// Host logic: send WorldCyclePacket every 1s and trigger HardSync at cycle start
+		// Host logic: broadcast the time through GameTimeSyncer every 1s and trigger HardSync at cycle start
 		[HarmonyPatch(nameof(GameClock.AddTime))]
 		[HarmonyPostfix]
 		public static void AddTime_Postfix(GameClock __instance)
@@ -71,15 +71,6 @@ namespace ONI_Together.Patches.GamePatches
 					float cycleTime = __instance.GetTimeSinceStartOfCycle();
 
 					GameTimeSyncer.Instance?.BroadcastTime(currentCycle, cycleTime);
-
-					if (MultiplayerSession.ConnectedPlayers.Count > 0)
-					{
-						PacketSender.SendToAllClients(new ONI_Together.Networking.Packets.World.WorldCyclePacket
-						{
-							Cycle = currentCycle,
-							CycleTime = cycleTime
-						}, cycleChanged ? PacketSendMode.Reliable : PacketSendMode.Unreliable);
-					}
 				}
 
 				// 2. Trigger HardSync at the configured cycle interval
