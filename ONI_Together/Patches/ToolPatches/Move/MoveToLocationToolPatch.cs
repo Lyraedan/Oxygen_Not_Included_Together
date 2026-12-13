@@ -10,10 +10,9 @@ namespace ONI_Together.Patches.ToolPatches.Move
 	[HarmonyPatch(typeof(MoveToLocationTool), nameof(MoveToLocationTool.SetMoveToLocation))]
 	public static class MoveToLocationToolPatch
 	{
-		public static bool Prefix(MoveToLocationTool __instance, out int __state, int target_cell)
+		public static bool Prefix(MoveToLocationTool __instance, int target_cell)
 		{
 			using var _ = Profiler.Scope();
-			__state = 0;
 
 			if (__instance == null || __instance.gameObject == null || __instance.gameObject.IsNullOrDestroyed())
 			{
@@ -24,42 +23,23 @@ namespace ONI_Together.Patches.ToolPatches.Move
 			if (!MoveToLocationToolSyncer.GetTargetNetIdFromMoveToLocationTool(__instance, out int target_NetId) || target_NetId == 0)
 			{
 				DebugConsole.LogWarning("[MoveToLocationToolPatch] Cannot find a valid target NetId.");
-				return true; // Allow normal execution to handle the error
-			}
-
-			__state = target_NetId; // Store the target NetId for use in Postfix
-
-			// When the request is not from the host, we need to send a packet to the host to authorize the move.
-			if (MultiplayerSession.IsClient && !MoveToLocationToolSyncer.IsAuthorized(target_NetId, target_cell))
-			{
-				DebugConsole.Log($"[MoveToLocationToolPatch] Sent MoveToLocation Request to host for NetId {target_NetId} to move to {target_cell}");
-				MoveToLocationToolSyncer.RequestCallMoveToLocation(target_NetId, target_cell);
-
-				return false;
+				return true; // Nothing to address: let the game handle it locally.
 			}
 
 			if (MultiplayerSession.IsHostInSession)
 			{
-				MoveToLocationToolSyncer.RequestCallMoveToLocation(target_NetId, target_cell);
+				MoveToLocationToolSyncer.BroadcastMoveToLocation(target_NetId, target_cell);
+				return true; // The host applies it through the game method below.
 			}
 
-			return true; // Allow normal execution to proceed
-		}
-
-		public static void Postfix(MoveToLocationTool __instance, int __state, int target_cell)
-		{
-			using var _ = Profiler.Scope();
-
-			if (__instance == null || __instance.gameObject == null || __instance.gameObject.IsNullOrDestroyed())
+			if (MultiplayerSession.IsClient)
 			{
-				DebugConsole.LogWarning("[MoveToLocationToolPatch] MoveToLocationTool instance is null or destroyed.");
-				return;
+				DebugConsole.Log($"[MoveToLocationToolPatch] Sent MoveToLocation Request to host for NetId {target_NetId} to move to {target_cell}");
+				MoveToLocationToolSyncer.RequestMoveToLocationHost(target_NetId, target_cell);
+				return false; // Applied on every client when the host's ClientRpc arrives.
 			}
 
-			if (MultiplayerSession.IsClient && MoveToLocationToolSyncer.IsAuthorized(__state, target_cell))
-			{
-				MoveToLocationToolSyncer.UnAuthorize(__state, target_cell);
-			}
+			return true;
 		}
 	}
 }
