@@ -16,7 +16,7 @@ namespace ONI_Together.Patches.DuplicantActions
 	/// </summary>
 	internal static class RancherWorkablePatches
 	{
-		[HarmonyPatch(typeof(RancherWorkable), "OnStartWork")]
+		[HarmonyPatch(typeof(RancherWorkable), nameof(RancherWorkable.OnStartWork))]
 		public static class OnStartWork_Patch
 		{
 			public static bool Prefix(RancherWorkable __instance)
@@ -28,7 +28,7 @@ namespace ONI_Together.Patches.DuplicantActions
 			}
 		}
 
-		[HarmonyPatch(typeof(RancherWorkable), "OnWorkTick")]
+		[HarmonyPatch(typeof(RancherWorkable), nameof(RancherWorkable.OnWorkTick))]
 		public static class OnWorkTick_Patch
 		{
 			public static bool Prefix(ref bool __result)
@@ -44,7 +44,7 @@ namespace ONI_Together.Patches.DuplicantActions
 			}
 		}
 
-		[HarmonyPatch(typeof(RancherWorkable), "OnPendingCompleteWork")]
+		[HarmonyPatch(typeof(RancherWorkable), nameof(RancherWorkable.OnPendingCompleteWork))]
 		public static class OnPendingCompleteWork_Patch
 		{
 			public static bool Prefix()
@@ -56,7 +56,7 @@ namespace ONI_Together.Patches.DuplicantActions
 			}
 		}
 
-		[HarmonyPatch(typeof(RancherWorkable), "OnAbortWork")]
+		[HarmonyPatch(typeof(RancherWorkable), nameof(RancherWorkable.OnAbortWork))]
 		public static class OnAbortWork_Patch
 		{
 			public static bool Prefix()
