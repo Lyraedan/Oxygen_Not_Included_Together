@@ -27,7 +27,6 @@ namespace ONI_Together.Patches.DuplicantActions
 			private static Type[] workablesToSkip =
 			{
                 typeof(DefragmentationZone),
-                typeof(RancherWorkable),
                 typeof(LiquidPumpingStation),
 				typeof(IceKettleWorkable),
 				typeof(Sleepable),
