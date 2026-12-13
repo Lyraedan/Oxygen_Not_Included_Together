@@ -8,10 +8,11 @@ using UnityEngine;
 namespace ONI_Together.Networking.Rockets
 {
 	/// <summary>
-	/// A base-game rocket's mission (Spacecraft), on its command module (CommandModuleConfig, base game only). The host
-	/// runs the mission as the game does and keeps its state in the SyncVars below. A client decides nothing about it
-	/// (those game methods are blocked there, see SpacecraftPatches): it shows the host's name, destination and clock and
-	/// makes the same launch and return steps. Its clicks (launch, destination, name) go to the host as Commands.
+	/// A base-game rocket's mission (Spacecraft), on its command module (CommandModuleConfig, RoboPilotCommandModuleConfig;
+	/// base game only). The host runs the mission as the game does and keeps its state in the SyncVars below. A client
+	/// decides nothing about it (those game methods are blocked there, see SpacecraftPatches): it shows the host's name,
+	/// destination and clock and makes the same launch and return steps. Its clicks (launch, destination, name) go to the
+	/// host as Commands.
 	/// </summary>
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
@@ -212,13 +213,16 @@ namespace ONI_Together.Networking.Rockets
 			CallCommand(nameof(CmdDestination), destinationId);
 		}
 
-		/// <summary>As StarmapScreen.SelectDestination, which sets the selected rocket's destination whatever its state.</summary>
+		/// <summary>
+		/// As a click on a planet in StarmapScreen, which sets a destination only for a grounded rocket. A client's own
+		/// copy can still look grounded right after the host's launch: the mission keeps the destination it left for.
+		/// </summary>
 		[Command]
 		private void CmdDestination(int destinationId)
 		{
 			var craft = Craft;
 			var destination = StarmapSyncer.FindDestination(destinationId);
-			if (craft == null || destination == null)
+			if (craft == null || destination == null || craft.state != Spacecraft.MissionState.Grounded)
 			{
 				RocketLog.Warn($"host: a client asked for destination {destinationId} of rocket #{NetId}, which it cannot have here");
 				return;

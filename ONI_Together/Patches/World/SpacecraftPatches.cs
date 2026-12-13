@@ -29,6 +29,17 @@ namespace ONI_Together.Patches.World
 			}
 		}
 
+		/// <summary>The robo-pilot's command module (Bionic Booster Pack, base game only) flies the same missions, without a seat.</summary>
+		[HarmonyPatch(typeof(RoboPilotCommandModuleConfig), nameof(RoboPilotCommandModuleConfig.DoPostConfigureComplete))]
+		public static class RoboPilotCommandModuleConfig_DoPostConfigureComplete_Patch
+		{
+			public static void Postfix(GameObject go)
+			{
+				go.AddOrGet<NetworkIdentity>();
+				go.AddOrGet<SpacecraftSyncer>();
+			}
+		}
+
 		[HarmonyPatch(typeof(TouristModuleConfig), nameof(TouristModuleConfig.DoPostConfigureComplete))]
 		public static class TouristModuleConfig_DoPostConfigureComplete_Patch
 		{
