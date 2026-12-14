@@ -337,6 +337,19 @@ namespace ONI_Together
 					public static LocString LABEL = "Leave Session";
 				}
 			}
+			public class MP_PLAYERLIST
+			{
+				public static LocString TITLE = "Players";
+				public static LocString YOU = " (you)";
+				public static LocString JUMP = "Jump to";
+				public static LocString NO_POSITION = "Position unknown";
+
+				public class TOPBAR
+				{
+					public static LocString LABEL = "Players";
+					public static LocString TOOLTIP = "Show the players in this session and jump to where they are.";
+				}
+			}
 			public class MP_CHATWINDOW
 			{
 				public static LocString CHAT_INITIALIZED = "Chat initialized.";
