@@ -9,7 +9,7 @@ using UnityEngine;
 public static class WorkProgressPatch
 {
 	private static Dictionary<int, float> nextSendTime = new Dictionary<int, float>();
-	private const float SEND_INTERVAL = 0.15f;
+	private const float SEND_INTERVAL = 0.5f;
 
 	public static void Postfix(Workable __instance)
 	{
