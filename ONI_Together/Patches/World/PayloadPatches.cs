@@ -84,13 +84,13 @@ namespace ONI_Together.Patches.World
 			}
 		}
 
-		/// <summary>The Empty button of a landed payload on a client: dupes work on the host.</summary>
+		/// <summary>The Empty / Cancel Empty button of a landed payload on a client: dupes work on the host, whose order comes back.</summary>
 		[HarmonyPatch(typeof(DropAllWorkable), nameof(DropAllWorkable.DropAll))]
 		public static class DropAllWorkable_DropAll_Patch
 		{
 			public static bool Prefix(DropAllWorkable __instance)
 			{
-				if (!MultiplayerSession.IsClient || !__instance.TryGetComponent<PayloadSyncer>(out var payload))
+				if (!MultiplayerSession.IsClient || !__instance.TryGetComponent<PayloadSyncer>(out var payload) || payload.ApplyingEmpty)
 					return true;
 				payload.RequestEmpty();
 				return false;

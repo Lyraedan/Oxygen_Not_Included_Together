@@ -45,6 +45,10 @@ namespace ONI_Together.Networking.Rockets
 		[SyncVar(SendMode = Reliable)]
 		private byte[] _contents;
 
+		// the host's empty order (DropAllWorkable's chore)
+		[SyncVar(SendMode = Reliable)]
+		private bool _emptyOrdered;
+
 		[MyCmpGet] private Pickupable pickupable;
 		[MyCmpGet] private Storage storage;
 		[MyCmpGet] private ClusterGridEntity entity;
@@ -58,6 +62,9 @@ namespace ONI_Together.Networking.Rockets
 		private bool changed = true;
 		private readonly List<GameObject> held = new List<GameObject>();
 		private int storageChangeHandle = -1, droppedAllHandle = -1;
+
+		/// <summary>True while this client takes the host's empty order: DropAll then is no request.</summary>
+		public bool ApplyingEmpty { get; private set; }
 
 		public override void OnPrefabInit()
 		{
@@ -128,14 +135,13 @@ namespace ONI_Together.Networking.Rockets
 		private void CmdResend() => MarkAllDirty();
 
 		/// <summary>
-		/// The Empty button of a client (DropAllWorkable.DropAll): it has no chore here, so it always reads Empty and
-		/// always asks the host to empty. Not before the payload has spawned here: a saved order calls DropAll from
-		/// DropAllWorkable.OnSpawn.
+		/// The Empty / Cancel Empty button of a client: its chore here is the host's order, so it asks for the other state.
+		/// Not before the payload has spawned here: a saved order calls DropAll from DropAllWorkable.OnSpawn.
 		/// </summary>
 		public void RequestEmpty()
 		{
 			if (isSpawned)
-				CallCommand(nameof(CmdEmpty), true);
+				CallCommand(nameof(CmdEmpty), workable.Chore == null);
 		}
 
 		[Command]
@@ -164,6 +170,7 @@ namespace ONI_Together.Networking.Rockets
 
 		private void ReadHost(RailGunPayload.StatesInstance smi)
 		{
+			_emptyOrdered = workable.Chore != null;
 			if (hostRoute.HasValue)
 			{
 				var route = hostRoute.Value;
@@ -222,6 +229,14 @@ namespace ONI_Together.Networking.Rockets
 				var pos = transform.GetPosition();
 				if (Mathf.Abs(pos.x - _landX) > 0.01f)
 					transform.SetPosition(new Vector3(_landX, pos.y, pos.z));
+			}
+			if (_emptyOrdered != (workable.Chore != null))
+			{
+				// the game's own order here (client dupes do no chores): its status item, and the menu's Cancel Empty
+				ApplyingEmpty = true;
+				workable.DropAll();
+				ApplyingEmpty = false;
+				Game.Instance.userMenu.Refresh(gameObject);
 			}
 			if (_contents == null || ReferenceEquals(_contents, appliedContents))
 				return;
