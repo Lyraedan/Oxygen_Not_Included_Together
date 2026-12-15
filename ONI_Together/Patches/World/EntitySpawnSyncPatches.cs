@@ -1,8 +1,12 @@
 using HarmonyLib;
+using ONI_Together.Misc;
 using ONI_Together.Networking;
+using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.Packets.World;
 using Shared.Profiling;
 using System;
+using System.Collections.Generic;
+using System.Reflection;
 using UnityEngine;
 
 namespace ONI_Together.Patches.World
@@ -172,5 +176,63 @@ namespace ONI_Together.Patches.World
 		}
 
 		// Rover spawns are blocked by RoverPatches (MorbRoverMaker.Instance.SpawnRover).
+
+		// --- Landing loot of a base-game rocket (each peer would roll its own) ---
+		// A cargo bay's contents reach the clients by its StorageSyncer; data banks, the rare item and artifacts the
+		// host spawns go out as any other host item (PickupableOnSpawnPatch).
+
+		[HarmonyPatch(typeof(CargoBay), nameof(CargoBay.SpawnResources))]
+		internal static class CargoBay_SpawnResources_Patch
+		{
+			static bool Prefix()
+			{
+				return !MultiplayerSession.IsClient;
+			}
+		}
+
+		/// <summary>The game's Empty Storage button drops the local storage; a client's holds only mirror copies.</summary>
+		[HarmonyPatch(typeof(CargoBay), nameof(CargoBay.OnRefreshUserMenu))]
+		internal static class CargoBay_OnRefreshUserMenu_Patch
+		{
+			static bool Prefix(CargoBay __instance)
+			{
+				if (!MultiplayerSession.InActiveSession || !__instance.TryGetComponent<StorageSyncer>(out var syncer))
+					return true;
+
+				var button = new KIconButtonMenu.ButtonInfo("action_empty_contents", global::STRINGS.UI.USERMENUACTIONS.EMPTYSTORAGE.NAME, syncer.Empty, global::Action.NumActions, null, null, null, global::STRINGS.UI.USERMENUACTIONS.EMPTYSTORAGE.TOOLTIP);
+				Game.Instance.userMenu.AddButton(__instance.gameObject, button);
+				return false;
+			}
+		}
+
+		[HarmonyPatch]
+		internal static class RocketLandingLoot_Patch
+		{
+			static IEnumerable<MethodBase> TargetMethods()
+			{
+				yield return AccessTools.Method(typeof(ResearchModule), nameof(ResearchModule.OnLand));
+				yield return AccessTools.Method(typeof(ArtifactFinder), nameof(ArtifactFinder.OnLand));
+			}
+
+			static bool Prefix()
+			{
+				return !MultiplayerSession.InActiveSession || !MultiplayerSession.IsClient;
+			}
+		}
+
+		/// <summary>The data bank went out from its OnSpawn with the prefab's mass; OnLand sets the real one after.</summary>
+		[HarmonyPatch(typeof(ResearchModule), nameof(ResearchModule.OnLand))]
+		internal static class ResearchModule_OnLand_Patch
+		{
+			static void Postfix(ResearchModule __instance)
+			{
+				if (!MultiplayerSession.IsHostInSession)
+					return;
+				int cell = Grid.PosToCell(__instance);
+				foreach (var item in global::Components.Pickupables.Items)
+					if (item != null && item.storage == null && item.PrefabID() == ResearchDatabankConfig.ID && Grid.PosToCell(item) == cell)
+						SpawnUtils.BroadcastSpawn(item.gameObject);
+			}
+		}
 	}
 }
