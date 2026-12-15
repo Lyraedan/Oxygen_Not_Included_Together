@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using ONI_Together.Misc;
 using ONI_Together.Networking.Components;
@@ -81,6 +82,51 @@ namespace ONI_Together.Networking.Rockets
 		{
 			changed = true;
 			MarkAllDirty();
+		}
+
+		/// <summary>The cargo bay's Empty Storage button. On the host CallCommand runs CmdEmpty right here.</summary>
+		public void Empty() => CallCommand(nameof(CmdEmpty));
+
+		/// <summary>The host drops; clients hear which items before the items themselves come (one ordered channel).</summary>
+		[Command]
+		private void CmdEmpty()
+		{
+			var dropped = new List<GameObject>();
+			storage.DropAll(collect_dropped_items: dropped);
+			var ids = new List<int>();
+			foreach (var go in dropped)
+			{
+				if (go != null && go.TryGetComponent<NetworkIdentity>(out var id) && id.NetId != 0)
+					ids.Add(id.NetId);
+			}
+			CallClientRpc(nameof(RpcDropped), ids.ToArray());
+			foreach (var go in dropped)
+			{
+				if (go != null && go.TryGetComponent<Pickupable>(out var item) && item.storage == null)
+					SpawnUtils.BroadcastResourceSpawn(go);
+			}
+		}
+
+		/// <summary>
+		/// A copy that has the NetId of a dropped item is that item (a chunk made in a storage gets the same NetId on
+		/// both): it drops here too, and the item's spawn packet finds it. The other copies go.
+		/// </summary>
+		[ClientRpc]
+		private void RpcDropped(int[] ids)
+		{
+			var dropped = new HashSet<int>(ids);
+			for (int i = storage.items.Count - 1; i >= 0; i--)
+			{
+				var go = storage.items[i];
+				if (go != null && go.TryGetComponent<NetworkIdentity>(out var id) && dropped.Contains(id.NetId))
+				{
+					storage.Drop(go);
+					continue;
+				}
+				storage.items.RemoveAt(i);
+				if (go != null)
+					go.DeleteObject();
+			}
 		}
 
 		/// <summary>

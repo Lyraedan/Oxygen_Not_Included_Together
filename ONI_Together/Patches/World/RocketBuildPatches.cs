@@ -139,6 +139,21 @@ namespace ONI_Together.Patches.World
 			}
 		}
 
+		/// <summary>The game's Empty Storage button of a cargo bay, but the host empties it: a client's own drop would spill only its copy.</summary>
+		[HarmonyPatch(typeof(CargoBayCluster), nameof(CargoBayCluster.OnRefreshUserMenu))]
+		public static class CargoBayCluster_OnRefreshUserMenu_Patch
+		{
+			public static bool Prefix(CargoBayCluster __instance)
+			{
+				if (!MultiplayerSession.InActiveSession || !__instance.TryGetComponent<RocketModuleStorageSyncer>(out var syncer))
+					return true;
+				var button = new KIconButtonMenu.ButtonInfo("action_empty_contents", global::STRINGS.UI.USERMENUACTIONS.EMPTYSTORAGE.NAME,
+					syncer.Empty, Action.NumActions, null, null, null, global::STRINGS.UI.USERMENUACTIONS.EMPTYSTORAGE.TOOLTIP);
+				Game.Instance.userMenu.AddButton(__instance.gameObject, button);
+				return false;
+			}
+		}
+
 		/// <summary>
 		/// The rocket build / add / change module button on a client: a request to the host. The module list closes,
 		/// as it does when the game selects the new module, so a second click does not ask again.
