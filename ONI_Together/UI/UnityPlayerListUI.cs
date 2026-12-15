@@ -70,6 +70,10 @@ namespace ONI_Together.UI
 				background.type = chatBackground.type;
 				background.color = chatBackground.color;
 			}
+			var border = root.AddComponent<Outline>();
+			border.effectColor = Color.black;
+			border.effectDistance = new Vector2(2f, -2f);
+			border.useGraphicAlpha = false;
 
 			var rect = root.rectTransform();
 			rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);
