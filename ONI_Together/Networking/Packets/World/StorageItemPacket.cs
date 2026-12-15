@@ -101,6 +101,9 @@ namespace ONI_Together.Networking.Packets.World
 
             DisplayFX(pickupable.gameObject, storage);
 
+            if (pickupable.storage == storage) // already stored here: its host snapshot came first
+                return;
+
             // A suit locker keeps its suit on the client too: a dupe takes it out again later
             // (SuitLockerEquipPacket), so it has to be there.
             if (storage.GetComponent<SuitLocker>() != null && pickupable.GetComponent<Equippable>() != null)
