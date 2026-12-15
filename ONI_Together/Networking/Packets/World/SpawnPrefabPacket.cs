@@ -128,6 +128,9 @@ public class SpawnPrefabPacket : IPacket
                 // the game sets its mass and temperature in between
                 if (existing.TryGetComponent<KPrefabID>(out var prefabId) && prefabId.PrefabTag.GetHashCode() == Hash)
                     ApplyPrimaryData(existing.gameObject, addDisease: false);
+                // and where it lies: a copy this client still had elsewhere (a carrier's drop) goes to the host's spot
+                if (existing.TryGetComponent<Pickupable>(out var pickupable) && pickupable.storage == null)
+                    existing.transform.SetPosition(Position);
                 return;
             }
 

@@ -1,10 +1,12 @@
 using HarmonyLib;
 using ONI_Together.DebugTools;
+using ONI_Together.Misc;
 using ONI_Together.Networking;
 using ONI_Together.Networking.Components;
 using ONI_Together.Networking.Packets.DuplicantActions;
 using ONI_Together.Networking.Packets.World;
 using Shared.Profiling;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ONI_Together.Patches.World
@@ -16,7 +18,72 @@ namespace ONI_Together.Patches.World
         {
             if (storage.TryGetComponent<MinionBrain>(out _))
                 return true;
+            return IsWorkerStorage(storage);
+        }
+
+        private static bool IsWorkerStorage(Storage storage)
+        {
             return storage.TryGetComponent<StandardWorker>(out var worker) && worker.GetComponent<Storage>() == storage;
+        }
+
+        // A carrier dropped the item: clients put their copy down at the carrier, as on delivery. A client that never
+        // had it (a stack split by Take is stored before it spawns) gets it from the spawn.
+        private static void SendDropped(Storage carrier, GameObject go)
+        {
+            if (go == null || !go.activeInHierarchy || !go.TryGetComponent<Pickupable>(out var pickupable) || pickupable.storage != null)
+                return;
+
+            var carrierIdentity = carrier.GetNetIdentity();
+            if (carrierIdentity != null && carrierIdentity.NetId != 0 && go.TryGetComponent<NetworkIdentity>(out var item) && item.NetId != 0)
+            {
+                PacketSender.SendToAllClients(new DuplicantCarryItemPacket
+                {
+                    NetId = carrierIdentity.NetId,
+                    PickupableNetId = item.NetId,
+                    IsCarrying = false
+                });
+            }
+            SpawnUtils.BroadcastResourceSpawn(go);
+        }
+
+        // Storage.Drop and DropAll skip Storage.Remove, so a carrier's drop needs its own put-down.
+        [HarmonyPatch(typeof(Storage), nameof(Storage.Drop), typeof(GameObject), typeof(bool))]
+        public static class StorageDropPatch
+        {
+            public static void Prefix(Storage __instance, GameObject go, out bool __state)
+            {
+                using var _ = Profiler.Scope();
+                __state = MultiplayerSession.IsHost && MultiplayerSession.InActiveSession && go != null
+                    && SuitLockerEquipPacket.InHostCall == 0 && IsWorkerStorage(__instance) && __instance.items.Contains(go);
+            }
+
+            public static void Postfix(Storage __instance, GameObject go, bool __state)
+            {
+                if (__state)
+                    SendDropped(__instance, go);
+            }
+        }
+
+        [HarmonyPatch(typeof(Storage), nameof(Storage.DropAll), typeof(Vector3), typeof(bool), typeof(bool), typeof(Vector3), typeof(bool), typeof(List<GameObject>))]
+        public static class StorageDropAllPatch
+        {
+            public static void Prefix(Storage __instance, out List<GameObject> __state)
+            {
+                using var _ = Profiler.Scope();
+                __state = null;
+                if (MultiplayerSession.IsHost && MultiplayerSession.InActiveSession && __instance.items.Count > 0
+                    && SuitLockerEquipPacket.InHostCall == 0 && IsWorkerStorage(__instance))
+                    __state = new List<GameObject>(__instance.items);
+            }
+
+            public static void Postfix(Storage __instance, List<GameObject> __state)
+            {
+                if (__state == null)
+                    return;
+                foreach (var go in __state)
+                    if (go != null && !__instance.items.Contains(go))
+                        SendDropped(__instance, go);
+            }
         }
 
         [HarmonyPatch(typeof(Storage), nameof(Storage.Remove))]
