@@ -15,20 +15,23 @@ public class MultiplayerPlayer
 	public bool IsConnected => Connection != null;
 	public bool ProtocolVerified { get; set; }
 
-	public ClientReadyState readyState = ClientReadyState.Ready;
+	public ClientReadyState readyState = ClientReadyState.Unready;
 
     public MultiplayerPlayer(ulong playerId)
 	{
 		PlayerId = playerId;
 		ProtocolVerified = IsLocal;
-		if(NetworkConfig.IsLanConfig())
-		{
-            PlayerName = $"Player {playerId}";
-            return;
-        }
+		readyState = IsLocal ? ClientReadyState.Ready : ClientReadyState.Unready;
 
-		PlayerName = Utils.TrucateName(SteamFriends.GetFriendPersonaName(playerId.AsCSteamID()));
-		AvatarImageId = SteamFriends.GetLargeFriendAvatar(playerId.AsCSteamID());
+		if (IsLocal)
+			PlayerName = Utils.GetLocalPlayerName();
+		else if (NetworkConfig.IsSteamConfig())
+			PlayerName = "Player";
+		else
+			PlayerName = $"Player {playerId}";
+
+		if (NetworkConfig.IsSteamConfig())
+			AvatarImageId = SteamFriends.GetLargeFriendAvatar(playerId.AsCSteamID());
 	}
 
 	public override string ToString()

@@ -1,6 +1,7 @@
 using System.IO;
 using ONI_Together.Networking;
 using ONI_Together.Networking.Components;
+using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.Packets.Architecture;
 using Shared.OxySync;
 using Shared.Profiling;
@@ -10,6 +11,7 @@ namespace ONI_Together.Networking.OxySync.Packets
     public class ClientRpcPacket : IPacket
     {
         public int NetId;
+        public int BehaviourId;
         public int MethodHash;
         public byte[] Args;
         public ulong TargetPlayerId;
@@ -23,16 +25,20 @@ namespace ONI_Together.Networking.OxySync.Packets
         public void Serialize(BinaryWriter writer)
         {
             writer.Write(NetId);
+            writer.Write(BehaviourId);
             writer.Write(MethodHash);
-            RpcSerializer.WritePayload(writer, Args);
+            writer.Write(Args.Length);
+            writer.Write(Args);
             writer.Write(TargetPlayerId);
         }
 
         public void Deserialize(BinaryReader reader)
         {
             NetId = reader.ReadInt32();
+            BehaviourId = reader.ReadInt32();
             MethodHash = reader.ReadInt32();
-            Args = RpcSerializer.ReadPayload(reader);
+            int len = reader.ReadInt32();
+            Args = reader.ReadBytes(len);
             TargetPlayerId = reader.ReadUInt64();
         }
 
@@ -45,16 +51,14 @@ namespace ONI_Together.Networking.OxySync.Packets
             if (TargetPlayerId != ulong.MaxValue && TargetPlayerId != MultiplayerSession.LocalUserID)
                 return;
 
-            if (TargetPlayerId == ulong.MaxValue)
-            {
-                var behaviour = OxySyncDispatchResolver.FindClientRpcBehaviour(NetId, MethodHash);
-                behaviour?.InvokeClientRpc(MethodHash, Args);
-            }
+            if (!SyncBehaviourResolver.TryResolve(NetId, BehaviourId, out var behaviour))
+                return;
+
+            // CallTargetRpc sends this packet with TargetPlayerId set; its method is in the TargetRpc table
+            if (TargetPlayerId != ulong.MaxValue)
+                behaviour.InvokeTargetRpc(MethodHash, Args);
             else
-            {
-                var behaviour = OxySyncDispatchResolver.FindTargetRpcBehaviour(NetId, MethodHash);
-                behaviour?.InvokeTargetRpc(MethodHash, Args);
-            }
+                behaviour.InvokeClientRpc(MethodHash, Args);
         }
     }
 }

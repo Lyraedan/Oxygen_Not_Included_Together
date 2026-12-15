@@ -1,4 +1,5 @@
 ﻿using ONI_Together.DebugTools;
+using ONI_Together.Networking;
 using ONI_Together.Patches.LoadingOverlayPatch;
 using System;
 using Shared.Profiling;
@@ -41,7 +42,7 @@ namespace ONI_Together.Menus
 			}
 		}
 
-		public static bool IsOpen => overlay != null;
+		public static bool IsOpen => overlay != null && instance != null;
 
 		public MultiplayerOverlay()
 		{
@@ -118,11 +119,38 @@ namespace ONI_Together.Menus
 		{
 			using var _ = Profiler.Scope();
 
-			if (overlay == null)
+			// LoadingOverlay is destroyed on scene transitions (e.g. LoadScreen.DoLoad),
+			// leaving the static wrapper pointing at a dead component. Recreate it if stale.
+			if (overlay == null || instance == null || overlay.textComponent == null)
 			{
+				if (overlay != null)
+				{
+					SceneManager.sceneLoaded -= overlay.OnPostLoadScene;
+					if (ScreenResize.Instance != null)
+						ScreenResize.Instance.OnResize -= overlay.OnResize;
+					overlay = null;
+				}
 				overlay = new MultiplayerOverlay();
 			}
 			Text = text;
+		}
+
+		/// <summary>
+		/// Shows a save-transfer / loading status without hiding the fact that a
+		/// hard sync is still in progress.
+		/// </summary>
+		public static void ShowTransferStatus(string detail)
+		{
+			using var _ = Profiler.Scope();
+
+			if (GameClient.IsHardSyncInProgress)
+			{
+				string prefix = STRINGS.UI.MP_OVERLAY.SYNC.HARDSYNC_INPROGRESS;
+				Show(string.IsNullOrEmpty(detail) ? prefix : $"{prefix}\n\n{detail}");
+				return;
+			}
+
+			Show(detail);
 		}
 
 		public static void Close()

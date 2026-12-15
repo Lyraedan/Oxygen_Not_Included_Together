@@ -8,6 +8,7 @@ using Steamworks;
 using System;
 using System.Linq;
 using System.Reflection;
+using Shared.Helpers;
 using Shared.Profiling;
 using UnityEngine;
 using UnityEngine.UI;
@@ -55,6 +56,14 @@ internal static class MainMenuPatch
 
 		UpdateLogo();
 		UpdatePlacements(__instance);
+
+		if (SaveHelper.TryConsumeLoadError(out string loadError))
+		{
+			DialogUtil.CreateConfirmDialogFrontend(
+					ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LOAD_FAILED_TITLE, loadError);
+		}
+
+		SaveHelper.ClearMultiplayerSaveLoad();
 	}
 
 	// Reflection utility to build ButtonInfo struct

@@ -1,8 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using ONI_Together.Misc;
-using ONI_Together.Networking;
-using ONI_Together.Networking.Components;
+using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.Packets.Architecture;
 using Shared.OxySync;
 using Shared.Profiling;
@@ -11,9 +10,8 @@ namespace ONI_Together.Networking.OxySync.Packets
 {
     public class SyncVarBatchPacket : IPacket
     {
-        public const int MaxFieldsPerBatch = 1024;
-
         public int NetId;
+        public int BehaviourId;
         public int Count;
         public int[] FieldHashes;
         public Variant[] Values;
@@ -25,9 +23,10 @@ namespace ONI_Together.Networking.OxySync.Packets
             Values = System.Array.Empty<Variant>();
         }
 
-        public SyncVarBatchPacket(int netId, List<(int Hash, Variant Value)> updates)
+        public SyncVarBatchPacket(int netId, int behaviourId, List<(int Hash, Variant Value)> updates)
         {
             NetId = netId;
+            BehaviourId = behaviourId;
             Count = updates.Count;
             FieldHashes = new int[updates.Count];
             Values = new Variant[updates.Count];
@@ -40,11 +39,8 @@ namespace ONI_Together.Networking.OxySync.Packets
 
         public void Serialize(BinaryWriter writer)
         {
-            if (Count < 0 || Count > MaxFieldsPerBatch ||
-                FieldHashes.Length != Count || Values.Length != Count)
-                throw new InvalidDataException($"Invalid SyncVar batch count: {Count}.");
-
             writer.Write(NetId);
+            writer.Write(BehaviourId);
             writer.Write(Timestamp);
             writer.Write(Count);
             for (int i = 0; i < Count; i++)
@@ -57,10 +53,9 @@ namespace ONI_Together.Networking.OxySync.Packets
         public void Deserialize(BinaryReader reader)
         {
             NetId = reader.ReadInt32();
+            BehaviourId = reader.ReadInt32();
             Timestamp = reader.ReadInt64();
             Count = reader.ReadInt32();
-            if (Count < 0 || Count > MaxFieldsPerBatch)
-                throw new InvalidDataException($"Invalid SyncVar batch count: {Count}.");
             FieldHashes = new int[Count];
             Values = new Variant[Count];
             for (int i = 0; i < Count; i++)
@@ -76,20 +71,22 @@ namespace ONI_Together.Networking.OxySync.Packets
 
             if (MultiplayerSession.IsHost) return;
 
+            if (!SyncBehaviourResolver.TryResolve(NetId, BehaviourId, out var behaviour))
+                return;
+
+            behaviour.RefreshSyncVars();
+            int fieldCount = behaviour.SyncVarCount;
             for (int i = 0; i < Count; i++)
             {
                 int hash = FieldHashes[i];
                 var val = Values[i];
-				var behaviour = OxySyncDispatchResolver.FindSyncVarBehaviour(NetId, hash);
-				if (behaviour == null)
-					continue;
 
-				var fields = behaviour.SyncVarFields;
-                for (int j = 0; j < fields.Count; j++)
+                for (int j = 0; j < fieldCount; j++)
                 {
-                    if (fields[j].Hash == hash)
+                    var field = behaviour.GetSyncVar(j);
+                    if (field.Hash == hash)
                     {
-                        var obj = VariantHelper.VariantToObject(val, fields[j].Info.FieldType);
+                        var obj = VariantHelper.VariantToObject(val, field.FieldType);
                         behaviour.ApplySyncVar(hash, obj, Timestamp);
                         break;
                     }

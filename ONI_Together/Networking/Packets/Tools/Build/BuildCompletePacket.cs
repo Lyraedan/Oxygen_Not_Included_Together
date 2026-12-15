@@ -1,4 +1,4 @@
-﻿using ONI_Together.DebugTools;
+using ONI_Together.DebugTools;
 using ONI_Together.Networking.Packets.Architecture;
 using System.Collections.Generic;
 using System.IO;
@@ -94,13 +94,29 @@ namespace ONI_Together.Networking.Packets.Tools.Build
                 return;
 			}
 
-			var tags = MaterialTags.Select(t => new Tag(t)).ToList();
+			var rawTags = MaterialTags.Select(t => new Tag(t)).ToList();
+			var defaultTags = def.DefaultElements();
+			int requiredCount = def.CraftRecipe?.Ingredients != null && def.CraftRecipe.Ingredients.Count > 0
+				? def.CraftRecipe.Ingredients.Count
+				: (defaultTags != null && defaultTags.Count > 0 ? defaultTags.Count : 1);
 
-            if (tags.Count == 0)
-            {
-                DebugConsole.LogWarning($"[BuildCompletePacket] No materials provided for {PrefabID} at cell {Cell}, using SandStone as fallback.");
-                tags.Add(SimHashes.SandStone.CreateTag());
-            }
+			var tags = new List<Tag>(requiredCount);
+			for (int i = 0; i < requiredCount; i++)
+			{
+				Tag candidate = i < rawTags.Count ? rawTags[i] : Tag.Invalid;
+				bool valid = candidate.IsValid &&
+					(ElementLoader.GetElement(candidate) != null || Assets.TryGetPrefab(candidate) != null);
+
+				if (!valid)
+				{
+					Tag fallback = (defaultTags != null && i < defaultTags.Count && defaultTags[i].IsValid)
+						? defaultTags[i]
+						: (defaultTags != null && defaultTags.Count > 0 ? defaultTags[0] : SimHashes.SandStone.CreateTag());
+					DebugConsole.LogWarning($"[BuildCompletePacket] Invalid or missing material tag '{candidate}' (index {i}) for {PrefabID} at cell {Cell}, using {fallback} as fallback.");
+					candidate = fallback;
+				}
+				tags.Add(candidate);
+			}
 
 
 			bool isBridge = def.BuildingComplete.GetComponent<ConduitBridgeBase>() || def.BuildingComplete.GetComponent<WireUtilityNetworkLink>() || def.BuildingComplete.GetComponent<LogicUtilityNetworkLink>() || PrefabID == ContactConductivePipeBridgeConfig.ID;
@@ -108,59 +124,106 @@ namespace ONI_Together.Networking.Packets.Tools.Build
             // Destroy ghost/constructable if it still exists
             GameObject existing = Grid.Objects[Cell, layerIndex];
 
-            if(existing == null && isBridge)
-            {
-                bool vertical = Orientation == Orientation.R90 || Orientation == Orientation.R270;
-                //todo: account for other width bridges; get the offsets from bridge width instead
-                int firstToCheck = vertical ? Grid.CellAbove(Cell) : Grid.CellLeft(Cell);
-                int secondToCheck = vertical ? Grid.CellBelow(Cell) : Grid.CellRight(Cell);
+			if (existing == null && isBridge)
+			{
+				bool vertical = Orientation == Orientation.R90 || Orientation == Orientation.R270;
+				//todo: account for other width bridges; get the offsets from bridge width instead
+				int firstToCheck = vertical ? Grid.CellAbove(Cell) : Grid.CellLeft(Cell);
+				int secondToCheck = vertical ? Grid.CellBelow(Cell) : Grid.CellRight(Cell);
 
-				existing = Grid.Objects[firstToCheck, layerIndex];
-                if(existing == null)
-					existing = Grid.Objects[secondToCheck, layerIndex];
+				existing = FindMatchingBridgeConstructable(firstToCheck, layerIndex, PrefabID)
+					?? FindMatchingBridgeConstructable(secondToCheck, layerIndex, PrefabID);
+			}
+
+			// Also clean up any replacement Constructable ghost (e.g. WireBridgeHighWattage or Tile replacing an existing tile)
+			if (def.ReplacementLayer != ObjectLayer.NumLayers && def.ReplacementLayer != ObjectLayer)
+			{
+				int replLayer = (int)def.ReplacementLayer;
+				GameObject replExisting = Grid.Objects[Cell, replLayer];
+				if (replExisting != null && replExisting.TryGetComponent<Constructable>(out var replConstructable) && replConstructable != null)
+				{
+					replExisting.DeleteObject();
+					Grid.Objects[Cell, replLayer] = null;
+				}
 			}
 
             if (existing != null)
             {
-                //if (existing.TryGetComponent<Constructable>(out Constructable con))
-                //{
-                //    if (NetworkIdentityRegistry.TryGet(WorkerNetId, out var identity) &&
-                //       identity.TryGetComponent<WorkerBase>(out var worker))
-                //    {
-                //        con.initialTemperature = Temperature;
-                //        con.SelectedElementsTags = tags;
-                //        con.FinishConstruction(UtilityConnectionFlags, worker);
-                //    }
-                //}
-                //else
+                // If the exact completed building is already present (e.g. duplicate packet or BuildingSyncer),
+                // just ensure utility connections match without destroying and recreating it.
+                if (existing.TryGetComponent<BuildingComplete>(out var existingComplete) &&
+                    existing.TryGetComponent<KPrefabID>(out var existingKpid) &&
+                    existingKpid.PrefabTag.Name == PrefabID &&
+                    existingComplete.Orientation == Orientation)
                 {
-                    // Clean up using ONI's proper lifecycle to ensure automation port visualizers
-                    // are removed from LogicCircuitManager.uiVisElements synchronously.
-                    // Object.Destroy() would defer cleanup, leaving stale port entries
-                    // that block future building placement.
-                    existing.DeleteObject();
-                    Grid.Objects[Cell, layerIndex] = null;
-
-                    var builtObj = def.Build(
-                        Cell,
-                        Orientation,
-                        null,
-                        tags,
-                        Temperature,
-                        FacadeID,
-                        playsound: false,
-                        GameClock.Instance.GetTime()
-                    );
-
-                    // Apply wire/pipe connections for utility buildings
-                    if (builtObj != null && (int)UtilityConnectionFlags != 0)
-                    {
-                        ApplyUtilityConnections(builtObj, def);
-                    }
+                    if ((int)UtilityConnectionFlags != 0)
+                        ApplyUtilityConnections(existing, def);
+                    return;
                 }
+
+                // Clean up ghost/constructable or replaced building using ONI's proper lifecycle
+                // so automation port visualizers are removed synchronously.
+                existing.DeleteObject();
+                Grid.Objects[Cell, layerIndex] = null;
+            }
+
+            // Always build the completed building even if the ghost Constructable was missing on the client.
+            float safeTemp = Temperature > 1f && !float.IsNaN(Temperature) && !float.IsInfinity(Temperature)
+                ? Temperature
+                : def.Temperature;
+            string safeFacade = string.IsNullOrEmpty(FacadeID) ? "DEFAULT_FACADE" : FacadeID;
+
+            try
+            {
+                var builtObj = def.Build(
+                    Cell,
+                    Orientation,
+                    null,
+                    tags,
+                    safeTemp,
+                    safeFacade,
+                    playsound: false,
+                    GameClock.Instance != null ? GameClock.Instance.GetTime() : 0f
+                );
+
+                // Apply wire/pipe connections for utility buildings
+                if (builtObj != null && (int)UtilityConnectionFlags != 0)
+                {
+                    ApplyUtilityConnections(builtObj, def);
+                }
+
+                // Ensure tile visuals refresh immediately on clients after def.Build
+                if (def.TileLayer != ObjectLayer.NumLayers)
+                {
+                    TileVisualizer.RefreshCell(Cell, def.TileLayer, def.ReplacementLayer);
+                }
+            }
+            catch (System.Exception ex)
+            {
+                DebugConsole.LogError($"[BuildCompletePacket] Failed to build {PrefabID} at cell {Cell}: {ex}");
             }
 
             DebugConsole.Log($"[BuildCompletePacket] Finalized {PrefabID} at cell {Cell}");
+        }
+
+        private static GameObject FindMatchingBridgeConstructable(int checkCell, int layerIndex, string expectedPrefabId)
+        {
+            if (!Grid.IsValidCell(checkCell))
+                return null;
+
+            GameObject candidate = Grid.Objects[checkCell, layerIndex];
+            if (candidate == null)
+                return null;
+
+            if (candidate.TryGetComponent<Constructable>(out _) &&
+                candidate.TryGetComponent<Building>(out var building) &&
+                building.Def != null &&
+                building.Def.PrefabID == expectedPrefabId)
+            {
+                return candidate;
+            }
+
+            return null;
         }
 
         private void ApplyUtilityConnections(GameObject go, BuildingDef def)

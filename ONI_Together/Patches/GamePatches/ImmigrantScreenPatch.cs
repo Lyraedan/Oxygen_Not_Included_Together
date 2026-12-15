@@ -25,27 +25,153 @@ namespace ONI_Together.Patches.GamePatches
 		// Flag to skip ApplyOptionsToScreen when InitializeContainers has already created containers
 		public static bool ContainersCreatedByPatch = false;
 
-		// Clear the lock when the screen closes or duplicant is printed
+		// True while the screen's current cards were created from AvailableOptions.
+		// Prevents rebuilding the same cards when a delayed capture or RPC races with an apply.
+		public static bool ScreenPopulatedByPatch = false;
+
+		// Clear the lock when the screen closes or duplicant is printed.
+		// Also destroys the current cards: vanilla only cleans them up in ImmigrantScreen.OnProceed,
+		// which the client route skips, otherwise the next cycle reuses the previous cards.
 		public static void ClearOptionsLock()
 		{
 			using var _ = Profiler.Scope();
 
 			OptionsLocked = false;
 			ContainersCreatedByPatch = false;
+			ScreenPopulatedByPatch = false;
 			AvailableOptions = null;
 
-			// Also clear selectedDeliverables to prevent "add beyond limit" errors on reopen
+			// Clear the cards and selectedDeliverables to prevent stale options from being
+			// broadcast on the next cycle and "add beyond limit" errors on reopen.
 			try
 			{
 				if (ImmigrantScreen.instance != null)
 				{
-					ImmigrantScreen.instance.selectedDeliverables.Clear();
+					if (ImmigrantScreen.instance.containers != null)
+					{
+						foreach (var container in ImmigrantScreen.instance.containers)
+						{
+							if (container == null) continue;
+							var go = container.GetGameObject();
+							if (go != null)
+								UnityEngine.Object.Destroy(go);
+						}
+						ImmigrantScreen.instance.containers.Clear();
+					}
+
+					if (ImmigrantScreen.instance.selectedDeliverables != null)
+						ImmigrantScreen.instance.selectedDeliverables.Clear();
 				}
 			}
 			catch { }
 
 			DebugConsole.Log("[ImmigrantScreen] Options lock cleared");
 		}
+
+		/// <summary>
+		/// True when the screen's current cards already represent the supplied option set.
+		/// Containers are ordered the same way CaptureAndBroadcastOptions serializes them.
+		/// </summary>
+		public static bool ScreenMatchesOptions(ImmigrantScreen screen, List<ImmigrantOptionEntry> options)
+		{
+			using var _ = Profiler.Scope();
+
+			if (screen == null || options == null || options.Count == 0)
+				return false;
+			if (screen.containers == null || screen.containers.Count != options.Count)
+				return false;
+
+			var containers = screen.containers
+				.Where(c => c != null && c.GetGameObject() != null)
+				.OrderBy(c => c.GetGameObject().transform.GetSiblingIndex())
+				.ToList();
+			if (containers.Count != options.Count)
+				return false;
+
+			for (int i = 0; i < containers.Count; i++)
+			{
+				ImmigrantOptionEntry entry = ImmigrantOptionEntry.INVALID;
+				if (containers[i] is CharacterContainer cc)
+				{
+					if (cc.Stats == null) return false;
+					entry = ImmigrantOptionEntry.FromGameDeliverable(cc.Stats);
+				}
+				else if (containers[i] is CarePackageContainer cpc)
+				{
+					if (cpc.Info == null) return false;
+					entry = ImmigrantOptionEntry.FromGameDeliverable(cpc.Info);
+				}
+
+				if (!entry.IsValid || !entry.ContentEquals(options[i]))
+					return false;
+			}
+
+			return true;
+		}
+
+		/// <summary>
+		/// Builds the option list from the screen's current cards, ordered the same way the
+		/// cards are laid out. Used by both the first-open capture and reshuffle updates.
+		/// </summary>
+		public static List<ImmigrantOptionEntry> BuildOptionsFromScreen(ImmigrantScreen screen)
+		{
+			using var _ = Profiler.Scope();
+
+			var options = new List<ImmigrantOptionEntry>();
+			if (screen == null || screen.containers == null)
+				return options;
+
+			var containers = screen.containers
+				.Where(c => c != null && c.GetGameObject() != null)
+				.OrderBy(c => c.GetGameObject().transform.GetSiblingIndex())
+				.ToList();
+
+			foreach (ITelepadDeliverableContainer container in containers)
+			{
+				ImmigrantOptionEntry fromContainer = ImmigrantOptionEntry.INVALID;
+				if (container is CharacterContainer cc)
+				{
+					if (cc.Stats != null)
+						fromContainer = ImmigrantOptionEntry.FromGameDeliverable(cc.Stats);
+				}
+				else if (container is CarePackageContainer cpc)
+				{
+					if (cpc.Info != null)
+						fromContainer = ImmigrantOptionEntry.FromGameDeliverable(cpc.Info);
+				}
+
+				if (fromContainer.IsValid)
+					options.Add(fromContainer);
+				else
+					DebugConsole.Log($"[ImmigrantScreen]   Container {container.GetType().Name} has no stats or carePackageInfo");
+			}
+
+			return options;
+		}
+
+		/// <summary>
+		/// After a local card reshuffle, push the updated set to the other players.
+		/// Reshuffles happen after the initial per-cycle lock, so this uses a forced refresh.
+		/// </summary>
+		public static void BroadcastReshuffledOptions()
+		{
+			using var _ = Profiler.Scope();
+
+			if (!MultiplayerSession.InActiveSession) return;
+			if (Immigration.Instance == null || !Immigration.Instance.ImmigrantsAvailable) return;
+
+			var screen = ImmigrantScreen.instance;
+			if (screen == null || !screen.gameObject.activeInHierarchy || screen.Telepad == null) return;
+
+			var options = BuildOptionsFromScreen(screen);
+			if (options.Count == 0) return;
+
+			DebugConsole.Log($"[ImmigrantScreen] Reshuffle: broadcasting {options.Count} updated options");
+
+			var blob = PrintingPodSyncer.SerializeOptionsBlob(options);
+			PrintingPodSyncer.GetFor(screen.Telepad)?.RequestRefreshOptions(blob, screen.Telepad.GetMyWorldId());
+		}
+
 		static IEnumerator SetMinionDelayed(CharacterContainer container, MinionStartingStats stats)
 		{
 			using var _ = Profiler.Scope();
@@ -88,9 +214,9 @@ namespace ONI_Together.Patches.GamePatches
 		{
 			using var _ = Profiler.Scope();
 
-            if (instance.Telepad == null) return;
+            if (instance == null || instance.Telepad == null) return;
 
-            if (AvailableOptions == null || AvailableOptions.Count == 0 || instance == null)
+            if (AvailableOptions == null || AvailableOptions.Count == 0)
 			{
 				DebugConsole.LogWarning($"[ImmigrantScreen] ApplyOptionsToScreen: Cannot apply - Options:{AvailableOptions?.Count ?? 0}, Screen:{(instance != null ? "valid" : "null")}");
 				return;
@@ -139,6 +265,7 @@ namespace ONI_Together.Patches.GamePatches
 					instance.containers.Add(carePackageContainer);
 				}
 			}
+			ScreenPopulatedByPatch = instance.containers.Count > 0;
 			Debug.Log("Container Count after apply: " + instance.containers.Count);
 		}
 	}
@@ -154,11 +281,15 @@ namespace ONI_Together.Patches.GamePatches
 
 			DebugConsole.Log("[ImmigrantScreen] Initialize postfix triggered");
 
-			// If options are already locked but containers weren't created by us, apply them
+			// If options are already locked but the screen doesn't show them yet, apply them
 			if (ImmigrantScreenPatch.OptionsLocked && ImmigrantScreenPatch.AvailableOptions != null && ImmigrantScreenPatch.AvailableOptions.Count > 0)
 			{
-				DebugConsole.Log($"[ImmigrantScreen] Options already locked, applying {ImmigrantScreenPatch.AvailableOptions.Count} cached options");
-				ImmigrantScreenPatch.ApplyOptionsToScreen(__instance);
+				if (!ImmigrantScreenPatch.ScreenPopulatedByPatch
+				    && !ImmigrantScreenPatch.ScreenMatchesOptions(__instance, ImmigrantScreenPatch.AvailableOptions))
+				{
+					DebugConsole.Log($"[ImmigrantScreen] Options already locked, applying {ImmigrantScreenPatch.AvailableOptions.Count} cached options");
+					ImmigrantScreenPatch.ApplyOptionsToScreen(__instance);
+				}
 				return;
 			}
 
@@ -179,7 +310,10 @@ namespace ONI_Together.Patches.GamePatches
 			if (ImmigrantScreenPatch.OptionsLocked)
 			{
 				DebugConsole.Log("[ImmigrantScreen] Options locked during delay, applying cached options");
-				if (ImmigrantScreenPatch.AvailableOptions != null && ImmigrantScreenPatch.AvailableOptions.Count > 0)
+				if (!ImmigrantScreenPatch.ScreenPopulatedByPatch
+				    && ImmigrantScreenPatch.AvailableOptions != null
+				    && ImmigrantScreenPatch.AvailableOptions.Count > 0
+				    && !ImmigrantScreenPatch.ScreenMatchesOptions(screen, ImmigrantScreenPatch.AvailableOptions))
 				{
 					ImmigrantScreenPatch.ApplyOptionsToScreen(screen);
 				}
@@ -200,24 +334,7 @@ namespace ONI_Together.Patches.GamePatches
 
 			DebugConsole.Log($"[ImmigrantScreen] Found {__instance.containers.Count} containers");
 
-			var options = new List<ImmigrantOptionEntry>();
-
-			var containers = __instance.containers.OrderBy(c => c.GetGameObject().transform.GetSiblingIndex()).ToList();
-
-			foreach (ITelepadDeliverableContainer container in containers)
-			{
-				if (container == null) continue;
-				ImmigrantOptionEntry fromContainer = ImmigrantOptionEntry.INVALID;
-				if (container is CharacterContainer cc)
-					fromContainer = ImmigrantOptionEntry.FromGameDeliverable(cc.Stats);
-				else if( container is CarePackageContainer cpc)
-					fromContainer = ImmigrantOptionEntry.FromGameDeliverable(cpc.Info);
-
-				if(fromContainer.IsValid)
-					options.Add(fromContainer);
-				else
-					DebugConsole.Log($"[ImmigrantScreen]   Container {container.GetType().Name} has no stats or carePackageInfo");
-			}
+			var options = ImmigrantScreenPatch.BuildOptionsFromScreen(__instance);
 
 			if (options.Count > 0)
 			{
@@ -226,7 +343,7 @@ namespace ONI_Together.Patches.GamePatches
 				int worldIndex = __instance.Telepad.GetMyWorldId();
 				var blob = PrintingPodSyncer.SerializeOptionsBlob(options);
 
-				var component = PrintingPodSyncer.Instance;
+				var component = PrintingPodSyncer.GetFor(__instance.Telepad);
 				if (component != null)
 					component.RequestBroadcastOptions(blob, worldIndex);
 			}
@@ -257,7 +374,7 @@ namespace ONI_Together.Patches.GamePatches
 				var blob = PrintingPodSyncer.SerializeSelectionBlob(selectedOption);
 				int worldIndex = __instance.Telepad.GetMyWorldId();
 
-				PrintingPodSyncer.Instance?.RequestMakeSelection(blob, worldIndex);
+				PrintingPodSyncer.GetFor(__instance.Telepad)?.RequestMakeSelection(blob, worldIndex);
 
 				ImmigrantScreenPatch.ClearOptionsLock();
 				__instance.Deactivate();
@@ -268,7 +385,7 @@ namespace ONI_Together.Patches.GamePatches
 			return true;
 		}
 
-		public static void Postfix()
+		public static void Postfix(ImmigrantScreen __instance)
 		{
 			using var _ = Profiler.Scope();
 
@@ -276,7 +393,7 @@ namespace ONI_Together.Patches.GamePatches
 			{
 				DebugConsole.Log("[ImmigrantScreen] Host: Selection made via screen, notifying clients to close");
 
-				PrintingPodSyncer.Instance?.BroadcastCloseScreen(0);
+				PrintingPodSyncer.GetFor(__instance.Telepad)?.BroadcastCloseScreen(0);
 				ImmigrantScreenPatch.ClearOptionsLock();
 			}
 		}
@@ -301,7 +418,7 @@ namespace ONI_Together.Patches.GamePatches
 				DebugConsole.Log("[ImmigrantScreen] Client: Sending Reject All to host");
 				int worldIndex = __instance.Telepad.GetMyWorldId();
 
-				PrintingPodSyncer.Instance?.RequestRejectAll(worldIndex);
+				PrintingPodSyncer.GetFor(__instance.Telepad)?.RequestRejectAll(worldIndex);
 
 				ImmigrantScreenPatch.ClearOptionsLock();
 				if (ImmigrantScreen.instance != null)
@@ -310,23 +427,50 @@ namespace ONI_Together.Patches.GamePatches
 				return false;
 			}
 
-			// Host: let original execute (shows confirmation dialog), Postfix handles broadcast
+			// Host: let original execute (shows confirmation dialog).
+			// The broadcast happens in ImmigrantScreenRejectionConfirmedPatch so cancelling
+			// the confirmation does not end the cycle for everyone.
 			return true;
 		}
+	}
 
-		public static void Postfix()
+	// Patch for the confirmed Reject All action (not the confirmation dialog opening)
+	[HarmonyPatch(typeof(ImmigrantScreen), "OnRejectionConfirmed")]
+	public static class ImmigrantScreenRejectionConfirmedPatch
+	{
+		public static void Postfix(ImmigrantScreen __instance)
 		{
 			using var _ = Profiler.Scope();
 
 			if (!MultiplayerSession.InActiveSession) return;
+			if (!MultiplayerSession.IsHost) return;
 
-			if (MultiplayerSession.IsHost)
-			{
-				DebugConsole.Log("[ImmigrantScreen] Host: Reject All, notifying clients");
+			DebugConsole.Log("[ImmigrantScreen] Host: Reject All confirmed, notifying clients");
 
-				PrintingPodSyncer.Instance?.BroadcastCloseScreen(-1);
-				ImmigrantScreenPatch.ClearOptionsLock();
-			}
+			PrintingPodSyncer.GetFor(__instance.Telepad)?.BroadcastCloseScreen(-1);
+			ImmigrantScreenPatch.ClearOptionsLock();
+		}
+	}
+
+	// A local reshuffle (care packages, or mods that re-enable dupe rerolls) happens after
+	// the options were locked for the cycle. Push the updated cards to the other players.
+	[HarmonyPatch(typeof(CarePackageContainer), "Reshuffle")]
+	public static class CarePackageContainerReshufflePatch
+	{
+		public static void Postfix()
+		{
+			using var _ = Profiler.Scope();
+			ImmigrantScreenPatch.BroadcastReshuffledOptions();
+		}
+	}
+
+	[HarmonyPatch(typeof(CharacterContainer), nameof(CharacterContainer.Reshuffle))]
+	public static class CharacterContainerReshufflePatch
+	{
+		public static void Postfix()
+		{
+			using var _ = Profiler.Scope();
+			ImmigrantScreenPatch.BroadcastReshuffledOptions();
 		}
 	}
 }

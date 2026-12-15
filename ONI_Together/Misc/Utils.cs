@@ -26,6 +26,12 @@ namespace ONI_Together.Misc
 		public static int MaxSteamNetworkingSocketsMessageSizeSend = 512 * 1024;
 
 		/// <summary>
+		/// Maximum length of a player name sent over the network / shown in UI.
+		/// Longer names are truncated with a "..." suffix.
+		/// </summary>
+		public const int MaxLocalPlayerNameLength = 16;
+
+		/// <summary>
 		/// Force quites the game without the Klei metrics that can cause crashes
 		/// </summary>
 		public static void ForceQuitGame()
@@ -386,11 +392,53 @@ namespace ONI_Together.Misc
         {
 	        using var _ = Profiler.Scope();
 
-            if (SteamManager.Initialized)
-            {
-                return Steamworks.SteamFriends.GetPersonaName();
-            }
-            return $"Player {NetworkConfig.GetLocalID()}";
+            string displayName = Configuration.Instance.Host.LanSettings.DisplayName;
+            if (!string.IsNullOrWhiteSpace(displayName))
+                return TruncateLocalPlayerName(displayName);
+
+            ulong localId = NetworkConfig.GetLocalID();
+            return TruncateLocalPlayerName(
+                localId > 0 && localId <= byte.MaxValue ? $"Player {localId}" : "Player");
+        }
+
+        /// <summary>
+        /// Resolves the display name for a player without consulting Steam
+        /// persona names. Remote names arrive through the ready/cursor/chat
+        /// packets and are cached in MultiplayerSession.KnownPlayerNames.
+        /// </summary>
+        public static string GetPlayerDisplayName(ulong playerId)
+        {
+            using var _ = Profiler.Scope();
+
+            if (playerId == 0)
+                return "Player";
+
+            if (playerId == NetworkConfig.GetLocalID())
+                return GetLocalPlayerName();
+
+            if (MultiplayerSession.KnownPlayerNames.TryGetValue(playerId, out string known)
+                && !string.IsNullOrWhiteSpace(known))
+                return TruncateLocalPlayerName(known);
+
+            MultiplayerPlayer player = MultiplayerSession.GetPlayer(playerId);
+            if (player != null && !string.IsNullOrWhiteSpace(player.PlayerName))
+                return TruncateLocalPlayerName(player.PlayerName);
+
+            // Steam ids are large enough to be unreadable; use the generic
+            // fallback until the real display name arrives.
+            return playerId <= byte.MaxValue ? $"Player {playerId}" : "Player";
+        }
+
+        public static string TruncateLocalPlayerName(string name)
+        {
+            if (string.IsNullOrEmpty(name) || name.Length <= MaxLocalPlayerNameLength)
+                return name;
+
+            int end = MaxLocalPlayerNameLength - 3;
+            if (char.IsHighSurrogate(name[end - 1]))
+                end--;
+
+            return name.Substring(0, end) + "...";
         }
 
         public static ulong NilUlong()

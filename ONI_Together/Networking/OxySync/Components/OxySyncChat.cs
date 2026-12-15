@@ -6,7 +6,6 @@ using ONI_Together.Networking.Components;
 using ONI_Together.UI;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
-using Steamworks;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -38,6 +37,7 @@ public class OxySyncChat : NetworkBehaviour
 
     private static List<PendingMessage> _chatHistory = new();
     private List<long> _timestampCache = new ();
+    private int _playerJoinedHandle;
     
     public static IReadOnlyList<PendingMessage> ChatHistory => _chatHistory;
 
@@ -45,12 +45,12 @@ public class OxySyncChat : NetworkBehaviour
     {
         base.OnSpawn();
         Instance = this;
-        NetId = OxySyncHash.Compute(nameof(OxySyncChat));
+        NetId = nameof(OxySyncChat).GetHashCode();
         InterestGroup = -1;
         
         if (Game.Instance != null)
         {
-            Game.Instance.Subscribe(MP_HASHES.OnPlayerJoined, OnPlayerJoined);
+            _playerJoinedHandle = Game.Instance.Subscribe(MP_HASHES.OnPlayerJoined, OnPlayerJoined);
         }
     }
 
@@ -63,7 +63,7 @@ public class OxySyncChat : NetworkBehaviour
     {
         if (Game.Instance != null)
         {
-            Game.Instance.Unsubscribe(MP_HASHES.OnPlayerJoined, OnPlayerJoined);
+            Game.Instance.Unsubscribe(ref _playerJoinedHandle);
         }
 
         if (Instance == this)
@@ -128,13 +128,6 @@ public class OxySyncChat : NetworkBehaviour
             return;
 
         string senderName = playerName;
-        if (NetworkConfig.IsSteamConfig())
-        {
-            CSteamID cSteamId = playerId.AsCSteamID();
-            if (SteamFriends.HasFriend(cSteamId, EFriendFlags.k_EFriendFlagImmediate))
-                senderName = SteamFriends.GetFriendPersonaName(cSteamId);
-        }
-
         AddMessageToChatbox(senderName, message, timestamp, playerColor);
     }
 
