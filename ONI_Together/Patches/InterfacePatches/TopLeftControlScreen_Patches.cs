@@ -29,8 +29,8 @@ namespace ONI_Together.Patches.InterfacePatches
 				var playersButton = Util.KInstantiateUI(__instance.sandboxToggle.gameObject, __instance.sandboxToggle.transform.parent.gameObject, true).transform;
 				playersButton.SetSiblingIndex(chatButton.GetSiblingIndex() + 1);
 				playersButton.Find("FG").GetComponent<Image>().sprite = Assets.GetSprite("icon_display_screen_bio") ?? Assets.GetSprite("icon_main_menu_forums");
-				playersButton.Find("Label").GetComponent<LocText>().text = STRINGS.UI.MP_PLAYERLIST.TOPBAR.LABEL;
-				playersButton.rectTransform().SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 80f);
+				playersButton.Find("Label").gameObject.SetActive(false);
+				playersButton.rectTransform().SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 32f);
 				playersButton.TryGetComponent<MultiToggle>(out UnityPlayerListUI.PlayersToggle);
 				if (playersButton.TryGetComponent<ToolTip>(out var playersTooltip))
 					playersTooltip.SetSimpleTooltip(STRINGS.UI.MP_PLAYERLIST.TOPBAR.TOOLTIP);

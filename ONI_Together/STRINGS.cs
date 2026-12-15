@@ -346,7 +346,6 @@ namespace ONI_Together
 
 				public class TOPBAR
 				{
-					public static LocString LABEL = "Players";
 					public static LocString TOOLTIP = "Show the players in this session and jump to where they are.";
 				}
 			}
