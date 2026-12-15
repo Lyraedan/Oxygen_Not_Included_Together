@@ -155,6 +155,48 @@ namespace ONI_Together.Misc
                 storage.items[i].DeleteObject();
             storage.items.Clear();
         }
+
+        /// <summary>
+        /// Host, a building's Empty Storage: drops all, sends what fell out (DropAll neither removes nor spawns, so
+        /// clients would not get it) and returns its NetIds for <see cref="DropMirrored"/> on clients.
+        /// </summary>
+        public static int[] EmptyStorage(Storage storage)
+        {
+            var dropped = new List<GameObject>();
+            storage.DropAll(collect_dropped_items: dropped);
+            var ids = new List<int>();
+            foreach (var go in dropped)
+            {
+                if (go == null || !go.TryGetComponent<Pickupable>(out var item) || item.storage != null)
+                    continue;
+                SpawnUtils.BroadcastResourceSpawn(go);
+                if (go.TryGetComponent<NetworkIdentity>(out var id) && id.NetId != 0)
+                    ids.Add(id.NetId);
+            }
+            return ids.ToArray();
+        }
+
+        /// <summary>
+        /// Client, the host emptied this mirrored storage. A copy with the NetId of a dropped item is that item (a chunk
+        /// made in a storage gets the same NetId on both, and its spawn finds it) and drops here too; the others go.
+        /// </summary>
+        public static void DropMirrored(Storage storage, int[] ids)
+        {
+            var dropped = new HashSet<int>(ids);
+            for (int i = storage.items.Count - 1; i >= 0; i--)
+            {
+                var go = storage.items[i];
+                if (go != null && go.TryGetComponent<NetworkIdentity>(out var id) && dropped.Contains(id.NetId))
+                {
+                    storage.Drop(go);
+                    continue;
+                }
+                storage.items.RemoveAt(i);
+                if (go != null)
+                    go.DeleteObject();
+            }
+            storage.Trigger((int)GameHashes.OnStorageChange);
+        }
         
         // UP = Utility Path
         private const int UP_FIRST_CELL_BITS = 22;
