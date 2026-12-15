@@ -1,6 +1,7 @@
 using HarmonyLib;
 using ONI_Together.Misc;
 using ONI_Together.Networking;
+using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.Packets.World;
 using Shared.Profiling;
 using System;
@@ -186,6 +187,21 @@ namespace ONI_Together.Patches.World
 			static bool Prefix()
 			{
 				return !MultiplayerSession.IsClient;
+			}
+		}
+
+		/// <summary>The game's Empty Storage button drops the local storage; a client's holds only mirror copies.</summary>
+		[HarmonyPatch(typeof(CargoBay), nameof(CargoBay.OnRefreshUserMenu))]
+		internal static class CargoBay_OnRefreshUserMenu_Patch
+		{
+			static bool Prefix(CargoBay __instance)
+			{
+				if (!MultiplayerSession.InActiveSession || !__instance.TryGetComponent<StorageSyncer>(out var syncer))
+					return true;
+
+				var button = new KIconButtonMenu.ButtonInfo("action_empty_contents", global::STRINGS.UI.USERMENUACTIONS.EMPTYSTORAGE.NAME, syncer.Empty, global::Action.NumActions, null, null, null, global::STRINGS.UI.USERMENUACTIONS.EMPTYSTORAGE.TOOLTIP);
+				Game.Instance.userMenu.AddButton(__instance.gameObject, button);
+				return false;
 			}
 		}
 
