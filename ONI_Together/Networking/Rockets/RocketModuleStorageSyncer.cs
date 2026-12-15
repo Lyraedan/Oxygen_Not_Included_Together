@@ -63,7 +63,7 @@ namespace ONI_Together.Networking.Rockets
 					askedHost = true;
 					CallCommand(nameof(CmdResend));
 				}
-				FollowParticles();
+				FollowParticles(particles, _particles);
 				return;
 			}
 			if (particles != null)
@@ -97,14 +97,14 @@ namespace ONI_Together.Networking.Rockets
 		}
 
 		/// <summary>
-		/// The host's radbolts. Read each tick, not in a hook: an engine stores the radbolts that reach it
-		/// (autoStore), and a change on the client alone would not make the host's value change again.
+		/// The host's radbolts (a module's, a launcher's). Read each tick, not in a hook: an engine or a launcher stores
+		/// the radbolts that reach it (autoStore), and a change on the client alone would not make the host's value change again.
 		/// </summary>
-		private void FollowParticles()
+		internal static void FollowParticles(HighEnergyParticleStorage particles, float hostParticles)
 		{
-			if (particles == null || _particles < 0f || Mathf.Abs(_particles - particles.Particles) < 0.01f)
+			if (particles == null || hostParticles < 0f || Mathf.Abs(hostParticles - particles.Particles) < 0.01f)
 				return;
-			float delta = _particles - particles.Particles;
+			float delta = hostParticles - particles.Particles;
 			if (delta > 0f)
 				particles.Store(delta);
 			else

@@ -44,19 +44,30 @@ namespace ONI_Together.Patches.World
 			}
 		}
 
+		[HarmonyPatch(typeof(RailGunConfig), nameof(RailGunConfig.ConfigureBuildingTemplate))]
+		public static class RailGunConfig_ConfigureBuildingTemplate_Patch
+		{
+			public static void Postfix(GameObject go) => go.AddOrGet<RailGunSyncer>();
+		}
+
 		/// <summary>
 		/// The launcher's shot comes from the host (its spawn broadcast); a client's own would be a second one. Its
-		/// material is the host's (the launcher's storage, StorageSyncer); its radbolts go here as on the host.
+		/// material and radbolts are the host's (StorageSyncer, RailGunSyncer).
 		/// </summary>
 		[HarmonyPatch(typeof(RailGun), nameof(RailGun.LaunchProjectile))]
 		public static class RailGun_LaunchProjectile_Patch
 		{
-			public static bool Prefix(RailGun __instance)
+			public static bool Prefix() => !MultiplayerSession.IsClient;
+		}
+
+		/// <summary>The launch mass slider of a client: the host's value comes back (RailGunSyncer).</summary>
+		[HarmonyPatch(typeof(RailGunSideScreen), nameof(RailGunSideScreen.UpdateMaxCapacity))]
+		public static class RailGunSideScreen_UpdateMaxCapacity_Patch
+		{
+			public static void Postfix(RailGunSideScreen __instance, float newValue)
 			{
-				if (!MultiplayerSession.IsClient)
-					return true;
-				__instance.particleStorage.ConsumeAndGet(__instance.smi.EnergyCost());
-				return false;
+				if (MultiplayerSession.IsClient && __instance.selectedGun.TryGetComponent<RailGunSyncer>(out var gun))
+					gun.RequestLaunchMass(newValue);
 			}
 		}
 
