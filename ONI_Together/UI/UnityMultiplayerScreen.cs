@@ -334,16 +334,13 @@ namespace ONI_Together.UI
 
 			try
 			{
-				var addSettingsBtnText = transform.Find("HostMenu/AdditionalSettings")?.GetComponentInChildren<LocText>()
-					?? AdditionalLobbySettings?.GetComponentInChildren<LocText>();
+				var addSettingsBtnText = AdditionalLobbySettings?.GetComponentInChildren<LocText>();
 				if (addSettingsBtnText != null)
 					addSettingsBtnText.SetText(STRINGS.UI.MP_SCREEN.HOSTMENU.ADDITIONALSETTINGS.TEXT);
 
 				var addHostTitleText = transform.Find("AdditionalHostSettings/Title")?.GetComponent<LocText>()
 					?? transform.Find("AdditionalHostSettings/Header")?.GetComponent<LocText>()
-					?? transform.Find("AdditionalHostSettings/TopBar/Title")?.GetComponent<LocText>()
-					?? transform.Find("AdditionalHostSettings")?.GetComponent<LocText>()
-					?? transform.Find("AdditionalHostSettings")?.GetComponentInChildren<LocText>();
+					?? transform.Find("AdditionalHostSettings/TopBar/Title")?.GetComponent<LocText>();
 				if (addHostTitleText != null)
 					addHostTitleText.SetText(STRINGS.UI.MP_SCREEN.ADDITIONALHOSTSETTINGS.TITLE);
 
