@@ -16,8 +16,12 @@ namespace ONI_Together.Networking.Transport
 			// Never put latency-sensitive snapshots behind reliable state traffic.
 			// Old movement data has no value and causes visible catch-up/teleports.
 			if (!Configuration.Instance.EnablePacketQueue || IsLatencySensitive(sendType)
-				|| packet is ILatencySensitivePacket)
-                return SendPacket(conn, packet, sendType);
+				|| packet is ILatencySensitivePacket
+				// Session control (hard sync, ready, save transfer, pause, clock) must not
+				// wait in this FIFO behind the world stream either; the transport's
+				// priority lane would be pointless if it did.
+				|| (sendType & PacketSendMode.Priority) != 0 || packet is IPriorityPacket)
+				return SendPacket(conn, packet, sendType);
             // queue it
             if (!_pendingQueues.TryGetValue(conn, out var queue))
                 _pendingQueues[conn] = queue = new();
@@ -37,7 +41,7 @@ namespace ONI_Together.Networking.Transport
 				&& (sendType & PacketSendMode.NoDelay) != 0;
 		}
 
-        public void Flush()
+        public virtual void Flush()
         {
             if (!Configuration.Instance.EnablePacketQueue)
                 return;
@@ -70,7 +74,7 @@ namespace ONI_Together.Networking.Transport
 
         /// <summary>
         /// Payloads larger than MAX_PAYLOAD_BYTES are split into ChunkedPacket fragments before hitting the transport, so backends
-        /// with a hard single-message cap (e.g. LiteNetLib's 1023-byte unreliable limit or Riptides 1024-byte limit)
+        /// with a hard single-message cap (e.g. LiteNetLib's 1023-byte unreliable limit or another transport's 1024-byte limit)
         /// never throw. sendRaw is provided by the transport to emit one serialized payload.
         /// </summary>
         protected bool SendChunkedIfNeeded(object conn, byte[] bytes, IPacket packet, PacketSendMode sendType, Func<object, byte[], IPacket, PacketSendMode, bool> sendRaw)

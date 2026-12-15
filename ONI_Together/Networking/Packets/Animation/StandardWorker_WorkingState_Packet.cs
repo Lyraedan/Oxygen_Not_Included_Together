@@ -93,7 +93,6 @@ namespace ONI_Together.Networking.Packets.Animation
 			if (!StartingToWork)
 			{
 				worker.StopWork();
-				DebugConsole.Log("[StandardWorker_WorkingState_Packet] workable change triggered for " + worker.name + ": stopped working");
 				return true;
 			}
 
@@ -128,6 +127,24 @@ namespace ONI_Together.Networking.Packets.Animation
 				return false;
 			}
 
+			if (!worker.isSpawned || !workable.isSpawned)
+			{
+				if (logFailure)
+				{
+					DebugConsole.LogWarning($"[StandardWorker_WorkingState_Packet] Workable {WorkableType} for worker {worker.name} is not spawned yet");
+				}
+				return false;
+			}
+
+			if (workable is Diggable diggable && diggable.originalDigElement == null)
+			{
+				if (logFailure)
+				{
+					DebugConsole.LogWarning($"[StandardWorker_WorkingState_Packet] Diggable at cell {Grid.PosToCell(workableGO)} has no originalDigElement (OnSpawn has not run)");
+				}
+				return false;
+			}
+
 			try
 			{
 				if (!worker.state.Equals(StandardWorker.State.Idle))
@@ -145,7 +162,6 @@ namespace ONI_Together.Networking.Packets.Animation
 				return false;
 			}
 
-			DebugConsole.Log("[StandardWorker_WorkingState_Packet] workable change triggered for " + worker.name + ": Started working on " + workableGO.name);
 			return true;
 		}
 

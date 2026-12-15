@@ -22,14 +22,17 @@ namespace ONI_Together.Networking.OxySync.Components
 
         private SpeedState _currentState;
         private float _lastForceSyncTime;
+        private int _lastPlayerCount;
         private const float FORCE_SYNC_INTERVAL = 2f;
 
         public override void OnSpawn()
         {
-            base.OnSpawn();
-            Instance = this;
+            // Set NetId and InterestGroup BEFORE base.OnSpawn() so OxySyncManager registers
+            // this behaviour under the deterministic SpeedControlScreen NetId instead of 0.
             NetId = nameof(SpeedControlScreen).GetHashCode();
             InterestGroup = -1;
+            base.OnSpawn();
+            Instance = this;
 
             if (SpeedControlScreen.Instance != null)
             {
@@ -51,7 +54,7 @@ namespace ONI_Together.Networking.OxySync.Components
             CallCommand(nameof(CmdSetSpeed), speed);
         }
 
-        [Command]
+        [Command(SendMode = (int)PacketSendMode.ReliableImmediatePriority)]
         private void CmdSetSpeed(int speed)
         {
             ApplyAndBroadcast((SpeedState)speed);
@@ -85,7 +88,9 @@ namespace ONI_Together.Networking.OxySync.Components
             }
         }
 
-        [ClientRpc]
+        // Priority lane: a pause or speed change that queues behind the world stream reaches
+        // the client minutes late, and the client keeps simulating while the host stands still.
+        [ClientRpc(SendMode = (int)PacketSendMode.ReliableImmediatePriority)]
         private void RpcApplySpeed(int state)
         {
             SpeedControlScreen_SendSpeedPacketPatch.IsSyncing = true;
@@ -118,9 +123,19 @@ namespace ONI_Together.Networking.OxySync.Components
         {
             if (!isServer) return;
 
-            if (Time.unscaledTime - _lastForceSyncTime >= FORCE_SYNC_INTERVAL)
+            int playerCount = MultiplayerSession.ConnectedPlayers.Count;
+            bool playerJoined = playerCount > _lastPlayerCount;
+            _lastPlayerCount = playerCount;
+
+            if (playerJoined || Time.unscaledTime - _lastForceSyncTime >= FORCE_SYNC_INTERVAL)
             {
                 _lastForceSyncTime = Time.unscaledTime;
+                if (SpeedControlScreen.Instance != null)
+                {
+                    _currentState = SpeedControlScreen.Instance.IsPaused
+                        ? SpeedState.Paused
+                        : (SpeedState)SpeedControlScreen.Instance.GetSpeed();
+                }
                 CallClientRpc(nameof(RpcApplySpeed), (int)_currentState);
             }
         }

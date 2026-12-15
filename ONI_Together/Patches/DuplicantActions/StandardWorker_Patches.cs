@@ -27,13 +27,13 @@ namespace ONI_Together.Patches.DuplicantActions
 			private static Type[] workablesToSkip =
 			{
                 typeof(DefragmentationZone),
-                typeof(RancherWorkable),
                 typeof(LiquidPumpingStation),
 				typeof(IceKettleWorkable),
 				typeof(Sleepable),
 				typeof(Bottler),
 				typeof(ClusterTelescopeIdentifyMeteorWorkable),
-				typeof(Edible)
+				typeof(Edible),
+				typeof(Pickupable)
             };
 
 			public static void Postfix(StandardWorker __instance, StartWorkInfo start_work_info)

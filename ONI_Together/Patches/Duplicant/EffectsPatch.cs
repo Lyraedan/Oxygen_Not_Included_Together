@@ -57,9 +57,15 @@ namespace ONI_Together.Patches.Duplicant
 				if (!__instance.HasTag(GameTags.BaseMinion))
 					return true;
 
-				if (MultiplayerSession.IsClient && !TogglingEffectFromPacket)
-					return false;
+				//if (MultiplayerSession.IsClient && !TogglingEffectFromPacket)
+				//	return false;
 
+				// Clients also run Effects.Add locally: several game state machines
+				// use the returned EffectInstance directly (e.g. BionicOilMonitor.noOil,
+				// RoomType.TriggerRoomEffects, Clinic), so returning null here crashes them.
+				// The host still broadcasts its own Add calls; Effects.Add de-duplicates
+				// by effect instance.
+				
 				if (MultiplayerSession.IsHost)
 					PacketSender.SendToAllClients(new ToggleEffectPacket(__instance, newEffect, should_save));
 
@@ -81,9 +87,28 @@ namespace ONI_Together.Patches.Duplicant
 				if (!__instance.HasTag(GameTags.BaseMinion))
 					return true;
 
-				if (MultiplayerSession.IsHost)
+				if (MultiplayerSession.IsHost && ShouldSendRemove(__instance, effect_id))
 					PacketSender.SendToAllClients(new ToggleEffectPacket(__instance, effect_id));
 
+				return true;
+			}
+
+			// Game state machines call Remove every frame for effects a duplicant does not have, and each
+			// call went out as a packet (about 900 a second for 7 duplicants). Removing an effect the
+			// duplicant has goes out at once; one it does not have goes out at most every 5 s per duplicant
+			// and effect, which still clears an effect a client added on its own (clients run Add locally).
+			private const float AbsentRemoveInterval = 5f;
+			private static readonly Dictionary<(int, int), float> lastAbsentRemove = new Dictionary<(int, int), float>();
+
+			private static bool ShouldSendRemove(Effects effects, HashedString effectId)
+			{
+				if (effects.HasEffect(effectId))
+					return true;
+				var key = (effects.GetInstanceID(), effectId.HashValue);
+				float now = UnityEngine.Time.unscaledTime;
+				if (lastAbsentRemove.TryGetValue(key, out float last) && now - last < AbsentRemoveInterval)
+					return false;
+				lastAbsentRemove[key] = now;
 				return true;
 			}
 		}

@@ -92,14 +92,48 @@ namespace ONI_Together.Networking.Packets.World
                 return;
             }
 
+            bool hasBaggable = pickupable.TryGetComponent<Baggable>(out var baggable);
+            bool isLivingCritter = pickupable.TryGetComponent<CreatureBrain>(out var brain) || hasBaggable;
+
             if (!NetworkIdentityRegistry.TryGetComponent<Storage>(StorageNetId, out var storage))
             {
                 DebugConsole.LogWarning($"[StoreItemPacket] No storage found with NetID: {StorageNetId}");
-                Util.KDestroyGameObject(pickupable.gameObject); // Still destroy the pickupable
+                if (!isLivingCritter)
+                    Util.KDestroyGameObject(pickupable.gameObject); // Still destroy non-critter pickupables
                 return;
             }
 
             DisplayFX(pickupable.gameObject, storage);
+
+            // Living critters (e.g. wrangled hatchlings delivered to a Critter Drop-Off or trap)
+            // must NEVER be destroyed on clients: the host re-releases the same GameObject without
+            // re-spawning it, so destroying it here makes the critter vanish permanently on clients.
+            if (isLivingCritter)
+            {
+                if (storage.TryGetComponent<CreatureDeliveryPoint>(out var deliveryPoint))
+                {
+                    pickupable.gameObject.SetActive(true);
+                    pickupable.transform.SetPosition(storage.transform.position);
+                    if (hasBaggable && baggable != null)
+                        baggable.SetVisible(true);
+                }
+                else
+                {
+                    if (hasBaggable && baggable != null)
+                        baggable.SetVisible(false);
+                    pickupable.gameObject.SetActive(false);
+                }
+                return;
+            }
+
+            // A suit locker keeps its suit on the client too: a dupe takes it out again later
+            // (SuitLockerEquipPacket), so it has to be there.
+            if (storage.GetComponent<SuitLocker>() != null && pickupable.GetComponent<Equippable>() != null)
+            {
+                storage.Store(pickupable.gameObject, true);
+                return;
+            }
+
             HandleDiseaseTransfer(pickupable.gameObject, storage);
             Util.KDestroyGameObject(pickupable.gameObject);
         }
@@ -149,6 +183,8 @@ namespace ONI_Together.Networking.Packets.World
             if (go == null || storage == null) return;
 
             PrimaryElement primaryElement = storage.primaryElement;
+            // Match Storage.TransferDiseaseWithObject: some storages have no primary element.
+            if (primaryElement == null) return;
             PrimaryElement component = go.GetComponent<PrimaryElement>();
             if(!(component == null))
             {

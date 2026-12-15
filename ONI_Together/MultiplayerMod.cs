@@ -89,8 +89,11 @@ namespace ONI_Together
 				go.AddComponent<BulkPacketMonitor>();
 				go.AddComponent<LogicStateSyncer>();
 				go.AddComponent<OxySyncManager>();
+				go.AddComponent<ONI_Together.Networking.Synchronization.ResourceSyncer>();
 				go.AddComponent<NetIdActivityTracker>();
 				go.AddComponent<DiscordRichPresence>();
+				go.AddComponent<SteamPresenceUpdater>();
+				TestHarness.Init(go);
 
 				// CHECKPOINT 5
 				System.IO.File.AppendAllText(logPath, "[Trace] Checkpoint 5: Pre-Listeners\n");
@@ -251,6 +254,9 @@ namespace ONI_Together
 			//ModUpdater.Updater.CheckForUpdate();
 			PacketRegistry.RegisterDefaults();
 			InitializeAllIntegrations(); // All mods should be loaded, now find and initialize any integrations
+
+			// Bridge the OxySync surface of the ONI_Together_API assembly, if a mod using it is present.
+			ONI_Together.Networking.OxySync.OxySync_API_Helper.Initialize();
 #if DEBUG
             UnitTestRegistry.DiscoverTests();
 #endif

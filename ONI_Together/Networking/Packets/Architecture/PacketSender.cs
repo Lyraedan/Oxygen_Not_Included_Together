@@ -220,17 +220,6 @@ namespace ONI_Together.Networking
 				return true;
 			}
 
-			var tracker = NetIdActivityTracker.Instance;
-			if (tracker != null)
-			{
-				int netId = NetIdActivityTracker.GetNetIdFromPacket(packet);
-				if (netId > 0)
-				{
-					byte[] serialized = SerializePacketForSending(packet);
-					tracker.RecordActivity(netId, serialized.Length);
-				}
-			}
-
 			return NetworkConfig.TransportPacketSender.SendToConnection(conn, packet, sendType);
 		}
 
@@ -298,7 +287,7 @@ namespace ONI_Together.Networking
 			}
 			catch (Exception ex)
 			{
-				// A throw from the transport layer (e.g. Riptide pendingMessages key collision)
+				// A throw from the transport layer must not skip remaining connections in the broadcast.
 				// must not skip remaining connections in the broadcast. Log-and-continue.
 				long n = ++_sendErrorCount;
 				if (n <= 5 || n % 100 == 0)

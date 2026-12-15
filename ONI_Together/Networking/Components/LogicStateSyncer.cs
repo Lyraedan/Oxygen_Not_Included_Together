@@ -228,11 +228,34 @@ namespace ONI_Together.Networking.Components
         {
             if (go.IsNullOrDestroyed()) return;
 
-            var identity = go.GetNetIdentity();
-            if (identity == null) return;
+            // This runs from Building.OnCleanUp, which the game calls inside OnDestroy.
+            // GetNetIdentity would try to AddComponent here, which Unity refuses on an
+            // object that is being destroyed - so only ever ask for an existing identity.
+            var identity = go.GetExistingNetIdentity();
+            if (identity != null && _tracked.Remove(identity.NetId))
+            {
+                _lastPacketTime.Remove(identity.NetId);
+                return;
+            }
 
-            _tracked.Remove(identity.NetId);
-            _lastPacketTime.Remove(identity.NetId);
+            // The identity component may already be gone, or its NetId may have been
+            // overridden after registration. Match the tracked entry by reference
+            // instead so the building still stops being sampled.
+            int trackedNetId = 0;
+            foreach (var kvp in _tracked)
+            {
+                if (kvp.Value.go == go)
+                {
+                    trackedNetId = kvp.Key;
+                    break;
+                }
+            }
+
+            if (trackedNetId != 0)
+            {
+                _tracked.Remove(trackedNetId);
+                _lastPacketTime.Remove(trackedNetId);
+            }
         }
 
         private bool SampleBuilding(GameObject go, out Variant value, out bool active, out Dictionary<string, Variant> optional)

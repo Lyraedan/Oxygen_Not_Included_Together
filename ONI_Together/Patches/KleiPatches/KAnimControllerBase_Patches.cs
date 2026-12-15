@@ -21,7 +21,20 @@ namespace ONI_Together.Patches.KleiPatches
 		static bool _allowedToPlayAnims = false;
 		public static void AllowAnims() => _allowedToPlayAnims = true;
 		public static void ForbidAnims() => _allowedToPlayAnims = false;
-		public static bool CanPlayAnims => true;// (MultiplayerSession.InSession && MultiplayerSession.IsClient) ? _allowedToPlayAnims : true;
+		public static bool CanPlayAnims => true;
+
+		private static bool CanPlayForInstance(KAnimControllerBase instance)
+		{
+			if (!MultiplayerSession.InActiveSession || !MultiplayerSession.IsClient)
+				return true;
+			if (_allowedToPlayAnims)
+				return true;
+			if (instance != null && instance.gameObject != null &&
+				instance.gameObject.TryGetComponent<KPrefabID>(out var id) &&
+				id.HasTag(GameTags.BaseMinion))
+				return false;
+			return true;
+		}
 
 
 
@@ -37,10 +50,15 @@ namespace ONI_Together.Patches.KleiPatches
 			if (__instance.gameObject.IsNullOrDestroyed() || !__instance.gameObject.TryGetComponent<KPrefabID>(out var id))
 				return;
 
-			if (!id.HasTag(GameTags.BaseMinion) && !id.HasTag(GameTags.Creature)) // Allow BaseMinion and Creature
+			// Doors too: a client's duplicants do not walk through doors, so its doors never open by themselves,
+			// and the building anim sync only checks each building about once a second and sends at most every 2 seconds
+			bool door = __instance.GetComponent<Door>() != null;
+			if (!id.HasTag(GameTags.BaseMinion) && !id.HasTag(GameTags.Creature) && !door) // Allow BaseMinion, Creature and doors
 				return;
 
 			int netId = __instance.GetNetId();
+			if (netId == 0 && door)
+				return;
 			if(netId == 0)
 			{
 				DebugConsole.LogWarning("no netId found on " + __instance.GetProperName());
@@ -69,7 +87,7 @@ namespace ONI_Together.Patches.KleiPatches
 
 					if(MultiplayerSession.IsHost)
 						SendAnimPacketToClients(__instance, false, [anim_name],mode,speed,time_offset);
-					return CanPlayAnims;
+					return CanPlayForInstance(__instance);
 				}
 				catch (Exception ex)
 				{
@@ -95,7 +113,7 @@ namespace ONI_Together.Patches.KleiPatches
 					if (__instance.IsNullOrDestroyed() || !__instance.enabled) return CanPlayAnims;
 					if (MultiplayerSession.IsHost)
 						SendAnimPacketToClients(__instance, false, anim_names, mode);
-					return CanPlayAnims;
+					return CanPlayForInstance(__instance);
 				}
 				catch (Exception ex)
 				{
@@ -121,7 +139,7 @@ namespace ONI_Together.Patches.KleiPatches
 					if (__instance.IsNullOrDestroyed() || !__instance.enabled) return CanPlayAnims;
 					if (MultiplayerSession.IsHost)
 						SendAnimPacketToClients(__instance, true, [anim_name], mode, speed, time_offset);
-					return CanPlayAnims;
+					return CanPlayForInstance(__instance);
 				}
 				catch (Exception ex)
 				{
@@ -148,7 +166,6 @@ namespace ONI_Together.Patches.KleiPatches
 			else
 				DebugConsole.LogWarning("could not find anim " + kanim);
 
-			Console.WriteLine("Adding Kanim Override " + kanim);
 			TogglingOverrideFromPacket = false;
 		}
 
@@ -163,7 +180,6 @@ namespace ONI_Together.Patches.KleiPatches
 			}
 			else
 				DebugConsole.LogWarning("could not find anim " + kanim);
-			Console.WriteLine("Removing Kanim Override " + kanim);
 			TogglingOverrideFromPacket = false;
 		}
 
@@ -186,7 +202,6 @@ namespace ONI_Together.Patches.KleiPatches
 					if (MultiplayerSession.IsClient)
 						return TogglingOverrideFromPacket;
 
-					Console.WriteLine("sending addAnimOveridePacket");
 					PacketSender.SendToAllClients(new ToggleAnimOverridePacket(__instance.gameObject, kanim_file, priority));
 					return kanim_file != null;
 				}
@@ -216,7 +231,6 @@ namespace ONI_Together.Patches.KleiPatches
 					if (MultiplayerSession.IsClient)
 						return TogglingOverrideFromPacket;
 
-					Console.WriteLine("sending removeAnimOveridePacket");
 					PacketSender.SendToAllClients(new ToggleAnimOverridePacket(__instance.gameObject, kanim_file));
 					return kanim_file != null;
 				}

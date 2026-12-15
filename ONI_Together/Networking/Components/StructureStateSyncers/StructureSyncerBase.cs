@@ -84,7 +84,7 @@ namespace ONI_Together.Networking.Components.StructureStateSyncers
                 lastOptionalValues = optionalValues;
 
                 var identity = gameObject.GetNetIdentity();
-                if (identity.NetId == 0)
+                if (identity == null || identity.NetId == 0)
                 {
                     DebugConsole.Log($"No Net ID found on sync structure of type {GetType().Name}.");
                     return;
@@ -130,7 +130,7 @@ namespace ONI_Together.Networking.Components.StructureStateSyncers
                     _clientRequestTimer = 0f;
 
                     var identity = gameObject.GetNetIdentity();
-                    if (identity.NetId == 0) return;
+                    if (identity == null || identity.NetId == 0) return;
 
                     PacketSender.SendToHost(new StructureStateRequestPacket
                     {
@@ -148,7 +148,7 @@ namespace ONI_Together.Networking.Components.StructureStateSyncers
                 active = operational.IsActive;
 
             var identity = gameObject.GetNetIdentity();
-            if (identity.NetId == 0) return;
+            if (identity == null || identity.NetId == 0) return;
 
             var packet = new StructureStatePacket
             {

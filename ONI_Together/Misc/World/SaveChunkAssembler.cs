@@ -106,7 +106,7 @@ namespace ONI_Together.Misc.World
 				// Show initial progress bar (0%) to client
 				string initialProgressBar = CreateClientProgressBar(0);
                 string initialDisplay = string.Format(STRINGS.UI.MP_OVERLAY.CLIENT.DOWNLOADING_SAVE_FILE, initialProgressBar, "0", "0", save.TotalChunks);
-				MultiplayerOverlay.Show(initialDisplay);
+				MultiplayerOverlay.ShowTransferStatus(initialDisplay);
 			}
 
 			isDownloading = true;
@@ -144,7 +144,7 @@ namespace ONI_Together.Misc.World
 			string progressBar = CreateClientProgressBar(percent);
 			string progressDisplay = string.Format(STRINGS.UI.MP_OVERLAY.CLIENT.DOWNLOADING_SAVE_FILE, progressBar, percent, receivedChunks, save.TotalChunks);
 
-			MultiplayerOverlay.Show(progressDisplay);
+			MultiplayerOverlay.ShowTransferStatus(progressDisplay);
 
 			// Send progress to host when percentage changes
 			if (percent != save.LastReportedProgress && percent % 5 == 0) // Every 5% or first time
@@ -164,7 +164,7 @@ namespace ONI_Together.Misc.World
 				// Show completion visual to client
 				string completeProgressBar = CreateClientProgressBar(100);
                 string completeDisplay = string.Format(STRINGS.UI.MP_OVERLAY.CLIENT.DOWNLOAD_COMPLETE, completeProgressBar, save.TotalChunks, save.TotalChunks);
-				MultiplayerOverlay.Show(completeDisplay);
+				MultiplayerOverlay.ShowTransferStatus(completeDisplay);
 
 				InProgress.Remove(chunk.FileName);
 				isDownloading = false;

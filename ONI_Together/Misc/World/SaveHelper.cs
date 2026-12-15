@@ -23,6 +23,20 @@ using UnityEngine;
 
 public static class SaveHelper
 {
+	public static bool IsLoadingMultiplayerSave { get; private set; }
+
+	private static string _pendingLoadError;
+
+	public static void ClearMultiplayerSaveLoad() => IsLoadingMultiplayerSave = false;
+
+	public static void QueueLoadError(string message) => _pendingLoadError = message;
+
+	public static bool TryConsumeLoadError(out string message)
+	{
+		message = _pendingLoadError;
+		_pendingLoadError = null;
+		return !string.IsNullOrEmpty(message);
+	}
 
 	public static int SAVEFILE_CHUNKSIZE_KB
 	{
@@ -94,10 +108,42 @@ public static class SaveHelper
 		PacketHandler.readyToProcess = false;
 		NetworkIdentityRegistry.Clear();
 		MultiplayerSession.PlayerCursors.Clear();
-		MultiplayerOverlay.Show(global::STRINGS.UI.FRONTEND.LOADING);
+		MultiplayerOverlay.ShowTransferStatus(global::STRINGS.UI.FRONTEND.LOADING);
 
-		LoadScreen.DoLoad(path);
+		CloseWorldUiBeforeReload();
+		IsLoadingMultiplayerSave = true;
+		try
+		{
+			LoadScreen.DoLoad(path);
+		}
+		catch
+		{
+			IsLoadingMultiplayerSave = false;
+			throw;
+		}
 	}
+
+	/// <summary>
+	/// DoLoad shuts the sim down at once but swaps the scene a frame later. In that frame a
+	/// selected duplicant's vitals panel or an open overlay reads freed Grid arrays and throws.
+	/// </summary>
+	private static void CloseWorldUiBeforeReload()
+	{
+		try
+		{
+			if (SelectTool.Instance != null)
+				SelectTool.Instance.Select(null, true);
+
+			var overlay = OverlayScreen.Instance;
+			if (overlay != null && overlay.mode != OverlayModes.None.ID)
+				overlay.ToggleOverlay(OverlayModes.None.ID, false);
+		}
+		catch (System.Exception ex)
+		{
+			DebugConsole.LogWarning($"[SaveHelper] Could not close the world UI before reload: {ex.Message}");
+		}
+	}
+
 	public static void ShowMessageAndReturnToMainMenu(string msg)
 	{
 		using var _ = Profiler.Scope();
@@ -156,7 +202,7 @@ public static class SaveHelper
 			|| !ulong.TryParse(mod.label.id, out var localId))
 				return;
 
-			RefreshMissingModList();
+			//RefreshMissingModList(); // For the love of christ stop restarting after every mod.
 		}
 	}
 
@@ -445,9 +491,19 @@ public static class SaveHelper
 		GameClient.CacheCurrentServer();
 		GameClient.Disconnect();
 		PacketHandler.readyToProcess = false;
-		MultiplayerOverlay.Show(global::STRINGS.UI.FRONTEND.LOADING);
+		MultiplayerOverlay.ShowTransferStatus(global::STRINGS.UI.FRONTEND.LOADING);
 
-		LoadScreen.DoLoad(targetFile); // use the correct variable
+		CloseWorldUiBeforeReload();
+		IsLoadingMultiplayerSave = true;
+		try
+		{
+			LoadScreen.DoLoad(targetFile); // use the correct variable
+		}
+		catch
+		{
+			IsLoadingMultiplayerSave = false;
+			throw;
+		}
 	}
 
 }
