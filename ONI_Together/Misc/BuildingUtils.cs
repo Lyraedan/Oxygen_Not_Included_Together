@@ -4,6 +4,7 @@ using System.IO;
 using System.Text;
 using HarmonyLib;
 using ONI_Together.DebugTools;
+using ONI_Together.Networking.Components;
 using UnityEngine;
 using static LogicGateVisualizer;
 
@@ -138,6 +139,13 @@ namespace ONI_Together.Misc
                     if (storage.Store(scrapObject, true, true) == scrapObject)
                         scrapObject.Trigger((int)GameHashes.OnStore, storage);
                 }
+            }
+
+            // A store packet that came before this snapshot left the NetId for removal from the ground: it is stored.
+            foreach (var go in storage.items)
+            {
+                if (go != null && go.TryGetComponent<NetworkIdentity>(out var id))
+                    Networking.Packets.World.StorageItemPacket.TryConsumePending(id.NetId);
             }
         }
         
