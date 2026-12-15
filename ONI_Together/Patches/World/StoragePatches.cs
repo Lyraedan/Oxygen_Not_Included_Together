@@ -11,6 +11,14 @@ namespace ONI_Together.Patches.World
 {
 	public static class StoragePatches
 	{
+        // The storage a worker carries pickups in (Pickupable.OnCompleteWork): dupes, rovers, Flydos.
+        private static bool IsCarryStorage(Storage storage)
+        {
+            if (storage.TryGetComponent<MinionBrain>(out _))
+                return true;
+            return storage.TryGetComponent<StandardWorker>(out var worker) && worker.GetComponent<Storage>() == storage;
+        }
+
         [HarmonyPatch(typeof(Storage), nameof(Storage.Remove))]
         public static class StorageRemovePatch
         {
@@ -24,8 +32,8 @@ namespace ONI_Together.Patches.World
                 var storageIdentity = __instance.GetNetIdentity();
                 if (storageIdentity == null || storageIdentity.NetId == 0) return;
                 
-                // If this is a duplicant's storage, notify clients to remove the carried item visual
-                if (__instance.GetComponent<MinionBrain>() != null)
+                // If this is a carrier's storage, notify clients to remove the carried item visual
+                if (IsCarryStorage(__instance))
                 {
                     var goIdentity = go.GetNetIdentity();
                     int removedItemNetId = (goIdentity != null) ? goIdentity.NetId : 0;
@@ -110,9 +118,9 @@ namespace ONI_Together.Patches.World
                     var pe = go.GetComponent<PrimaryElement>();
                     int itemNetId = (identity != null) ? identity.NetId : 0;
                     
-                    // If this is a duplicant's storage, notify clients to show the item on their back
+                    // If this is a carrier's storage, notify clients to show the item on their back
                     // Works even for container-origin items that may lack a NetworkIdentity
-                    if (__instance.GetComponent<MinionBrain>() != null)
+                    if (IsCarryStorage(__instance))
                     {
                         var itemAnimCtrl = go.GetComponentInChildren<KBatchedAnimController>();
                         var animFile = itemAnimCtrl?.AnimFiles?[0]?.name;
