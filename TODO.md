@@ -2,49 +2,35 @@
 
 > **Owner:** Malionaro
 > **Coordination:** ItsLuke invited a PR for feedback and code review, and has handed control of the dedicated-server feature to Malionaro. Keep ItsLuke updated as progress is made.
-> **Branch:** `dedicated-server-complete` (was `dedicated-server-upstream-0.8.1`, tracks `upstream/0.8.1`)
+> **Branch:** `dedicated-server-complete`, PR #277 against upstream `0.9`
 > **Current implementation:** .NET 8 standalone LiteNetLib relay/listening server. It is not yet an independent, headless ONI simulation.
 > **Scope:** We are currently focusing **only** on the dedicated server. Normal (non-dedicated) multiplayer work is owned/prioritized by ItsLuke and stays isolated from this effort.
 > **Source of truth for notes:** Discord thread with ItsLuke (maintainer notes, re-shared 2026) + verified state of this repo. Facts below marked "verified" were checked against the code, built, tested, and run.
 
 ---
 
-## Status summary (this change set)
+## Status summary (2026-12-17)
 
-**Verified by commands (evidence in conversation):**
-- `dotnet build ONI_Together_DedicatedServer/ONI_Together_DedicatedServer.csproj -c Release` → **0 warnings / 0 errors**.
-- `dotnet test ONI_Together_DedicatedServer.Tests/ONI_Together_DedicatedServer.Tests.csproj` → **112 passed / 0 failed** on Windows. Includes the real relay over loopback UDP with stand-in peers.
-- **In the game (2026-11-28, three instances on one PC):** join, dig, pause, hard sync, leave, crash, handover to a faster player, last player leaves and the next one continues.
-- `dotnet build ONI_Together/ONI_Together.csproj` → **0 errors**.
-- Earlier headless smoke test on the self-contained `win-x64` exe (before the relay rework). The `artifacts/` builds predate the rework and need republishing.
-- Knowledge graph: `graphify-out/` (gitignored).
+**Verified:**
+- `dotnet test ONI_Together_DedicatedServer.Tests` → **247 passed / 0 failed** on Windows, also on Linux x64/arm64 (GitHub Actions). Includes the real relay over loopback UDP with stand-in peers.
+- Mod and server build with 0 errors on top of upstream `0.9`.
+- **In the game, up to three instances on one PC:** join, host takeover (hand over, leave, crash, killed game, faster player), last player saves for the next, mod match and mods from the server, API packets, admin window, whitelist/banlist, join password, reverse proxy tunnel, scheduled restart and backup. Details and numbers: PR #277, "Testing".
+- Linux and Docker on Ubuntu x64/arm64 with a test client, also behind nginx with TLS.
+- **Self-update** on Windows: v0.9.0 updated itself to v0.9.1 from a local fake release, a wrong checksum was refused.
 
-**Implemented (code):**
-- Security: `Security/PathSandbox`, `Security/RateLimiter`, `Security/Dlc`; sandboxed saves; atomic writes; `Sanitize()` clamps; packet size caps; per-peer rate limiting (reliable floods disconnect instead of dropping packets); `MaxPacketSize`; optional discovery token; connection payload cap; malformed-packet safety; no shell; capped strings.
-- Save persistence: `ONI/SaveStore` atomic `current.sav` + rotated `backups/`; `SaveFile.SaveToFile` atomic; server-owned persistence; autosave; `save`/`saves`/`backup` console; `MaxSaveBytes`.
-- DLC: `DlcCheckMode` Off/Declared/Required + `RequiredDlcIds`/`ForbiddenDlcIds`/`ServerActiveDlcIds` + `RequireDlcDeclaration`; optional backwards-compatible client DLC declaration in handshake. **Not Klei-verified** (see §5).
-- Operational: `NonInteractive`, `PauseWhenEmpty` (no ONI sim to pause), `LogToFile`/`LogLevel` + `Logging/ServerLogger`, `DiscoveryEnabled`, `--health-check`, `--version`, extra env overrides, `reloadconfig`, `status`.
-- Relay rework (see `ONI_Together_DedicatedServer/docs/RELAY.md`): the mod can now host through the relay (`Networking/Transport/Relay/`); joining players use the unchanged direct-LAN flow; the mod sends its DLC lists; the host's game saves are uploaded to the server; reliable packets are no longer dropped by limits; unchanged saves no longer rotate away backups. Live master migration was removed: when the host leaves, the session ends and the next player hosts from the stored colony.
-- Packaging: self-contained `win-x64` + `linux-x64` artifacts; `.bat`/`.sh`/`.command`; mac `.app` script; `publish-*` scripts; `Dockerfile`; `docker-compose.yml`; `.dockerignore`; **GitHub Actions workflows disabled in PR** (no active `.github/workflows/dedicated-server.yml`).
-- Docs: `ONI_Together_DedicatedServer/README.md`, `docs/SETUP.md`, `docs/WINDOWS.md`, `docs/LINUX.md`, `docs/MACOS.md`, `docs/DOCKER.md`, `docs/SECURITY.md`.
-- Tests: 112 xUnit tests.
-- Paths are detected (`ServerPaths.cs`): data directory, newest save, colonies in the game's save folders, Steam libraries. Data no longer lands next to the program on a fresh Linux account; no ICU needed; SIGTERM/SIGHUP stop cleanly; path checks follow the platform's case rules; `linux-arm64`, `.tar.gz` and a systemd unit.
+**Done since the last update of this file:**
+- Self-update on start from upstream GitHub releases (`SelfUpdate.cs`, `AutoUpdate` / `ONI_AUTO_UPDATE`), exit code 75 restarts it.
+- Release workflow `.github/workflows/dedicated-server-release.yml`: builds Windows x64, Linux x64/arm64, macOS x64/arm64 for every published release and attaches them with SHA-256 sums.
+- Mod download loop fixed: a Workshop mod without its own `staticID` (GasOverlay) was called `<id>.Steam.Local` as a server copy and was downloaded again after every restart. The copy now keeps the original `staticID`.
 
-**Not complete / blocked (honest):**
-- **Relay is not yet tested with real game instances.** Test steps: `docs/RELAY.md`.
-- Loading another save while hosting through the relay ends the relay session (that world is played alone; it no longer opens a second, direct server).
-- **Final milestone headless authoritative ONI is NOT done.** No ONI runtime on the server; a player's game is the host. See §Final.
-- **DLC ownership cannot be cryptographically verified** without Klei/Steam integration; implemented declared checks only. Klei requirement noted; needs ItsLuke/Klei. See §5.
-- **Modding + ONI_Together API** not integrated. See §6. (ItsLuke said he can handle API; base game first.)
-- **macOS artifact** not built/tested (needs Mac; ItsLuke offered). Scripts provided. `.app`/`.command` not run.
-- Docker and Linux packages: built and run on Ubuntu x64/arm64 with a test client. Not tried with a real game, on ZimaOS or other distributions.
-- **GitHub Actions workflows disabled in PR**; no active dedicated-server workflow added.
-- No GitHub Release publishing yet. **Draft PR #277** is open against upstream `0.8.1`; the relay rework is not pushed to it yet. No progress update sent to ItsLuke.
-- `Logging/ServerLogger` added (console + `logs/server.log`); `ONI_LOG_TO_FILE`/`ONI_LOG_LEVEL`. Key events + `DedicatedLiteNetLibServer` transport logged; console commands + `SaveFile`/`SaveStore` still `Console.WriteLine`.
-- `PauseWhenEmpty` only affects relay processing; there is **no ONI simulation to pause**.
-- `reloadconfig` preserves connected players + master and never replaces the colony in play. `Ip`/`Port`/`Transport` require a manual restart.
-- No TLS/auth beyond key + optional DLC; not safe on untrusted networks.
-- `TRELLO_PROGRESS_STATUS.md` still says `EXPERIMENTAL: Dedicated Servers [Benched]`; not updated (scope = this TODO).
+**Not done / open:**
+- Separate PCs and real internet play; large colonies.
+- macOS: not built or run; Luke tests on his Mac.
+- The release workflow has not run yet (needs the PR merged and a release). Self-update is only tested on Windows.
+- The mod download loop fix is not tested in the game yet (Luke, Mac, GasOverlay).
+- A new host has to reload the world; the game stays paused after a takeover. Progress since the last stored save is lost after a crash.
+- No player authentication, direct UDP is not encrypted. DLC ownership is declared, not Klei-verified.
+- No server-side simulation (see "Final milestone").
 
 ---
 
@@ -66,7 +52,7 @@
 - **Shipping:** short term the dedicated server app is shipped next to the mods DLL; long-term prefer separate downloadable server applications from **GitHub Releases** (`.exe`, `.app`; ItsLuke will host downloads) so mod updates cannot remove the app. The earlier launcher-script idea remains useful: `.bat`, `.sh`, `.command`. Standalone `.NET 8`; does not require building inside the mod.
 - Keep configuration and save data outside the mod installation directory, because **mod updates nuke the mod directory**. Add any server-specific config there too. (Implemented.)
 - Docker support accounts for **ZimaOS**: persistent storage + configurable networking. (Dockerfile/compose provided; not tested here.)
-- **PR + review:** **Draft PR #277 opened** upstream `0.8.1`; **GitHub Actions workflows disabled in PR**; send progress updates.
+- **PR + review:** PR #277 against upstream `0.9`; progress updates on Discord.
 - Keep dedicated-server work isolated. **Writing the setup guide is harder than implementation.** (`docs/SETUP.md`.)
 
 ---
@@ -82,7 +68,7 @@
 - [x] `MaxMessagesPerPoll` limit removed: it dropped reliable game packets (the config field is unused).
 - [x] `MaxPacketSize`, `MaxMessageSize`, `RateLimitMessagesPerSecond`, `MaxSaveBytes`.
 - [x] `--health-check`, `--version`, `PauseWhenEmpty`, `ONI_PAUSE_WHEN_EMPTY`, `ONI_NON_INTERACTIVE`, `ONI_MAX_MESSAGES_PER_POLL`, `ONI_MAX_PACKET_SIZE`, `ONI_MAX_MESSAGE_SIZE`, `ONI_RATE_LIMIT_MESSAGES_PER_SECOND`, `ONI_SAVE_AUTOSAVE_SECONDS`, `ONI_SAVE_BACKUP_COUNT`, `ONI_MAX_SAVE_BYTES`, `ONI_ALLOW_EXTERNAL_SAVE_PATHS`, `ONI_DISCOVERY_*`, `ONI_DLC_*`, `ONI_LOG_*`.
-- [ ] **Self-contained Windows `.exe` built locally; not published to GitHub Releases.**
+- [x] Self-contained builds for every release by the release workflow (not run yet), and self-update.
 - [ ] **Not headless/server-authoritative.** Relay; the master client simulates; the session ends when it leaves.
 - [ ] **No DLC Klei ownership verification.**
 - [x] Mod match, API packets through the relay, in-game admin (not yet on separate PCs).
@@ -116,9 +102,9 @@ Relay model: the first client is the **master** and hosts; the relay gives joini
 - [x] `.bat` launcher.
 - [x] Config/save paths survive app replacement (outside app; verified logic; not update-tested).
 - [x] Windows setup guide (`docs/WINDOWS.md`, `docs/SETUP.md`).
-- [x] Draft PR #277 opened.
-- [ ] Send ItsLuke a progress update.
-- [ ] Publish to GitHub Releases. (not done)
+- [x] PR #277 opened.
+- [x] Send ItsLuke a progress update.
+- [x] Release workflow and self-update. (runs with the first release after the merge)
 
 ### Phase 2 — Linux
 - [x] Self-contained `linux-x64` build.
@@ -136,15 +122,15 @@ Relay model: the first client is the **master** and hosts; the relay gives joini
 
 ### Phase 4 — macOS
 - [x] `.command`, `.app` script, publish script.
-- [ ] Build/test on Mac; coordinate ItsLuke. (not here)
+- [ ] Build/test on Mac; ItsLuke tests. (not here)
 
 ---
 
 ## 4. Release and collaboration
-- [x] **GitHub Actions workflows disabled in PR**; no active `.github/workflows/dedicated-server.yml`.
-- [ ] Publish GitHub Release artifacts. (not run)
-- [x] Draft PR #277 opened (upstream `0.8.1`).
-- [ ] Progress updates. (for you)
+- [x] Release workflow `.github/workflows/dedicated-server-release.yml` (on published releases).
+- [ ] First release with server builds. (after the merge)
+- [x] PR #277 open against upstream `0.9`.
+- [x] Progress updates.
 - [x] Setup guide.
 
 ---
@@ -165,6 +151,8 @@ Relay model: the first client is the **master** and hosts; the relay gives joini
 ## 6. Modding & ONI_Together API
 - [x] Mods of the colony are stored, compared and synchronized (`docs/RELAY.md`). Loading mods on the server is not possible without the game.
 - [x] ONI_Together API packets pass through the relay (tested in the game with a test mod).
+- [x] Mods uploaded to the server can be downloaded by players; the copy keeps the mod's `staticID`, so it is not downloaded again and again.
+- [ ] Download loop fix tested in the game (Mac, GasOverlay).
 - [ ] Not prerequisite for base game. (deferred)
 
 ---
