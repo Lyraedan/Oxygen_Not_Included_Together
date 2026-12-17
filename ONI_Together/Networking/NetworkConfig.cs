@@ -7,6 +7,7 @@ using ONI_Together.Misc;
 using ONI_Together.Networking.Transport;
 using ONI_Together.Networking.Transport.External;
 using ONI_Together.Networking.Transport.Lan;
+using ONI_Together.Networking.Transport.Relay;
 using ONI_Together.Networking.Transport.Steam;
 using Steamworks;
 using SteamServer = ONI_Together.Networking.Transport.Steam.SteamworksServer;
@@ -189,6 +190,18 @@ namespace ONI_Together.Networking
             DebugConsole.Log($"Updated network transport to: {newTransport.ToString()}");
         }
 
+        public static void UseRelayHost(TransportClient link)
+        {
+            TransportServer = new RelayHostTransport(link);
+            TransportPacketSender = new RelayPacketSender();
+        }
+
+        public static void RestoreDirectLanHost()
+        {
+            TransportServer = GetTransportServer();
+            TransportPacketSender = GetTransportPacketSender();
+        }
+
         public static bool UpdateCustomTransport(string id)
         {
             var provider = TransportRegistry.GetExternalProvider(id);
@@ -364,6 +377,13 @@ namespace ONI_Together.Networking
         public static void GetPartySizes(out int current, out int max)
         {
             using var _ = Profiler.Scope();
+
+            if (Transport.Relay.RelaySession.OnDedicatedServer)
+            {
+                current = Transport.Relay.RelaySession.ServerPlayers;
+                max = Transport.Relay.RelaySession.ServerMaxPlayers;
+                return;
+            }
 
             List<ulong> clients = GetConnectedClients();
             ulong localId = MultiplayerSession.LocalUserID;

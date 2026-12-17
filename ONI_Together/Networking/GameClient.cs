@@ -102,6 +102,9 @@ namespace ONI_Together.Networking
 			NetworkConfig.TransportClient.OnReturnToMenu = (reason, message) => CoroutineRunner.RunOne(ShowMessageAndReturnToTitle(reason, message));
 			NetworkConfig.TransportClient.OnRequestStateOrReturn = () =>
 			{
+				if (Transport.Relay.RelaySession.IsMaster)
+					return;
+
                 PacketSender.SendToHost(GameStateRequestPacket.CreateClientRequest(MultiplayerSession.LocalUserID));
                 MP_Timer.Instance.StartDelayedAction(10, () => CoroutineRunner.RunOne(ShowMessageAndReturnToTitle()));
             };
@@ -207,7 +210,7 @@ namespace ONI_Together.Networking
 				return;
 			}
 
-			if (!SaveHelper.SteamModListSynced(packet.ActiveModIds, out var notEnabled, out var notDisabled, out var missingMods))
+			if (!Transport.Relay.RelayModSync.Checked && !SaveHelper.SteamModListSynced(packet.ActiveModIds, out var notEnabled, out var notDisabled, out var missingMods))
 			{
 				string text = STRINGS.UI.MP_OVERLAY.SYNC.MODSYNC.TEXT + "\n\n";
 				if (notEnabled.Any())
@@ -302,6 +305,12 @@ namespace ONI_Together.Networking
 
 			ReadyManager.SendReadyStatusPacket(ClientReadyState.Unready);
 
+			if (Transport.Relay.RelaySession.MustReloadWorld && Utils.IsInGame())
+			{
+				Transport.Relay.RelaySession.RequestReloadFromHost();
+				return;
+			}
+
 			if (Utils.IsInMenu())
 			{
 				DebugConsole.Log("[GameClient] Client is in menu - requesting save file or sending ready status");
@@ -347,6 +356,8 @@ namespace ONI_Together.Networking
 			else if (Utils.IsInGame())
 			{
 				DebugConsole.Log("[GameClient] Client is in game - treating as reconnection");
+
+				Transport.Relay.RelaySession.ForgetPreload();
 
 				// We're in game already. Consider this a reconnection
 				SetState(ClientState.InGame);

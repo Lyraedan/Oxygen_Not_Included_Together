@@ -561,7 +561,7 @@ namespace ONI_Together.Networking.Overlay
 					Color.white, null, null, displaySprite: false),
 			};
 
-			if (MultiplayerSession.IsClient && NetworkConfig.TransportClient != null)
+			if ((MultiplayerSession.IsClient || Transport.Relay.RelaySession.IsHosting) && NetworkConfig.TransportClient != null)
 			{
 				int ping = NetworkConfig.TransportClient.GetPing();
 				entries.Add(new LegendEntry(ping >= 0 ? string.Format("Ping: {0}ms", ping) : "Ping: --",

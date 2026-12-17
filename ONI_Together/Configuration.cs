@@ -260,6 +260,14 @@ namespace ONI_Together
     }
 
     [Serializable]
+    public class DedicatedServerEntry
+    {
+        [JsonProperty] public string Name { get; set; } = string.Empty;
+        [JsonProperty] public string Address { get; set; } = string.Empty;
+        [JsonProperty] public bool Proxy { get; set; }
+        [JsonProperty] public int Port { get; set; }
+    }
+
     public class ClientSettings
     {
         [JsonProperty] public int MaxMessagesPerPoll { get; set; } = 256;
@@ -279,6 +287,7 @@ namespace ONI_Together
         [JsonProperty] public float ChatHeight { get; set; } = 230;
         [JsonProperty] public bool ChatWindowExpanded { get; set; } = true;
 
+        [JsonProperty] public List<DedicatedServerEntry> DedicatedServers { get; set; } = new();
         [JsonProperty] public DiscordSettings Discord { get; set; } = new DiscordSettings();
         [JsonProperty] public SteamSettings Steam { get; set; } = new SteamSettings();
     }

@@ -500,7 +500,7 @@ namespace ONI_Together.Misc
         public static void PauseSimOnPlayerLeft()
         {
 	        if (!MultiplayerSession.IsHost) return;
-	        if (!Configuration.Instance.PauseSimOnPlayerDisconnect) return;
+	        if (!(Networking.Transport.Relay.RelaySession.HostSettings?.pauseOnDisconnect ?? Configuration.Instance.PauseSimOnPlayerDisconnect)) return;
 	        
 	        if(!SpeedControlScreen.Instance.IsPaused)
 				SpeedControlScreen.Instance.TogglePause(false);
