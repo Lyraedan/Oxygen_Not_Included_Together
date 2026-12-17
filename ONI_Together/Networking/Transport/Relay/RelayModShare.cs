@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using HarmonyLib;
 using Newtonsoft.Json;
@@ -108,7 +109,13 @@ namespace ONI_Together.Networking.Transport.Relay
 				string target = Path.Combine(local, id);
 				string part = target + ".part";
 				var entries = archive.Entries.Where(entry => entry.FullName.Replace('\\', '/').StartsWith(id + "/", StringComparison.Ordinal) && entry.Name.Length > 0).ToList();
-				if (entries.Count == 0 || Directory.Exists(target))
+				if (Directory.Exists(target))
+				{
+					KeepStaticId(target, id);
+					unpacked.Add(id);
+					continue;
+				}
+				if (entries.Count == 0)
 					continue;
 
 				if (Directory.Exists(part))
@@ -122,11 +129,22 @@ namespace ONI_Together.Networking.Transport.Relay
 					Directory.CreateDirectory(Path.GetDirectoryName(file));
 					entry.ExtractToFile(file, false);
 				}
+				KeepStaticId(part, id);
 				Directory.Move(part, target);
 				unpacked.Add(id);
 			}
 			DebugConsole.Log($"[RelayMods] Installed from the host: {string.Join(", ", unpacked)}");
 			return null;
+		}
+
+		internal static void KeepStaticId(string folder, string id)
+		{
+			string yaml = Path.Combine(folder, "mod.yaml");
+			string text = File.Exists(yaml) ? File.ReadAllText(yaml) : string.Empty;
+			if (Regex.IsMatch(text, @"^staticID\s*:", RegexOptions.Multiline))
+				return;
+			string line = "staticID: " + JsonConvert.SerializeObject(id) + "\n";
+			File.WriteAllText(yaml, text.Length == 0 ? line : text.TrimEnd() + "\n" + line);
 		}
 
 		// New mods are only known to the game after a restart, so they are enabled at the next start
