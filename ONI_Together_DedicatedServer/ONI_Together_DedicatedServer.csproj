@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <InformationalVersion>dev</InformationalVersion>
     <DoNotBuildAsMod>true</DoNotBuildAsMod>
     <ExcludeGameLibs>true</ExcludeGameLibs>
   </PropertyGroup>

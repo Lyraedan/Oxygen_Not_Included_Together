@@ -16,7 +16,7 @@ namespace ONI_Together.DedicatedServer
 {
     public class DedicatedServer
     {
-        public const string Version = "1.0.0";
+        public static readonly string Version = SelfUpdate.CurrentTag;
 
         public enum Transports
         {
@@ -116,6 +116,13 @@ namespace ONI_Together.DedicatedServer
                     config.LogToFile ? Path.Combine(ServerConfiguration.ConfigDirectory, "logs", "server.log") : null,
                     ServerLogger.ParseLevel(config.LogLevel));
                 ServerLogger.Current = _logger;
+
+                if (config.AutoUpdate && SelfUpdate.Run().GetAwaiter().GetResult())
+                {
+                    if (IsEnvTrue("ONI_SUPERVISED"))
+                        return Schedule.RestartExitCode;
+                    _logger.Info("[Update] The new version runs from the next start.");
+                }
 
                 // Save store rooted at persistent saves dir.
                 _saveStore = new SaveStore(

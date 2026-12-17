@@ -19,7 +19,9 @@ echo "  exe:  $ONI_SERVER_EXE"
 # If exe isn't executable, try chmod.
 if [ ! -x "$ONI_SERVER_EXE" ]; then chmod +x "$ONI_SERVER_EXE" 2>/dev/null || true; fi
 
-# Exit code 75 is a scheduled restart. The server runs in the background so that
+export ONI_SUPERVISED=1
+
+# Exit code 75 is a scheduled restart or an update. The server runs in the background so that
 # this script can pass signals on, <&0 keeps its console.
 while :; do
     "$ONI_SERVER_EXE" "$@" <&0 &

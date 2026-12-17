@@ -18,7 +18,9 @@ echo "  exe:  $ONI_SERVER_EXE"
 
 [[ -x "$ONI_SERVER_EXE" ]] || chmod +x "$ONI_SERVER_EXE" 2>/dev/null || true
 
-# Exit code 75 is a scheduled restart
+export ONI_SUPERVISED=1
+
+# Exit code 75 is a scheduled restart or an update
 while :; do
   CODE=0
   "$ONI_SERVER_EXE" "$@" || CODE=$?

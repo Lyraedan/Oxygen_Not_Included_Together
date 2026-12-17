@@ -215,6 +215,8 @@ namespace ONI_Together_DedicatedServer
                 Config.KeepWorldOnTakeover = keepWorld;
             if (TryGetEnvBool("ONI_PREFER_FASTEST_HOST", out bool preferFastest))
                 Config.PreferFastestHost = preferFastest;
+            if (TryGetEnvBool("ONI_AUTO_UPDATE", out bool autoUpdate))
+                Config.AutoUpdate = autoUpdate;
             if (TryGetEnvBool("ONI_LOG_TO_FILE", out bool logToFile))
                 Config.LogToFile = logToFile;
             if (TryGetEnv("ONI_LOG_LEVEL", out string? logLevel))
@@ -355,6 +357,7 @@ namespace ONI_Together_DedicatedServer
         public int GameTickRate { get; set; } = 60;
 
         public bool PreferFastestHost { get; set; } = true;
+        public bool AutoUpdate { get; set; } = true;
         public int HostTimeoutSeconds { get; set; } = 3;
         public bool KeepWorldOnTakeover { get; set; } = true;
         public bool WebSocketEnabled { get; set; } = true;

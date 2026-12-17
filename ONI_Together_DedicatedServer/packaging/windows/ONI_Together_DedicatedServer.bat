@@ -21,11 +21,13 @@ echo   exe:  %ONI_SERVER_EXE%
 if defined ONI_DATA_DIR echo   data: %ONI_DATA_DIR%
 echo.
 
+set "ONI_SUPERVISED=1"
+
 :start
 "%ONI_SERVER_EXE%" %*
 set "EXITCODE=%ERRORLEVEL%"
 
-rem 75 is a scheduled restart
+rem 75 is a scheduled restart or an update
 if "%EXITCODE%"=="75" goto start
 
 if not "%EXITCODE%"=="0" (

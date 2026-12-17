@@ -47,6 +47,12 @@ After the first start the server continues its own stored colony. All players ne
 
 More: [setup](docs/SETUP.md), [security](docs/SECURITY.md)
 
+## Updates
+
+On every start the server asks GitHub for the latest ONI Together release. If it is newer, the server downloads its build for this platform, checks the SHA-256 sum and replaces its own program. Started by one of the launchers or systemd, it restarts at once; started directly, the new version runs from the next start. Your data is not touched.
+
+Nothing is updated when `AutoUpdate` is off, in Docker (pull the new image instead), for builds you made yourself, or when the server may not write to its own folder (like the systemd package in `/opt`). Then the log says so.
+
 ## Where data is stored
 
 The first match wins:
@@ -117,6 +123,7 @@ Stored in `multiplayer_settings.json`, created on the first start. The most usef
 | `WebSocketEnabled` (TCP, for reverse proxies) | `ONI_WEBSOCKET_ENABLED` | true |
 | `TrustedProxies` (IPs whose `X-Forwarded-For` counts) | `ONI_TRUSTED_PROXIES` | none |
 | `PreferFastestHost` | `ONI_PREFER_FASTEST_HOST` | true |
+| `AutoUpdate` | `ONI_AUTO_UPDATE` | true |
 | `ModCheck` (`Off`, `Warn`, `Strict`) | `ONI_MOD_CHECK` | Warn |
 | `IgnoredMods` (static or Workshop ids) | `ONI_IGNORED_MODS` | none |
 | `RequiredMods` (static or Workshop ids every player needs, also in `Warn`) | `ONI_REQUIRED_MODS` | none |
