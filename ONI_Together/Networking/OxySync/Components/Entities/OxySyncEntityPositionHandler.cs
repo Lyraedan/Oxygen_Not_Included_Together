@@ -161,7 +161,7 @@ namespace ONI_Together.Networking.OxySync.Components
                 _animSerial++;
             _lastAnimHash = hash;
             _lastAnimElapsed = elapsed;
-            _netAnim = PackAnim(hash, _animSerial, (int)kbac.PlayMode, kbac.GetPlaySpeed() * kbac.PlaySpeedMultiplier);
+            _netAnim = PackAnim(hash, _animSerial, (int)kbac.PlayMode, kbac.GetPlaySpeed());
         }
 
         // hash 32 bits, serial 8, play mode 4, speed in thousandths 20
