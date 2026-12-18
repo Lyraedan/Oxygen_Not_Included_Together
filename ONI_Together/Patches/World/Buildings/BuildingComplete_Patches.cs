@@ -3,6 +3,7 @@ using ONI_Together.DebugTools;
 using ONI_Together.Networking;
 using ONI_Together.Networking.Components;
 using ONI_Together.Networking.Packets.Tools.Deconstruct;
+using ONI_Together.Patches.ToolPatches.Deconstruct;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -47,6 +48,9 @@ namespace ONI_Together.Patches.World.Buildings
                 using var _ = Profiler.Scope();
                 try
                 {
+                    // its deconstruction was sent already
+                    if (__instance != null && DeconstructablePatch.ClearSent(__instance.gameObject))
+                        return;
                     if (!MultiplayerSession.IsHostInSession || !MultiplayerSession.SessionHasPlayers)
                         return;
                     if (App.IsExiting || Game.IsQuitting() || GameServerHardSync.IsHardSyncInProgress)
@@ -61,7 +65,8 @@ namespace ONI_Together.Patches.World.Buildings
                     PacketSender.SendToAllClients(new DeconstructCompletePacket
                     {
                         Cell = cell,
-                        ObjectLayer = (int)__instance.Def.ObjectLayer
+                        ObjectLayer = (int)__instance.Def.ObjectLayer,
+                        NetId = __instance.GetNetId()
                     }, PacketSendMode.Reliable);
                 }
                 catch (System.Exception ex)
