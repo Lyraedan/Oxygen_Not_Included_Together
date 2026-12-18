@@ -3,6 +3,7 @@ using ONI_Together.DebugTools;
 using ONI_Together.Networking;
 using ONI_Together.Networking.Components;
 using ONI_Together.Networking.Packets.World;
+using ONI_Together.Networking.Rockets;
 using Shared.Profiling;
 
 namespace ONI_Together.Patches.World.SideScreen
@@ -19,6 +20,19 @@ namespace ONI_Together.Patches.World.SideScreen
 
             var receptacleIdentity = __instance.gameObject.AddOrGet<NetworkIdentity>();
             receptacleIdentity.RegisterIdentity();
+        }
+    }
+
+    /// <summary>The Remove button of a rocket's artifact bay on a client: the host lets the artifact out (ArtifactModuleSyncer).</summary>
+    [HarmonyPatch(typeof(SingleEntityReceptacle), nameof(SingleEntityReceptacle.OrderRemoveOccupant))]
+    public static class SingleEntityReceptacle_OrderRemoveOccupant_Patch
+    {
+        public static bool Prefix(SingleEntityReceptacle __instance)
+        {
+            if (!MultiplayerSession.IsClient || !__instance.TryGetComponent<ArtifactModuleSyncer>(out var bay))
+                return true;
+            bay.RequestRemove();
+            return false;
         }
     }
 
