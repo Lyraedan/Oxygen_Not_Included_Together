@@ -236,6 +236,9 @@ namespace ONI_Together.Networking.OxySync.Components
             {
                 kbac.FlipX = _shownFlipX;
                 kbac.FlipY = _shownFlipY;
+                // Paused, the game skips animations that are not always-updated, so a loaded duplicant is never drawn
+                if (_isMinion && Time.deltaTime == 0f)
+                    kbac.UpdateAnim(0f);
             }
         }
 
