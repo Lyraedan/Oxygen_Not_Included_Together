@@ -441,7 +441,7 @@ namespace Shared.OxySync
 
                     // Short bounded velocity extrapolation (up to 100ms) bridges a late or dropped
                     // unreliable packet without stopping dead and lurching forward on the next one.
-                    if (_snapshots.Count >= 2)
+                    if (!holdCellJumps && _snapshots.Count >= 2)
                     {
                         var prev = _snapshots[_snapshots.Count - 2];
                         long dtMs = last.timestamp - prev.timestamp;
