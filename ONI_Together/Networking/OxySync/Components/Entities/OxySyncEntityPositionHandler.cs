@@ -65,6 +65,10 @@ namespace ONI_Together.Networking.OxySync.Components
             _lastHeartbeatTime = Time.unscaledTime;
             _lastAcceptedSnapshotTime = Time.unscaledTime;
             _lastPosition = transform.position;
+            
+            // Temp force entity to sync positions, there is an issue where *some* not all critters positions get stale.
+            SyncInterval = 0.033f; // 30 Hz for duplicants
+            InterestGroup = -1;
         }
 
         [Server]
