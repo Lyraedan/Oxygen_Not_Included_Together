@@ -17,9 +17,14 @@ namespace ONI_Together.Networking
 
 		private Camera camera = null;
 
+		private const string PrintingPodCursorIcon = "printing_pod_cursor";
+		private const string PrintingPodCursorResource = "ONI_Together.Assets.printing_pod_cursor.png";
+
 		private Texture2D cursorTexture = null;
 		private Image cursorImage = null;
 		private TextMeshProUGUI cursorText = null;
+		private Sprite printingPodCursorSprite = null;
+		private Texture2D printingPodCursorTexture = null;
 
 		private ulong assignedPlayer;
 		public string playerName = string.Empty;
@@ -152,7 +157,10 @@ namespace ONI_Together.Networking
 			}
 			else
 			{
-				UpdateCursor(icon, 0.15f, 0.15f);
+				float sizeMultiplier = cursorState == CursorState.MENU_PRINTING_POD || cursorState == CursorState.MENU_SKILLS
+					? 0.30f
+					: 0.15f;
+				UpdateCursor(ResolveCursorSprite(icon), icon, sizeMultiplier, sizeMultiplier);
 			}
 
 			UpdateCursorText();
@@ -305,12 +313,26 @@ namespace ONI_Together.Networking
 				case CursorState.SANDBOX_CRITTER: return "critter";
 				case CursorState.SANDBOX_STORY_TRAIT: return "sandbox_storytrait";
 				// Menus
-				case CursorState.MENU_RESEARCH: return "OverviewUI_research_nav_icon";
-				case CursorState.MENU_SKILLS: return "OverviewUI_jobs_icon";
-				case CursorState.MENU_STARMAP: return "OverviewUI_starmap_icon";
-				case CursorState.MENU_PRINTING_POD: return "status_item_new_duplicants_available";
+				case CursorState.MENU_RESEARCH: return "icon_errand_research";
+				case CursorState.MENU_SKILLS: return "icon_display_screen_skills";
+				case CursorState.MENU_STARMAP: return "icon_errand_rocketry";
+				case CursorState.MENU_PRINTING_POD: return PrintingPodCursorIcon;
 				default: return $"[{state.ToString()}]";
 			}
+		}
+
+		private Sprite ResolveCursorSprite(string icon)
+		{
+			using var _ = Profiler.Scope();
+
+			if (icon == PrintingPodCursorIcon)
+			{
+				if (printingPodCursorSprite == null)
+					printingPodCursorSprite = ResourceLoader.LoadEmbeddedSprite(PrintingPodCursorResource, out printingPodCursorTexture);
+				return printingPodCursorSprite;
+			}
+
+			return Assets.GetSprite(icon);
 		}
 
 		private static string GetCursorMenuText(CursorState state)
@@ -324,7 +346,7 @@ namespace ONI_Together.Networking
 				case CursorState.MENU_STARMAP:
 					return string.Format(STRINGS.UI.MP_CURSOR.LOOKING_AT, STRINGS.UI.MP_CURSOR.MENUS.STARMAP);
 				case CursorState.MENU_PRINTING_POD:
-					return string.Format(STRINGS.UI.MP_CURSOR.LOOKING_AT, STRINGS.UI.MP_CURSOR.MENUS.PRINTING_POD);
+					return (string)STRINGS.UI.MP_CURSOR.SELECTING_BLUEPRINT;
 				default:
 					return string.Empty;
 			}
@@ -356,11 +378,10 @@ namespace ONI_Together.Networking
 			}
 		}
 
-		private void UpdateCursor(string icon, float size_multiplier_x, float size_multiplier_y)
+		private void UpdateCursor(Sprite sprite, string icon, float size_multiplier_x, float size_multiplier_y)
 		{
 			using var _ = Profiler.Scope();
 
-			var sprite = Assets.GetSprite(icon);
 			if (sprite != null && playerCursorMaterial != null)
 			{
 				cursorImage.sprite = sprite;
