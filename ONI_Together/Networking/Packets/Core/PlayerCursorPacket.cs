@@ -168,7 +168,8 @@ namespace ONI_Together.Networking.Packets.Core
 			if (PlayerID == MultiplayerSession.LocalUserID)
 				return;
 
-			if (MultiplayerSession.TryGetCursorObject(PlayerID, out PlayerCursor cursor))
+			bool hasCursor = MultiplayerSession.TryGetCursorObject(PlayerID, out PlayerCursor cursor);
+			if (hasCursor)
 			{
 				cursor.SetPlayerName(PlayerName);
 				cursor.SetState(CursorState);
@@ -177,12 +178,18 @@ namespace ONI_Together.Networking.Packets.Core
 				cursor.StopCoroutine("InterpolateCursorPosition");
 				cursor.StartCoroutine(InterpolateCursorPosition(cursor, cursor.transform, Position));
 			}
-			else
+			else if (Utils.IsInGame())
 			{
-				if (Utils.IsInGame())
-				{
-					MultiplayerSession.CreateNewPlayerCursor(PlayerID, CursorState, Color); // Create a cursor if one doesn't exist.
-				}
+				MultiplayerSession.CreateNewPlayerCursor(PlayerID, CursorState, Color); // Create a cursor if one doesn't exist.
+				hasCursor = MultiplayerSession.TryGetCursorObject(PlayerID, out cursor);
+			}
+
+			if (hasCursor)
+			{
+				cursor.ViewMinX = ViewMinX;
+				cursor.ViewMinY = ViewMinY;
+				cursor.ViewMaxX = ViewMaxX;
+				cursor.ViewMaxY = ViewMaxY;
 			}
 
 
@@ -196,16 +203,11 @@ namespace ONI_Together.Networking.Packets.Core
 				}
 
 				// Subscribe player to viewport chunk groups
-				if (MultiplayerSession.TryGetCursorObject(PlayerID, out var chunkCursor))
+				if (hasCursor)
 				{
-					chunkCursor.ViewMinX = ViewMinX;
-					chunkCursor.ViewMinY = ViewMinY;
-					chunkCursor.ViewMaxX = ViewMaxX;
-					chunkCursor.ViewMaxY = ViewMaxY;
-
-					int worldId = chunkCursor.GetMyWorldId();
+					int worldId = cursor.GetMyWorldId();
 					if (worldId >= 0)
-						UpdateChunkSubscriptions(PlayerID, chunkCursor, worldId);
+						UpdateChunkSubscriptions(PlayerID, cursor, worldId);
 				}
 
 				// Forward cursor updates unreliably only to OTHER clients (never echo back to sender or send Reliable)
