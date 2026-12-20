@@ -5,6 +5,7 @@ using ONI_Together.Networking.States;
 using Shared.Profiling;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace ONI_Together.Networking.Components
 {
@@ -203,7 +204,8 @@ namespace ONI_Together.Networking.Components
 				BrushRadius = brushRadius,
 
 				HasUtilityPath = hasUtilityPath,
-				UtilityPathData = utilityPathData
+				UtilityPathData = utilityPathData,
+				PointerOverUI = UnityEngine.EventSystems.EventSystem.current != null && UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject()
             };
 
 			if (MultiplayerSession.IsHost)

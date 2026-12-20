@@ -25,6 +25,7 @@ namespace ONI_Together.Networking.Packets.Core
 		private const int DraggingBit = 1 << 12;
 		private const int HasUtilityPathBit = 1 << 13;
 		private const int HasBrushPreviewBit = 1 << 14;
+		private const int PointerOverUIBit = 1 << 15;
 
 		public ulong PlayerID;
 		public string PlayerName;
@@ -44,6 +45,7 @@ namespace ONI_Together.Networking.Packets.Core
 		public Vector2 LengthLimit = Vector2.zero;
 		public bool HasBrushPreview;
 		public byte BrushRadius;
+		public bool PointerOverUI;
 
         // Utility path visualizer
         public bool HasUtilityPath = false;
@@ -77,6 +79,9 @@ namespace ONI_Together.Networking.Packets.Core
 
 		    if (HasBrushPreview)
 		        flags |= HasBrushPreviewBit;
+
+		    if (PointerOverUI)
+		        flags |= PointerOverUIBit;
 
 		    writer.Write(flags);
 
@@ -122,6 +127,7 @@ namespace ONI_Together.Networking.Packets.Core
 		    Dragging = (flags & DraggingBit) != 0;
 		    HasUtilityPath = (flags & HasUtilityPathBit) != 0;
 		    HasBrushPreview = (flags & HasBrushPreviewBit) != 0;
+		    PointerOverUI = (flags & PointerOverUIBit) != 0;
 
 		    uint viewMin = reader.ReadUInt32();
 		    uint viewMax = reader.ReadUInt32();
@@ -238,6 +244,12 @@ namespace ONI_Together.Networking.Packets.Core
 			cursor.areaVisualizer.UpdateArea(Color, AreaDownPos, position, Dragging, DragMode, LengthLimit, HasBrushPreview, BrushRadius);
 			cursor.utilityVisualizer.UpdatePath(BuildingPrefabId, UtilityPathData, Color);
 
+			bool hasOtherVisualizer = !string.IsNullOrEmpty(BuildingPrefabId)
+				|| Dragging
+				|| HasBrushPreview
+				|| (HasUtilityPath && UtilityPathData != null && UtilityPathData.Length > 0);
+			cursor.tileVisualizer.UpdateTile(Color, position, !PointerOverUI && !hasOtherVisualizer && !IsMenuState(CursorState));
+
 			// Dynamically adjust the player's chunk subscriptions based off their cursor position
 			if (MultiplayerSession.IsHost)
 			{
@@ -248,6 +260,15 @@ namespace ONI_Together.Networking.Packets.Core
 					UpdateChunkSubscriptions(PlayerID, cursor, currentWorld);
 				}
 			}
+		}
+
+		private static bool IsMenuState(CursorState state)
+		{
+			return state == CursorState.NONE
+				|| state == CursorState.MENU_RESEARCH
+				|| state == CursorState.MENU_SKILLS
+				|| state == CursorState.MENU_STARMAP
+				|| state == CursorState.MENU_PRINTING_POD;
 		}
 
 		private void UpdateChunkSubscriptions(ulong playerId, PlayerCursor cursor, int worldId)

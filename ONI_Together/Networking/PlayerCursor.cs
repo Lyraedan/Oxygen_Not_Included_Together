@@ -42,6 +42,7 @@ namespace ONI_Together.Networking
 		public PlayerBuildingVisualizer buildingVisualiser = new PlayerBuildingVisualizer();
 		public PlayerAreaVisualizer areaVisualizer = new PlayerAreaVisualizer();
 		public PlayerUtilityVisualizer utilityVisualizer = new PlayerUtilityVisualizer();
+		public PlayerTileVisualizer tileVisualizer = new PlayerTileVisualizer();
 
 		public int InterestGroup = -1;
 		public int ViewMinX, ViewMinY, ViewMaxX, ViewMaxY;
@@ -181,6 +182,11 @@ namespace ONI_Together.Networking
 		public void RemoveAreaVisualizer()
 		{
 			areaVisualizer.DestroyArea();
+		}
+
+		public void RemoveTileVisualizer()
+		{
+			tileVisualizer.Destroy();
 		}
 
         private Image CreateCursorImage(GameObject parent, Texture2D cursorTexture)

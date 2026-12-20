@@ -105,6 +105,7 @@ namespace ONI_Together.DebugTools.UnitTests
                 Dragging = true,
                 HasUtilityPath = true,
                 HasBrushPreview = true,
+                PointerOverUI = true,
                 BuildingPrefabId = "TestPrefab"
             };
 
@@ -123,7 +124,7 @@ namespace ONI_Together.DebugTools.UnitTests
             if (copy.BuildingOrientation != original.BuildingOrientation || copy.DragMode != original.DragMode)
                 return UnitTestResult.Fail("Packed orientation or drag mode was not preserved");
 
-            if (!copy.BuildingAllowed || !copy.Dragging || !copy.HasUtilityPath || !copy.HasBrushPreview)
+            if (!copy.BuildingAllowed || !copy.Dragging || !copy.HasUtilityPath || !copy.HasBrushPreview || !copy.PointerOverUI)
                 return UnitTestResult.Fail("Packed cursor flags were not preserved");
 
             return UnitTestResult.Pass("Menu cursor state and packed flags survive packet serialization");
