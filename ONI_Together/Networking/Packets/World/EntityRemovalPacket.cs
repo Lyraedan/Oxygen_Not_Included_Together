@@ -34,7 +34,20 @@ namespace ONI_Together.Networking.Packets.World
 			if (!NetworkIdentityRegistry.TryGet(NetId, out var identity) || identity == null)
 				return;
 
-			Util.KDestroyGameObject(identity.gameObject);
+			var go = identity.gameObject;
+			if (go == null)
+				return;
+
+			// Move-to placers also own the local "marked for move" state on the moved
+			// object. Cancel through CancellableMove so Movable.ClearMove runs and the
+			// vanilla OnCancel path destroys the placer, instead of bare destroying it.
+			if (go.TryGetComponent<CancellableMove>(out var cancellableMove))
+			{
+				cancellableMove.CancelAll();
+				return;
+			}
+
+			Util.KDestroyGameObject(go);
 		}
 	}
 }

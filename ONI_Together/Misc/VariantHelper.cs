@@ -227,7 +227,7 @@ namespace ONI_Together.Misc
                 Variant.TypeCode.Boolean => a.Boolean != b.Boolean,
                 Variant.TypeCode.Vector3 => Vector3.Distance(a.Vector3, b.Vector3) > epsilon,
                 Variant.TypeCode.Vector2 => Vector2.Distance(a.Vector2, b.Vector2) > epsilon,
-                Variant.TypeCode.ByteArray => !ByteArraysEqual(a.ByteArray, b.ByteArray),
+                Variant.TypeCode.ByteArray => !Utils.ByteArraysEqual(a.ByteArray, b.ByteArray),
                 Variant.TypeCode.Quaternion => Quaternion.Angle(a.Quaternion, b.Quaternion) > epsilon,
                 Variant.TypeCode.HashedString => a.Int != b.Int,
                 Variant.TypeCode.KAnimHashedString => a.Int != b.Int,
@@ -282,16 +282,6 @@ namespace ONI_Together.Misc
         }
 
         private static bool ArraysEqual(double[]? a, double[]? b)
-        {
-            if (a == b) return true;
-            if (a == null || b == null) return false;
-            if (a.Length != b.Length) return false;
-            for (int i = 0; i < a.Length; i++)
-                if (a[i] != b[i]) return false;
-            return true;
-        }
-
-        private static bool ByteArraysEqual(byte[]? a, byte[]? b)
         {
             if (a == b) return true;
             if (a == null || b == null) return false;
