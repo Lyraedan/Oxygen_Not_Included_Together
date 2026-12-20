@@ -134,20 +134,83 @@ namespace ONI_Together.Networking.OxySync.Components
             if (group == null)
                 return;
 
-            var toRemove = new List<Guid>();
+            var existing = new List<StatusItemGroup.Entry>();
             foreach (var entry in group)
-                toRemove.Add(entry.id);
-            foreach (var guid in toRemove)
-                group.RemoveStatusItem(guid, immediate: true);
+                existing.Add(entry);
 
+            var reused = new bool[existing.Count];
             foreach (var entry in entries)
             {
                 var syncedItem = BuildSyncedItem(entry);
                 if (syncedItem == null)
                     continue;
 
-                group.AddStatusItem(syncedItem, null, ResolveCategory(entry.CategoryId));
+                var category = ResolveCategory(entry.CategoryId);
+                string categoryId = entry.CategoryId ?? string.Empty;
+                int match = FindMatch(existing, reused, syncedItem.Id, categoryId);
+                if (match >= 0)
+                {
+                    reused[match] = true;
+                    var current = existing[match];
+                    if (current.item != null && current.item.Name == syncedItem.Name)
+                    {
+                        // Dynamic tooltip text (e.g. gas exposure countdown) changes often.
+                        // Update in place so the status item is not removed and re-added each sync.
+                        UpdateSyncedItem(current.item, syncedItem);
+                    }
+                    else
+                    {
+                        // A visible name change (Minor -> Major) needs the UI entry rebuilt.
+                        group.RemoveStatusItem(current.id, immediate: true);
+                        group.AddStatusItem(syncedItem, null, category);
+                    }
+                }
+                else
+                {
+                    group.AddStatusItem(syncedItem, null, category);
+                }
             }
+
+            for (int i = 0; i < existing.Count; i++)
+            {
+                if (!reused[i])
+                    group.RemoveStatusItem(existing[i].id, immediate: true);
+            }
+        }
+
+        private static int FindMatch(List<StatusItemGroup.Entry> existing, bool[] reused, string itemId, string categoryId)
+        {
+            for (int i = 0; i < existing.Count; i++)
+            {
+                if (reused[i])
+                    continue;
+
+                var entry = existing[i];
+                if (entry.item == null || entry.item.Id != itemId)
+                    continue;
+                if ((entry.category?.Id ?? string.Empty) != categoryId)
+                    continue;
+
+                return i;
+            }
+
+            return -1;
+        }
+
+        private static void UpdateSyncedItem(StatusItem target, StatusItem source)
+        {
+            target.Name = source.Name;
+            target.tooltipText = source.tooltipText;
+            target.notificationText = source.notificationText;
+            target.notificationTooltipText = source.notificationTooltipText;
+            target.notificationType = source.notificationType;
+            target.iconType = source.iconType;
+            target.iconName = source.iconName;
+            target.sprite = source.sprite;
+            target.allowMultiples = source.allowMultiples;
+            target.render_overlay = source.render_overlay;
+            target.status_overlays = source.status_overlays;
+            target.showInHoverCardOnly = source.showInHoverCardOnly;
         }
 
         private StatusItem BuildSyncedItem(StatusItemEntry entry)
