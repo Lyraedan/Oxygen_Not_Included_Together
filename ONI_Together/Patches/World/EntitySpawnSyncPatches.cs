@@ -1,7 +1,6 @@
 using HarmonyLib;
+using ONI_Together.Misc;
 using ONI_Together.Networking;
-using ONI_Together.Networking.Packets.World;
-using Shared.Profiling;
 using System;
 using UnityEngine;
 
@@ -9,20 +8,6 @@ namespace ONI_Together.Patches.World
 {
 	internal static class EntitySpawnSyncPatches
 	{
-		private static void NotifyDestroyedOnClients(GameObject go)
-		{
-			using var _ = Profiler.Scope();
-
-			if (!MultiplayerSession.IsHostInSession || go == null)
-				return;
-			
-			var identity = go.GetExistingNetIdentity();
-			if (identity == null || identity.NetId == 0)
-				return;
-
-			PacketSender.SendToAllClients(new GroundItemPickedUpPacket { NetId = identity.NetId });
-		}
-
 		// --- Eggs laid by critters ---
 
 		[HarmonyPatch(typeof(FertilityMonitor.Instance), nameof(FertilityMonitor.Instance.LayEgg))]
@@ -67,7 +52,7 @@ namespace ONI_Together.Patches.World
 				if (MultiplayerSession.IsClient)
 					return false;
 
-				NotifyDestroyedOnClients(__instance?.gameObject);
+				SpawnUtils.BroadcastRemoval(__instance?.gameObject);
 				return true;
 			}
 		}
