@@ -1,5 +1,7 @@
 using KSerialization;
+using ONI_Together.Misc;
 using ONI_Together.Patches;
+using ONI_Together.UI;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using UnityEngine;
@@ -24,6 +26,8 @@ namespace ONI_Together.Networking.OxySync.Components
         private float _lastForceSyncTime;
         private int _lastPlayerCount;
         private const float FORCE_SYNC_INTERVAL = 2f;
+        
+        private string _pausedBy = string.Empty;
 
         public override void OnSpawn()
         {
@@ -44,6 +48,7 @@ namespace ONI_Together.Networking.OxySync.Components
 
         public override void OnCleanUp()
         {
+            UIBanner.HideBanner();
             if (Instance == this)
                 Instance = null;
             base.OnCleanUp();
@@ -51,16 +56,17 @@ namespace ONI_Together.Networking.OxySync.Components
 
         public void RequestSetSpeed(int speed)
         {
-            CallCommand(nameof(CmdSetSpeed), speed);
+            string sender = Utils.GetPlayerDisplayName(MultiplayerSession.LocalUserID);
+            CallCommand(nameof(CmdSetSpeed), speed, sender);
         }
 
         [Command(SendMode = (int)PacketSendMode.ReliableImmediatePriority)]
-        private void CmdSetSpeed(int speed)
+        private void CmdSetSpeed(int speed, string sender)
         {
-            ApplyAndBroadcast((SpeedState)speed);
+            ApplyAndBroadcast((SpeedState)speed, sender);
         }
 
-        private void ApplyAndBroadcast(SpeedState state)
+        private void ApplyAndBroadcast(SpeedState state, string sender)
         {
             SpeedControlScreen_SendSpeedPacketPatch.IsSyncing = true;
             try
@@ -76,11 +82,15 @@ namespace ONI_Together.Networking.OxySync.Components
                 {
                     if (SpeedControlScreen.Instance.IsPaused)
                         SpeedControlScreen.Instance.TogglePause();
+
                     SpeedControlScreen.Instance.SetSpeed((int)state);
                 }
 
+                _pausedBy = state == SpeedState.Paused && SpeedControlScreen.Instance.IsPaused
+                    ? sender ?? string.Empty
+                    : string.Empty;
                 _currentState = state;
-                CallClientRpc(nameof(RpcApplySpeed), (int)state);
+                CallClientRpc(nameof(RpcApplySpeed), (int)state, _pausedBy);
             }
             finally
             {
@@ -90,8 +100,8 @@ namespace ONI_Together.Networking.OxySync.Components
 
         // Priority lane: a pause or speed change that queues behind the world stream reaches
         // the client minutes late, and the client keeps simulating while the host stands still.
-        [ClientRpc(SendMode = (int)PacketSendMode.ReliableImmediatePriority)]
-        private void RpcApplySpeed(int state)
+        [ClientRpc(SendMode = (int)PacketSendMode.ReliableImmediatePriority, IncludeHost = true)]
+        private void RpcApplySpeed(int state, string sender)
         {
             SpeedControlScreen_SendSpeedPacketPatch.IsSyncing = true;
             try
@@ -112,6 +122,14 @@ namespace ONI_Together.Networking.OxySync.Components
                 }
 
                 _currentState = speedState;
+                _pausedBy = speedState == SpeedState.Paused
+                    ? sender ?? string.Empty
+                    : string.Empty;
+
+                if (string.IsNullOrEmpty(_pausedBy))
+                    UIBanner.HideBanner();
+                else
+                    UIBanner.ShowBanner(string.Format(STRINGS.UI.MP_HUD.PAUSED_BY, _pausedBy));
             }
             finally
             {
@@ -136,7 +154,7 @@ namespace ONI_Together.Networking.OxySync.Components
                         ? SpeedState.Paused
                         : (SpeedState)SpeedControlScreen.Instance.GetSpeed();
                 }
-                CallClientRpc(nameof(RpcApplySpeed), (int)_currentState);
+                CallClientRpc(nameof(RpcApplySpeed), (int)_currentState, _pausedBy);
             }
         }
     }

@@ -5,10 +5,9 @@ namespace ONI_Together.Networking
 {
 	internal static class ProtocolCompatibility
 	{
-		// Version 2 introduces deterministic OxySync field/RPC hashes, dedicated
-		// TargetRpc dispatch, and bounded/null-aware RPC and Variant framing.
-		// Version 1 peers must not connect because their wire identifiers differ.
-		public const int CurrentProtocolVersion = 2;
+		// Version 3 repacks the cursor packet flags ushort so CursorState uses 6 bits
+		// (DragMode uses 2) to make room for management-menu cursor states.
+		public const int CurrentProtocolVersion = 3;
 
 		private static int? _packetFingerprint;
 		private static string _modVersion;

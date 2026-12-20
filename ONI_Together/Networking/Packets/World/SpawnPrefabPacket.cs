@@ -97,6 +97,12 @@ public class SpawnPrefabPacket : IPacket
         DiseaseCount = primaryElement.DiseaseCount;
     }
 
+    private static void MarkHostSpawned(GameObject go)
+    {
+        if (go != null && go.TryGetComponent<CreatureMultiplayerInitializer>(out var initializer))
+            initializer.MarkHostSpawned();
+    }
+
     private void ApplyPrimaryData(GameObject go, bool addDisease)
     {
         // Element resources get theirs from SpawnResource
@@ -128,6 +134,9 @@ public class SpawnPrefabPacket : IPacket
                 // the game sets its mass and temperature in between
                 if (existing.TryGetComponent<KPrefabID>(out var prefabId) && prefabId.PrefabTag.GetHashCode() == Hash)
                     ApplyPrimaryData(existing.gameObject, addDisease: false);
+                // and where it lies: a copy this client still had elsewhere (a carrier's drop) goes to the host's spot
+                if (existing.TryGetComponent<Pickupable>(out var pickupable) && pickupable.storage == null)
+                    existing.transform.SetPosition(Position);
                 return;
             }
 
@@ -224,6 +233,7 @@ public class SpawnPrefabPacket : IPacket
                         if (go == null)
                         {
                             go = Util.KInstantiate(prefab, Position);
+                            MarkHostSpawned(go);
                             go.SetActive(IsActive);
                         }
 
@@ -236,6 +246,7 @@ public class SpawnPrefabPacket : IPacket
                         go = Util.KInstantiate(prefab, Position);
                         var netIdComp = go.AddOrGet<NetworkIdentity>();
                         netIdComp.NetId = NetId;
+                        MarkHostSpawned(go);
                         go.SetActive(IsActive);
                         netIdComp.OverrideNetId(NetId);
                         ApplyPrimaryData(go, addDisease: true);

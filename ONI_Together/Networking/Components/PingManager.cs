@@ -2,6 +2,7 @@ using ONI_Together.Misc;
 using ONI_Together.Networking.Packets.Social;
 using Shared.Profiling;
 using Steamworks;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -258,6 +259,82 @@ namespace ONI_Together.Networking.Components
 			}
 
 			trail.AddPoints(points, color);
+		}
+
+		public List<TrailStrokeData> ExportTrails()
+		{
+			using var _ = Profiler.Scope();
+
+			var strokes = new List<TrailStrokeData>(allTrails.Count);
+			for (int i = 0; i < allTrails.Count; i++)
+			{
+				TrailLine trail = allTrails[i];
+				if (trail == null || trail.PointCount < 2)
+					continue;
+
+				strokes.Add(new TrailStrokeData
+				{
+					Color = trail.BaseColor,
+					Points = trail.GetPointsCopy()
+				});
+			}
+			return strokes;
+		}
+
+		public void LoadSavedTrails()
+		{
+			using var _ = Profiler.Scope();
+
+			ClearAllTrails();
+			StartCoroutine(LoadSavedTrailsDeferred());
+		}
+
+		private IEnumerator LoadSavedTrailsDeferred()
+		{
+			using var _ = Profiler.Scope();
+
+			yield return null;
+			while (Utils.IsInGame() && (GameScreenManager.Instance == null || GameScreenManager.Instance.ssCameraCanvas == null))
+				yield return null;
+
+			if (!Utils.IsInGame() || GameScreenManager.Instance == null || GameScreenManager.Instance.ssCameraCanvas == null)
+				yield break;
+
+			TrailSaveData saveData = SaveGame.Instance != null ? SaveGame.Instance.GetComponent<TrailSaveData>() : null;
+			if (saveData?.Strokes == null)
+				yield break;
+
+			for (int i = 0; i < saveData.Strokes.Count; i++)
+			{
+				TrailStrokeData stroke = saveData.Strokes[i];
+				if (stroke?.Points == null || stroke.Points.Count < 2)
+					continue;
+
+				TrailLine trail = CreateNewTrail(0);
+				if (trail == null)
+					yield break;
+
+				trail.AddPoints(stroke.Points, stroke.Color);
+			}
+		}
+
+		public void ClearAllTrails()
+		{
+			using var _ = Profiler.Scope();
+
+			for (int i = 0; i < allTrails.Count; i++)
+			{
+				if (allTrails[i] != null)
+					Destroy(allTrails[i].gameObject);
+			}
+			allTrails.Clear();
+			remoteActiveStrokes.Clear();
+			trailBuffer.Clear();
+			currentTrail = null;
+			highlightedTrail = null;
+			isDrawingTrail = false;
+			isFirstTrailBatch = false;
+			rmbDown = false;
 		}
 
 		private TrailLine CreateNewTrail(ulong playerID)

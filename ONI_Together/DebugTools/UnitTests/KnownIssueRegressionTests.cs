@@ -148,6 +148,44 @@ namespace ONI_Together.DebugTools.UnitTests
 			return UnitTestResult.Pass("Rocket, creature-temperature and fabricator null guards are safe");
 		}
 
+		[UnitTest(name: "Known issues: stale world cell update cannot overwrite constructed tile", category: "KnownIssues")]
+		public static UnitTestResult StaleWorldUpdateSkipsConstructedTile()
+		{
+			if (!WorldUpdatePacket.ShouldSkipClientCellUpdate(
+				hasSolidTileOccupier: true, hasTileBuilding: true, incomingIsSolid: false))
+			{
+				return UnitTestResult.Fail("A non-solid world update would be applied over a solid constructed tile");
+			}
+
+			if (!WorldUpdatePacket.ShouldSkipClientCellUpdate(
+				hasSolidTileOccupier: true, hasTileBuilding: false, incomingIsSolid: false))
+			{
+				return UnitTestResult.Fail("Solid tile occupier alone did not protect the cell");
+			}
+
+			if (WorldUpdatePacket.ShouldSkipClientCellUpdate(
+				hasSolidTileOccupier: false, hasTileBuilding: true, incomingIsSolid: false))
+			{
+				return UnitTestResult.Fail("Gas/liquid updates into permeable tiles would be blocked");
+			}
+
+			if (!WorldUpdatePacket.ShouldSkipClientCellUpdate(
+				hasSolidTileOccupier: false, hasTileBuilding: true, incomingIsSolid: true))
+			{
+				return UnitTestResult.Fail("Solid natural element update would overwrite a permeable tile cell");
+			}
+
+			if (WorldUpdatePacket.ShouldSkipClientCellUpdate(
+				hasSolidTileOccupier: false, hasTileBuilding: false, incomingIsSolid: true) ||
+				WorldUpdatePacket.ShouldSkipClientCellUpdate(
+				hasSolidTileOccupier: false, hasTileBuilding: false, incomingIsSolid: false))
+			{
+				return UnitTestResult.Fail("Ordinary cells should still receive world updates");
+			}
+
+			return UnitTestResult.Pass("Solid constructed tiles reject stale gas/liquid world updates");
+		}
+
 		[UnitTest(name: "Known issues: status receiver tolerates helper objects", category: "KnownIssues")]
 		public static UnitTestResult StatusReceiverHelperObjectGuard()
 		{

@@ -1,27 +1,59 @@
 using HarmonyLib;
+using ONI_Together.Misc;
 using ONI_Together.Networking;
 using ONI_Together.Networking.Components;
+using ONI_Together.Networking.OxySync.Components;
 using Shared.Profiling;
 
 [HarmonyPatch]
 public static class KBatchedAnimEventTogglerPatch
 {
-	[HarmonyPatch(typeof(KBatchedAnimEventToggler), "Enable")]
+	[HarmonyPatch(typeof(KBatchedAnimEventToggler), nameof(KBatchedAnimEventToggler.Enable))]
 	[HarmonyPrefix]
-	private static void Prefix_Enable(KBatchedAnimEventToggler __instance, object data)
+	private static bool Prefix_Enable(KBatchedAnimEventToggler __instance)
 	{
 		using var _ = Profiler.Scope();
 
-		TrySendEffectPacket(__instance, true);
+		return HandleToggle(__instance, true);
 	}
 
-	[HarmonyPatch(typeof(KBatchedAnimEventToggler), "Disable")]
+	[HarmonyPatch(typeof(KBatchedAnimEventToggler), nameof(KBatchedAnimEventToggler.Disable))]
 	[HarmonyPrefix]
-	private static void Prefix_Disable(KBatchedAnimEventToggler __instance, object data)
+	private static bool Prefix_Disable(KBatchedAnimEventToggler __instance)
 	{
 		using var _ = Profiler.Scope();
 
-		TrySendEffectPacket(__instance, false);
+		return HandleToggle(__instance, false);
+	}
+
+	private static bool HandleToggle(KBatchedAnimEventToggler toggler, bool enable)
+	{
+		using var _ = Profiler.Scope();
+
+		if (IsSyncedLaserToggler(toggler))
+		{
+			// Synced workers receive their beam state and target from WorkerToolEffectSyncer.
+			// Block the client's local MultitoolController from independently toggling the beam.
+			if (MultiplayerSession.InActiveSession && MultiplayerSession.IsClient
+				&& !WorkerToolEffectSyncer.IsApplyingSyncedEffect)
+				return false;
+
+			return true;
+		}
+
+		TrySendEffectPacket(toggler, enable);
+		return true;
+	}
+
+	private static bool IsSyncedLaserToggler(KBatchedAnimEventToggler toggler)
+	{
+		if (toggler == null
+			|| toggler.enableEvent != nameof(GameHashes.LaserOn)
+			|| toggler.disableEvent != nameof(GameHashes.LaserOff))
+			return false;
+
+		var identity = toggler.GetComponentInParent<NetworkIdentity>();
+		return identity != null && identity.TryGetComponent<WorkerToolEffectSyncer>(out _);
 	}
 
 	private static void TrySendEffectPacket(KBatchedAnimEventToggler toggler, bool enable)
@@ -45,11 +77,14 @@ public static class KBatchedAnimEventTogglerPatch
 		try
 		{
 			var context = handler.GetContext();
-			if (!context.IsValid)
+			if (enable && !context.IsValid)
 				return;
 
+			// Disable must still be sent after StandardWorker clears the handler context
+			// before stopping the MultitoolController.
+			int contextHash = context.IsValid ? context.HashValue : 0;
 			var eventName = enable ? toggler.enableEvent : toggler.disableEvent;
-			DuplicantPatch.ToggleEffect(identity.gameObject, eventName, context.HashValue, enable);
+			DuplicantPatch.ToggleEffect(identity.gameObject, eventName, contextHash, enable);
 		}
 		catch (System.Exception)
 		{

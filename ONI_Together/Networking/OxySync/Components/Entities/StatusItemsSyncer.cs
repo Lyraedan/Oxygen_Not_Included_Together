@@ -1,6 +1,7 @@
 using Database;
 using Klei.AI;
 using KSerialization;
+using ONI_Together.Misc;
 using ONI_Together.Networking.Packets.World;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
@@ -53,7 +54,7 @@ namespace ONI_Together.Networking.OxySync.Components
                 return;
 
             byte[] next = Encode(_selectable.GetStatusItemGroup());
-            if (!ByteArraysEqual(_statusBlob, next))
+            if (!Utils.ByteArraysEqual(_statusBlob, next))
                 _statusBlob = next;
         }
 
@@ -226,15 +227,6 @@ namespace ONI_Together.Networking.OxySync.Components
         private static StatusItemCategory ResolveCategory(string id)
         {
             return string.IsNullOrEmpty(id) ? null : Db.Get().StatusItemCategories.TryGet(id);
-        }
-
-        private static bool ByteArraysEqual(byte[] left, byte[] right)
-        {
-            if (ReferenceEquals(left, right)) return true;
-            if (left == null || right == null || left.Length != right.Length) return false;
-            for (int i = 0; i < left.Length; i++)
-                if (left[i] != right[i]) return false;
-            return true;
         }
     }
 }

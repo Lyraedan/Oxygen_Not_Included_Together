@@ -619,6 +619,17 @@ namespace ONI_Together.Misc
         }
         #endregion
 
+        #region Array Extensions
+        public static bool ByteArraysEqual(byte[] a, byte[] b)
+        {
+            if (ReferenceEquals(a, b)) return true;
+            if (a == null || b == null || a.Length != b.Length) return false;
+            for (int i = 0; i < a.Length; i++)
+                if (a[i] != b[i]) return false;
+            return true;
+        }
+        #endregion
+
         #region BinaryReader / BinaryWriter Extensions
         public static void Write(this BinaryWriter writer, Color c)
         {
