@@ -750,6 +750,11 @@ namespace ONI_Together.Networking.Components
 						_shadowElements[cell] = currentElement;
 						_shadowMass[cell] = currentMass;
 
+						// The host sim may still report the cell's old gas/liquid in the short window
+						// after a tile completes. Never queue that stale element over a constructed tile.
+						if (WorldUpdatePacket.IsCellOwnedBySolidTile(cell))
+							continue;
+
 						// Queue for Network (element transitions sent Reliable to prevent ghost tiles/desyncs)
 						ONI_Together.Misc.World.WorldUpdateBatcher.Queue(new WorldUpdatePacket.CellUpdate
 						{
