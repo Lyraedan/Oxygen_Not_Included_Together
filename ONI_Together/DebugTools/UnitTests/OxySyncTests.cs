@@ -1511,6 +1511,25 @@ namespace ONI_Together.DebugTools.UnitTests
             }
             finally { UnityEngine.Object.Destroy(go); }
         }
+
+        [UnitTest(name: "Entity facing and nav SyncVars are reliable", category: "OxySync")]
+        public static UnitTestResult EntityFacingSyncVarsAreReliable()
+        {
+            var flags = BindingFlags.NonPublic | BindingFlags.Instance;
+            foreach (string fieldName in new[] { "_netFlipX", "_netFlipY", "_netNavType" })
+            {
+                var field = typeof(OxySyncEntityPositionHandler).GetField(fieldName, flags);
+                if (field == null)
+                    return UnitTestResult.Fail($"Missing field {fieldName}");
+                var attr = field.GetCustomAttribute<SyncVarAttribute>();
+                if (attr == null)
+                    return UnitTestResult.Fail($"{fieldName} is not a SyncVar");
+                if (attr.SendMode != (int)PacketSendMode.ReliableImmediate)
+                    return UnitTestResult.Fail($"{fieldName} SendMode is {attr.SendMode}, expected ReliableImmediate");
+            }
+
+            return UnitTestResult.Pass("Facing and nav SyncVars use ReliableImmediate");
+        }
     }
 
     public static class OxySyncBehaviourIdTests
