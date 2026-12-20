@@ -16,6 +16,16 @@ namespace ONI_Together.Networking.Packets.Core
 {
 	public class PlayerCursorPacket : IPacket
 	{
+		private const int CursorStateBits = 6;
+		private const int CursorStateMask = (1 << CursorStateBits) - 1; // 0x3F
+		private const int BuildingOrientationShift = CursorStateBits;   // 6
+		private const int DragModeShift = BuildingOrientationShift + 3; // 9
+
+		private const int BuildingAllowedBit = 1 << 11;
+		private const int DraggingBit = 1 << 12;
+		private const int HasUtilityPathBit = 1 << 13;
+		private const int HasBrushPreviewBit = 1 << 14;
+
 		public ulong PlayerID;
 		public string PlayerName;
 		public Vector3 Position;
@@ -52,21 +62,21 @@ namespace ONI_Together.Networking.Packets.Core
 		    writer.Write(Color);
 
 		    ushort flags = 0;
-		    flags |= (ushort)((int)CursorState & 0x1F);
-		    flags |= (ushort)(((int)BuildingOrientation & 0x7) << 5);
-		    flags |= (ushort)(((int)DragMode & 0x7) << 8);
+		    flags |= (ushort)((int)CursorState & CursorStateMask);
+		    flags |= (ushort)(((int)BuildingOrientation & 0x7) << BuildingOrientationShift);
+		    flags |= (ushort)(((int)DragMode & 0x3) << DragModeShift);
 
 		    if (BuildingAllowed)
-		        flags |= 1 << 11;
+		        flags |= BuildingAllowedBit;
 
 		    if (Dragging)
-		        flags |= 1 << 12;
+		        flags |= DraggingBit;
 
 		    if (HasUtilityPath)
-		        flags |= 1 << 13;
+		        flags |= HasUtilityPathBit;
 
 		    if (HasBrushPreview)
-		        flags |= 1 << 14;
+		        flags |= HasBrushPreviewBit;
 
 		    writer.Write(flags);
 
@@ -105,13 +115,13 @@ namespace ONI_Together.Networking.Packets.Core
 		    Color = reader.ReadColor();
 
 		    ushort flags = reader.ReadUInt16();
-		    CursorState = (CursorState)(flags & 0x1F);
-		    BuildingOrientation = (Orientation)((flags >> 5) & 0x7);
-		    DragMode = (DragTool.Mode)((flags >> 8) & 0x7);
-		    BuildingAllowed = (flags & (1 << 11)) != 0;
-		    Dragging = (flags & (1 << 12)) != 0;
-		    HasUtilityPath = (flags & (1 << 13)) != 0;
-		    HasBrushPreview = (flags & (1 << 14)) != 0;
+		    CursorState = (CursorState)(flags & CursorStateMask);
+		    BuildingOrientation = (Orientation)((flags >> BuildingOrientationShift) & 0x7);
+		    DragMode = (DragTool.Mode)((flags >> DragModeShift) & 0x3);
+		    BuildingAllowed = (flags & BuildingAllowedBit) != 0;
+		    Dragging = (flags & DraggingBit) != 0;
+		    HasUtilityPath = (flags & HasUtilityPathBit) != 0;
+		    HasBrushPreview = (flags & HasBrushPreviewBit) != 0;
 
 		    uint viewMin = reader.ReadUInt32();
 		    uint viewMax = reader.ReadUInt32();

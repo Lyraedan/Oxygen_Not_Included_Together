@@ -75,7 +75,12 @@ namespace ONI_Together.Networking
 						{ CursorState.SANDBOX_REVEAL, 0.36f },
 						{ CursorState.SANDBOX_CLEAR_FLOOR, 0.36f },
 						{ CursorState.SANDBOX_CRITTER, 0.36f },
-						{ CursorState.SANDBOX_STORY_TRAIT, 0.36f }
+						{ CursorState.SANDBOX_STORY_TRAIT, 0.36f },
+						// Menus
+						{ CursorState.MENU_RESEARCH, 0.36f },
+						{ CursorState.MENU_SKILLS, 0.36f },
+						{ CursorState.MENU_STARMAP, 0.36f },
+						{ CursorState.MENU_PRINTING_POD, 0.36f }
 				};
 
 
@@ -149,6 +154,8 @@ namespace ONI_Together.Networking
 			{
 				UpdateCursor(icon, 0.15f, 0.15f);
 			}
+
+			UpdateCursorText();
 
 			// Handle visualiser
 			if(!cursorState.Equals(CursorState.BUILD))
@@ -297,8 +304,39 @@ namespace ONI_Together.Networking
 				case CursorState.SANDBOX_CLEAR_FLOOR: return "clear_floor";
 				case CursorState.SANDBOX_CRITTER: return "critter";
 				case CursorState.SANDBOX_STORY_TRAIT: return "sandbox_storytrait";
+				// Menus
+				case CursorState.MENU_RESEARCH: return "OverviewUI_research_nav_icon";
+				case CursorState.MENU_SKILLS: return "OverviewUI_jobs_icon";
+				case CursorState.MENU_STARMAP: return "OverviewUI_starmap_icon";
+				case CursorState.MENU_PRINTING_POD: return "status_item_new_duplicants_available";
 				default: return $"[{state.ToString()}]";
 			}
+		}
+
+		private static string GetCursorMenuText(CursorState state)
+		{
+			switch (state)
+			{
+				case CursorState.MENU_RESEARCH:
+					return string.Format(STRINGS.UI.MP_CURSOR.LOOKING_AT, STRINGS.UI.MP_CURSOR.MENUS.RESEARCH);
+				case CursorState.MENU_SKILLS:
+					return string.Format(STRINGS.UI.MP_CURSOR.LOOKING_AT, STRINGS.UI.MP_CURSOR.MENUS.SKILLS);
+				case CursorState.MENU_STARMAP:
+					return string.Format(STRINGS.UI.MP_CURSOR.LOOKING_AT, STRINGS.UI.MP_CURSOR.MENUS.STARMAP);
+				case CursorState.MENU_PRINTING_POD:
+					return string.Format(STRINGS.UI.MP_CURSOR.LOOKING_AT, STRINGS.UI.MP_CURSOR.MENUS.PRINTING_POD);
+				default:
+					return string.Empty;
+			}
+		}
+
+		private void UpdateCursorText()
+		{
+			if (cursorText == null)
+				return;
+
+			string menuText = GetCursorMenuText(cursorState);
+			cursorText.text = string.IsNullOrEmpty(menuText) ? playerName : $"{playerName}\n{menuText}";
 		}
 
 		public void RestoreCursor()
@@ -347,7 +385,7 @@ namespace ONI_Together.Networking
 		public void SetPlayerName(string newName)
 		{
 			playerName = newName;
-			cursorText.text = $"{newName}";
+			UpdateCursorText();
 		}
 
 	}

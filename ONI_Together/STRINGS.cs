@@ -807,6 +807,23 @@ namespace ONI_Together
 				}
 			}
 			
+			public class MP_CURSOR
+			{
+				public static LocString LOOKING_AT = "Looking at {0}";
+				public class MENUS
+				{
+					public static LocString RESEARCH = "Research";
+					public static LocString SKILLS = "Skills";
+					public static LocString STARMAP = "Starmap";
+					public static LocString PRINTING_POD = "Printing Pod";
+				}
+			}
+
+			public class MP_HUD
+			{
+				public static LocString PAUSED_BY = "Paused by {0}";
+			}
+
 			public class TOOLS
 			{
 				public class FILTERLAYERS
