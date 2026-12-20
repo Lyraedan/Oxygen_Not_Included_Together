@@ -34,6 +34,7 @@ public static class DuplicantPatch
 		//__result.AddOrGet<VitalStatsSyncer>();
 		__result.AddOrGet<VitalStatsSyncer>();
 		__result.AddOrGet<MinionSkillSyncer>();
+		__result.AddOrGet<WorkerToolEffectSyncer>();
 
 		if (__result.HasTag(GameTags.Minions.Models.Bionic))
 		{

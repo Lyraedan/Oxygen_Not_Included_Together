@@ -25,6 +25,8 @@ namespace ONI_Together.Patches.Critters
 			go.AddOrGet<OxySyncEntityPositionHandler>();
 			go.AddOrGet<NetworkIdentity>();
 			go.AddOrGet<AnimStateSyncer>();
+			if (go.GetComponent<WorkerBase>() != null)
+				go.AddOrGet<WorkerToolEffectSyncer>();
 			go.AddOrGet<CreatureMultiplayerInitializer>();
 		}
 
