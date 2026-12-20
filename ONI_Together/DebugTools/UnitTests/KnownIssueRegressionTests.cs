@@ -11,6 +11,7 @@ using ONI_Together.Patches.World;
 using ONI_Together.Patches.World.Buildings;
 using ONI_Together.Patches.OxySync;
 using ONI_Together.Networking.OxySync.Components;
+using ONI_Together.Patches;
 
 namespace ONI_Together.DebugTools.UnitTests
 {
@@ -193,6 +194,62 @@ namespace ONI_Together.DebugTools.UnitTests
 			if (receiver != StatusItemsSyncer.StatusRecieverType.MISC)
 				return UnitTestResult.Fail("A helper object without KPrefabID was not classified safely");
 			return UnitTestResult.Pass("Status receiver classification tolerates objects without KPrefabID");
+		}
+
+		[UnitTest(name: "Known issues: building config applying guard resets on main thread", category: "KnownIssues")]
+		public static UnitTestResult BuildingConfigApplyingGuardResets()
+		{
+			BuildingConfigPacket.EndApplyingPacket();
+			try
+			{
+				BuildingConfigPacket.BeginApplyingPacket();
+				if (!BuildingConfigPacket.IsApplyingPacket)
+					return UnitTestResult.Fail("BeginApplyingPacket did not raise the applying guard");
+
+				BuildingConfigPacket.HoldApplyingPacket(0f);
+				BuildingConfigPacket.TickApplyingState();
+				if (BuildingConfigPacket.IsApplyingPacket)
+					return UnitTestResult.Fail("Applying guard was not cleared on the main thread");
+
+				return UnitTestResult.Pass("Applying guard expires on the main thread");
+			}
+			finally
+			{
+				BuildingConfigPacket.EndApplyingPacket();
+			}
+		}
+
+		[UnitTest(name: "Known issues: speed sync skips unchanged state and selection", category: "KnownIssues")]
+		public static UnitTestResult SpeedSyncAvoidsInputDefocus()
+		{
+			if (!GameSpeedSyncer.IsAtSpeedState(true, 2, GameSpeedSyncer.SpeedState.Paused))
+				return UnitTestResult.Fail("Paused target did not match a paused screen");
+			if (GameSpeedSyncer.IsAtSpeedState(false, 2, GameSpeedSyncer.SpeedState.Paused))
+				return UnitTestResult.Fail("Paused target matched an unpaused screen");
+			if (!GameSpeedSyncer.IsAtSpeedState(false, 1, GameSpeedSyncer.SpeedState.Double))
+				return UnitTestResult.Fail("Double-speed target did not match speed 1");
+			if (GameSpeedSyncer.IsAtSpeedState(false, 1, GameSpeedSyncer.SpeedState.Triple))
+				return UnitTestResult.Fail("Triple-speed target matched speed 1");
+			if (GameSpeedSyncer.IsAtSpeedState(true, 0, GameSpeedSyncer.SpeedState.Normal))
+				return UnitTestResult.Fail("Normal-speed target matched a paused screen");
+
+			bool previousSyncing = SpeedControlScreen_SendSpeedPacketPatch.IsSyncing;
+			try
+			{
+				SpeedControlScreen_SendSpeedPacketPatch.IsSyncing = false;
+				if (!Selectable_Select_Patch.Prefix())
+					return UnitTestResult.Fail("Local UI selection was suppressed while not syncing");
+
+				SpeedControlScreen_SendSpeedPacketPatch.IsSyncing = true;
+				if (Selectable_Select_Patch.Prefix())
+					return UnitTestResult.Fail("Synced speed application would move EventSystem selection");
+
+				return UnitTestResult.Pass("Unchanged speed state is skipped and synced selection is suppressed");
+			}
+			finally
+			{
+				SpeedControlScreen_SendSpeedPacketPatch.IsSyncing = previousSyncing;
+			}
 		}
 	}
 }
