@@ -97,6 +97,12 @@ public class SpawnPrefabPacket : IPacket
         DiseaseCount = primaryElement.DiseaseCount;
     }
 
+    private static void MarkHostSpawned(GameObject go)
+    {
+        if (go != null && go.TryGetComponent<CreatureMultiplayerInitializer>(out var initializer))
+            initializer.MarkHostSpawned();
+    }
+
     private void ApplyPrimaryData(GameObject go, bool addDisease)
     {
         // Element resources get theirs from SpawnResource
@@ -227,6 +233,7 @@ public class SpawnPrefabPacket : IPacket
                         if (go == null)
                         {
                             go = Util.KInstantiate(prefab, Position);
+                            MarkHostSpawned(go);
                             go.SetActive(IsActive);
                         }
 
@@ -239,6 +246,7 @@ public class SpawnPrefabPacket : IPacket
                         go = Util.KInstantiate(prefab, Position);
                         var netIdComp = go.AddOrGet<NetworkIdentity>();
                         netIdComp.NetId = NetId;
+                        MarkHostSpawned(go);
                         go.SetActive(IsActive);
                         netIdComp.OverrideNetId(NetId);
                         ApplyPrimaryData(go, addDisease: true);

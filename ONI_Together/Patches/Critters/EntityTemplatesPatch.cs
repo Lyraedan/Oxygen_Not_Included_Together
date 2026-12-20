@@ -17,6 +17,17 @@ namespace ONI_Together.Patches.Critters
 {
 	internal class EntityTemplatesPatch
 	{
+		private static void EnsureCreatureNetworkComponents(GameObject go)
+		{
+			if (go == null || go.HasTag(GameTags.BaseMinion))
+				return;
+
+			go.AddOrGet<OxySyncEntityPositionHandler>();
+			go.AddOrGet<NetworkIdentity>();
+			go.AddOrGet<AnimStateSyncer>();
+			go.AddOrGet<CreatureMultiplayerInitializer>();
+		}
+
 		[HarmonyPatch(typeof(EntityTemplates), nameof(EntityTemplates.ExtendEntityToBasicCreature), new Type[] { typeof(EntityTemplates.ExtendEntityToBasicCreatureData) })]
 		public static class ExtendEntityToBasicCreature_Patch
 		{
@@ -25,17 +36,28 @@ namespace ONI_Together.Patches.Critters
 				using var _ = Profiler.Scope();
 				try
 				{
-					if (__result == null || __result.HasTag(GameTags.BaseMinion))
-						return;
-
-					__result.AddOrGet<OxySyncEntityPositionHandler>();
-					__result.AddOrGet<NetworkIdentity>();
-					__result.AddOrGet<AnimStateSyncer>();
-					__result.AddOrGet<CreatureMultiplayerInitializer>();
+					EnsureCreatureNetworkComponents(__result);
 				}
 				catch (Exception ex)
 				{
 					DebugConsole.LogError($"[EntityTemplatesPatch.ExtendEntityToBasicCreature_Patch] {ex}");
+				}
+			}
+		}
+
+		[HarmonyPatch(typeof(EntityTemplates), nameof(EntityTemplates.AddCreatureBrain))]
+		public static class AddCreatureBrain_Patch
+		{
+			public static void Postfix(GameObject prefab)
+			{
+				using var _ = Profiler.Scope();
+				try
+				{
+					EnsureCreatureNetworkComponents(prefab);
+				}
+				catch (Exception ex)
+				{
+					DebugConsole.LogError($"[EntityTemplatesPatch.AddCreatureBrain_Patch] {ex}");
 				}
 			}
 		}
