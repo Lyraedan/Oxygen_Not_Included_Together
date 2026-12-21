@@ -49,8 +49,11 @@
 		<BeachedDlcRelease>736649</BeachedDlcRelease>
 		<BeacheedDlcHotfix1>737790</BeacheedDlcHotfix1>
 		<NovBugFix>764025</NovBugFix>
+		<NovHotfix>764961</NovHotfix>
+		<DecHotfix1>766087</DecHotfix1>
+		<DecHotfix2>766861</DecHotfix2>
 		<!--Latest-->
-		<TargetGameVersion>$(NovBugFix)</TargetGameVersion>
+		<TargetGameVersion>$(DecHotfix2)</TargetGameVersion>
 		
 	</PropertyGroup>
 
