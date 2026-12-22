@@ -4,7 +4,7 @@ using KSerialization;
 using ONI_Together.DebugTools;
 using ONI_Together.Misc;
 using ONI_Together.Networking.Components;
-using ONI_Together.Networking.States;
+using ONI_Together.Networking.OxySync.Codecs;
 using ONI_Together.Patches.Events;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
@@ -41,8 +41,7 @@ namespace ONI_Together.Networking.OxySync.Components
 		private bool _dirty = true;
 		private float _tooltipTimer;
 		private float _heartbeatTimer;
-		private int _lastPlayerCount = -1;
-		private int _lastReadyCount = -1;
+		private PlayerJoinReconciler _joinReconciler;
 
 		private uint _nextId = unchecked((uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds());
 		private readonly Dictionary<Notification, uint> _hostIds = new Dictionary<Notification, uint>();
@@ -208,6 +207,7 @@ namespace ONI_Together.Networking.OxySync.Components
 			_pendingClientBlob = null;
 			_hasReceivedSnapshot = false;
 			_wasClientInSession = false;
+			_joinReconciler.Reset();
 
 			base.OnCleanUp();
 		}
@@ -257,35 +257,11 @@ namespace ONI_Together.Networking.OxySync.Components
 			if (!inSession)
 				return;
 
-			bool joined = CheckJoinTriggers();
+			bool joined = _joinReconciler.Poll();
 			if (joined && NotificationScreen.Instance != null)
 				ScanAndPublish();
 
 			MarkSyncVarAsDirty(NotificationsBlobHash);
-		}
-
-		private bool CheckJoinTriggers()
-		{
-			int playerCount = 0;
-			int readyCount = 0;
-			var players = MultiplayerSession.ConnectedPlayers;
-			if (players != null)
-			{
-				foreach (var player in players.Values)
-				{
-					if (player == null)
-						continue;
-					playerCount++;
-					if (player.readyState == ClientReadyState.Ready)
-						readyCount++;
-				}
-			}
-
-			bool joined = _lastPlayerCount >= 0
-				&& (playerCount > _lastPlayerCount || readyCount > _lastReadyCount);
-			_lastPlayerCount = playerCount;
-			_lastReadyCount = readyCount;
-			return joined;
 		}
 
 		private void UpdateClient()

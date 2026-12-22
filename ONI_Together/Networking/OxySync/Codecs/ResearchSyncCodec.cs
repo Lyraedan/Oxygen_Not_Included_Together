@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 
-namespace ONI_Together.Networking.OxySync.Components
+namespace ONI_Together.Networking.OxySync.Codecs
 {
     internal sealed class ResearchStateSnapshot
     {

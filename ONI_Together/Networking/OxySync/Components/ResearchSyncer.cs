@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using KSerialization;
 using ONI_Together.DebugTools;
-using ONI_Together.Networking.States;
+using ONI_Together.Networking.OxySync.Codecs;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -30,9 +30,7 @@ namespace ONI_Together.Networking.OxySync.Components
         private float _progressTimer;
         private bool _forceResync;
         private float _nextFullResyncTime;
-        private int _lastPlayerCount = -1;
-        private int _lastReadyCount = -1;
-        private int _lastRemotePlayerCount;
+        private PlayerJoinReconciler _joinReconciler;
 
         public override void OnSpawn()
         {
@@ -127,36 +125,10 @@ namespace ONI_Together.Networking.OxySync.Components
 
         private void CheckResyncTriggers()
         {
-            int playerCount = 0;
-            int readyCount = 0;
-            int remotePlayerCount = 0;
-            var players = MultiplayerSession.ConnectedPlayers;
-            if (players != null)
-            {
-                foreach (var player in players.Values)
-                {
-                    if (player == null)
-                        continue;
-                    playerCount++;
-                    if (player.PlayerId == MultiplayerSession.HostUserID)
-                        continue;
-                    remotePlayerCount++;
-                    if (player.readyState == ClientReadyState.Ready)
-                        readyCount++;
-                }
-            }
-
-            if (_lastPlayerCount >= 0
-                && (playerCount > _lastPlayerCount || readyCount > _lastReadyCount))
-            {
+            if (_joinReconciler.Poll())
                 _forceResync = true;
-            }
 
-            _lastPlayerCount = playerCount;
-            _lastReadyCount = readyCount;
-            _lastRemotePlayerCount = remotePlayerCount;
-
-            if (remotePlayerCount > 0 && Time.unscaledTime >= _nextFullResyncTime)
+            if (_joinReconciler.HasRemotePlayers && Time.unscaledTime >= _nextFullResyncTime)
             {
                 _nextFullResyncTime = Time.unscaledTime + FULL_RESYNC_INTERVAL;
                 _forceResync = true;

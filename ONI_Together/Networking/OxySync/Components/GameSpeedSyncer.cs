@@ -24,7 +24,7 @@ namespace ONI_Together.Networking.OxySync.Components
 
         private SpeedState _currentState;
         private float _lastForceSyncTime;
-        private int _lastPlayerCount;
+        private PlayerJoinReconciler _joinReconciler;
         private const float FORCE_SYNC_INTERVAL = 2f;
         
         private string _pausedBy = string.Empty;
@@ -44,6 +44,7 @@ namespace ONI_Together.Networking.OxySync.Components
                     ? SpeedState.Paused
                     : (SpeedState)SpeedControlScreen.Instance.GetSpeed();
             }
+            _lastForceSyncTime = Time.unscaledTime - FORCE_SYNC_INTERVAL;
         }
 
         public override void OnCleanUp()
@@ -142,9 +143,7 @@ namespace ONI_Together.Networking.OxySync.Components
         {
             if (!isServer) return;
 
-            int playerCount = MultiplayerSession.ConnectedPlayers.Count;
-            bool playerJoined = playerCount > _lastPlayerCount;
-            _lastPlayerCount = playerCount;
+            bool playerJoined = _joinReconciler.Poll();
 
             if (playerJoined || Time.unscaledTime - _lastForceSyncTime >= FORCE_SYNC_INTERVAL)
             {

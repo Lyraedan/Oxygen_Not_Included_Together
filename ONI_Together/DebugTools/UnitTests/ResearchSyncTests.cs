@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using ONI_Together.Networking;
+using ONI_Together.Networking.OxySync.Codecs;
 using ONI_Together.Networking.OxySync.Components;
 using Shared.OxySync.Attributes;
 

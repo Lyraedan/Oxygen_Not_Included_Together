@@ -64,7 +64,7 @@ namespace ONI_Together.Networking.OxySync.Components
         private float _stateTimer;
         private float _heartbeatTimer;
         private float _reconcileTimer;
-        private int _lastPlayerCount = -1;
+        private PlayerJoinReconciler _joinReconciler;
         private bool _publishedInitial;
         private bool _clientAmountsCleaned;
 
@@ -126,15 +126,13 @@ namespace ONI_Together.Networking.OxySync.Components
                     PublishState(true);
                 }
 
-                int playerCount = MultiplayerSession.ConnectedPlayers.Count;
-                if (_lastPlayerCount >= 0 && playerCount > _lastPlayerCount)
+                if (_joinReconciler.Poll())
                 {
                     PublishContinuous(true);
                     PublishState(true);
                     MarkSyncVarAsDirty(VitalsHash);
                     MarkSyncVarAsDirty(VitalStateHash);
                 }
-                _lastPlayerCount = playerCount;
 
                 float dt = Time.unscaledDeltaTime;
                 _continuousTimer += dt;

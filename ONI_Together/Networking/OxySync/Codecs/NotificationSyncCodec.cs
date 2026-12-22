@@ -4,7 +4,7 @@ using System.IO;
 using System.Text;
 using UnityEngine;
 
-namespace ONI_Together.Networking.OxySync.Components
+namespace ONI_Together.Networking.OxySync.Codecs
 {
 	internal enum SyncedNotificationKind : byte
 	{
