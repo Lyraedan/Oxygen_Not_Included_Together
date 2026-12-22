@@ -1,5 +1,6 @@
 using ONI_Together.Networking.Components;
 using ONI_Together.Networking.States;
+using ONI_Together.Scripts.Creatures;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using UnityEngine;
@@ -331,6 +332,9 @@ namespace ONI_Together.Networking.Rockets
 			identity.NetId = netId;
 			if (element != SimHashes.Void)
 				go.GetComponent<PrimaryElement>().SetElement(element, addTags: false);
+			// a rover counts as a critter: a client-made one is rejected in its OnSpawn
+			if (go.TryGetComponent<CreatureMultiplayerInitializer>(out var initializer))
+				initializer.MarkHostSpawned();
 			go.SetActive(true);
 			identity.OverrideNetId(netId);
 			storage.Store(go, true);
