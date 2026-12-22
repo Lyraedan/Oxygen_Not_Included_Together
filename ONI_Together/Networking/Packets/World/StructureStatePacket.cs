@@ -109,21 +109,11 @@ namespace ONI_Together.Networking.Packets.World
                     if (a.Boolean != b.Boolean) return true;
                     break;
                 case Variant.TypeCode.ByteArray:
-                    if (!ByteArraysEqual(a.ByteArray, b.ByteArray)) return true;
+                    if (!Utils.ByteArraysEqual(a.ByteArray, b.ByteArray)) return true;
                     break;
             }
 
             return false;
-        }
-
-        private static bool ByteArraysEqual(byte[] a, byte[] b)
-        {
-            if (a == b) return true;
-            if (a == null || b == null) return false;
-            if (a.Length != b.Length) return false;
-            for (int i = 0; i < a.Length; i++)
-                if (a[i] != b[i]) return false;
-            return true;
         }
 
         public static bool OptionalValuesChanged(Dictionary<string, Variant> a, Dictionary<string, Variant> b)

@@ -202,7 +202,7 @@ public static class SaveHelper
 			|| !ulong.TryParse(mod.label.id, out var localId))
 				return;
 
-			RefreshMissingModList();
+			//RefreshMissingModList(); // For the love of christ stop restarting after every mod.
 		}
 	}
 

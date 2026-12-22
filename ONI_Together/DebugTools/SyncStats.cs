@@ -25,7 +25,6 @@ namespace ONI_Together.DebugTools
 		public static SyncMetric Gas = new SyncMetric { Name = "Gas/Liquid", Interval = 1.5f };
 		public static SyncMetric Digging = new SyncMetric { Name = "Digging", Interval = 3f };
 		public static SyncMetric Chores = new SyncMetric { Name = "Chores", Interval = 3f };
-		public static SyncMetric Research = new SyncMetric { Name = "Research", Interval = 3f };
 		// Priorities and Disinfect removed - synced via event-driven patches
 
 		// Other syncer metrics
@@ -61,7 +60,7 @@ namespace ONI_Together.DebugTools
 		/// </summary>
 		public static SyncMetric[] AllMetrics => new[]
 		{
-			Gas, Digging, Chores, Research,
+			Gas, Digging, Chores,
 			Buildings, Structures, VitalStats,
 			DragTool,
 			AnimSync, AnimResyncRequest,

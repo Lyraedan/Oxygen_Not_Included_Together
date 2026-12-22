@@ -29,9 +29,11 @@ public static class DuplicantPatch
 			DebugConsole.Log("[NetworkIdentity] Injected into Duplicant");
 		}
 
-		__result.AddOrGet<OxySyncEntityPositionHandler>();
-		//__result.AddOrGet<VitalStatsSyncer>();
+		OxySyncEntityPositionHandler positionSyncer = __result.AddOrGet<OxySyncEntityPositionHandler>();
+		positionSyncer.IsDuplicant = true;
 		__result.AddOrGet<VitalStatsSyncer>();
+		__result.AddOrGet<MinionSkillSyncer>();
+		__result.AddOrGet<WorkerToolEffectSyncer>();
 
 		if (__result.HasTag(GameTags.Minions.Models.Bionic))
 		{

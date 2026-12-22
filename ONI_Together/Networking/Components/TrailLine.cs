@@ -48,6 +48,15 @@ namespace ONI_Together.Networking.Components
 			highlighted = on;
 		}
 
+		public Color BaseColor => baseColor;
+
+		public int PointCount => points.Count;
+
+		public List<Vector2> GetPointsCopy()
+		{
+			return new List<Vector2>(points);
+		}
+
 		public bool IsNearWorldPosition(Vector2 worldPos)
 		{
 			return GetDistanceToLine(worldPos) <= DeleteProximity;

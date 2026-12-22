@@ -1,4 +1,5 @@
 using ONI_Together.DebugTools;
+using ONI_Together.Misc;
 using ONI_Together.Networking;
 using ONI_Together.Networking.Components;
 using ONI_Together.Networking.OxySync.Components;
@@ -15,11 +16,25 @@ namespace ONI_Together.Scripts.Creatures
 		[MyCmpGet] KPrefabID kpref;
 
 		private bool HasInit = false;
+		private bool _hostSpawned = false;
+
+		public void MarkHostSpawned()
+		{
+			_hostSpawned = true;
+		}
 
 		public override void OnSpawn()
 		{
 			using var _ = Profiler.Scope();
 			base.OnSpawn();
+
+			if (CritterSpawnGuard.ShouldRejectLocalClientSpawn(_hostSpawned))
+			{
+				DebugConsole.LogWarning($"[CreatureMultiplayerInitializer] Rejected client-local spawn of '{gameObject.name}'; only the host may spawn critters.");
+				Util.KDestroyGameObject(gameObject);
+				return;
+			}
+
 			if (MultiplayerSession.InActiveSession)
 			{
 				FinalizeInit();
@@ -66,23 +81,7 @@ namespace ONI_Together.Scripts.Creatures
 
 			if (MultiplayerSession.IsHostInSession && Game.Instance != null && Game.Instance.isSpawned && !GameServerHardSync.IsHardSyncInProgress && !SpawnPrefabPacket.ProcessingIncoming)
 			{
-				var identity = go.AddOrGet<NetworkIdentity>();
-				if (identity.NetId == 0)
-					identity.RegisterIdentity();
-
-				if (identity.NetId != 0)
-				{
-					var packet = new ONI_Together.Networking.Packets.World.SpawnPrefabPacket(
-						identity.NetId,
-						go.PrefabID().GetHashCode(),
-						go.transform.position,
-						go.PrefabID().Name
-					)
-					{
-						IsActive = go.activeSelf
-					};
-					PacketSender.SendToAllClients(packet);
-				}
+				SpawnUtils.BroadcastSpawn(go, go.activeSelf);
 			}
 		}
 

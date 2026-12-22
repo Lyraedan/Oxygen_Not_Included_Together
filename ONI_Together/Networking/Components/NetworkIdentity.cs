@@ -1,5 +1,6 @@
 using KSerialization;
 using ONI_Together.DebugTools;
+using ONI_Together.Networking.OxySync.Components;
 using System.IO;
 using Shared.Profiling;
 
@@ -34,6 +35,8 @@ namespace ONI_Together.Networking.Components
 				// DebugConsole.LogWarning($"[NetworkIdentity] Skipping registration for {gameObject.name} - Grid not ready");
 				return;
 			}
+
+			int oldNetId = NetId;
 
 			// A rocket and its modules fly, land on other pads, and the next rocket is built where they stood,
 			// so their cells say nothing about them. An old save can hold two modules with one cell-based id:
@@ -95,6 +98,9 @@ namespace ONI_Together.Networking.Components
 				// DebugConsole.Log($"[NetworkIdentity] Registered Existing NetId {NetId} for {gameObject.name}");
 			}
 			IsRegistered = true;
+
+			if (NetId != oldNetId)
+				OxySyncManager.OnIdentityNetIdChanged(this, oldNetId, NetId);
 		}
 
 		/// <summary>
@@ -105,6 +111,7 @@ namespace ONI_Together.Networking.Components
 		{
 			using var _ = Profiler.Scope();
 
+			int oldNetId = NetId;
 			// Unregister old NetId
 			NetworkIdentityRegistry.Unregister(NetId);
 
@@ -113,6 +120,8 @@ namespace ONI_Together.Networking.Components
 
 			// Re-register with new NetId
 			NetworkIdentityRegistry.RegisterOverride(this, netIdOverride);
+
+			OxySyncManager.OnIdentityNetIdChanged(this, oldNetId, netIdOverride);
 
 			//DebugConsole.Log($"[NetworkIdentity] Overridden NetId. New NetId = {NetId} for {gameObject.name}");
 		}

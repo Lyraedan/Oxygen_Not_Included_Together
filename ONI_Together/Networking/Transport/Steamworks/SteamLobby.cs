@@ -165,6 +165,9 @@ namespace ONI_Together.Networking.Transport.Steamworks
 				MultiplayerSession.Clear();
 
 				GameServer.Start();
+				ulong hostLocalId = NetworkConfig.GetLocalID();
+				if (MultiplayerSession.IsHost && hostLocalId != 0 && !MultiplayerSession.ConnectedPlayers.ContainsKey(hostLocalId))
+					MultiplayerSession.ConnectedPlayers[hostLocalId] = new MultiplayerPlayer(hostLocalId);
 				SteamRichPresence.Refresh(force: true);
 				_onLobbyCreatedSuccess?.Invoke();
 				_onLobbyCreatedSuccess = null;
@@ -287,6 +290,9 @@ namespace ONI_Together.Networking.Transport.Steamworks
 			if (localId != 0)
 				MultiplayerSession.KnownPlayerNames[localId] = Utils.GetLocalPlayerName();
 
+			if (MultiplayerSession.IsHost && localId != 0 && !MultiplayerSession.ConnectedPlayers.ContainsKey(localId))
+				MultiplayerSession.ConnectedPlayers[localId] = new MultiplayerPlayer(localId);
+
 			SteamRichPresence.Refresh(force: true);
 			_onLobbyJoined?.Invoke(CurrentLobby);
 			RefreshLobbyMembers();
@@ -333,10 +339,11 @@ namespace ONI_Together.Networking.Transport.Steamworks
 			{
 				string name = Utils.GetPlayerDisplayName(userId);
 
-				if (MultiplayerSession.ConnectedPlayers.TryGetValue(userId, out var p))
+				if (userId != MultiplayerSession.HostUserID && MultiplayerSession.ConnectedPlayers.TryGetValue(userId, out var p))
 					p.Connection = null;
 
-				MultiplayerSession.ConnectedPlayers.Remove(userId);
+				if (userId != MultiplayerSession.HostUserID)
+					MultiplayerSession.ConnectedPlayers.Remove(userId);
 
 				RefreshLobbyMembers();
 				DebugConsole.Log($"[SteamLobby] {name} left the lobby.");
