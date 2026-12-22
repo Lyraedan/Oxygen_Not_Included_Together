@@ -36,6 +36,11 @@ namespace ONI_Together_API.Misc
 					[typeof(GameObject)], out _broadcastResourceSpawn))
 				return false;
 
+			if (!ReflectionHelper.TryCreateDelegate<BroadcastRemovalDelegate>(
+					SpawnUtilsTypeName, "BroadcastRemoval",
+					[typeof(GameObject)], out _broadcastRemoval))
+				return false;
+
 			typesInitialized = true;
 			return true;
 		}
@@ -53,6 +58,9 @@ namespace ONI_Together_API.Misc
 
 		static BroadcastResourceSpawnDelegate? _broadcastResourceSpawn = null;
 		delegate int BroadcastResourceSpawnDelegate(GameObject go);
+
+		static BroadcastRemovalDelegate? _broadcastRemoval = null;
+		delegate bool BroadcastRemovalDelegate(GameObject go);
 
 		/// <summary>
 		/// Spawns a prefab on the host, assigns it a network identity, and replicates the spawn to all clients.
@@ -137,6 +145,24 @@ namespace ONI_Together_API.Misc
 			if (!Init() || _broadcastResourceSpawn == null)
 				return 0;
 			return _broadcastResourceSpawn(go);
+		}
+
+		/// <summary>
+		/// Removes a networked GameObject from all clients, matching a removal the host has already performed.
+		/// </summary>
+		/// <param name="go">The GameObject the host has removed.</param>
+		/// <returns>
+		/// <c>true</c> if the removal was broadcast; <c>false</c> if ONI Together is not loaded,
+		/// the local player is not the host, <paramref name="go"/> is <c>null</c>, or it has no NetId.
+		/// </returns>
+		[PublicAPI]
+		public static bool BroadcastRemoval(GameObject go)
+		{
+			using var _ = Profiler.Scope();
+
+			if (!Init() || _broadcastRemoval == null)
+				return false;
+			return _broadcastRemoval(go);
 		}
 	}
 }

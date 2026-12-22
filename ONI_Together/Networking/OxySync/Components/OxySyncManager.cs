@@ -243,6 +243,8 @@ namespace ONI_Together.Networking.OxySync.Components
         {
             if (behaviour == null) return;
 
+            EnsureIdentityRegistered(behaviour);
+
             if (!_behaviours.Contains(behaviour))
                 _behaviours.Add(behaviour);
 
@@ -608,6 +610,42 @@ namespace ONI_Together.Networking.OxySync.Components
             }
         }
 
+        private static void EnsureIdentityRegistered(ISyncBehaviour behaviour)
+        {
+            if (behaviour.NetId != 0 || behaviour.GameObject == null) return;
+            if (behaviour.GameObject.TryGetComponent<NetworkIdentity>(out var identity))
+                identity.RegisterIdentity();
+        }
+
+        private static bool SameGameObject(ISyncBehaviour a, ISyncBehaviour b)
+        {
+            return a.GameObject != null && b.GameObject != null && a.GameObject == b.GameObject;
+        }
+
+        internal static void OnIdentityNetIdChanged(NetworkIdentity identity, int oldNetId, int newNetId)
+        {
+            if (Instance == null || identity == null || identity.gameObject == null || newNetId == 0) return;
+            Instance.ReindexIdentityBehaviours(identity, oldNetId, newNetId);
+        }
+
+        private void ReindexIdentityBehaviours(NetworkIdentity identity, int oldNetId, int newNetId)
+        {
+            for (int i = _behaviours.Count - 1; i >= 0; i--)
+            {
+                var behaviour = _behaviours[i];
+                if (behaviour == null || behaviour.IsDestroyed || behaviour.GameObject != identity.gameObject)
+                    continue;
+
+                int id = behaviour.BehaviourId;
+                if (id == -1) continue;
+
+                if (_behaviourLookup.TryGetValue((oldNetId, id), out var existing) && ReferenceEquals(existing, behaviour))
+                    _behaviourLookup.Remove((oldNetId, id));
+
+                _behaviourLookup[(newNetId, id)] = behaviour;
+            }
+        }
+
         private void ResolveBehaviourId(ISyncBehaviour behaviour)
         {
             int netId = behaviour.NetId;
@@ -623,6 +661,12 @@ namespace ONI_Together.Networking.OxySync.Components
                     _behaviourLookup.Remove((netId, id));
                     break;
                 }
+
+                // A zero NetId only means this entity has not registered its identity yet.
+                // Different entities must not shift each other's type-hash behaviour ids.
+                if (netId == 0 && !SameGameObject(existing, behaviour))
+                    break;
+
                 id++;
             }
 

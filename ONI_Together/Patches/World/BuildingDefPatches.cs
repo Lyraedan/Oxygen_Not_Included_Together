@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using HarmonyLib;
 using ONI_Together.Networking;
+using ONI_Together.Patches.ToolPatches.Build;
 using UnityEngine;
 
 namespace ONI_Together.Patches.World
@@ -46,6 +47,17 @@ namespace ONI_Together.Patches.World
                 {
                     restrictToActiveWorld = false;
                 }
+            }
+        }
+
+        /// <summary>TryPlace and TryReplaceTile both create the under-construction object here (see BuildToolPatch).</summary>
+        [HarmonyPatch(typeof(BuildingDef), nameof(BuildingDef.Instantiate))]
+        public static class BuildingDef_Instantiate_Patch
+        {
+            public static void Postfix(GameObject __result)
+            {
+                if (__result != null)
+                    BuildToolPatch.NoteInstantiated();
             }
         }
     }

@@ -114,18 +114,26 @@ namespace ONI_Together.Networking.Packets.World
 					continue;
 				}
 
-				// Do not overwrite constructed tiles / joint plates with solid natural elements via Replace;
-				// doing so clears the tile's SolidImpermeable sim properties and makes tiles/joint plates
-				// appear as raw dirt/rock on clients.
-				bool hasSolidTileBuilding = Grid.Foundation[u.Cell] ||
-					(Grid.Objects[u.Cell, (int)ObjectLayer.FoundationTile] is UnityEngine.GameObject tileObj &&
-					 tileObj != null &&
-					 tileObj.TryGetComponent<SimCellOccupier>(out var occupier) &&
-					 occupier != null);
+				bool hasTileBuilding = Grid.Foundation[u.Cell];
+				bool hasSolidTileOccupier = false;
 
-				if (hasSolidTileBuilding &&
-					u.ElementIdx < ElementLoader.elements.Count &&
-					ElementLoader.elements[u.ElementIdx].IsSolid)
+				if (TryGetCellOccupier(Grid.Objects[u.Cell, (int)ObjectLayer.Building], out var buildingOccupier))
+				{
+					hasTileBuilding = true;
+					hasSolidTileOccupier = buildingOccupier.IsVisuallySolid;
+				}
+
+				if (!hasSolidTileOccupier &&
+					TryGetCellOccupier(Grid.Objects[u.Cell, (int)ObjectLayer.FoundationTile], out var tileOccupier))
+				{
+					hasTileBuilding = true;
+					hasSolidTileOccupier = tileOccupier.IsVisuallySolid;
+				}
+
+				bool incomingIsSolid = u.ElementIdx < ElementLoader.elements.Count &&
+					ElementLoader.elements[u.ElementIdx].IsSolid;
+
+				if (ShouldSkipClientCellUpdate(hasSolidTileOccupier, hasTileBuilding, incomingIsSolid))
 				{
 					continue;
 				}
@@ -137,6 +145,44 @@ namespace ONI_Together.Networking.Packets.World
 						SimMessages.ReplaceType.Replace
 				);
 			}
+		}
+
+		/// <summary>
+		/// A solid constructed tile owns the sim cell: SimCellOccupier.OnSolidElementChanged
+		/// destroys the building if the element becomes non-solid, so stale gas/liquid updates
+		/// must not be applied over it. Permeable tiles (mesh/gas membrane) still accept gas and
+		/// liquid updates, but solid updates are skipped so they do not become raw natural solids.
+		/// </summary>
+		internal static bool ShouldSkipClientCellUpdate(bool hasSolidTileOccupier, bool hasTileBuilding, bool incomingIsSolid)
+		{
+			if (hasSolidTileOccupier)
+				return true;
+
+			return hasTileBuilding && incomingIsSolid;
+		}
+
+		internal static bool IsCellOwnedBySolidTile(int cell)
+		{
+			if (!Grid.IsValidCell(cell))
+				return false;
+
+			if (TryGetCellOccupier(Grid.Objects[cell, (int)ObjectLayer.Building], out var buildingOccupier) &&
+				buildingOccupier.IsVisuallySolid)
+			{
+				return true;
+			}
+
+			return TryGetCellOccupier(Grid.Objects[cell, (int)ObjectLayer.FoundationTile], out var tileOccupier) &&
+				tileOccupier.IsVisuallySolid;
+		}
+
+		private static bool TryGetCellOccupier(UnityEngine.GameObject go, out SimCellOccupier occupier)
+		{
+			if (go != null && go.TryGetComponent(out occupier) && occupier != null)
+				return true;
+
+			occupier = null;
+			return false;
 		}
 	}
 }
