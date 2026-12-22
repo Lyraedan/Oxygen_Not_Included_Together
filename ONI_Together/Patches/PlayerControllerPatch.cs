@@ -40,16 +40,7 @@ namespace ONI_Together.Patches
 					CursorManager.Instance.cursorState = CursorState.DECONSTRUCT;
 					break;
 				case "PrioritizeTool":
-					var priority = ToolMenu.Instance.PriorityScreen.GetLastSelectedPriority();
-
-					if (priority.priority_value >= 5)
-					{
-						CursorManager.Instance.cursorState = CursorState.PRIORITIZE;
-					}
-					else
-					{
-						CursorManager.Instance.cursorState = CursorState.DEPRIORITIZE;
-					}
+					CursorManager.Instance.cursorState = GetPriorityCursorState(ToolMenu.Instance.PriorityScreen.GetLastSelectedPriority());
 					break;
 				case "ClearTool":
 					CursorManager.Instance.cursorState = CursorState.SWEEP;
@@ -134,6 +125,24 @@ namespace ONI_Together.Patches
 			using var _ = Profiler.Scope();
 
 			CursorManager.Instance.cursorState = CursorState.NONE;
+		}
+
+		[HarmonyPostfix]
+		[HarmonyPatch(typeof(PriorityScreen), nameof(PriorityScreen.SetScreenPriority))]
+		public static void SetScreenPriority_Postfix(PrioritySetting priority)
+		{
+			using var _ = Profiler.Scope();
+
+			if (CursorManager.Instance == null || PlayerController.Instance == null)
+				return;
+
+			if (PlayerController.Instance.ActiveTool is PrioritizeTool)
+				CursorManager.Instance.cursorState = GetPriorityCursorState(priority);
+		}
+
+		private static CursorState GetPriorityCursorState(PrioritySetting priority)
+		{
+			return priority.priority_value >= 5 ? CursorState.PRIORITIZE : CursorState.DEPRIORITIZE;
 		}
 	}
 }

@@ -104,9 +104,11 @@ namespace ONI_Together.Networking.Rockets
 			if (result == null)
 			{
 				// an instant habitat-to-habitat change returns nothing: the game builds the new module once the old
-				// interior is gone (InstantBuildModuleAfterInteriorDestroyed); clients start the same change
+				// interior is gone (InstantBuildModuleAfterInteriorDestroyed); clients start the same change. A change the
+				// placement check refused returns nothing too, and leaves the old module standing
 				if (kind == RocketModuleOpKind.Convert && HostBuildsInstantly()
-					&& def.BuildingComplete.GetComponent<ClustercraftExteriorDoor>() != null && target.GetComponent<ClustercraftExteriorDoor>() != null)
+					&& def.BuildingComplete.GetComponent<ClustercraftExteriorDoor>() != null && target.GetComponent<ClustercraftExteriorDoor>() != null
+					&& target.TryGetComponent<Deconstructable>(out var old) && old.HasBeenDestroyed)
 				{
 					syncer.SendModuleOp(new RocketModuleOp { Kind = kind, TargetNetId = targetNetId, Def = def.PrefabID, Materials = Names(materials), Instant = true });
 					// that module is built outside OnNewConstruction, so its NetId and crew group follow once it is there

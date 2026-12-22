@@ -37,22 +37,15 @@ namespace ONI_Together.Networking
 				return 0;
 
 			
-			/* Backup
-			 int hash = GetDeterministicEntityId(go,false,false) ^ workable.GetType().Name.GetHashCode() ^ ((int)workable.workTime).GetHashCode()
-			   ^ workable.multitoolHitEffectTag.GetHashCode() ^ workable.multitoolContext.GetHashCode();
-			 */
-			
-			// Include cell and PrefabID directly so Workables without PrimaryElement
-			// (such as Diggable) still get a cell-deterministic NetId that matches
-			// between host and clients regardless of creation order.
+			// Only stable identity fields belong here. workTime, multitoolContext and
+			// multitoolHitEffectTag are mutated during OnSpawn (Diggable sets workTime
+			// to Infinity and picks its context from local element hardness), which can
+			// make host and client compute different NetIds for the same workable.
 			int entityHash = GetDeterministicEntityId(go, false, false);
-			int hash = cell.GetHashCode() // This might cause problems
+			int hash = cell.GetHashCode()
 				^ go.PrefabID().GetHashCode()
 				^ entityHash
-				^ workable.GetType().Name.GetHashCode()
-				^ ((int)workable.workTime).GetHashCode()
-				^ workable.multitoolHitEffectTag.GetHashCode()
-				^ workable.multitoolContext.GetHashCode();
+				^ workable.GetType().Name.GetHashCode();
 			int breakoff = 0;
 			while (NetworkIdentityRegistry.Exists(hash + breakoff))
 			{

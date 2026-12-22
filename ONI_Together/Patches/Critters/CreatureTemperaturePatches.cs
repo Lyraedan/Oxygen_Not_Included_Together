@@ -9,7 +9,9 @@ namespace ONI_Together.Patches.Critters
 		[HarmonyPatch(typeof(CreatureSimTemperatureTransfer), nameof(CreatureSimTemperatureTransfer.unsafeUpdateAverageKiloWattsExchanged))]
 		public static class CreatureSimTemperatureTransfer_UpdateAverage_Patch
 		{
-			public static bool Prefix(CreatureSimTemperatureTransfer __instance)
+			// elementChunks is a raw pointer; Mono boxes a null pointer field as a
+			// non-null Pointer through reflection, so it must be checked directly.
+			public static unsafe bool Prefix(CreatureSimTemperatureTransfer __instance)
 			{
 				using var _ = Profiler.Scope();
 
@@ -18,7 +20,9 @@ namespace ONI_Together.Patches.Critters
 
 				return __instance != null && __instance.primaryElement != null &&
 					__instance.average_kilowatts_exchanged != null && Game.Instance != null &&
-					Game.Instance.simData != null && Sim.IsValidHandle(__instance.simHandle);
+					Game.Instance.simData != null && Grid.IsInitialized() &&
+					Game.Instance.simData.elementChunks != null &&
+					Sim.IsValidHandle(__instance.simHandle);
 			}
 		}
 	}

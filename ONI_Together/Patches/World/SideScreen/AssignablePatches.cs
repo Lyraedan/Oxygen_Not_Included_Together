@@ -2,6 +2,7 @@ using HarmonyLib;
 using ONI_Together.DebugTools;
 using ONI_Together.Networking;
 using ONI_Together.Networking.Components;
+using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.Packets.World;
 using Shared.Profiling;
 
@@ -30,6 +31,7 @@ namespace ONI_Together.Patches.World.SideScreen
 			using var _ = Profiler.Scope();
 
 			if (AssignmentPacket.IsApplying) return;
+			if (VitalStatsSyncer.IsApplyingVitals) return;
 			if (!MultiplayerSession.InActiveSession) return;
 			if (__instance == null || __instance.gameObject == null) return;
             if (__instance.IsNullOrDestroyed()) return;
@@ -106,6 +108,7 @@ namespace ONI_Together.Patches.World.SideScreen
 
 			if (AssignmentPacket.IsApplying) return;
 			if (Assignable_OnCleanUp_Patch.Active) return;
+			if (VitalStatsSyncer.IsApplyingVitals) return;
 			if (!MultiplayerSession.InActiveSession) return;
 			if (__instance.IsNullOrDestroyed()) return;
 
