@@ -25,13 +25,18 @@ namespace ONI_Together.Networking.OxySync.Components
         [MyCmpGet]
         private CreatureBrain brain;
 
-        [SyncVar]
+        // Reliable: a lost flip leaves the client mirrored the wrong way until the entity turns again.
+        [SyncVar(SendMode = (int)PacketSendMode.ReliableImmediate)]
         private bool _netFlipX;
-        [SyncVar]
+        [SyncVar(SendMode = (int)PacketSendMode.ReliableImmediate)]
         private bool _netFlipY;
 
-        [SyncVar(Hook = nameof(OnNavTypeChanged))]
+        [SyncVar(Hook = nameof(OnNavTypeChanged), SendMode = (int)PacketSendMode.ReliableImmediate)]
         private NavType _netNavType;
+
+        private static readonly int FlipXHash = nameof(_netFlipX).GetHashCode();
+        private static readonly int FlipYHash = nameof(_netFlipY).GetHashCode();
+        private static readonly int NavTypeHash = nameof(_netNavType).GetHashCode();
 
         private const int VIEWPORT_MARGIN = 2;
         // Must stay above HEARTBEAT_INTERVAL: an idle duplicant legitimately sends only
@@ -65,6 +70,10 @@ namespace ONI_Together.Networking.OxySync.Components
             _lastHeartbeatTime = Time.unscaledTime;
             _lastAcceptedSnapshotTime = Time.unscaledTime;
             _lastPosition = transform.position;
+            
+            // Temp force entity to sync positions, there is an issue where *some* not all critters positions get stale.
+            SyncInterval = 0.033f; // 30 Hz for duplicants
+            InterestGroup = -1;
         }
 
         [Server]
@@ -72,17 +81,9 @@ namespace ONI_Together.Networking.OxySync.Components
         {
             base.ServerUpdate();
 
-            if (facing != null)
-            {
-                _netFlipX = facing.GetFacing();
-                if (kbac != null)
-                    _netFlipY = kbac.FlipY;
-            }
-            else if (kbac != null)
-            {
-                _netFlipX = kbac.FlipX;
+            _netFlipX = GetCurrentFlipX();
+            if (kbac != null)
                 _netFlipY = kbac.FlipY;
-            }
 
             if (navigator != null && navigator.CurrentNavType != NavType.NumNavTypes)
                 _netNavType = navigator.CurrentNavType;
@@ -95,8 +96,12 @@ namespace ONI_Together.Networking.OxySync.Components
             }
             else if (Time.unscaledTime - _lastHeartbeatTime >= HEARTBEAT_INTERVAL)
             {
-                //MarkAllDirty();
+                // MarkAllDirty();
                 MarkSyncVarAsDirty(NetPositionHash);
+                // Resend facing/nav so clients that missed initial state or a change recover.
+                MarkSyncVarAsDirty(FlipXHash);
+                MarkSyncVarAsDirty(FlipYHash);
+                MarkSyncVarAsDirty(NavTypeHash);
                 _lastHeartbeatTime = Time.unscaledTime;
             }
         }
@@ -124,15 +129,24 @@ namespace ONI_Together.Networking.OxySync.Components
         {
             base.ClientUpdate();
 
-            if (facing != null)
+            if (facing != null && facing.GetFacing() != _netFlipX)
             {
                 facing.SetFacing(_netFlipX);
             }
             if (kbac != null)
             {
-                kbac.FlipX = _netFlipX;
-                kbac.FlipY = _netFlipY;
+                if (kbac.FlipX != _netFlipX)
+                    kbac.FlipX = _netFlipX;
+                if (kbac.FlipY != _netFlipY)
+                    kbac.FlipY = _netFlipY;
             }
+        }
+
+        private bool GetCurrentFlipX()
+        {
+            if (facing != null)
+                return facing.GetFacing();
+            return kbac != null && kbac.FlipX;
         }
 
         protected override bool ShouldRequestPosition()
@@ -152,7 +166,7 @@ namespace ONI_Together.Networking.OxySync.Components
 
         protected override void OnServerPositionRequest(ulong requesterId)
         {
-            bool flipX = kbac != null && kbac.FlipX;
+            bool flipX = GetCurrentFlipX();
             bool flipY = kbac != null && kbac.FlipY;
             NavType navType = navigator != null && navigator.CurrentNavType != NavType.NumNavTypes ? navigator.CurrentNavType : NavType.Floor;
             CallTargetRpc(requesterId, nameof(TargetRpcReceiveFullState), transform.position, flipX, flipY, navType);
@@ -170,14 +184,16 @@ namespace ONI_Together.Networking.OxySync.Components
             ResetSnapshots(position, _netRotation, _netScale);
 
             transform.SetPosition(position);
-            if (facing != null)
+            if (facing != null && facing.GetFacing() != flipX)
             {
                 facing.SetFacing(flipX);
             }
             if (kbac != null)
             {
-                kbac.FlipX = flipX;
-                kbac.FlipY = flipY;
+                if (kbac.FlipX != flipX)
+                    kbac.FlipX = flipX;
+                if (kbac.FlipY != flipY)
+                    kbac.FlipY = flipY;
             }
 
             if (navigator != null)

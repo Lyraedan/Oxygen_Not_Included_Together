@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Text;
 using ONI_Together.Misc;
 using ONI_Together.Networking;
+using ONI_Together.Networking.Components;
 using ONI_Together.Networking.OxySync;
 using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.OxySync.Packets;
@@ -1510,6 +1511,25 @@ namespace ONI_Together.DebugTools.UnitTests
             }
             finally { UnityEngine.Object.Destroy(go); }
         }
+
+        [UnitTest(name: "Entity facing and nav SyncVars are reliable", category: "OxySync")]
+        public static UnitTestResult EntityFacingSyncVarsAreReliable()
+        {
+            var flags = BindingFlags.NonPublic | BindingFlags.Instance;
+            foreach (string fieldName in new[] { "_netFlipX", "_netFlipY", "_netNavType" })
+            {
+                var field = typeof(OxySyncEntityPositionHandler).GetField(fieldName, flags);
+                if (field == null)
+                    return UnitTestResult.Fail($"Missing field {fieldName}");
+                var attr = field.GetCustomAttribute<SyncVarAttribute>();
+                if (attr == null)
+                    return UnitTestResult.Fail($"{fieldName} is not a SyncVar");
+                if (attr.SendMode != (int)PacketSendMode.ReliableImmediate)
+                    return UnitTestResult.Fail($"{fieldName} SendMode is {attr.SendMode}, expected ReliableImmediate");
+            }
+
+            return UnitTestResult.Pass("Facing and nav SyncVars use ReliableImmediate");
+        }
     }
 
     public static class OxySyncBehaviourIdTests
@@ -1546,6 +1566,100 @@ namespace ONI_Together.DebugTools.UnitTests
 
                 return UnitTestResult.Pass(
                     $"{count} identical behaviours on one object resolved to unique ids: {string.Join(", ", ids)}");
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(go);
+            }
+        }
+
+        [UnitTest(name: "Unregistered identities do not shift each other's BehaviourIds", category: "OxySync")]
+        public static UnitTestResult UnregisteredIdentitiesKeepStableBehaviourIds()
+        {
+            var goA = new GameObject("UnregisteredIdentityA");
+            var goB = new GameObject("UnregisteredIdentityB");
+            try
+            {
+                var behaviourA = goA.AddComponent<FewSyncVarBehaviour>();
+                var behaviourB = goB.AddComponent<FewSyncVarBehaviour>();
+                behaviourA.OnSpawn();
+                behaviourB.OnSpawn();
+
+                int expected = typeof(FewSyncVarBehaviour).FullName.GetHashCode();
+                if (behaviourA.BehaviourId != expected || behaviourB.BehaviourId != expected)
+                    return UnitTestResult.Fail(
+                        $"Behaviours on different unregistered objects got shifted ids: {behaviourA.BehaviourId}, {behaviourB.BehaviourId}; expected {expected}");
+
+                return UnitTestResult.Pass("Unregistered objects keep the plain type-hash BehaviourId");
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(goA);
+                UnityEngine.Object.Destroy(goB);
+            }
+        }
+
+        [UnitTest(name: "Behaviour registration assigns a missing NetworkIdentity NetId", category: "OxySync")]
+        public static UnitTestResult RegistrationAssignsIdentityNetId()
+        {
+            var goA = new GameObject("RegistrationBeforeIdentityA");
+            var goB = new GameObject("RegistrationBeforeIdentityB");
+            try
+            {
+                var identityA = goA.AddComponent<NetworkIdentity>();
+                var identityB = goB.AddComponent<NetworkIdentity>();
+                var behaviourA = goA.AddComponent<FewSyncVarBehaviour>();
+                var behaviourB = goB.AddComponent<FewSyncVarBehaviour>();
+
+                // OxySync registration runs before NetworkIdentity.OnSpawn on freshly spawned world objects.
+                behaviourA.OnSpawn();
+                behaviourB.OnSpawn();
+
+                if (identityA.NetId == 0 || identityB.NetId == 0)
+                    return UnitTestResult.Fail($"Registration left NetId unassigned: {identityA.NetId}, {identityB.NetId}");
+                if (identityA.NetId == identityB.NetId)
+                    return UnitTestResult.Fail($"Two identities received the same NetId {identityA.NetId}");
+
+                int expected = typeof(FewSyncVarBehaviour).FullName.GetHashCode();
+                if (behaviourA.BehaviourId != expected || behaviourB.BehaviourId != expected)
+                    return UnitTestResult.Fail(
+                        $"Freshly registered behaviours got shifted ids: {behaviourA.BehaviourId}, {behaviourB.BehaviourId}; expected {expected}");
+
+                if (!OxySyncManager.TryGetBehaviour(identityA.NetId, behaviourA.BehaviourId, out var foundA) || foundA != behaviourA)
+                    return UnitTestResult.Fail("Behaviour A was not keyed under its assigned NetId");
+                if (!OxySyncManager.TryGetBehaviour(identityB.NetId, behaviourB.BehaviourId, out var foundB) || foundB != behaviourB)
+                    return UnitTestResult.Fail("Behaviour B was not keyed under its assigned NetId");
+
+                return UnitTestResult.Pass("Registration assigns NetId before resolving BehaviourId");
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(goA);
+                UnityEngine.Object.Destroy(goB);
+            }
+        }
+
+        [UnitTest(name: "OverrideNetId reindexes OxySync behaviour lookup", category: "OxySync")]
+        public static UnitTestResult OverrideNetIdReindexesLookup()
+        {
+            var go = new GameObject("OverrideNetIdLookupTest");
+            try
+            {
+                var identity = go.AddComponent<NetworkIdentity>();
+                var behaviour = go.AddComponent<FewSyncVarBehaviour>();
+                behaviour.OnSpawn();
+
+                int originalNetId = identity.NetId;
+                int overrideNetId = originalNetId ^ 0x5A5A5A5A;
+                if (overrideNetId == 0 || overrideNetId == originalNetId)
+                    overrideNetId++;
+
+                identity.OverrideNetId(overrideNetId);
+
+                if (!OxySyncManager.TryGetBehaviour(overrideNetId, behaviour.BehaviourId, out var found) || found != behaviour)
+                    return UnitTestResult.Fail("Behaviour lookup was not reindexed to the overridden NetId");
+
+                return UnitTestResult.Pass("OverrideNetId moved the behaviour lookup key");
             }
             finally
             {

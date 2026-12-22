@@ -133,6 +133,11 @@ namespace ONI_Together.Networking.Packets.Tools.Build
 			}
 
 
+			float safeTemp = Temperature > 1f && !float.IsNaN(Temperature) && !float.IsInfinity(Temperature)
+				? Temperature
+				: def.Temperature;
+			string safeFacade = string.IsNullOrEmpty(FacadeID) ? "DEFAULT_FACADE" : FacadeID;
+
 			bool isBridge = def.BuildingComplete.GetComponent<ConduitBridgeBase>() || def.BuildingComplete.GetComponent<WireUtilityNetworkLink>() || def.BuildingComplete.GetComponent<LogicUtilityNetworkLink>() || PrefabID == ContactConductivePipeBridgeConfig.ID;
 			int layerIndex = (int)ObjectLayer;
             // Destroy ghost/constructable if it still exists
@@ -149,8 +154,10 @@ namespace ONI_Together.Networking.Packets.Tools.Build
 					?? FindMatchingBridgeConstructable(secondToCheck, layerIndex, PrefabID);
 			}
 
+			bool hasReplacementLayer = def.ReplacementLayer != ObjectLayer.NumLayers && def.ReplacementLayer != ObjectLayer;
+
 			// Also clean up any replacement Constructable ghost (e.g. WireBridgeHighWattage or Tile replacing an existing tile)
-			if (def.ReplacementLayer != ObjectLayer.NumLayers && def.ReplacementLayer != ObjectLayer)
+			if (hasReplacementLayer)
 			{
 				int replLayer = (int)def.ReplacementLayer;
 				GameObject replExisting = Grid.Objects[Cell, replLayer];
@@ -174,7 +181,23 @@ namespace ONI_Together.Networking.Packets.Tools.Build
                         ApplyUtilityConnections(existing, def);
                     return;
                 }
+            }
 
+			GameObject replacementCandidate = hasReplacementLayer ? def.GetReplacementCandidate(Cell) : null;
+			if (replacementCandidate != null)
+			{
+				if (existing != null && existing != replacementCandidate)
+				{
+					existing.DeleteObject();
+					Grid.Objects[Cell, layerIndex] = null;
+				}
+
+				CompleteReplacement(replacementCandidate, def, tags, safeTemp, safeFacade);
+				return;
+			}
+
+            if (existing != null)
+            {
                 // Clean up ghost/constructable or replaced building using ONI's proper lifecycle
                 // so automation port visualizers are removed synchronously.
                 existing.DeleteObject();
@@ -182,47 +205,99 @@ namespace ONI_Together.Networking.Packets.Tools.Build
             }
 
             // Always build the completed building even if the ghost Constructable was missing on the client.
-            float safeTemp = Temperature > 1f && !float.IsNaN(Temperature) && !float.IsInfinity(Temperature)
-                ? Temperature
-                : def.Temperature;
-            string safeFacade = string.IsNullOrEmpty(FacadeID) ? "DEFAULT_FACADE" : FacadeID;
-
-            try
-            {
-                var builtObj = def.Build(
-                    Cell,
-                    Orientation,
-                    null,
-                    tags,
-                    safeTemp,
-                    safeFacade,
-                    playsound: false,
-                    GameClock.Instance != null ? GameClock.Instance.GetTime() : 0f
-                );
-
-                // the module joins the ghost's rocket before it spawns, as in Constructable.FinishConstruction
-                if (ghostRocket != null && builtObj != null && builtObj.TryGetComponent<RocketModuleCluster>(out var builtModule))
-                    ghostRocket.AddModule(builtModule);
-
-                // Apply wire/pipe connections for utility buildings
-                if (builtObj != null && (int)UtilityConnectionFlags != 0)
-                {
-                    ApplyUtilityConnections(builtObj, def);
-                }
-
-                // Ensure tile visuals refresh immediately on clients after def.Build
-                if (def.TileLayer != ObjectLayer.NumLayers)
-                {
-                    TileVisualizer.RefreshCell(Cell, def.TileLayer, def.ReplacementLayer);
-                }
-            }
-            catch (System.Exception ex)
-            {
-                DebugConsole.LogError($"[BuildCompletePacket] Failed to build {PrefabID} at cell {Cell}: {ex}");
-            }
-
-            DebugConsole.Log($"[BuildCompletePacket] Finalized {PrefabID} at cell {Cell}");
+            BuildAndFinalize(def, tags, safeTemp, safeFacade, ghostRocket);
         }
+
+		private void CompleteReplacement(GameObject replacementCandidate, BuildingDef def, List<Tag> tags, float safeTemp, string safeFacade)
+		{
+			using var _ = Profiler.Scope();
+
+			bool deferBuild = false;
+			System.Action finish = () => BuildAndFinalize(def, tags, safeTemp, safeFacade);
+
+			SimCellOccupier simCellOccupier = replacementCandidate.GetComponent<SimCellOccupier>();
+			Conduit conduit = replacementCandidate.GetComponent<Conduit>();
+			BuildingComplete replacementComplete = replacementCandidate.GetComponent<BuildingComplete>();
+
+			if (simCellOccupier != null)
+			{
+				// Constructable.OnCompleteWork finishes only from DestroySelf's callback, after
+				// the old occupier's Vacuum sim replacement has run.
+				deferBuild = true;
+				simCellOccupier.DestroySelf(finish);
+			}
+			else if (conduit != null)
+			{
+				conduit.GetFlowManager().MarkForReplacement(Cell);
+				if (replacementComplete != null)
+				{
+					deferBuild = true;
+					replacementComplete.Subscribe((int)GameHashes.BuildingCompleteDestroyed, destroyed => finish());
+				}
+			}
+			else if (replacementComplete != null)
+			{
+				deferBuild = true;
+				replacementComplete.Subscribe((int)GameHashes.BuildingCompleteDestroyed, destroyed => finish());
+			}
+
+			if (replacementCandidate.TryGetComponent<KAnimGraphTileVisualizer>(out var tileVisualizer) && tileVisualizer != null)
+				tileVisualizer.skipCleanup = true;
+
+			// Constructable.OnCompleteWork/FinishConstruction trigger ObjectReplaced before DeleteObject.
+			// Without it BuildingComplete.OnCleanUp clears the new tile's foundation flag and tile layers.
+			Constructable.ReplaceCallbackParameters replaceParameters = default;
+			replaceParameters.TileLayer = def.TileLayer;
+			replaceParameters.Worker = null;
+			Boxed<Constructable.ReplaceCallbackParameters> boxed = Boxed<Constructable.ReplaceCallbackParameters>.Get(replaceParameters);
+			replacementCandidate.Trigger((int)GameHashes.ObjectReplaced, boxed);
+			Boxed<Constructable.ReplaceCallbackParameters>.Release(boxed);
+			replacementCandidate.DeleteObject();
+
+			if (!deferBuild)
+				finish();
+		}
+
+		private void BuildAndFinalize(BuildingDef def, List<Tag> tags, float safeTemp, string safeFacade, CraftModuleInterface ghostRocket = null)
+		{
+			using var _ = Profiler.Scope();
+
+			try
+			{
+				var builtObj = def.Build(
+					Cell,
+					Orientation,
+					null,
+					tags,
+					safeTemp,
+					safeFacade,
+					playsound: false,
+					GameClock.Instance != null ? GameClock.Instance.GetTime() : 0f
+				);
+
+				// the module joins the ghost's rocket before it spawns, as in Constructable.FinishConstruction
+				if (ghostRocket != null && builtObj != null && builtObj.TryGetComponent<RocketModuleCluster>(out var builtModule))
+					ghostRocket.AddModule(builtModule);
+
+				// Apply wire/pipe connections for utility buildings
+				if (builtObj != null && (int)UtilityConnectionFlags != 0)
+				{
+					ApplyUtilityConnections(builtObj, def);
+				}
+
+				// Ensure tile visuals refresh immediately on clients after def.Build
+				if (def.TileLayer != ObjectLayer.NumLayers)
+				{
+					TileVisualizer.RefreshCell(Cell, def.TileLayer, def.ReplacementLayer);
+				}
+			}
+			catch (System.Exception ex)
+			{
+				DebugConsole.LogError($"[BuildCompletePacket] Failed to build {PrefabID} at cell {Cell}: {ex}");
+			}
+
+			DebugConsole.Log($"[BuildCompletePacket] Finalized {PrefabID} at cell {Cell}");
+		}
 
         private static GameObject FindMatchingBridgeConstructable(int checkCell, int layerIndex, string expectedPrefabId)
         {

@@ -1,57 +1,60 @@
 using HarmonyLib;
 using ONI_Together.Networking;
-using ONI_Together.Networking.Packets.World;
-using System.Collections.Generic;
+using ONI_Together.Networking.OxySync.Components;
 using Shared.Profiling;
 
 namespace ONI_Together.Patches.World
 {
-	[HarmonyPatch(typeof(Research), "SetActiveResearch")]
+	[HarmonyPatch(typeof(Research))]
 	public static class ResearchPatch
 	{
-		public static void Postfix(Research __instance, Tech tech, bool clearQueue)
+		[HarmonyPatch(nameof(Research.OnPrefabInit))]
+		[HarmonyPostfix]
+		public static void OnPrefabInit_Postfix(Research __instance)
+		{
+			if (__instance == null)
+				return;
+			if (!__instance.TryGetComponent<ResearchSyncer>(out _))
+				__instance.gameObject.AddComponent<ResearchSyncer>();
+		}
+
+		[HarmonyPatch(nameof(Research.SetActiveResearch))]
+		[HarmonyPostfix]
+		public static void SetActiveResearch_Postfix()
 		{
 			using var _ = Profiler.Scope();
 
-			if (!MultiplayerSession.IsHost) return;
+			if (!MultiplayerSession.InActiveSession || !MultiplayerSession.IsHost)
+				return;
 
-			// Don't send packets if we're applying state from a received packet (prevents loop)
-			if (ResearchStatePacket.IsApplying) return;
+			ResearchSyncer.MarkStateDirty();
+		}
 
-			string activeTechId = tech != null ? tech.Id : string.Empty;
+		[HarmonyPatch(nameof(Research.AddResearchPoints))]
+		[HarmonyPostfix]
+		public static void AddResearchPoints_Postfix()
+		{
+			using var _ = Profiler.Scope();
 
-			// Build complete packet with queue info
-			var packet = new ResearchStatePacket
-			{
-				ActiveTechId = activeTechId,
-				UnlockedTechIds = new List<string>(),
-				QueuedTechIds = new List<string>()
-			};
+			if (!MultiplayerSession.InActiveSession || !MultiplayerSession.IsHost)
+				return;
 
-			// Populate the research queue
-			try
-			{
-				var queueField = HarmonyLib.AccessTools.Field(typeof(Research), "queuedTech");
-				if (queueField != null)
-				{
-					var queue = queueField.GetValue(Research.Instance) as System.Collections.IList;
-					if (queue != null)
-					{
-						foreach (var item in queue)
-						{
-							var techInstance = item as TechInstance;
-							if (techInstance?.tech != null)
-							{
-								packet.QueuedTechIds.Add(techInstance.tech.Id);
-							}
-						}
-					}
-				}
-			}
-			catch { }
+			ResearchSyncer.MarkProgressDirty();
+		}
+	}
 
-			PacketSender.SendToAllClients(packet);
+	[HarmonyPatch(typeof(TechInstance), nameof(TechInstance.UnlockPOITech))]
+	public static class ResearchPoiUnlockPatch
+	{
+		[HarmonyPostfix]
+		public static void Postfix()
+		{
+			using var _ = Profiler.Scope();
+
+			if (!MultiplayerSession.InActiveSession || !MultiplayerSession.IsHost)
+				return;
+
+			ResearchSyncer.MarkStateDirty();
 		}
 	}
 }
-

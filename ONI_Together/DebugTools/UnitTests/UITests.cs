@@ -88,5 +88,46 @@ namespace ONI_Together.DebugTools.UnitTests
 
             return UnitTestResult.Pass("Brush cursor preview survives packet serialization");
         }
+
+        [UnitTest(name: "Cursor packet menu state round-trip", category: "UI")]
+        public static UnitTestResult CursorPacketMenuStateRoundTrip()
+        {
+            var original = new PlayerCursorPacket
+            {
+                PlayerID = 42,
+                PlayerName = "Tester",
+                Position = new Vector3(12.5f, 7.25f, 0f),
+                Color = Color.cyan,
+                CursorState = CursorState.MENU_PRINTING_POD,
+                BuildingOrientation = Orientation.R270,
+                DragMode = DragTool.Mode.Line,
+                BuildingAllowed = true,
+                Dragging = true,
+                HasUtilityPath = true,
+                HasBrushPreview = true,
+                PointerOverUI = true,
+                BuildingPrefabId = "TestPrefab"
+            };
+
+            using var stream = new MemoryStream();
+            using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
+                original.Serialize(writer);
+
+            stream.Position = 0;
+            var copy = new PlayerCursorPacket();
+            using (var reader = new BinaryReader(stream, Encoding.UTF8, true))
+                copy.Deserialize(reader);
+
+            if (copy.CursorState != original.CursorState)
+                return UnitTestResult.Fail($"Cursor state changed from {original.CursorState} to {copy.CursorState}");
+
+            if (copy.BuildingOrientation != original.BuildingOrientation || copy.DragMode != original.DragMode)
+                return UnitTestResult.Fail("Packed orientation or drag mode was not preserved");
+
+            if (!copy.BuildingAllowed || !copy.Dragging || !copy.HasUtilityPath || !copy.HasBrushPreview || !copy.PointerOverUI)
+                return UnitTestResult.Fail("Packed cursor flags were not preserved");
+
+            return UnitTestResult.Pass("Menu cursor state and packed flags survive packet serialization");
+        }
     }
 }
