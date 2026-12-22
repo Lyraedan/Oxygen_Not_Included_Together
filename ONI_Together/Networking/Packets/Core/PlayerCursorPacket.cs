@@ -16,6 +16,17 @@ namespace ONI_Together.Networking.Packets.Core
 {
 	public class PlayerCursorPacket : IPacket
 	{
+		private const int CursorStateBits = 6;
+		private const int CursorStateMask = (1 << CursorStateBits) - 1; // 0x3F
+		private const int BuildingOrientationShift = CursorStateBits;   // 6
+		private const int DragModeShift = BuildingOrientationShift + 3; // 9
+
+		private const int BuildingAllowedBit = 1 << 11;
+		private const int DraggingBit = 1 << 12;
+		private const int HasUtilityPathBit = 1 << 13;
+		private const int HasBrushPreviewBit = 1 << 14;
+		private const int PointerOverUIBit = 1 << 15;
+
 		public ulong PlayerID;
 		public string PlayerName;
 		public Vector3 Position;
@@ -34,6 +45,7 @@ namespace ONI_Together.Networking.Packets.Core
 		public Vector2 LengthLimit = Vector2.zero;
 		public bool HasBrushPreview;
 		public byte BrushRadius;
+		public bool PointerOverUI;
 
         // Utility path visualizer
         public bool HasUtilityPath = false;
@@ -52,21 +64,24 @@ namespace ONI_Together.Networking.Packets.Core
 		    writer.Write(Color);
 
 		    ushort flags = 0;
-		    flags |= (ushort)((int)CursorState & 0x1F);
-		    flags |= (ushort)(((int)BuildingOrientation & 0x7) << 5);
-		    flags |= (ushort)(((int)DragMode & 0x7) << 8);
+		    flags |= (ushort)((int)CursorState & CursorStateMask);
+		    flags |= (ushort)(((int)BuildingOrientation & 0x7) << BuildingOrientationShift);
+		    flags |= (ushort)(((int)DragMode & 0x3) << DragModeShift);
 
 		    if (BuildingAllowed)
-		        flags |= 1 << 11;
+		        flags |= BuildingAllowedBit;
 
 		    if (Dragging)
-		        flags |= 1 << 12;
+		        flags |= DraggingBit;
 
 		    if (HasUtilityPath)
-		        flags |= 1 << 13;
+		        flags |= HasUtilityPathBit;
 
 		    if (HasBrushPreview)
-		        flags |= 1 << 14;
+		        flags |= HasBrushPreviewBit;
+
+		    if (PointerOverUI)
+		        flags |= PointerOverUIBit;
 
 		    writer.Write(flags);
 
@@ -105,13 +120,14 @@ namespace ONI_Together.Networking.Packets.Core
 		    Color = reader.ReadColor();
 
 		    ushort flags = reader.ReadUInt16();
-		    CursorState = (CursorState)(flags & 0x1F);
-		    BuildingOrientation = (Orientation)((flags >> 5) & 0x7);
-		    DragMode = (DragTool.Mode)((flags >> 8) & 0x7);
-		    BuildingAllowed = (flags & (1 << 11)) != 0;
-		    Dragging = (flags & (1 << 12)) != 0;
-		    HasUtilityPath = (flags & (1 << 13)) != 0;
-		    HasBrushPreview = (flags & (1 << 14)) != 0;
+		    CursorState = (CursorState)(flags & CursorStateMask);
+		    BuildingOrientation = (Orientation)((flags >> BuildingOrientationShift) & 0x7);
+		    DragMode = (DragTool.Mode)((flags >> DragModeShift) & 0x3);
+		    BuildingAllowed = (flags & BuildingAllowedBit) != 0;
+		    Dragging = (flags & DraggingBit) != 0;
+		    HasUtilityPath = (flags & HasUtilityPathBit) != 0;
+		    HasBrushPreview = (flags & HasBrushPreviewBit) != 0;
+		    PointerOverUI = (flags & PointerOverUIBit) != 0;
 
 		    uint viewMin = reader.ReadUInt32();
 		    uint viewMax = reader.ReadUInt32();
@@ -152,7 +168,8 @@ namespace ONI_Together.Networking.Packets.Core
 			if (PlayerID == MultiplayerSession.LocalUserID)
 				return;
 
-			if (MultiplayerSession.TryGetCursorObject(PlayerID, out PlayerCursor cursor))
+			bool hasCursor = MultiplayerSession.TryGetCursorObject(PlayerID, out PlayerCursor cursor);
+			if (hasCursor)
 			{
 				cursor.SetPlayerName(PlayerName);
 				cursor.SetState(CursorState);
@@ -161,12 +178,18 @@ namespace ONI_Together.Networking.Packets.Core
 				cursor.StopCoroutine("InterpolateCursorPosition");
 				cursor.StartCoroutine(InterpolateCursorPosition(cursor, cursor.transform, Position));
 			}
-			else
+			else if (Utils.IsInGame())
 			{
-				if (Utils.IsInGame())
-				{
-					MultiplayerSession.CreateNewPlayerCursor(PlayerID, CursorState, Color); // Create a cursor if one doesn't exist.
-				}
+				MultiplayerSession.CreateNewPlayerCursor(PlayerID, CursorState, Color); // Create a cursor if one doesn't exist.
+				hasCursor = MultiplayerSession.TryGetCursorObject(PlayerID, out cursor);
+			}
+
+			if (hasCursor)
+			{
+				cursor.ViewMinX = ViewMinX;
+				cursor.ViewMinY = ViewMinY;
+				cursor.ViewMaxX = ViewMaxX;
+				cursor.ViewMaxY = ViewMaxY;
 			}
 
 
@@ -180,16 +203,11 @@ namespace ONI_Together.Networking.Packets.Core
 				}
 
 				// Subscribe player to viewport chunk groups
-				if (MultiplayerSession.TryGetCursorObject(PlayerID, out var chunkCursor))
+				if (hasCursor)
 				{
-					chunkCursor.ViewMinX = ViewMinX;
-					chunkCursor.ViewMinY = ViewMinY;
-					chunkCursor.ViewMaxX = ViewMaxX;
-					chunkCursor.ViewMaxY = ViewMaxY;
-
-					int worldId = chunkCursor.GetMyWorldId();
+					int worldId = cursor.GetMyWorldId();
 					if (worldId >= 0)
-						UpdateChunkSubscriptions(PlayerID, chunkCursor, worldId);
+						UpdateChunkSubscriptions(PlayerID, cursor, worldId);
 				}
 
 				// Forward cursor updates unreliably only to OTHER clients (never echo back to sender or send Reliable)
@@ -228,6 +246,12 @@ namespace ONI_Together.Networking.Packets.Core
 			cursor.areaVisualizer.UpdateArea(Color, AreaDownPos, position, Dragging, DragMode, LengthLimit, HasBrushPreview, BrushRadius);
 			cursor.utilityVisualizer.UpdatePath(BuildingPrefabId, UtilityPathData, Color);
 
+			bool hasOtherVisualizer = !string.IsNullOrEmpty(BuildingPrefabId)
+				|| Dragging
+				|| HasBrushPreview
+				|| (HasUtilityPath && UtilityPathData != null && UtilityPathData.Length > 0);
+			cursor.tileVisualizer.UpdateTile(Color, position, !PointerOverUI && !hasOtherVisualizer && !IsMenuState(CursorState));
+
 			// Dynamically adjust the player's chunk subscriptions based off their cursor position
 			if (MultiplayerSession.IsHost)
 			{
@@ -238,6 +262,15 @@ namespace ONI_Together.Networking.Packets.Core
 					UpdateChunkSubscriptions(PlayerID, cursor, currentWorld);
 				}
 			}
+		}
+
+		private static bool IsMenuState(CursorState state)
+		{
+			return state == CursorState.NONE
+				|| state == CursorState.MENU_RESEARCH
+				|| state == CursorState.MENU_SKILLS
+				|| state == CursorState.MENU_STARMAP
+				|| state == CursorState.MENU_PRINTING_POD;
 		}
 
 		private void UpdateChunkSubscriptions(ulong playerId, PlayerCursor cursor, int worldId)
