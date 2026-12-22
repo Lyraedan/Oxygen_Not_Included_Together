@@ -102,20 +102,56 @@ namespace ONI_Together.Networking.Packets.Tools.Build
                 return;
             }
 
+            if (IsRepeat(def))
+            {
+                DebugConsole.Log($"[BuildPacket] {def.PrefabID} at cell {Cell} is already placed - skipped");
+                return;
+            }
+
             var selected_elements = MaterialTags.Select(t => TagManager.Create(t)).ToList();
             Vector3 pos = Grid.CellToPosCBC(Cell, Grid.SceneLayer.Building);
 
-            GameObject builtItem;
-            if (InstantBuild)
-                builtItem = InstantBuildBuilding(def, selected_elements, pos);
-            else
-                builtItem = QueueBuild(def, selected_elements, pos);
+            // the same building already standing here leaves only a material replacement (same material: nothing)
+            GameObject builtItem = null;
+            if (!IsSameDef<BuildingComplete>(Grid.Objects[Cell, (int)def.ObjectLayer], def))
+            {
+                if (InstantBuild)
+                    builtItem = InstantBuildBuilding(def, selected_elements, pos);
+                else
+                    builtItem = QueueBuild(def, selected_elements, pos);
+            }
 
             if (builtItem == null && def.ReplacementLayer != ObjectLayer.NumLayers)
                 builtItem = HandleReplacementInstant(def, pos, selected_elements) ?? HandleReplacementQueued(def, pos, selected_elements);
 
             SetPriority(builtItem);
             DebugConsole.Log("[BuildPacket] Built item " + def);
+        }
+
+        private static int _frame = -1;
+        private static readonly HashSet<(int, string, int)> _appliedThisFrame = new HashSet<(int, string, int)>();
+
+        /// <summary>
+        /// A second order for the same building at the same cell is a repeat, never a wish for two of them. A building
+        /// with a Rotatable marks Grid.Objects only in Constructable.OnSpawn, so repeats in one frame are caught by cell.
+        /// </summary>
+        private bool IsRepeat(BuildingDef def)
+        {
+            if (Time.frameCount != _frame)
+            {
+                _frame = Time.frameCount;
+                _appliedThisFrame.Clear();
+            }
+            if (!_appliedThisFrame.Add((Cell, PrefabID, (int)def.ObjectLayer)))
+                return true;
+            if (IsSameDef<Constructable>(Grid.Objects[Cell, (int)def.ObjectLayer], def))
+                return true;
+            return def.ReplacementLayer != ObjectLayer.NumLayers && IsSameDef<Constructable>(Grid.Objects[Cell, (int)def.ReplacementLayer], def);
+        }
+
+        private static bool IsSameDef<T>(GameObject go, BuildingDef def) where T : Component
+        {
+            return go != null && go.TryGetComponent<Building>(out var building) && building.Def == def && go.TryGetComponent<T>(out _);
         }
 
         private GameObject QueueBuild(BuildingDef def, List<Tag> selected_elements, Vector3 pos)

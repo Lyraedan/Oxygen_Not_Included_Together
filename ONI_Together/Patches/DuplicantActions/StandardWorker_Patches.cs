@@ -2,6 +2,7 @@ using HarmonyLib;
 using ONI_Together.DebugTools;
 using ONI_Together.Misc;
 using ONI_Together.Networking;
+using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.Packets.Animation;
 using ONI_Together.Networking.Packets.World;
 using System;
@@ -95,6 +96,9 @@ namespace ONI_Together.Patches.DuplicantActions
 					return;
 
 				PacketSender.SendToAllClients(new StandardWorker_WorkingState_Packet(__instance,null, false));
+
+				if (__instance.TryGetComponent<WorkerToolEffectSyncer>(out var toolEffectSyncer))
+					toolEffectSyncer.PublishInactive();
 			}
 		}
 	}

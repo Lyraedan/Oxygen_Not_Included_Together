@@ -5,6 +5,7 @@ using ONI_Together.Networking.States;
 using Shared.Profiling;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace ONI_Together.Networking.Components
 {
@@ -17,6 +18,9 @@ namespace ONI_Together.Networking.Components
 		private float timeSinceLastSend = 0f;
 		private readonly PlayerAreaVisualizer localAreaVisualizer = new PlayerAreaVisualizer();
 		private bool localAreaVisible;
+
+		private GameObject lastPodTarget;
+		private bool lastPodTargetIsTelepad;
 
 		public Color color;
 
@@ -182,7 +186,7 @@ namespace ONI_Together.Networking.Components
 				PlayerName = Utils.GetLocalPlayerName(),
 				Position = cursorWorldPos,
 				Color = color,
-				CursorState = cursorState,
+				CursorState = GetActiveCursorState(),
 				ViewMinX = minX,
 				ViewMinY = minY,
 				ViewMaxX = maxX,
@@ -200,7 +204,8 @@ namespace ONI_Together.Networking.Components
 				BrushRadius = brushRadius,
 
 				HasUtilityPath = hasUtilityPath,
-				UtilityPathData = utilityPathData
+				UtilityPathData = utilityPathData,
+				PointerOverUI = UnityEngine.EventSystems.EventSystem.current != null && UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject()
             };
 
 			if (MultiplayerSession.IsHost)
@@ -211,6 +216,67 @@ namespace ONI_Together.Networking.Components
 			{
 				PacketSender.SendToHost(packet, PacketSendMode.Unreliable);
 			}
+		}
+
+		private CursorState GetActiveCursorState()
+		{
+			return TryGetMenuCursorState(out CursorState menuState) ? menuState : cursorState;
+		}
+
+		private bool TryGetMenuCursorState(out CursorState state)
+		{
+			state = CursorState.NONE;
+
+			ManagementMenu menu = ManagementMenu.Instance;
+			if (menu != null && menu.activeScreen != null)
+			{
+				KScreen screen = menu.activeScreen.screen;
+				if (screen is ResearchScreen)
+				{
+					state = CursorState.MENU_RESEARCH;
+					return true;
+				}
+				if (screen is SkillsScreen)
+				{
+					state = CursorState.MENU_SKILLS;
+					return true;
+				}
+				if (screen is StarmapScreen || screen is ClusterMapScreen)
+				{
+					state = CursorState.MENU_STARMAP;
+					return true;
+				}
+			}
+
+			if (ImmigrantScreen.instance != null && ImmigrantScreen.instance.gameObject.activeInHierarchy)
+			{
+				state = CursorState.MENU_PRINTING_POD;
+				return true;
+			}
+
+			DetailsScreen details = DetailsScreen.Instance;
+			if (details != null && details.gameObject.activeInHierarchy)
+			{
+				GameObject target = details.target;
+				if (target != lastPodTarget)
+				{
+					lastPodTarget = target;
+					lastPodTargetIsTelepad = target != null && target.TryGetComponent(out Telepad _);
+				}
+
+				if (lastPodTargetIsTelepad)
+				{
+					state = CursorState.MENU_PRINTING_POD;
+					return true;
+				}
+			}
+			else if (lastPodTarget != null)
+			{
+				lastPodTarget = null;
+				lastPodTargetIsTelepad = false;
+			}
+
+			return false;
 		}
 
 		private void UpdateLocalAreaVisualizer()

@@ -1,6 +1,6 @@
 using HarmonyLib;
+using ONI_Together.Misc;
 using ONI_Together.Networking;
-using ONI_Together.Networking.Packets.World;
 using Shared.Profiling;
 using System;
 using UnityEngine;
@@ -9,20 +9,6 @@ namespace ONI_Together.Patches.World
 {
 	internal static class EntitySpawnSyncPatches
 	{
-		private static void NotifyDestroyedOnClients(GameObject go)
-		{
-			using var _ = Profiler.Scope();
-
-			if (!MultiplayerSession.IsHostInSession || go == null)
-				return;
-			
-			var identity = go.GetExistingNetIdentity();
-			if (identity == null || identity.NetId == 0)
-				return;
-
-			PacketSender.SendToAllClients(new GroundItemPickedUpPacket { NetId = identity.NetId });
-		}
-
 		// --- Eggs laid by critters ---
 
 		[HarmonyPatch(typeof(FertilityMonitor.Instance), nameof(FertilityMonitor.Instance.LayEgg))]
@@ -67,7 +53,7 @@ namespace ONI_Together.Patches.World
 				if (MultiplayerSession.IsClient)
 					return false;
 
-				NotifyDestroyedOnClients(__instance?.gameObject);
+				SpawnUtils.BroadcastRemoval(__instance?.gameObject);
 				return true;
 			}
 		}
@@ -168,6 +154,91 @@ namespace ONI_Together.Patches.World
 			static bool Prefix()
 			{
 				return !MultiplayerSession.InActiveSession || !MultiplayerSession.IsClient;
+			}
+		}
+
+		// --- Care packages: only block critter contents; non-critter contents keep vanilla behavior ---
+
+		[HarmonyPatch(typeof(CarePackage), nameof(CarePackage.SpawnContents))]
+		internal static class CarePackage_SpawnContents_Patch
+		{
+			static bool Prefix(CarePackage __instance)
+			{
+				using var _ = Profiler.Scope();
+
+				if (!MultiplayerSession.InActiveSession || !MultiplayerSession.IsClient || __instance == null)
+					return true;
+
+				var info = __instance.info;
+				if (info == null || string.IsNullOrEmpty(info.id))
+					return true;
+
+				var prefab = Assets.GetPrefab(info.id);
+				return !CritterSpawnGuard.IsCritter(prefab);
+			}
+		}
+
+		// --- Morb (Glom) spawns from toilets ---
+
+		[HarmonyPatch(typeof(Toilet), nameof(Toilet.SpawnMonster))]
+		internal static class Toilet_SpawnMonster_Patch
+		{
+			static bool Prefix()
+			{
+				return !MultiplayerSession.InActiveSession || !MultiplayerSession.IsClient;
+			}
+		}
+
+		// --- Beetas building hives ---
+
+		[HarmonyPatch(typeof(BeeMakeHiveStates.Instance), nameof(BeeMakeHiveStates.Instance.BuildHome))]
+		internal static class BeeMakeHiveStates_BuildHome_Patch
+		{
+			static bool Prefix()
+			{
+				return !MultiplayerSession.InActiveSession || !MultiplayerSession.IsClient;
+			}
+		}
+
+		// --- Gravitas creature manipulator morphing ---
+
+		[HarmonyPatch(typeof(GravitasCreatureManipulator.Instance), nameof(GravitasCreatureManipulator.Instance.SpawnMorph))]
+		internal static class GravitasCreatureManipulator_SpawnMorph_Patch
+		{
+			static bool Prefix()
+			{
+				return !MultiplayerSession.InActiveSession || !MultiplayerSession.IsClient;
+			}
+		}
+
+		// --- Minnow story-trait critter ---
+
+		[HarmonyPatch(typeof(MinnowImperativePOIStates.Instance), nameof(MinnowImperativePOIStates.Instance.SpawnMerpip))]
+		internal static class MinnowImperativePOIStates_SpawnMerpip_Patch
+		{
+			static bool Prefix()
+			{
+				return !MultiplayerSession.InActiveSession || !MultiplayerSession.IsClient;
+			}
+		}
+
+		// --- Hijacked Headquarters printer: only block critter output ---
+
+		[HarmonyPatch(typeof(HijackedHeadquarters.Instance), nameof(HijackedHeadquarters.Instance.PrintSelectedEntity))]
+		internal static class HijackedHeadquarters_PrintSelectedEntity_Patch
+		{
+			static bool Prefix()
+			{
+				using var _ = Profiler.Scope();
+
+				if (!MultiplayerSession.InActiveSession || !MultiplayerSession.IsClient)
+					return true;
+
+				if (PrinterceptorScreen.Instance == null)
+					return true;
+
+				var prefab = Assets.GetPrefab(PrinterceptorScreen.Instance.selectedEntityTag);
+				return !CritterSpawnGuard.IsCritter(prefab);
 			}
 		}
 

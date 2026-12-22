@@ -187,6 +187,7 @@ namespace ONI_Together.Networking
 			if (cursor != null && cursor.gameObject != null)
 			{
 				cursor.RemoveBuildingVisualizer();
+				cursor.RemoveTileVisualizer();
 				cursor.StopAllCoroutines();
 				Object.Destroy(cursor.gameObject);
 			}
@@ -205,6 +206,7 @@ namespace ONI_Together.Networking
 				if (cursor != null && cursor.gameObject != null)
 				{
 					cursor.RemoveBuildingVisualizer(); // Remove the building visualizer if there is one
+					cursor.RemoveTileVisualizer();
 					cursor.StopAllCoroutines();
 					Object.Destroy(cursor.gameObject);
 				}
