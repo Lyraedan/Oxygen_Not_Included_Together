@@ -22,7 +22,7 @@ namespace ONI_Together.Networking.OxySync.Components
 
         // SyncVars stay on the priority lane so beam state and aim are not queued
         // behind the ordered world stream.
-        [SyncVar(Hook = nameof(OnEffectChanged), SendMode = (int)PacketSendMode.ReliableImmediatePriority)]
+        [SyncVar(Hook = nameof(OnEffectChanged), SendMode = (int)PacketSendMode.ReliableImmediate)]
         private byte[] _effectBlob = new byte[] { BlobVersion, 0 };
 
         [MyCmpGet]
