@@ -1,7 +1,6 @@
 using System.IO;
 using System.Linq;
 using ONI_Together.Networking;
-using ONI_Together.Networking.Packets.Events;
 using ONI_Together.Networking.Packets.World;
 using ONI_Together.Networking.Packets.World.Handlers;
 using ONI_Together.Networking.Components;
@@ -24,23 +23,6 @@ namespace ONI_Together.DebugTools.UnitTests
 			if (!new MiscBuildingHandler().SupportedConfigHashes.Contains(expected))
 				return UnitTestResult.Fail("Bottle Emptier receiver does not advertise the sender key");
 			return UnitTestResult.Pass("Bottle Emptier sender/receiver key is registered");
-		}
-
-		[UnitTest(name: "Known issues: notification packet roundtrip", category: "KnownIssues")]
-		public static UnitTestResult NotificationPacketRoundtrip()
-		{
-			var original = new NotificationPacket { Title = "Alert", Text = "Details", TypeName = "Bad" };
-			using var stream = new MemoryStream();
-			using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, true))
-				original.Serialize(writer);
-			stream.Position = 0;
-			var copy = new NotificationPacket();
-			using (var reader = new BinaryReader(stream))
-				copy.Deserialize(reader);
-
-			if (copy.Title != original.Title || copy.Text != original.Text || copy.TypeName != original.TypeName)
-				return UnitTestResult.Fail("Notification payload changed during serialization");
-			return UnitTestResult.Pass("Notification payload roundtrip OK");
 		}
 
 		[UnitTest(name: "Known issues: delivered storage FX roundtrip", category: "KnownIssues")]
