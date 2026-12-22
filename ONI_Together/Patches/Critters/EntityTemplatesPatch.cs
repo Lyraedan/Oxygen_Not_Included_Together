@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using HarmonyLib;
+using Klei.AI;
 using ONI_Together.DebugTools;
 using ONI_Together.Menus;
 using ONI_Together.Networking;
@@ -27,6 +28,8 @@ namespace ONI_Together.Patches.Critters
 			go.AddOrGet<AnimStateSyncer>();
 			if (go.GetComponent<WorkerBase>() != null)
 				go.AddOrGet<WorkerToolEffectSyncer>();
+			if (go.GetComponent<Modifiers>() != null && go.GetComponent<PrimaryElement>() != null)
+				go.AddOrGet<VitalStatsSyncer>();
 			go.AddOrGet<CreatureMultiplayerInitializer>();
 		}
 

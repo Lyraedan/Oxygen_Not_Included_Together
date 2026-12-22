@@ -2,6 +2,7 @@
 using Klei.AI;
 using ONI_Together.DebugTools;
 using ONI_Together.Networking;
+using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.Packets.DuplicantActions;
 using System;
 using System.Collections.Generic;
@@ -53,6 +54,15 @@ namespace ONI_Together.Patches.Duplicant
 		private const int SendNew = 1;
 		private const int SendTimedRefresh = 2;
 
+		private static bool ShouldSyncEffects(Effects effects)
+		{
+			if (effects == null)
+				return false;
+			if (effects.HasTag(GameTags.BaseMinion))
+				return true;
+			return effects.gameObject != null && effects.gameObject.GetComponent<VitalStatsSyncer>() != null;
+		}
+
 		// Repeated Add calls for a timed effect refresh its remaining duration on the host.
 		// Refresh the client copy at a bounded rate instead of sending every game tick.
 		private const float MinTimedRefreshInterval = 0.05f;
@@ -77,20 +87,28 @@ namespace ONI_Together.Patches.Duplicant
 		[HarmonyPatch(typeof(Effects), nameof(Effects.Add), [typeof(Effect), typeof(bool), typeof(Func<string, object, string>)])]
 		public class Effects_Add_Patch
 		{
-			public static void Prefix(Effects __instance, Effect newEffect, out int __state)
+			public static bool Prefix(Effects __instance, Effect newEffect, out int __state)
 			{
 				using var _ = Profiler.Scope();
 
 				__state = SendNone;
-				if (!MultiplayerSession.InActiveSession || !MultiplayerSession.IsHost)
-					return;
-				if (!__instance.HasTag(GameTags.BaseMinion) || newEffect == null)
-					return;
+				if (!MultiplayerSession.InActiveSession || newEffect == null)
+					return true;
+				if (!ShouldSyncEffects(__instance))
+					return true;
+
+				if (MultiplayerSession.IsClient)
+					return TogglingEffectFromPacket;
+
+				if (!MultiplayerSession.IsHost)
+					return true;
 
 				if (!__instance.HasEffect(newEffect))
 					__state = SendNew;
 				else if (ShouldSendTimedRefresh(__instance, newEffect))
 					__state = SendTimedRefresh;
+
+				return true;
 			}
 
 			public static void Postfix(Effects __instance, Effect newEffect, bool should_save, EffectInstance __result, int __state)
@@ -101,7 +119,7 @@ namespace ONI_Together.Patches.Duplicant
 					return;
 				if (!MultiplayerSession.InActiveSession || !MultiplayerSession.IsHost)
 					return;
-				if (!__instance.HasTag(GameTags.BaseMinion) || newEffect == null)
+				if (!ShouldSyncEffects(__instance) || newEffect == null)
 					return;
 
 				if (__state == SendNew)
@@ -114,11 +132,22 @@ namespace ONI_Together.Patches.Duplicant
 		[HarmonyPatch(typeof(Effects), nameof(Effects.Remove), [typeof(Effect)])]
 		public class Effects_RemoveEffect_Patch
 		{
-			public static bool Prefix(Effects __instance)
+			public static bool Prefix(Effects __instance, Effect effect)
 			{
 				using var _ = Profiler.Scope();
 
-				return !MultiplayerSession.IsClient || TogglingEffectFromPacket;
+				if (!MultiplayerSession.InActiveSession)
+					return true;
+				if (MultiplayerSession.IsClient)
+					return TogglingEffectFromPacket;
+
+				if (MultiplayerSession.IsHost && effect != null && ShouldSyncEffects(__instance)
+					&& __instance.HasEffect(effect) && ShouldSendRemove(__instance, effect.IdHash))
+				{
+					PacketSender.SendToAllClients(new ToggleEffectPacket(__instance, effect.IdHash));
+				}
+
+				return true;
 			}
 		}
 
@@ -133,7 +162,7 @@ namespace ONI_Together.Patches.Duplicant
 				if (MultiplayerSession.IsClient && !TogglingEffectFromPacket)
 					return false;
 
-				if (!__instance.HasTag(GameTags.BaseMinion))
+				if (!ShouldSyncEffects(__instance))
 					return true;
 
 				if (MultiplayerSession.IsHost && ShouldSendRemove(__instance, effect_id))
@@ -154,7 +183,7 @@ namespace ONI_Together.Patches.Duplicant
 				if (MultiplayerSession.IsClient && !TogglingEffectFromPacket)
 					return false;
 
-				if (!__instance.HasTag(GameTags.BaseMinion))
+				if (!ShouldSyncEffects(__instance))
 					return true;
 
 				if (MultiplayerSession.IsHost && !string.IsNullOrEmpty(effect_id))

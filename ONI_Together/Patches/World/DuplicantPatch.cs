@@ -31,7 +31,6 @@ public static class DuplicantPatch
 
 		OxySyncEntityPositionHandler positionSyncer = __result.AddOrGet<OxySyncEntityPositionHandler>();
 		positionSyncer.IsDuplicant = true;
-		//__result.AddOrGet<VitalStatsSyncer>();
 		__result.AddOrGet<VitalStatsSyncer>();
 		__result.AddOrGet<MinionSkillSyncer>();
 		__result.AddOrGet<WorkerToolEffectSyncer>();
