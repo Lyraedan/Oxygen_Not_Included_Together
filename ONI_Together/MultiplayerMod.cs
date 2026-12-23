@@ -82,6 +82,9 @@ namespace ONI_Together
 				go.AddComponent<PingManager>();
 				go.AddComponent<WorldStateSyncer>();
 				go.AddComponent<PlantLifecycleSyncer>();
+				var entitySyncGo = new GameObject("EntityLifecycleSyncer");
+				UnityEngine.Object.DontDestroyOnLoad(entitySyncGo);
+				entitySyncGo.AddComponent<EntityLifecycleSyncer>();
 				go.AddComponent<ConduitFlowSyncer>();
 				go.AddComponent<AnimSyncCoordinator>();
 				go.AddComponent<AnimResyncRequester>();

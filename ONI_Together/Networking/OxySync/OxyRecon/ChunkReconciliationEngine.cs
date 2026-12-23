@@ -135,6 +135,23 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 			UpdateHostCounts();
 		}
 
+		/// <summary>
+		/// Replaces the stored host data (e.g. current transform position for a snapshot)
+		/// without changing the presence hash/revision when the record is already known.
+		/// </summary>
+		public void RefreshHostRecord(TRecord record)
+		{
+			TKey key = _domain.GetKey(record);
+			if (!_hostRecords.ContainsKey(key))
+			{
+				UpsertHostRecord(record);
+				return;
+			}
+
+			_hostRecords[key] = record;
+			_hostIndex.SetRecord(key, _domain.HashRecord(record), _domain.GetChunkKeys(record));
+		}
+
 		private void UpsertHostRecordInternal(TRecord record, bool bumpRevision)
 		{
 			TKey key = _domain.GetKey(record);
