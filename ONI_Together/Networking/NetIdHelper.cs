@@ -56,6 +56,21 @@ namespace ONI_Together.Networking
 		}
 
 
+		public static int GetDeterministicMovePlacerId(GameObject go)
+		{
+			using var _ = Profiler.Scope();
+
+			if (go == null) return 0;
+
+			int cell = Grid.PosToCell(go);
+			if (!Grid.IsValidCell(cell)) return 0;
+
+			// Move placers are created independently on each peer at the same cell, so
+			// host marker-removal broadcasts can only resolve the client copy with a
+			// deterministic id. Prefab differs from buildings, keeping the id separate.
+			return cell.GetHashCode() ^ go.PrefabID().GetHashCode() ^ ObjectLayer.MovePlacer.GetHashCode();
+		}
+
 		public static int GetDeterministicEntityId(GameObject go, bool useBreakOff = true, bool useCell = true)
 		{
 			using var _ = Profiler.Scope();
