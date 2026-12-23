@@ -925,6 +925,11 @@ namespace ONI_Together.Networking.OxySync.Components
 			using var _ = Profiler.Scope();
 			if (record.NetId == 0 || string.IsNullOrEmpty(record.PrefabTag))
 				return false;
+			if (string.Equals(record.PrefabTag, GameTags.MinionSelectPreview.Name, StringComparison.Ordinal))
+			{
+				DebugConsole.LogWarning($"[EntityLifecycle] Refusing to spawn printing pod preview '{record.PrefabTag}' (NetId {record.NetId})");
+				return false;
+			}
 
 			bool previousApplying = IsApplyingReconciliation;
 			IsApplyingReconciliation = true;
@@ -982,6 +987,11 @@ namespace ONI_Together.Networking.OxySync.Components
 			if (prefab == null)
 			{
 				DebugConsole.LogWarning($"[EntityLifecycle] Could not find duplicant prefab '{record.PrefabTag}'");
+				return null;
+			}
+			if (EntityPresenceDomain.IsPrintingPodPreview(prefab))
+			{
+				DebugConsole.LogWarning($"[EntityLifecycle] Refusing to spawn printing pod preview prefab '{record.PrefabTag}' (NetId {record.NetId})");
 				return null;
 			}
 
