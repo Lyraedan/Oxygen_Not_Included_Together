@@ -275,10 +275,14 @@ namespace ONI_Together.Networking.Packets.Core
 
 		private void UpdateChunkSubscriptions(ulong playerId, PlayerCursor cursor, int worldId)
 		{
-			var newChunks = new HashSet<int>(
-				WorldChunkHelper.GetChunkGroupIdsInRect(
-					worldId, cursor.ViewMinX, cursor.ViewMinY,
-					cursor.ViewMaxX, cursor.ViewMaxY));
+			var newChunks = new HashSet<int>();
+			foreach (var g in WorldChunkHelper.GetChunkGroupIdsInRect(
+				worldId, cursor.ViewMinX, cursor.ViewMinY,
+				cursor.ViewMaxX, cursor.ViewMaxY))
+			{
+				if (!WorldChunkHelper.IsGroupFullyFogged(g))
+					newChunks.Add(g);
+			}
 
 			foreach (var g in newChunks)
 				if (!cursor.SubscribedChunks.Contains(g))
