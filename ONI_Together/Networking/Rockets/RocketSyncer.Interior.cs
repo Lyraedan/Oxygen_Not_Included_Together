@@ -1,3 +1,4 @@
+using ONI_Together.Networking.OxySync.Codecs.Building;
 using Shared.OxySync.Attributes;
 using System;
 using TUNING;
@@ -31,6 +32,7 @@ namespace ONI_Together.Networking.Rockets
 		private System.Action interiorCallback;
 		private float interiorAskedAt;
 		private int interiorMadeFor = -1;
+		private bool interiorStamping;
 
 		private void CaptureInterior()
 		{
@@ -148,14 +150,39 @@ namespace ONI_Together.Networking.Rockets
 				}
 			}
 			var modules = craft.ModuleInterface;
+			interiorStamping = true; // the template's buildings come some frames later
 			world.PlaceInteriorTemplate(template, delegate
 			{
+				interiorStamping = false;
 				callback?.Invoke();
 				modules.TriggerEventOnCraftAndRocket(GameHashes.RocketInteriorComplete, null);
 			});
 			gameObject.AddOrGet<OrbitalMechanics>().CreateOrbitalObject(Db.Get().OrbitalTypeCategories.landed.Id);
 			ClusterManager.Instance.BoxingTrigger((int)GameHashes.WorldAdded, world.id);
 			return world;
+		}
+
+		/// <summary>
+		/// The building reconciliation on a client must not build this yet: in an interior that is still being made
+		/// (its template brings the same buildings), or where a rocket stands that has left already on the host.
+		/// </summary>
+		internal static bool BlocksBuilding(BuildingLifecycleRecord record)
+		{
+			var world = ClusterManager.Instance.GetWorld(record.WorldId);
+			if (world == null || (world.TryGetComponent<RocketSyncer>(out var syncer) && syncer.interiorStamping))
+				return true;
+			var def = Assets.GetBuildingDef(record.PrefabId);
+			if (def == null)
+				return false;
+			bool rocketInTheWay = false;
+			def.RunOnArea(record.Cell, (Orientation)record.Orientation, cell =>
+			{
+				if (!Grid.IsValidCell(cell))
+					return;
+				var there = Grid.Objects[cell, (int)def.ObjectLayer];
+				rocketInTheWay |= there != null && there.GetComponent<RocketModuleCluster>() != null;
+			});
+			return rocketInTheWay;
 		}
 
 		/// <summary>
