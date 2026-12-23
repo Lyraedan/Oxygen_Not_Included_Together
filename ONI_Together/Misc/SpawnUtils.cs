@@ -1,5 +1,7 @@
 using ONI_Together.Networking;
 using ONI_Together.Networking.Components;
+using ONI_Together.Networking.OxySync.Components;
+using ONI_Together.Networking.OxySync.OxyRecon;
 using ONI_Together.Networking.Packets.World;
 using UnityEngine;
 
@@ -50,6 +52,16 @@ public static class SpawnUtils
         if (go == null)
             return 0;
 
+        if (GroundItemPresenceDomain.IsGroundItemCandidate(go))
+        {
+            var groundIdentity = AssignIdentity(go);
+            if (groundIdentity.NetId == 0)
+                return 0;
+            if (GroundItemLifecycleSyncer.Instance != null && GroundItemPresenceDomain.IsGroundItem(go))
+                GroundItemLifecycleSyncer.Instance.BroadcastSpawn(go);
+            return groundIdentity.NetId;
+        }
+
         var identity = AssignIdentity(go);
         if (identity.NetId == 0)
             return 0;
@@ -88,6 +100,31 @@ public static class SpawnUtils
     }
 
     /// <summary>
+    /// Returns the existing NetId of an object the host has already removed from its world and broadcasts
+    /// an <see cref="EntityRemovalPacket"/> so clients destroy their copy. Does not attach a
+    /// <see cref="NetworkIdentity"/>; objects created through <see cref="BroadcastSpawn"/> or the normal
+    /// spawn paths already have one.
+    /// </summary>
+    /// <param name="go">The GameObject the host has removed.</param>
+    /// <returns><c>true</c> if a removal packet was sent; <c>false</c> if not the host or the object has no NetId.</returns>
+    [API_Method]
+    public static bool BroadcastRemoval(GameObject go)
+    {
+        if (!MultiplayerSession.IsHost)
+            return false;
+
+        if (go == null)
+            return false;
+
+        var identity = go.GetExistingNetIdentity();
+        if (identity == null || identity.NetId == 0)
+            return false;
+
+        PacketSender.SendToAllClients(new EntityRemovalPacket { NetId = identity.NetId });
+        return true;
+    }
+
+    /// <summary>
     /// The resource version of <see cref="BroadcastSpawn"/>: gives an element resource the host has already
     /// spawned (e.g. with <c>Substance.SpawnResource</c>) a <see cref="NetworkIdentity"/> and broadcasts a
     /// <see cref="SpawnPrefabPacket"/> with the element, mass, temperature and disease of its
@@ -103,6 +140,16 @@ public static class SpawnUtils
         
         if (go == null)
             return 0;
+
+        if (GroundItemPresenceDomain.IsGroundItemCandidate(go))
+        {
+            var groundIdentity = AssignIdentity(go);
+            if (groundIdentity.NetId == 0)
+                return 0;
+            if (GroundItemLifecycleSyncer.Instance != null && GroundItemPresenceDomain.IsGroundItem(go))
+                GroundItemLifecycleSyncer.Instance.BroadcastSpawn(go);
+            return groundIdentity.NetId;
+        }
 
         var primaryElement = go.GetComponent<PrimaryElement>();
         if (primaryElement == null || primaryElement.Element == null || go.PrefabID() != primaryElement.Element.tag)

@@ -1,36 +1,27 @@
 using HarmonyLib;
 using ONI_Together.Networking;
-using ONI_Together.Networking.Packets.World;
+using ONI_Together.Networking.OxySync.Components;
 using Shared.Profiling;
 
 namespace ONI_Together.Patches.World
 {
 	/// <summary>
-	/// Patch to detect when research completes and sync to all clients.
+	/// Patch to detect when research completes and mark the OxySync state dirty.
 	/// Patches TechInstance.Purchased which is called when a tech is completed.
 	/// </summary>
-	[HarmonyPatch(typeof(TechInstance), "Purchased")]
+	[HarmonyPatch(typeof(TechInstance), nameof(TechInstance.Purchased))]
 	public static class ResearchCompletePatch
 	{
-		public static void Postfix(TechInstance __instance)
+		[HarmonyPostfix]
+		public static void Postfix()
 		{
 			using var _ = Profiler.Scope();
 
-			if (!MultiplayerSession.IsHost) return;
-			if (__instance?.tech == null) return;
+			if (!MultiplayerSession.InActiveSession || !MultiplayerSession.IsHost)
+				return;
 
-			// Prevent sending completion if we're applying state from a received packet
-			if (ResearchStatePacket.IsApplying) return;
-
-			// Send completion packet to all clients
-			var packet = new ResearchCompletePacket
-			{
-				TechId = __instance.tech.Id
-			};
-
-			PacketSender.SendToAllClients(packet);
-			ONI_Together.DebugTools.DebugConsole.Log($"[ResearchCompletePatch] Sent completion for: {__instance.tech.Name}");
+			ResearchSyncer.MarkStateDirty();
+			ResearchSyncer.MarkProgressDirty();
 		}
 	}
 }
-

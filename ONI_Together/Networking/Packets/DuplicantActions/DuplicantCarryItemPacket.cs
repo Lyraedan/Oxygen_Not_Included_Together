@@ -129,8 +129,6 @@ namespace ONI_Together.Networking.Packets.DuplicantActions
 					baggable.SetVisible(false);
 				carriedIdentity.gameObject.SetActive(false);
 			}
-
-			ShowPopFX(dupeAnim.transform);
 		}
 
 		private static KAnimFile ResolveAnim(string name)
@@ -195,28 +193,6 @@ namespace ONI_Together.Networking.Packets.DuplicantActions
 				if (child.name.EndsWith(PROXY_NAME_SUFFIX))
 					Object.Destroy(child.gameObject);
 			}
-		}
-
-		private void ShowPopFX(Transform target)
-		{
-			if (PopFXManager.Instance == null || ItemPrefabHash == 0)
-				return;
-
-			var prefab = Assets.GetPrefab(new Tag(ItemPrefabHash));
-			if (prefab == null)
-				return;
-
-			string text = string.Format(
-				global::STRINGS.UI.PICKEDUP,
-				GameUtil.GetFormattedMass(1),
-				prefab.GetProperName());
-
-			PopFXManager.Instance.SpawnFX(
-				Def.GetUISprite(prefab).first,
-				PopFXManager.Instance.sprite_Negative,
-				text,
-				target,
-				Vector3.zero);
 		}
 	}
 }
