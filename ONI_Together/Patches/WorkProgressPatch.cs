@@ -61,7 +61,8 @@ public static class WorkProgressPatch
 	private static bool ShouldSkip(Workable workable)
 	{
 		return workable is DefragmentationZone
-			|| workable is LiquidPumpingStation;
+			|| workable is LiquidPumpingStation
+			|| workable is Pickupable;
 	}
 
 	private static int GetTrackingKey(int workableNetId, string workableType)
