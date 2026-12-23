@@ -117,6 +117,7 @@ namespace ONI_Together.Networking
 
             // Reset mod verification for new connection attempts
             _modVerificationSent = false;
+            SaveHelper.ResetDisconnectSnapshotState();
 
 			if (showLoadingScreen)
 			{
@@ -418,6 +419,7 @@ namespace ONI_Together.Networking
 		{
 			_autoReconnecting = false;
 			_reconnectAttempt = 0;
+			SaveHelper.ResetDisconnectSnapshotState();
 		}
 
 		private static IEnumerator ShowMessageAndReturnToTitle(string reason = "", string message = "")
@@ -458,7 +460,7 @@ namespace ONI_Together.Networking
 			}
 
 			MultiplayerOverlay.Show(displayText);
-			//SaveHelper.CaptureWorldSnapshot();
+			SaveHelper.TryCaptureDisconnectSnapshot();
 			yield return new WaitForSecondsRealtime(3f);
 			//PauseScreen.TriggerQuitGame(); // Force exit to frontend, getting a crash here
 			if (Utils.IsInGame())
