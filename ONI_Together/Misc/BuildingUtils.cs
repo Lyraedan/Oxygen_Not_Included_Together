@@ -74,6 +74,33 @@ namespace ONI_Together.Misc
             RebuildFromBlob(storage, data, diseaseReason);
         }
 
+        public static bool StorageBlobsEqual(byte[] a, byte[] b)
+        {
+            if (ReferenceEquals(a, b))
+                return true;
+            if (a == null || b == null || a.Length != b.Length)
+                return false;
+
+            for (int i = 0; i < a.Length; i++)
+            {
+                if (a[i] != b[i])
+                    return false;
+            }
+            return true;
+        }
+
+        public static bool TryRebuildStorageFromBytes(Storage storage, byte[] data, ref byte[] lastAppliedBlob, string diseaseReason = "Multiplayer Sync")
+        {
+            if (storage == null || data == null)
+                return false;
+            if (StorageBlobsEqual(data, lastAppliedBlob))
+                return false;
+
+            RebuildStorageFromBytes(storage, data, diseaseReason);
+            lastAppliedBlob = data;
+            return true;
+        }
+
         public static void RebuildStorageFromData(Storage storage, Dictionary<string, Variant> data, string keyPrefix = "", string diseaseReason = "Multiplayer Sync")
         {
             if (storage == null) return;

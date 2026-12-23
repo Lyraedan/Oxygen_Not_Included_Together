@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using ONI_Together.Networking;
-using ONI_Together.Networking.OxySync.Codecs;
+using ONI_Together.Networking.OxySync.Codecs.Research;
 using ONI_Together.Networking.OxySync.Components;
 using Shared.OxySync.Attributes;
 
@@ -22,8 +22,8 @@ namespace ONI_Together.DebugTools.UnitTests
 			input.CompletedTechIds.AddRange(new[] { "TechC", "TechD" });
 			input.UnlockedPoiTechIds["TechE"] = new List<string> { "Poi1", "Poi2" };
 
-			byte[] data = ResearchSyncCodec.EncodeState(input);
-			if (!ResearchSyncCodec.TryDecodeState(data, out var output))
+			byte[] data = ResearchStateCodec.Instance.Encode(input);
+			if (!ResearchStateCodec.Instance.TryDecode(data, out var output))
 				return UnitTestResult.Fail("Failed to decode encoded state");
 
 			if (output.ActiveTechId != "TechA" || !output.UseGlobalPointInventory)
@@ -56,8 +56,8 @@ namespace ONI_Together.DebugTools.UnitTests
 			b.CompletedTechIds.AddRange(new[] { "TechA", "TechB" });
 			b.UnlockedPoiTechIds["TechC"] = new List<string> { "PoiA", "PoiB" };
 
-			byte[] dataA = ResearchSyncCodec.EncodeState(a);
-			byte[] dataB = ResearchSyncCodec.EncodeState(b);
+			byte[] dataA = ResearchStateCodec.Instance.Encode(a);
+			byte[] dataB = ResearchStateCodec.Instance.Encode(b);
 			if (!BytesEqual(dataA, dataB))
 				return UnitTestResult.Fail("Equivalent state snapshots encoded to different bytes");
 
@@ -88,8 +88,8 @@ namespace ONI_Together.DebugTools.UnitTests
 				},
 			});
 
-			byte[] data = ResearchSyncCodec.EncodeProgress(input);
-			if (!ResearchSyncCodec.TryDecodeProgress(data, out var output))
+			byte[] data = ResearchProgressCodec.Instance.Encode(input);
+			if (!ResearchProgressCodec.Instance.TryDecode(data, out var output))
 				return UnitTestResult.Fail("Failed to decode encoded progress");
 
 			if (output.GlobalPoints["basic"] != 12.5f || output.GlobalPoints["advanced"] != 3.25f)
@@ -141,7 +141,7 @@ namespace ONI_Together.DebugTools.UnitTests
 				Points = new Dictionary<string, float> { ["basic"] = 1f, ["advanced"] = 2f },
 			});
 
-			if (!BytesEqual(ResearchSyncCodec.EncodeProgress(a), ResearchSyncCodec.EncodeProgress(b)))
+			if (!BytesEqual(ResearchProgressCodec.Instance.Encode(a), ResearchProgressCodec.Instance.Encode(b)))
 				return UnitTestResult.Fail("Equivalent progress snapshots encoded to different bytes");
 
 			return UnitTestResult.Pass("Progress points encode in stable order");
@@ -150,15 +150,15 @@ namespace ONI_Together.DebugTools.UnitTests
 		[UnitTest(name: "Research codec rejects malformed blobs", category: "OxySync")]
 		public static UnitTestResult CodecRejectsMalformed()
 		{
-			if (ResearchSyncCodec.TryDecodeState(Array.Empty<byte>(), out _))
+			if (ResearchStateCodec.Instance.TryDecode(Array.Empty<byte>(), out _))
 				return UnitTestResult.Fail("Empty state blob should be rejected");
-			if (ResearchSyncCodec.TryDecodeState(new byte[] { 99 }, out _))
+			if (ResearchStateCodec.Instance.TryDecode(new byte[] { 99 }, out _))
 				return UnitTestResult.Fail("Unknown state version should be rejected");
 
-			byte[] valid = ResearchSyncCodec.EncodeProgress(new ResearchProgressSnapshot());
+			byte[] valid = ResearchProgressCodec.Instance.Encode(new ResearchProgressSnapshot());
 			byte[] truncated = new byte[valid.Length - 1];
 			Array.Copy(valid, truncated, truncated.Length);
-			if (ResearchSyncCodec.TryDecodeProgress(truncated, out _))
+			if (ResearchProgressCodec.Instance.TryDecode(truncated, out _))
 				return UnitTestResult.Fail("Truncated progress blob should be rejected");
 
 			return UnitTestResult.Pass("Malformed research blobs are rejected");
