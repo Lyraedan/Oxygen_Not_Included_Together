@@ -4,6 +4,7 @@ using ONI_Together.Networking;
 using ONI_Together.Networking.OxySync.Components;
 using System;
 using Shared.Profiling;
+using UnityEngine.UI;
 
 namespace ONI_Together.Patches
 {
@@ -61,6 +62,19 @@ namespace ONI_Together.Patches
 			{
 				DebugConsole.LogError($"[SpeedControlPatch.TogglePause_Postfix] {ex}");
 			}
+		}
+	}
+
+	[HarmonyPatch(typeof(Selectable), nameof(Selectable.Select))]
+	public static class Selectable_Select_Patch
+	{
+		public static bool Prefix()
+		{
+			using var _ = Profiler.Scope();
+
+			// Synced speed updates only need KToggle.isOn visual state; selecting a speed
+			// button would steal EventSystem focus from active TMP_InputFields.
+			return !SpeedControlScreen_SendSpeedPacketPatch.IsSyncing;
 		}
 	}
 }

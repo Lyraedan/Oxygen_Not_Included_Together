@@ -16,7 +16,7 @@ This file does not replace `LICENSE.md`. If a task instruction conflicts with th
 - **Disclose AI assistance.** The PR must say which parts were AI-assisted. Do not add AI co-author trailers or "Generated with ..." footers.
 - **Never commit game code or decompiled code.** No decompiled source, game DLLs, extracted assets, or `PublicisedAssembly/` output.
 - **The mod uses a publiciser.** Non-public game members are made accessible at build time. Access them directly through the publicised assemblies instead of using reflection.
-- **`AGENTS.local.md` is local-only.** It stores session memory and MUST NEVER BE COMMITTED. Never stage it, force-add it, or include it in a PR.
+- **`AGENTS.local.md`** **is local-only.** It stores session memory and MUST NEVER BE COMMITTED. Never stage it, force-add it, or include it in a PR.
 
 ## 2. Required: local ONI decompilation (target build or newer)
 
@@ -46,11 +46,11 @@ If the local memory is missing, stale, or older than `TargetGameVersion`, ask th
 
 - For how an in-game system works, the decomp is authoritative. Wiki pages and forum posts are orientation only; the decomp decides.
 - Use the decomp to verify:
-  - type and member existence, signatures, accessibility, attributes;
-  - Harmony patch targets and call order;
-  - nested/state-machine classes and their transition methods;
-  - tags, IDs, prefab names, serialization fields;
-  - host/client execution paths and side effects.
+    - type and member existence, signatures, accessibility, attributes;
+    - Harmony patch targets and call order;
+    - nested/state-machine classes and their transition methods;
+    - tags, IDs, prefab names, serialization fields;
+    - host/client execution paths and side effects.
 - Read the target method, its callers, and its callees before choosing a patch point.
 - If a type or member is not in the decomp, it does not exist. Stop and ask; do not invent it.
 - Do not copy decompiled code verbatim into this repository. Write original code and cite the decomp reference.
@@ -73,16 +73,16 @@ Keep a local memory file at `AGENTS.local.md` in the repository root. It survive
 - At the start of every session, read `AGENTS.local.md` after this file. If it does not exist, create it from the template below.
 - Treat it as your working memory: decomp path/build, current milestone, current task, branch, decisions, dev log, and blockers.
 - Update it at the end of every work session with:
-  - the current milestone, task, branch, and status;
-  - a dated dev-log entry: what changed, decomp references, tests run, and next step;
-  - decisions, blockers, and open questions.
+    - the current milestone, task, branch, and status;
+    - a dated dev-log entry: what changed, decomp references, tests run, and next step;
+    - decisions, blockers, and open questions.
 - Keep the dev log newest-first and prune entries that are no longer useful.
-- **`AGENTS.local.md` MUST NEVER BE COMMITTED.** It is listed in `.gitignore`. Never stage it, never `git add -f` it, and never paste its contents into a PR or issue. Before committing, run `git status --short` and confirm it is not staged. If it is tracked, stop and tell the contributor.
+- **`AGENTS.local.md`** **MUST NEVER BE COMMITTED.** It is listed in `.gitignore`. Never stage it, never `git add -f` it, and never paste its contents into a PR or issue. Before committing, run `git status --short` and confirm it is not staged. If it is tracked, stop and tell the contributor.
 - Do not write secrets, tokens, passwords, or personal data in it.
 
 ### Template
 
-```markdown
+```
 # AGENTS.local.md — local agent memory
 
 > LOCAL ONLY. Never commit this file. It is ignored by git.
@@ -163,6 +163,7 @@ Public API means `ONI_Together_API` and any public surface that external mods or
 ## 7. Code and comment style
 
 - Match the surrounding file. `ONI_Together` uses tabs; `Shared` and some API files use spaces. Preserve the file's existing style.
+- All new strings that display in UI MUST go in `STRINGS`.
 - `ImplicitUsings` is off: include explicit usings.
 - Use the existing namespace and block-namespace style.
 - Prefer `TryGetComponent` and null checks over assuming a Unity component exists.

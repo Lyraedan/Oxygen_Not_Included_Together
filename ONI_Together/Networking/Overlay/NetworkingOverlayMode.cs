@@ -368,7 +368,7 @@ namespace ONI_Together.Networking.Overlay
 
 		private void UpdateViewportOverlay(Vector2I min, Vector2I max)
 		{
-			if (!showViewports || !MultiplayerSession.IsHost || WorldStateSyncer.Instance == null)
+			if (!showViewports)
 			{
 				if (_cellInViewport != null)
 					Array.Clear(_cellInViewport, 0, _cellInViewport.Length);
@@ -379,9 +379,8 @@ namespace ONI_Together.Networking.Overlay
 			if (_cellInViewport == null || _cellInViewport.Length != Grid.CellCount)
 				_cellInViewport = new Color[Grid.CellCount];
 
-			var viewports = WorldStateSyncer.Instance.ClientViewports;
 			ClearPaintedViewport();
-			if (viewports.Count == 0)
+			if (MultiplayerSession.PlayerCursors.Count == 0)
 				return;
 
 			// Grid.GetVisibleExtents returns raw camera bounds and does not clamp to the grid:
@@ -408,19 +407,27 @@ namespace ONI_Together.Networking.Overlay
 
 					Color accumulated = Color.black;
 					int count = 0;
-					foreach (var kvp in viewports)
+					foreach (var kvp in MultiplayerSession.PlayerCursors)
 					{
-						if (!MultiplayerSession.ConnectedPlayers.ContainsKey(kvp.Key))
+						if (kvp.Key == MultiplayerSession.LocalUserID)
+							continue;
+						if (MultiplayerSession.IsHost && !MultiplayerSession.ConnectedPlayers.ContainsKey(kvp.Key))
 							continue;
 
-						var rect = kvp.Value;
-						if (x >= rect.xMin && x < rect.xMax && y >= rect.yMin && y < rect.yMax)
-						{
-							Color cursorColor = Color.white;
-							if (MultiplayerSession.PlayerCursors.TryGetValue(kvp.Key, out var cursor))
-								cursorColor = cursor.CursorColor;
+						var cursor = kvp.Value;
+						if (cursor == null)
+							continue;
 
-							accumulated += Color.Lerp(new Color(0f, 0.4f, 1f), cursorColor, 0.5f);
+						int xMin = cursor.ViewMinX;
+						int yMin = cursor.ViewMinY;
+						int xMax = cursor.ViewMaxX;
+						int yMax = cursor.ViewMaxY;
+						if (xMin >= xMax || yMin >= yMax)
+							continue;
+
+						if (x >= xMin && x < xMax && y >= yMin && y < yMax)
+						{
+							accumulated += Color.Lerp(new Color(0f, 0.4f, 1f), cursor.CursorColor, 0.5f);
 							count++;
 						}
 					}
@@ -621,31 +628,38 @@ namespace ONI_Together.Networking.Overlay
 				//	Color.white, sprite: SyncSprite));
 			}
 
-			if (showViewports && MultiplayerSession.IsHost && WorldStateSyncer.Instance != null)
+			if (showViewports)
 			{
-				var viewports = WorldStateSyncer.Instance.ClientViewports;
-				if (viewports.Count > 0)
+				bool hasViewportHeader = false;
+				foreach (var kvp in MultiplayerSession.PlayerCursors)
 				{
-					entries.Add(new LegendEntry("PLAYER VIEWPORTS", null,
-						new Color(0f, 0.4f, 1f), null, null, displaySprite: false));
-					foreach (var kvp in viewports)
+					if (kvp.Key == MultiplayerSession.LocalUserID)
+						continue;
+					if (MultiplayerSession.IsHost && !MultiplayerSession.ConnectedPlayers.ContainsKey(kvp.Key))
+						continue;
+
+					var cursor = kvp.Value;
+					if (cursor == null)
+						continue;
+
+					if (cursor.ViewMinX >= cursor.ViewMaxX || cursor.ViewMinY >= cursor.ViewMaxY)
+						continue;
+
+					if (!hasViewportHeader)
 					{
-						if (!MultiplayerSession.ConnectedPlayers.ContainsKey(kvp.Key))
-							continue;
-
-						var player = MultiplayerSession.GetPlayer(kvp.Key);
-						string name = player?.PlayerName ?? kvp.Key.ToString();
-						var r = kvp.Value;
-
-						Color cursorColor = Color.white;
-						if (MultiplayerSession.PlayerCursors.TryGetValue(kvp.Key, out var cursor))
-							cursorColor = cursor.CursorColor;
-						Color playerViewportColor = Color.Lerp(new Color(0f, 0.4f, 1f), cursorColor, 0.5f);
-
-						entries.Add(new LegendEntry(string.Format("{0}: ({1},{2})-({3},{4})",
-							name, r.xMin, r.yMin, r.xMax, r.yMax),
-							null, playerViewportColor, null, null, displaySprite: false));
+						entries.Add(new LegendEntry("PLAYER VIEWPORTS", null,
+							new Color(0f, 0.4f, 1f), null, null, displaySprite: false));
+						hasViewportHeader = true;
 					}
+
+					string name = !string.IsNullOrEmpty(cursor.playerName)
+						? cursor.playerName
+						: kvp.Key.ToString();
+					Color playerViewportColor = Color.Lerp(new Color(0f, 0.4f, 1f), cursor.CursorColor, 0.5f);
+
+					entries.Add(new LegendEntry(string.Format("{0}: ({1},{2})-({3},{4})",
+						name, cursor.ViewMinX, cursor.ViewMinY, cursor.ViewMaxX, cursor.ViewMaxY),
+						null, playerViewportColor, null, null, displaySprite: false));
 				}
 			}
 			

@@ -102,11 +102,7 @@ namespace ONI_Together.Networking.OxySync.Components
 
         protected override void OnClientApplyExtra()
         {
-            if (_storageBlob != null && _storageBlob != _lastAppliedStorageBlob)
-            {
-                BuildingUtils.RebuildStorageFromBytes(_storage, _storageBlob);
-                _lastAppliedStorageBlob = _storageBlob;
-            }
+            BuildingUtils.TryRebuildStorageFromBytes(_storage, _storageBlob, ref _lastAppliedStorageBlob);
         }
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using ONI_Together.Networking.OxySync.Packets;
 using Steamworks;
@@ -8,6 +9,8 @@ namespace ONI_Together.Networking.OxySync
     {
         private static readonly Dictionary<ulong, HashSet<int>> _playerGroups = new();
 
+        public static event Action<ulong, int> OnPlayerSubscribed;
+
         public static void AddPlayerToGroup(ulong playerId, int groupId)
         {
             if (!_playerGroups.TryGetValue(playerId, out var groups))
@@ -15,7 +18,11 @@ namespace ONI_Together.Networking.OxySync
                 groups = new HashSet<int>();
                 _playerGroups[playerId] = groups;
             }
-            groups.Add(groupId);
+            if (groups.Add(groupId))
+            {
+                try { OnPlayerSubscribed?.Invoke(playerId, groupId); }
+                catch (Exception) { }
+            }
         }
 
         public static void RemovePlayerFromGroup(ulong playerId, int groupId)
