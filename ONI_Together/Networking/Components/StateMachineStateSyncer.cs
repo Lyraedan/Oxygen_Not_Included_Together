@@ -8,7 +8,11 @@ namespace ONI_Together.Networking.Components
 {
 	/// <summary>
 	/// Replicates host-authoritative state machines that are not covered by the
-	/// normal creature and building synchronization paths.
+	/// normal creature and building synchronization paths. Story trait state
+	/// machines (FossilHuntInitializer, LonelyMinionHouse,
+	/// MorbRoverMakerStorytrait) are handled by the OxySync trait syncers in
+	/// Networking\OxySync\Components\StateMachines and are intentionally not
+	/// listed here anymore.
 	/// </summary>
 	public sealed class StateMachineStateSyncer : KMonoBehaviour
 	{
@@ -17,10 +21,7 @@ namespace ONI_Together.Networking.Components
 
 		private static readonly HashSet<string> _supportedStateMachines = new HashSet<string>
 		{
-			"HappinessMonitor+Instance",
-			"FossilHuntInitializer+Instance",
-			"LonelyMinionHouse+Instance",
-			"MorbRoverMakerStorytrait+Instance"
+			"HappinessMonitor+Instance"
 		};
 
 		private readonly Dictionary<string, string> _lastStates = new Dictionary<string, string>();

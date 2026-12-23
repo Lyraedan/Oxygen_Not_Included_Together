@@ -672,6 +672,15 @@ namespace ONI_Together.Networking.OxySync.Components
 			if (record == null)
 				return null;
 
+			// Story trait popups are tagged by StorySyncPatches on the host; the
+			// client shows a local replica and forwards the click as a command
+			// instead of replaying the host callback blindly.
+			if (StorySyncer.IsStoryNotificationTag(record.CustomNotificationId))
+			{
+				string storyTag = record.CustomNotificationId;
+				return _ => StorySyncer.HandleClientNotificationTag(storyTag);
+			}
+
 			switch (record.ClickKind)
 			{
 				case SyncedNotificationClickKind.OpenPlanCategory:
@@ -1158,6 +1167,11 @@ namespace ONI_Together.Networking.OxySync.Components
 			if (callback == null)
 				return;
 
+			// The click originated on a remote client: run the host callback
+			// under StorySyncer's remote bridge so host-side screens (focus
+			// sequences, popups, codex) are not opened on the host player's
+			// screen for remote clicks.
+			StorySyncer.PushBridge();
 			try
 			{
 				callback(notification.customClickData);
@@ -1165,6 +1179,10 @@ namespace ONI_Together.Networking.OxySync.Components
 			catch (Exception ex)
 			{
 				DebugConsole.LogError(LogPrefix + "Host notification click callback failed: " + ex);
+			}
+			finally
+			{
+				StorySyncer.PopBridge();
 			}
 			_dirty = true;
 		}
