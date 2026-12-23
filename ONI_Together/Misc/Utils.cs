@@ -212,11 +212,26 @@ namespace ONI_Together.Misc
 			if (behavior.IsNullOrDestroyed() || !behavior.TryGetComponent<KSelectable>(out var selectable))
 				return;
 
-			if(SelectTool.Instance?.selected == selectable)
-			{
-				SelectTool.Instance.Select(null);
-				SelectTool.Instance.Select(selectable);
-			}
+			if (SelectTool.Instance?.selected != selectable || Utils.IsEditingInputField())
+				return;
+
+			var details = DetailsScreen.Instance;
+			if (details != null && details.target == behavior.gameObject && details.gameObject.activeInHierarchy)
+				details.RefreshTitle();
+		}
+
+		public static bool IsEditingInputField()
+		{
+			using var _ = Profiler.Scope();
+
+			var selected = UnityEngine.EventSystems.EventSystem.current?.currentSelectedGameObject;
+			if (selected == null)
+				return false;
+
+			if (selected.TryGetComponent<TMP_InputField>(out var tmp) && tmp.isFocused)
+				return true;
+
+			return selected.TryGetComponent<UnityEngine.UI.InputField>(out var legacy) && legacy.isFocused;
 		}
 
 		private static ChunkData CreateChunk(int x0, int y0, int width, int height)

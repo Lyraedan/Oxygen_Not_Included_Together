@@ -1,7 +1,8 @@
-﻿using System.Linq;
+﻿using ONI_Together.Networking.OxySync.Building;
 using HarmonyLib;
 using ONI_Together.DebugTools;
 using ONI_Together.Networking;
+using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.Packets.Tools.Deconstruct;
 using Shared.Profiling;
 
@@ -17,25 +18,22 @@ namespace ONI_Together.Patches.ToolPatches.Deconstruct
 			if (!MultiplayerSession.IsHost || !MultiplayerSession.InActiveSession)
 				return;
 
-			int cell = __instance.NaturalBuildingCell();
-			int objectLayer = (int) ObjectLayer.Building;
-			if (__instance.TryGetComponent<Building>(out var building))
+			if (__instance != null && __instance.GetComponent<Building>() != null)
 			{
-				objectLayer = (int) building.Def.ObjectLayer;
+				BuildingLifecycleSyncer.NotifyObjectChanged(__instance.gameObject);
+				return;
 			}
-            else if (__instance.TryGetComponent<OccupyArea>(out var area) && area.objectLayers.Any())
-            {
-                objectLayer = (int)area.objectLayers.FirstOrDefault();
-            }
-            else if (__instance.TryGetComponent<MoverLayerOccupier>(out var occupier) && occupier.objectLayers.Any())
-            {
-                objectLayer = (int)occupier.objectLayers.FirstOrDefault();
-            }
+			if (__instance == null)
+				return;
 
-            var packet = new DeconstructCompletePacket { Cell = cell, ObjectLayer = objectLayer };
-            PacketSender.SendToAllClients(packet);
+			int cell = __instance.NaturalBuildingCell();
+			int objectLayer = (int)ObjectLayer.Building;
+			if (__instance.TryGetComponent<OccupyArea>(out var area) && area.objectLayers != null && area.objectLayers.Length > 0)
+				objectLayer = (int)area.objectLayers[0];
+			else if (__instance.TryGetComponent<MoverLayerOccupier>(out var occupier) && occupier.objectLayers != null && occupier.objectLayers.Length > 0)
+				objectLayer = (int)occupier.objectLayers[0];
 
-			DebugConsole.Log($"[DeconstructComplete] Host sent DeconstructCompletePacket for cell {cell}");
+			PacketSender.SendToAllClients(new DeconstructCompletePacket { Cell = cell, ObjectLayer = objectLayer });
 		}
 	}
 }

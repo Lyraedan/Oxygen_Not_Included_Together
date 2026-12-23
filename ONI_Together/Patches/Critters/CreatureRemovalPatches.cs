@@ -29,7 +29,7 @@ namespace ONI_Together.Patches.Critters
 				if (go == null || __instance.HasTag(GameTags.BaseMinion))
 					return;
 
-				if (!CritterSpawnGuard.IsCritter(go))
+				if (!CritterSpawnGuard.IsCritter(go) && !__instance.HasTag(GameTags.Egg))
 					return;
 
 				SpawnUtils.BroadcastRemoval(go);

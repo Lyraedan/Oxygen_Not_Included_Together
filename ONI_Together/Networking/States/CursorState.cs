@@ -8,7 +8,7 @@
 		DIG,           // Dig terrain
 		CANCEL,        // Cancel tasks
 		DECONSTRUCT,   // Deconstruct buildings
-		PRIORITIZE,    // Set priority levels >= 5
+		PRIORITIZE,    // Set priority levels >= 5 or top priority
 		DEPRIORITIZE,  // Set priority levels < 5
 		SWEEP,         // Mark items to be swept
 		MOP,           // Mop up liquids

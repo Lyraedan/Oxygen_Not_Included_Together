@@ -24,7 +24,7 @@ namespace ONI_Together.Networking.OxySync.Components
 
         private SpeedState _currentState;
         private float _lastForceSyncTime;
-        private int _lastPlayerCount;
+        private PlayerJoinReconciler _joinReconciler;
         private const float FORCE_SYNC_INTERVAL = 2f;
         
         private string _pausedBy = string.Empty;
@@ -44,6 +44,7 @@ namespace ONI_Together.Networking.OxySync.Components
                     ? SpeedState.Paused
                     : (SpeedState)SpeedControlScreen.Instance.GetSpeed();
             }
+            _lastForceSyncTime = Time.unscaledTime - FORCE_SYNC_INTERVAL;
         }
 
         public override void OnCleanUp()
@@ -66,36 +67,55 @@ namespace ONI_Together.Networking.OxySync.Components
             ApplyAndBroadcast((SpeedState)speed, sender);
         }
 
-        private void ApplyAndBroadcast(SpeedState state, string sender)
+        internal static bool IsAtSpeedState(bool isPaused, int currentSpeed, SpeedState state)
         {
+            return state == SpeedState.Paused
+                ? isPaused
+                : !isPaused && currentSpeed == (int)state;
+        }
+
+        private static void ApplySpeedState(SpeedState state)
+        {
+            var screen = SpeedControlScreen.Instance;
+            if (screen == null)
+                return;
+            if (IsAtSpeedState(screen.IsPaused, screen.GetSpeed(), state))
+                return;
+
+            bool wasSyncing = SpeedControlScreen_SendSpeedPacketPatch.IsSyncing;
             SpeedControlScreen_SendSpeedPacketPatch.IsSyncing = true;
             try
             {
-                if (SpeedControlScreen.Instance == null) return;
-
                 if (state == SpeedState.Paused)
                 {
-                    if (!SpeedControlScreen.Instance.IsPaused)
-                        SpeedControlScreen.Instance.TogglePause();
+                    if (!screen.IsPaused)
+                        screen.TogglePause();
                 }
                 else
                 {
-                    if (SpeedControlScreen.Instance.IsPaused)
-                        SpeedControlScreen.Instance.TogglePause();
+                    if (screen.IsPaused)
+                        screen.TogglePause();
 
-                    SpeedControlScreen.Instance.SetSpeed((int)state);
+                    screen.SetSpeed((int)state);
                 }
-
-                _pausedBy = state == SpeedState.Paused && SpeedControlScreen.Instance.IsPaused
-                    ? sender ?? string.Empty
-                    : string.Empty;
-                _currentState = state;
-                CallClientRpc(nameof(RpcApplySpeed), (int)state, _pausedBy);
             }
             finally
             {
-                SpeedControlScreen_SendSpeedPacketPatch.IsSyncing = false;
+                SpeedControlScreen_SendSpeedPacketPatch.IsSyncing = wasSyncing;
             }
+        }
+
+        private void ApplyAndBroadcast(SpeedState state, string sender)
+        {
+            if (SpeedControlScreen.Instance == null) return;
+
+            ApplySpeedState(state);
+
+            _pausedBy = state == SpeedState.Paused && SpeedControlScreen.Instance.IsPaused
+                ? sender ?? string.Empty
+                : string.Empty;
+            _currentState = state;
+            CallClientRpc(nameof(RpcApplySpeed), (int)state, _pausedBy);
         }
 
         // Priority lane: a pause or speed change that queues behind the world stream reaches
@@ -103,47 +123,27 @@ namespace ONI_Together.Networking.OxySync.Components
         [ClientRpc(SendMode = (int)PacketSendMode.ReliableImmediatePriority, IncludeHost = true)]
         private void RpcApplySpeed(int state, string sender)
         {
-            SpeedControlScreen_SendSpeedPacketPatch.IsSyncing = true;
-            try
-            {
-                var speedState = (SpeedState)state;
-                if (SpeedControlScreen.Instance == null) return;
+            var speedState = (SpeedState)state;
+            if (SpeedControlScreen.Instance == null) return;
 
-                if (speedState == SpeedState.Paused)
-                {
-                    if (!SpeedControlScreen.Instance.IsPaused)
-                        SpeedControlScreen.Instance.TogglePause();
-                }
-                else
-                {
-                    if (SpeedControlScreen.Instance.IsPaused)
-                        SpeedControlScreen.Instance.TogglePause();
-                    SpeedControlScreen.Instance.SetSpeed((int)speedState);
-                }
+            ApplySpeedState(speedState);
 
-                _currentState = speedState;
-                _pausedBy = speedState == SpeedState.Paused
-                    ? sender ?? string.Empty
-                    : string.Empty;
+            _currentState = speedState;
+            _pausedBy = speedState == SpeedState.Paused
+                ? sender ?? string.Empty
+                : string.Empty;
 
-                if (string.IsNullOrEmpty(_pausedBy))
-                    UIBanner.HideBanner();
-                else
-                    UIBanner.ShowBanner(string.Format(STRINGS.UI.MP_HUD.PAUSED_BY, _pausedBy));
-            }
-            finally
-            {
-                SpeedControlScreen_SendSpeedPacketPatch.IsSyncing = false;
-            }
+            if (string.IsNullOrEmpty(_pausedBy))
+                UIBanner.HideBanner();
+            else
+                UIBanner.ShowBanner(string.Format(STRINGS.UI.MP_HUD.PAUSED_BY, _pausedBy));
         }
 
         private void Update()
         {
             if (!isServer) return;
 
-            int playerCount = MultiplayerSession.ConnectedPlayers.Count;
-            bool playerJoined = playerCount > _lastPlayerCount;
-            _lastPlayerCount = playerCount;
+            bool playerJoined = _joinReconciler.Poll();
 
             if (playerJoined || Time.unscaledTime - _lastForceSyncTime >= FORCE_SYNC_INTERVAL)
             {

@@ -1,12 +1,10 @@
 ![Logo](https://i.imgur.com/GCIbhpn.png)
 
-# ONI Together: An Oxygen Not Included Multiplayer Mod (WIP)
+# ONI Together: An Oxygen Not Included Multiplayer Mod
 
-> **Note:** This is a work-in-progress project. Not to be confused with [onimp/oni_multiplayer](https://github.com/onimp/oni_multiplayer).
+> **Work in progress.** Not to be confused with [onimp/oni_multiplayer](https://github.com/onimp/oni_multiplayer).
 
-A new mod that introduces multiplayer functionality to _Oxygen Not Included_, featuring a custom networking layer and lobby system.
-
-> **Note:** This mod is in the very early pre-pre alpha stage.
+A multiplayer mod for _Oxygen Not Included_ built around a host-authoritative simulation, **OxySync**, a modern networking framework, **OxyRecon**, a reconciliation engine, and a lobby system supporting Steam, LAN, and custom transports.
 
 Join the [Discord](https://discord.gg/jpxveK6mmY)
 
@@ -20,70 +18,113 @@ Steam workshop: [You can find its workshop page here](https://steamcommunity.com
 
 ---
 
-## Whats done and in progress?
+## Features
 
-A public trello board exists that tracks whats been done, and what is coming in the next update you can find that [here](https://trello.com/b/kq7yVWyU/oxygen-not-included-together)
+### Networking and architecture
+
+- **Host-authoritative simulation** — the host owns game state; clients apply authoritative state and send commands for player actions.
+- **OxySync** — a modern networking framework with `[SyncVar]`, `[Command]`, `[ClientRpc]`, `[TargetRpc]`, interest groups, network transforms, codecs, and state-machine synchronization.
+- **OxyRecon** — a reconciliation engine that compares world, region, and chunk presence between host and clients, applies authoritative snapshots, skips unchanged or fogged chunks.
+- **Lobby system** — host configuration, public/private lobbies, passwords, lobby browser, join by code, and Steam friends.
+- **Transports** — built-in Steamworks and LiteNetLib support, plus a custom transport API for third-party mods.
+- **Save transfer and synchronization** — hard sync, chunked save transfer, automatic TCP save transfer for supported transports, fallback transfer, and reconnect support.
+- **In-game networking tools** — network overlay, connection indicators, packet tracking, profiling, and developer diagnostics.
+
+### Gameplay synchronization
+
+- **Duplicants** — positions, animation, chores and errands, priorities, skills, vitals, status items, effects, consumption, tool use, and move-to actions.
+- **Critters and eggs** — spawn authority, removal, vitals, temperature, overcrowding, Minnow, and SweepBots.
+- **Buildings and construction** — building lifecycle reconciliation, placement, utility building, deconstruction, cancellation, replacement, construction progress, orientation, facades, materials, priority, temperature, utility connections, storage, generators, batteries, reactors, and side-screen settings.
+- **World interaction** — digging, falling objects, ground items, pickup, world damage, conduits, logic, and research.
+- **Plants** — lifecycle presence, growth state, mutations, plot orders, and chunk-based reconciliation.
+- **Colony systems** — research, notifications, schedules, assignments, immigration, and printing pod interactions.
+- **Social and UI** — player cursors with viewport and tool visualizers, chat, ping markers, trails, and Discord/Steam rich presence.
+
+### Developer tools and API
+
+- **In-game unit tests** — open ONI’s dev tools and go to **Multiplayer → Unit Tests**.
+- **OxySync and OxyRecon devtools** — inspect synced behaviours and reconciliation diagnostics.
+- **Public API** — `ONI_Together_API` provides session info, custom packets, networked spawning, entity lookup, and custom transport registration for third-party mods. See [Wiki](https://github.com/Lyraedan/Oxygen_Not_Included_Together/wiki).
+
+---
+
+## Status
+
+This mod is actively developed and still a work in progress. Many gameplay systems are implemented, but not every ONI system is fully covered yet, and bugs or desynchronization can still occur.
+
+A public Trello board tracks what has been done and what is coming next: [ONI Together Trello](https://trello.com/b/kq7yVWyU/oxygen-not-included-together)
+
+---
+
+## Playing Multiplayer
+
+Open the **Multiplayer** menu from the main menu to:
+
+- **Host World** — configure lobby visibility, password, and lobby size.
+- **Browse Lobbies** — find and join public lobbies.
+- **Join by Code** — join a lobby using its code.
+- **Join via Steam** — open the Steam friends list to invite or join friends.
+
+The host runs the simulation; clients receive authoritative state and send commands for their actions.
+
+---
 
 ## Found an issue?
 
-Raise it on the issues page, and make a bug report on the discord.
+Raise it on the issues page and make a bug report on the Discord.
 
-Please at least try to include a video if you can. It makes replicating it so much easier
+Please include a video if you can — it makes reproducing issues much easier.
 
 ---
 
 ## Looking for Custom Transports?
 
-You can find those here: https://github.com/Lyraedan/ONI-Together-Transports
+You can find custom transports here: https://github.com/Lyraedan/ONI-Together-Transports
 
 ---
 
-## Why not just contribute to the old multiplayer mod?
+## Building from Source
 
-I like the old multiplayer mod — I do — and kudos to the guys that made it. But its implementation is very limited without a lot of extra effort, if not a full rewrite.  
-On top of this, it hasn't seen activity in over 6 months.
-
-> **NOTE:** as of June 6th 2025, when I started this project.
-
-Initially it was just conceptual, but once I got lobbies and packets set up, I knew I was onto something.
-
-## Setup
-
-To get started with building the mod, follow these steps:
-
-1. **Install .NET Framework 4.7.2**  
-   Make sure you have [.NET Framework 4.7.2](https://dotnet.microsoft.com/en-us/download/dotnet-framework/net472) installed on your system.
+1. **Install a current .NET SDK**  
+   The solution targets `netstandard2.1` and uses current C# preview features. The current codebase builds with the .NET 9 SDK; older SDKs may fail to compile newer syntax.
 
 2. **Clone the repository**
 
-   ```
+   ```bash
    git clone https://github.com/Lyraedan/Oxygen_Not_Included_Together.git
    ```
 
-3. **Open the solution**  
-   Open the `.sln` file in Visual Studio (or your preferred C# IDE).
+3. **Create your local build configuration**  
+   Copy `Directory.Build.props.default` to `Directory.Build.props.user` and adjust the paths:
 
-4. **Copy the file `Directory.Build.props.default` and rename it to `Directory.Build.props.user` file, then adjust the paths**  
-   Open the `.csproj` file and find the file under `Solution Items`.
-   Copy it and rename the copy to `Directory.Build.props.user`, then open that new file.
-   Change its variable `GameLibsFolder` to point to your local `OxygenNotIncluded_Data/Managed` folder, for example:
    ```xml
-   <GameLibsFolder>C:\Program Files (x86)\Steam\steamapps\common\OxygenNotIncluded\OxygenNotIncluded_Data\Managed</GameLibsFolder>
+   <Project>
+     <PropertyGroup>
+       <GameLibsFolder>C:\Program Files (x86)\Steam\steamapps\common\OxygenNotIncluded\OxygenNotIncluded_Data\Managed</GameLibsFolder>
+       <ModFolder>E:\Documents\Klei\OxygenNotIncluded\mods\dev</ModFolder>
+     </PropertyGroup>
+   </Project>
    ```
-   then adjust the variable `ModFolder` to point at your local dev folder, for example:
-   ```xml
-   <ModFolder>E:\Documents\Klei\OxygenNotIncluded\mods\dev</ModFolder>
+
+   - `GameLibsFolder` points to ONI’s `OxygenNotIncluded_Data/Managed` folder.
+   - `ModFolder` points to your local ONI dev mods folder.
+
+4. **Restore build tools**
+
+   ```bash
+   dotnet tool restore
    ```
-5. **(optional) Restore NuGet packages**
-   
-7. **Run dotnet tool restore in packet manager console** (Or any other viable console)
 
-8. **IF YOU'RE ON LINUX YOU WILL NEED DOTNET 6.0 TO RUN THE PUBLICISER SEE INSTRUCTIONS [*HERE*](https://github.com/Lyraedan/Oxygen_Not_Included_Together/wiki/Setting-up-publiciser-requirement-on-Linux)**
+5. **Build the solution**
 
-9. **Build the project**  
-   Once the `ManagedPath` is correctly set, build the project.  
-   If everything is configured correctly, the build should succeed.
-   If there are missing reference errors, restart Visual Studio, the solution creates a publicized reference library the first time a build runs and this can confuse the IDE.
+   ```bash
+   dotnet build ONI_Together.sln
+   ```
+
+   The first build generates `PublicisedAssembly/`. Do not edit or commit this folder.
+
+6. **Linux note**  
+   Linux users may need additional setup for the publiciser. See the [wiki instructions](https://github.com/Lyraedan/Oxygen_Not_Included_Together/wiki/Setting-up-publiciser-requirement-on-Linux).
 
 ---
 
@@ -132,20 +173,19 @@ Launch the game via Steam — it will pause at a message box waiting for a debug
 
 ---
 
-
 ## Contributing
 
-Contributions are welcome!  
-If you have improvements, fixes, or new features, feel free to open a Pull Request.
+Contributions are welcome. If you have improvements, fixes, or new features, feel free to open a Pull Request.
 
 Please make sure your changes are clear and well-documented where necessary.
 
 ## AI Notice
 
-Some contributors use AI in their contributions. These models vary from ChatGPT, Gemini etc
-> Personally I am not against the use of AI, I believe AI is a tool not a solution. If you're a contributor who uses AI thats fine. I will however personally review them.
+Some contributors use AI in their contributions. These models vary from ChatGPT, Gemini, etc.
 
-AI is basically an intern who knows everything about everything, but without proper oversight, it'll take the most overcomplicated route imaginable when an obvious shortcut is sitting right there. You have to use it like a tool, not fall for that "make no mistakes" nonesense.
+> Personally I am not against the use of AI. I believe AI is a tool, not a solution. If you're a contributor who uses AI, that's fine — I will however personally review it.
+
+AI is basically an intern who knows everything about everything, but without proper oversight, it'll take the most overcomplicated route imaginable when an obvious shortcut is sitting right there. You have to use it like a tool, not fall for that "make no mistakes" nonsense.
 
 > Full AI PRs will be ignored.
 
@@ -154,6 +194,6 @@ AI is basically an intern who knows everything about everything, but without pro
 ## License
 
 This project has a custom license.
-Please see License.md
+Please see [LICENSE.md](LICENSE.md).
 
 Copyright (c) 2025 - 2026 Luke Rapkin
