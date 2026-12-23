@@ -482,9 +482,8 @@ namespace ONI_Together.Networking.OxySync.Building
 			if (record == null)
 				return;
 
-			// A new rocket interior: its buildings can arrive before this client has made that world, whose
-			// template brings them. Whatever still differs then comes with the next manifest.
-			if (Grid.IsValidCell(record.Cell) && record.WorldId > 0 && Grid.WorldIdx[record.Cell] != record.WorldId)
+			// Not yet here: a rocket is still in the way or its interior is still being made. The next manifest brings it.
+			if (Rockets.RocketSyncer.BlocksBuilding(record))
 				return;
 
 			if (record.Phase == BuildingLifecyclePhase.Complete)
