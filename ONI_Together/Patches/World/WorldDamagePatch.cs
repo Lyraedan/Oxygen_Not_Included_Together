@@ -49,7 +49,16 @@ namespace ONI_Together.Patches.World
 				Pickupable component = gameObject.GetComponent<Pickupable>();
 				if (component != null && component.GetMyWorld() != null && component.GetMyWorld().worldInventory.IsReachable(component))
 				{
-					PopFXManager.Instance.SpawnFX(PopFXManager.Instance.sprite_Resource, Mathf.RoundToInt(num) + " " + element.name, gameObject.transform);
+					if (PopFXManager.Instance != null)
+					{
+						PopFXManager.Instance.SpawnFX(
+							global::Def.GetUISprite(element).first,
+							PopFXManager.Instance.sprite_Plus,
+							Mathf.RoundToInt(num) + " " + element.name,
+							gameObject.transform,
+							Vector3.zero);
+					}
+					ItemPopFXSync.SendDigDropPopFX(element, num, gameObject.transform.GetPosition());
 				}
 			}
 		}
