@@ -11,7 +11,8 @@ namespace ONI_Together.Networking.Packets.World
 	{
 		PickedUp = 0,
 		Delivered = 1,
-		DigDrop = 2
+		DigDrop = 2,
+		Produced = 3
 	}
 
 	/// <summary>
@@ -70,6 +71,9 @@ namespace ONI_Together.Networking.Packets.World
 				case ItemPopFXStyle.DigDrop:
 					SpawnDigDropPopFX(tag);
 					break;
+				case ItemPopFXStyle.Produced:
+					SpawnProducedPopFX(tag);
+					break;
 				default:
 					DebugConsole.LogWarning($"[ItemPopFXPacket] Unknown popup style {Style}");
 					break;
@@ -93,6 +97,28 @@ namespace ONI_Together.Networking.Packets.World
 				: string.Format(locString, GameUtil.GetFormattedMass(Amount), properName);
 
 			PopFXManager.Instance.SpawnFX(icon, secondaryIcon, text, null, Position);
+		}
+
+		// Mirrors ComplexFabricator.SpawnOrderProduct (decompilation): products
+		// announce themselves with icon + plus + proper name at their position.
+		private void SpawnProducedPopFX(Tag prefabTag)
+		{
+			GameObject prefab = Assets.GetPrefab(prefabTag);
+			Element element = prefab == null ? ElementLoader.GetElement(prefabTag) : null;
+			if (prefab == null && element == null)
+				return;
+
+			string properName = prefab != null ? prefab.GetProperName() : element.name;
+			Sprite icon = prefab != null
+				? global::Def.GetUISprite(prefab).first
+				: global::Def.GetUISprite(element).first;
+
+			PopFXManager.Instance.SpawnFX(
+				icon,
+				PopFXManager.Instance.sprite_Plus,
+				properName,
+				null,
+				Position);
 		}
 
 		private void SpawnDigDropPopFX(Tag elementTag)
