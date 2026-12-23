@@ -131,6 +131,9 @@ namespace ONI_Together.Misc
                         if (diseaseIdx != byte.MaxValue)
                             pe.AddDisease(diseaseIdx, diseaseCount, diseaseReason);
                     }
+                    // a stored critter: this copy is the host's, not a client-local spawn
+                    if (scrapObject.TryGetComponent<Scripts.Creatures.CreatureMultiplayerInitializer>(out var initializer))
+                        initializer.MarkHostSpawned();
                     scrapObject.SetActive(true);
                     // block_events also skips the item's own OnStore, so the item would not know it is stored:
                     // it would stay visible and selectable on the floor next to the storage and be saved twice.
