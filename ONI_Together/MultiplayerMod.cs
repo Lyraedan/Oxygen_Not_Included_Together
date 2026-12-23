@@ -88,6 +88,9 @@ namespace ONI_Together
 				var groundItemSyncGo = new GameObject("GroundItemLifecycleSyncer");
 				UnityEngine.Object.DontDestroyOnLoad(groundItemSyncGo);
 				groundItemSyncGo.AddComponent<GroundItemLifecycleSyncer>();
+				var worldTileSyncGo = new GameObject("WorldTileLifecycleSyncer");
+				UnityEngine.Object.DontDestroyOnLoad(worldTileSyncGo);
+				worldTileSyncGo.AddComponent<WorldTileLifecycleSyncer>();
 				go.AddComponent<ConduitFlowSyncer>();
 				go.AddComponent<AnimSyncCoordinator>();
 				go.AddComponent<AnimResyncRequester>();

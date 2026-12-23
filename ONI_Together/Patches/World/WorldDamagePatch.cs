@@ -2,6 +2,7 @@
 using ONI_Together.DebugTools;
 using ONI_Together.Networking;
 using ONI_Together.Networking.Components;
+using ONI_Together.Networking.OxySync.Components;
 using System;
 using Shared.Profiling;
 using UnityEngine;
@@ -21,6 +22,8 @@ namespace ONI_Together.Patches.World
 			if (MultiplayerSession.IsClient)
 				return false;
 
+			// The cell change comes from the sim after Dig; wake the tile domain once it lands.
+			WorldTileLifecycleSyncer.NotifyCellMutation(cell);
 			try
 			{
 				OnDigCompletedUpdated(cell, mass, temperature, element_idx, disease_idx, disease_count);
