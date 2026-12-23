@@ -1,6 +1,6 @@
 using System;
 
-namespace ONI_Together.Networking.OxySync.Reconciliation
+namespace ONI_Together.Networking.OxySync.OxyRecon
 {
 	internal readonly struct ReconChunkKey : IEquatable<ReconChunkKey>
 	{

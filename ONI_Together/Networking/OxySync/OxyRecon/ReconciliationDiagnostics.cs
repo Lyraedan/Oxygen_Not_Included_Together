@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace ONI_Together.Networking.OxySync.Reconciliation
+namespace ONI_Together.Networking.OxySync.OxyRecon
 {
 	internal struct ReconciliationEvent
 	{

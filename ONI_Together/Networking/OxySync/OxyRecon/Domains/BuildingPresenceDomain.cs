@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using ONI_Together.Networking.OxySync.Building;
 using ONI_Together.Networking.OxySync.Codecs.Building;
-using ONI_Together.Networking.OxySync.Codecs.Reconciliation;
+using ONI_Together.Networking.OxySync.OxyRecon.Codecs;
 using Shared.OxySync;
 
-namespace ONI_Together.Networking.OxySync.Reconciliation
+namespace ONI_Together.Networking.OxySync.OxyRecon
 {
 	internal sealed class BuildingPresenceDomain : IReconciliationDomain<BuildingLifecycleKey, BuildingLifecycleRecord>
 	{

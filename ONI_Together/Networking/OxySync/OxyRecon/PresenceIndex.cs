@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ONI_Together.Networking.OxySync.Reconciliation
+namespace ONI_Together.Networking.OxySync.OxyRecon
 {
 	internal sealed class ChunkPresenceIndex<TKey>
 	{

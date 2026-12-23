@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using ONI_Together.Networking.OxySync.Codecs.Plants;
-using ONI_Together.Networking.OxySync.Codecs.Reconciliation;
+using ONI_Together.Networking.OxySync.OxyRecon.Codecs;
 using Shared.OxySync;
 
 namespace ONI_Together.DebugTools.UnitTests

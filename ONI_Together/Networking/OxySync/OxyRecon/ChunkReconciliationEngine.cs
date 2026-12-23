@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using Shared.OxySync;
 using UnityEngine;
-using ONI_Together.Networking.OxySync.Codecs.Reconciliation;
+using ONI_Together.Networking.OxySync.OxyRecon.Codecs;
 
-namespace ONI_Together.Networking.OxySync.Reconciliation
+namespace ONI_Together.Networking.OxySync.OxyRecon
 {
 	internal struct ChunkSnapshotPacket
 	{

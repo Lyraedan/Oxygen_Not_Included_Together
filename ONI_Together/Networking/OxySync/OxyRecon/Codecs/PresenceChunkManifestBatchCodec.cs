@@ -4,7 +4,7 @@ using System.IO;
 using System.Text;
 using Shared.OxySync;
 
-namespace ONI_Together.Networking.OxySync.Codecs.Reconciliation
+namespace ONI_Together.Networking.OxySync.OxyRecon.Codecs
 {
 	internal sealed class PresenceChunkManifestBatchCodec : ICodec<PresenceChunkManifestBatch>
 	{

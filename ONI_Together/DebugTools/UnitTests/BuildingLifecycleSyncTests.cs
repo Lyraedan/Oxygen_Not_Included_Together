@@ -5,7 +5,7 @@ using System.Reflection;
 using ONI_Together.Networking;
 using ONI_Together.Networking.OxySync;
 using ONI_Together.Networking.OxySync.Codecs.Building;
-using ONI_Together.Networking.OxySync.Codecs.Reconciliation;
+using ONI_Together.Networking.OxySync.OxyRecon.Codecs;
 using ONI_Together.Networking.OxySync.Components;
 using Shared.OxySync.Attributes;
 

@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace ONI_Together.Networking.OxySync.Codecs.Reconciliation
+namespace ONI_Together.Networking.OxySync.OxyRecon.Codecs
 {
 	internal struct PresenceWorldEntry
 	{

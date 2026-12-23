@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 using Shared.OxySync;
 
-namespace ONI_Together.Networking.OxySync.Reconciliation
+namespace ONI_Together.Networking.OxySync.OxyRecon
 {
 	internal struct LocalPresenceDescriptor<TKey>
 	{

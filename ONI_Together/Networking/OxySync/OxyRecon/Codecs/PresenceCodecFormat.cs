@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace ONI_Together.Networking.OxySync.Codecs.Reconciliation
+namespace ONI_Together.Networking.OxySync.OxyRecon.Codecs
 {
 	internal static class PresenceCodecFormat
 	{

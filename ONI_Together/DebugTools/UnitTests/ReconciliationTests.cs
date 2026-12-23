@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using ONI_Together.Networking.OxySync.Codecs.Reconciliation;
-using ONI_Together.Networking.OxySync.Reconciliation;
+using ONI_Together.Networking.OxySync.OxyRecon.Codecs;
+using ONI_Together.Networking.OxySync.OxyRecon;
 using Shared.OxySync;
 
 namespace ONI_Together.DebugTools.UnitTests

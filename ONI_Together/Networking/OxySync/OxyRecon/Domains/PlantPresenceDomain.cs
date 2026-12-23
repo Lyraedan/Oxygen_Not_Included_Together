@@ -5,7 +5,7 @@ using ONI_Together.Networking.OxySync.Components;
 using Shared.OxySync;
 using UnityEngine;
 
-namespace ONI_Together.Networking.OxySync.Reconciliation
+namespace ONI_Together.Networking.OxySync.OxyRecon
 {
 	internal sealed class PlantPresenceDomain : IReconciliationDomain<int, PlantSpawnData>
 	{
