@@ -90,22 +90,26 @@ namespace ONI_Together.Networking.Rockets
 			base.OnSpawn();
 			storageChangeHandle = storage.Subscribe((int)GameHashes.OnStorageChange, _ => changed = true);
 			droppedAllHandle = Subscribe((int)GameHashes.DroppedAll, OnDroppedAll);
+			storage.onDestroyItemsDropped += OnDestroyItemsDropped;
 		}
 
 		public override void OnCleanUp()
 		{
 			storage.Unsubscribe(ref storageChangeHandle);
 			Unsubscribe(ref droppedAllHandle);
-			// the client's contents are copies of the host's: they go with the payload (its storage only warns)
-			if (MultiplayerSession.IsClient)
-			{
-				foreach (var item in storage.items.ToList())
-				{
-					if (item != null)
-						Util.KDestroyGameObject(item);
-				}
-			}
 			base.OnCleanUp();
+		}
+
+		/// <summary>
+		/// A storage drops what it holds when its object goes. The client's contents are copies of the host's, whose
+		/// items come as spawns: the copies go with the payload.
+		/// </summary>
+		private void OnDestroyItemsDropped(List<GameObject> items)
+		{
+			if (!MultiplayerSession.IsClient)
+				return;
+			foreach (var item in items)
+				Util.KDestroyGameObject(item);
 		}
 
 		public void Sim200ms(float dt)
