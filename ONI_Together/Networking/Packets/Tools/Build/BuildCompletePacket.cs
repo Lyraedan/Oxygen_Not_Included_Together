@@ -94,20 +94,6 @@ namespace ONI_Together.Networking.Packets.Tools.Build
                 return;
 			}
 
-			// A rocket module gets its rocket from its construction ghost. The host places modules from the
-			// rocket side screen, which clients do not see, so without that ghost the module has no rocket
-			// and throws in OnSpawn and in its state machines. Skip it; the client sees it after a rejoin.
-			CraftModuleInterface ghostRocket = null;
-			if (def.BuildingComplete.GetComponent<RocketModuleCluster>() != null)
-			{
-				ghostRocket = GhostRocket(Cell, (int)ObjectLayer, PrefabID);
-				if (ghostRocket == null)
-				{
-					DebugConsole.LogWarning($"[BuildCompletePacket] {PrefabID} at cell {Cell}: rocket module without its rocket on this client, skipped");
-					return;
-				}
-			}
-
 			var rawTags = MaterialTags.Select(t => new Tag(t)).ToList();
 			var defaultTags = def.DefaultElements();
 			int requiredCount = def.CraftRecipe?.Ingredients != null && def.CraftRecipe.Ingredients.Count > 0
@@ -205,7 +191,7 @@ namespace ONI_Together.Networking.Packets.Tools.Build
             }
 
             // Always build the completed building even if the ghost Constructable was missing on the client.
-            BuildAndFinalize(def, tags, safeTemp, safeFacade, ghostRocket);
+            BuildAndFinalize(def, tags, safeTemp, safeFacade);
         }
 
 		private void CompleteReplacement(GameObject replacementCandidate, BuildingDef def, List<Tag> tags, float safeTemp, string safeFacade)
@@ -258,7 +244,7 @@ namespace ONI_Together.Networking.Packets.Tools.Build
 				finish();
 		}
 
-		private void BuildAndFinalize(BuildingDef def, List<Tag> tags, float safeTemp, string safeFacade, CraftModuleInterface ghostRocket = null)
+		private void BuildAndFinalize(BuildingDef def, List<Tag> tags, float safeTemp, string safeFacade)
 		{
 			using var _ = Profiler.Scope();
 
@@ -274,10 +260,6 @@ namespace ONI_Together.Networking.Packets.Tools.Build
 					playsound: false,
 					GameClock.Instance != null ? GameClock.Instance.GetTime() : 0f
 				);
-
-				// the module joins the ghost's rocket before it spawns, as in Constructable.FinishConstruction
-				if (ghostRocket != null && builtObj != null && builtObj.TryGetComponent<RocketModuleCluster>(out var builtModule))
-					ghostRocket.AddModule(builtModule);
 
 				// Apply wire/pipe connections for utility buildings
 				if (builtObj != null && (int)UtilityConnectionFlags != 0)
@@ -333,15 +315,6 @@ namespace ONI_Together.Networking.Packets.Tools.Build
         {
             vis.UpdateConnections(flags);
             vis.Refresh();
-        }
-
-        // only the ghost of this very module: after the host reorders a stack, another module's ghost can stand here
-        private static CraftModuleInterface GhostRocket(int cell, int layer, string prefabId)
-        {
-            GameObject go = Grid.Objects[cell, layer];
-            return go != null && go.GetComponent<Constructable>() != null && Grid.PosToCell(go) == cell
-                && go.TryGetComponent<Building>(out var building) && building.Def.PrefabID == prefabId
-                && go.TryGetComponent<RocketModuleCluster>(out var module) ? module.CraftInterface : null;
         }
     }
 }

@@ -127,12 +127,8 @@ namespace ONI_Together.Networking.OxySync.StateMachines
 
         protected override void OnClientApplyExtra()
         {
-            if (_storage != null && _storageBlob != null && _storageBlob != _lastAppliedStorageBlob)
-            {
-                BuildingUtils.RebuildStorageFromBytes(_storage, _storageBlob);
-                _lastAppliedStorageBlob = _storageBlob;
+            if (BuildingUtils.TryRebuildStorageFromBytes(_storage, _storageBlob, ref _lastAppliedStorageBlob))
                 _electrolyzer.UpdateMeter();
-            }
 
             _electrolyzer.maxMass = _maxMass;
         }

@@ -2,85 +2,20 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using Shared.OxySync;
 using UnityEngine;
 
-namespace ONI_Together.Networking.OxySync.Codecs
+namespace ONI_Together.Networking.OxySync.Codecs.Notifications
 {
-	internal enum SyncedNotificationKind : byte
+	internal sealed class NotificationListCodec : ICodec<List<NotificationRecord>>
 	{
-		Plain = 0,
-		ManagementMenu = 1,
-		Message = 2,
-	}
+		public static readonly NotificationListCodec Instance = new NotificationListCodec();
 
-	internal enum SyncedNotificationClickKind : byte
-	{
-		None = 0,
-		OpenPlanCategory = 1,
-		ZoomOxygenGenerator = 2,
-		ZoomUnrefrigeratedFood = 3,
-		OpenSkills = 4,
-		OpenReports = 5,
-		HostCallback = 6,
-	}
-
-	internal enum SyncedMessageKind : byte
-	{
-		Generic = 0,
-		Tutorial = 1,
-	}
-
-	internal sealed class NotificationRecord
-	{
-		public uint Id;
-		public SyncedNotificationKind Kind = SyncedNotificationKind.Plain;
-		public NotificationType Type = NotificationType.Neutral;
-		public string Title = string.Empty;
-		public string Tooltip = string.Empty;
-		public string NotifierName = string.Empty;
-		public string CustomNotificationId = string.Empty;
-
-		public bool ShowDismissButton;
-		public bool ClearOnClick;
-		public bool VolumeAttenuation = true;
-		public bool PlaySound = true;
-
-		public bool HasClickFocus;
-		public int ClickFocusNetId;
-		public int ClickFocusWorldId = -1;
-		public Vector3 ClickFocusPosition;
-		public int NotifierNetId;
-
-		public SyncedNotificationClickKind ClickKind = SyncedNotificationClickKind.None;
-		public string ClickArg = string.Empty;
-		public int ClickIntArg;
-
-		public NotificationValence Valence = NotificationValence.Good;
-		public int TargetMenu;
-		public int HighlightTargetNetId;
-
-		public SyncedMessageKind MessageKind = SyncedMessageKind.Generic;
-		public string MessageBody = string.Empty;
-		public string MessageTooltip = string.Empty;
-		public string MessageSound = string.Empty;
-		public NotificationType MessageType = NotificationType.Messages;
-		public bool MessageShowDialog = true;
-		public bool MessagePlaySound = true;
-		public bool MessageShowDismissButton = true;
-		public int TutorialMessageId;
-		public string VideoClipId = string.Empty;
-		public string VideoOverlayName = string.Empty;
-		public string VideoTitleText = string.Empty;
-		public string TutorialIcon = string.Empty;
-	}
-
-	internal static class NotificationSyncCodec
-	{
 		private const byte CurrentVersion = 1;
 		internal const int MaxEntries = 256;
 		private const int MaxBlobBytes = 4 * 1024 * 1024;
 
-		public static byte[] Encode(List<NotificationRecord> records)
+		public byte[] Encode(List<NotificationRecord> records)
 		{
 			using var stream = new MemoryStream();
 			using var writer = new BinaryWriter(stream, Encoding.UTF8, true);
@@ -100,7 +35,7 @@ namespace ONI_Together.Networking.OxySync.Codecs
 			return stream.ToArray();
 		}
 
-		public static bool TryDecode(byte[] data, out List<NotificationRecord> records)
+		public bool TryDecode(byte[] data, out List<NotificationRecord> records)
 		{
 			records = null;
 			if (data == null || data.Length == 0 || data.Length > MaxBlobBytes)

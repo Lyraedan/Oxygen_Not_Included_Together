@@ -1,6 +1,8 @@
+using ONI_Together.Networking.OxySync.Building;
 using HarmonyLib;
 using ONI_Together.Networking;
 using ONI_Together.Networking.Components;
+using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.Packets.Tools;
 using ONI_Together.Networking.Packets.World;
 using Shared.Profiling;
@@ -16,10 +18,13 @@ namespace ONI_Together.Patches.World
 
 			if (PrioritizeStatePacket.IsApplying) return;
 			if (DragToolPacket.ProcessingIncoming) return;
+			if (BuildingLifecycleSyncer.IsApplyingLifecycle) return;
 			if (!MultiplayerSession.InActiveSession) return;
 			if (__instance == null || __instance.gameObject == null) return;
 
 			if (!__instance.isSpawned) return;
+
+			BuildingLifecycleSyncer.NotifyObjectChanged(__instance.gameObject);
 
 			// Find or register NetId
 			var identity = __instance.gameObject.GetNetIdentity();
