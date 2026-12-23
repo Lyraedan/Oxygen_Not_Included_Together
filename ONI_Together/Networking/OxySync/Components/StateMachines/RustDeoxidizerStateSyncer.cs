@@ -127,11 +127,7 @@ namespace ONI_Together.Networking.OxySync.StateMachines
             if (_storage == null)
                 return;
 
-            if (_storageBlob != null && _storageBlob != _lastAppliedStorageBlob)
-            {
-                BuildingUtils.RebuildStorageFromBytes(_storage, _storageBlob);
-                _lastAppliedStorageBlob = _storageBlob;
-            }
+            BuildingUtils.TryRebuildStorageFromBytes(_storage, _storageBlob, ref _lastAppliedStorageBlob);
 
             _rustDeoxidizer.maxMass = _maxMass;
         }

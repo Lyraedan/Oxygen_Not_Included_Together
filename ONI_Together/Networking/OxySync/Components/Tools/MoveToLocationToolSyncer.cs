@@ -1,4 +1,5 @@
 using ONI_Together.DebugTools;
+using ONI_Together.Networking;
 using ONI_Together.Networking.Components;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
@@ -10,6 +11,8 @@ namespace ONI_Together.Networking.OxySync.Components.Tools
     [FixedInterestGroup]
     public class MoveToLocationToolSyncer : NetworkBehaviour
     {
+        internal static bool IsApplyingRemoteMove;
+
         internal enum MoveTargetKind
         {
             None,
@@ -165,6 +168,94 @@ namespace ONI_Together.Networking.OxySync.Components.Tools
             }
         }
 
+        public static void RequestCancelMoveToLocationHost(int targetNetId)
+        {
+            var syncer = Instance;
+            if (syncer == null)
+            {
+                DebugConsole.LogWarning($"[MoveToLocationToolSyncer] Cannot send cancel request, syncer missing. IsHostInSession={MultiplayerSession.IsHostInSession}");
+                return;
+            }
+
+            try
+            {
+                syncer.CallCommand(nameof(CmdCancelMoveToLocation), targetNetId);
+            }
+            catch (System.Exception ex)
+            {
+                DebugConsole.LogWarning($"[MoveToLocationToolSyncer] Failed to request cancel for NetId {targetNetId}. Error: {ex}");
+            }
+        }
+
+        public static void RequestCancelMoveMarkerHost(int markerNetId)
+        {
+            var syncer = Instance;
+            if (syncer == null)
+            {
+                DebugConsole.LogWarning($"[MoveToLocationToolSyncer] Cannot send marker cancel request, syncer missing. IsHostInSession={MultiplayerSession.IsHostInSession}");
+                return;
+            }
+
+            try
+            {
+                syncer.CallCommand(nameof(CmdCancelMoveMarker), markerNetId);
+            }
+            catch (System.Exception ex)
+            {
+                DebugConsole.LogWarning($"[MoveToLocationToolSyncer] Failed to request cancel for marker NetId {markerNetId}. Error: {ex}");
+            }
+        }
+
+        public static void BroadcastMoveCleared(Movable movable)
+        {
+            if (!MultiplayerSession.IsHostInSession || movable == null || movable.gameObject == null)
+                return;
+            if (Game.Instance == null || !Game.Instance.isSpawned || GameServerHardSync.IsHardSyncInProgress)
+                return;
+
+            var syncer = Instance;
+            if (syncer == null)
+                return;
+
+            var identity = movable.gameObject.GetExistingNetIdentity();
+            if (identity == null || identity.NetId == 0)
+                return;
+
+            try
+            {
+                syncer.CallClientRpc(nameof(RpcClearMove), identity.NetId);
+            }
+            catch (System.Exception ex)
+            {
+                DebugConsole.LogWarning($"[MoveToLocationToolSyncer] Failed to broadcast cleared move for NetId {identity.NetId}. Error: {ex}");
+            }
+        }
+
+        private static void ClearMarkedMovable(Movable movable)
+        {
+            if (movable == null || !movable.IsMarkedForMove)
+                return;
+
+            var proxy = movable.StorageProxy;
+            if (proxy != null && proxy.TryGetComponent(out CancellableMove cancellableMove) && cancellableMove != null)
+                cancellableMove.OnCancel(movable);
+
+            if (movable.IsMarkedForMove)
+                movable.ClearMove();
+        }
+
+        private static void ApplyMoveClearedOnClient(int targetNetId)
+        {
+            if (MultiplayerSession.IsHost)
+                return;
+            if (!NetworkIdentityRegistry.TryGet(targetNetId, out var go) || go == null)
+                return;
+            if (!go.TryGetComponent(out Movable movable) || movable == null || !movable.IsMarkedForMove)
+                return;
+
+            ClearMarkedMovable(movable);
+        }
+
         [Command]
         private void CmdClientMoveToLocation(int targetNetId, int targetCell)
         {
@@ -178,10 +269,41 @@ namespace ONI_Together.Networking.OxySync.Components.Tools
             CallClientRpc(nameof(RpcMoveToLocation), targetNetId, targetCell);
         }
 
+        [Command]
+        private void CmdCancelMoveToLocation(int targetNetId)
+        {
+            if (!NetworkIdentityRegistry.TryGet(targetNetId, out var go) || go == null)
+                return;
+            if (!go.TryGetComponent(out Movable movable) || movable == null)
+                return;
+
+            ClearMarkedMovable(movable);
+        }
+
+        [Command]
+        private void CmdCancelMoveMarker(int markerNetId)
+        {
+            if (!NetworkIdentityRegistry.TryGet(markerNetId, out var go) || go == null)
+                return;
+            if (!go.TryGetComponent(out CancellableMove cancellableMove) || cancellableMove == null)
+                return;
+
+            cancellableMove.CancelAll();
+        }
+
         [ClientRpc]
         private void RpcMoveToLocation(int targetNetId, int targetCell)
         {
             MoveToLocation(targetNetId, targetCell);
+        }
+
+        [ClientRpc]
+        private void RpcClearMove(int targetNetId)
+        {
+            if (MultiplayerSession.IsHost)
+                return;
+
+            ApplyMoveClearedOnClient(targetNetId);
         }
     }
 }
