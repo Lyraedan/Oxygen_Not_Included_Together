@@ -2,7 +2,6 @@
 using ONI_Together.DebugTools;
 using ONI_Together.Networking;
 using ONI_Together.Networking.Components;
-using ONI_Together.Networking.Packets.World;
 using System;
 using Shared.Profiling;
 using UnityEngine;
@@ -17,8 +16,8 @@ namespace ONI_Together.Patches.World
 		{
 			using var _ = Profiler.Scope();
 
-			// The host owns dig completion and sends the resulting drop explicitly.
-			// Spawning here on a client as well creates a second copy of the resource.
+			// The host owns dig completion and spawns the resulting drop. GroundItemLifecycleSyncer
+			// announces it through Pickupable.OnSpawn and reconciles any missed drops.
 			if (MultiplayerSession.IsClient)
 				return false;
 
@@ -42,59 +41,15 @@ namespace ONI_Together.Patches.World
 			Element element = ElementLoader.elements[element_idx];
 			Grid.Damage[cell] = 0f;
 			InvokePlaySoundForSubstance(element, vector);
-			//Instance.PlaySoundForSubstance(element, vector);
 			float num = mass * 0.5f;
 			if (!(num <= 0f))
 			{
 				GameObject gameObject = element.substance.SpawnResource(vector, num, temperature, disease_idx, disease_count);
-				NetworkIdentity networkIdentity = gameObject.GetComponent<NetworkIdentity>();
 
 				Pickupable component = gameObject.GetComponent<Pickupable>();
 				if (component != null && component.GetMyWorld() != null && component.GetMyWorld().worldInventory.IsReachable(component))
 				{
 					PopFXManager.Instance.SpawnFX(PopFXManager.Instance.sprite_Resource, Mathf.RoundToInt(num) + " " + element.name, gameObject.transform);
-				}
-
-				if (MultiplayerSession.IsHost)
-				{
-					// Bug-D: host-side NetId=0 race. SpawnResource should have triggered
-					// OnSpawn→RegisterIdentity synchronously, but some prefabs lack a
-					// NetworkIdentity, or Grid.WidthInCells==0 during world-load skips
-					// registration. Force a registration retry, then skip the send if
-					// we still don't have a valid NetId — otherwise clients receive a
-					// packet keyed to 0 and every subsequent pickup/update never matches.
-					if (networkIdentity == null)
-					{
-						DebugConsole.LogWarning($"[WorldDamagePatch] spawned ore '{gameObject.name}' has no NetworkIdentity; skipping sync");
-					}
-					else
-					{
-						if (networkIdentity.NetId == 0)
-							networkIdentity.RegisterIdentity();
-
-						if (networkIdentity.NetId == 0)
-						{
-							DebugConsole.LogWarning($"[WorldDamagePatch] NetId still 0 after RegisterIdentity for '{gameObject.name}'; skipping spawn sync (client will be short one item)");
-						}
-						else
-						{
-							Vector3 pos = Grid.CellToPos(cell, CellAlignment.RandomInternal, Grid.SceneLayer.Ore);
-
-							var packet = new WorldDamageSpawnResourcePacket
-							{
-								NetId = networkIdentity.NetId,
-								Position = pos,
-								Mass = mass * 0.5f,
-								Temperature = temperature,
-								ElementIndex = element_idx,
-								DiseaseIndex = disease_idx,
-								DiseaseCount = disease_count
-							};
-
-							PacketSender.SendToAllClients(packet);
-							DebugConsole.Log("Sent spawn resource packet with netid " + networkIdentity.NetId);
-						}
-					}
 				}
 			}
 		}

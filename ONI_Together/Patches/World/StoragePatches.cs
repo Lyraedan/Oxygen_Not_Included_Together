@@ -43,7 +43,6 @@ namespace ONI_Together.Patches.World
                     IsCarrying = false
                 });
             }
-            SpawnUtils.BroadcastResourceSpawn(go);
         }
 
         // Storage.Drop and DropAll skip Storage.Remove, so a carrier's drop needs its own put-down.
