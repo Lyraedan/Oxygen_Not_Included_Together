@@ -1,5 +1,4 @@
 using ONI_Together.Networking.Components;
-using ONI_Together.Networking.Packets.Tools;
 using ONI_Together.Patches.World.Buildings;
 using Shared.Helpers;
 using System;
@@ -174,13 +173,13 @@ namespace ONI_Together.Networking.Rockets
 
 		/// <summary>
 		/// The game took an order on a module. On a client only the player's own goes to the host: not one the host
-		/// sent, one a replayed rocket change made, or one of a drag tool, which reaches the host as its packet.
+		/// sent or one a replayed rocket change made.
 		/// </summary>
 		public static void OnModuleOrder(KMonoBehaviour module, RocketModuleOrder order)
 		{
 			if (!MultiplayerSession.InActiveSession)
 				return;
-			if (MultiplayerSession.IsClient && (applyingOrder || Replaying || RocketFlight.Applying || DragToolPacket.ProcessingIncoming))
+			if (MultiplayerSession.IsClient && (applyingOrder || Replaying || RocketFlight.Applying))
 				return;
 			RocketSyncer.Of(module)?.SendModuleOrder(module.GetNetId(), order);
 		}
@@ -202,10 +201,12 @@ namespace ONI_Together.Networking.Rockets
 				}
 				else if (module.TryGetComponent<Deconstructable>(out var deconstructable))
 				{
-					if (order == RocketModuleOrder.Deconstruct)
-						deconstructable.QueueDeconstruction(MultiplayerSession.IsHost);
-					else
+					if (order == RocketModuleOrder.CancelDeconstruct)
 						deconstructable.CancelDeconstruction();
+					else if (MultiplayerSession.IsClient)
+						deconstructable.QueueDeconstruction(false);
+					else if (deconstructable.allowDeconstruction) // the rocket may have launched since the click
+						deconstructable.QueueDeconstruction(true);
 				}
 			}
 			finally
@@ -531,12 +532,14 @@ namespace ONI_Together.Networking.Rockets
 				if (craft != null && TryApplyModuleBuilt(craft, built))
 					yield break;
 			}
-			RocketLog.Warn($"client: finished module {built.Def} at cell {built.Cell}: neither it nor its ghost is in its rocket here, host NetId {built.NetId} not applied");
+			// no ghost here: the host's came from a change of material (Reconstructable), which sends none
+			if (craft == null || !TryApplyModuleBuilt(craft, built, needsGhost: false))
+				RocketLog.Warn($"client: finished module {built.Def} #{built.NetId} at cell {built.Cell} could not be built here");
 		}
 
-		private static bool TryApplyModuleBuilt(Clustercraft craft, RocketModuleBuilt built)
+		private static bool TryApplyModuleBuilt(Clustercraft craft, RocketModuleBuilt built, bool needsGhost = true)
 		{
-			var m = FindModule(craft.ModuleInterface, built.Cell, built.Def) ?? BuildFromGhost(craft.ModuleInterface, built);
+			var m = FindModule(craft.ModuleInterface, built.Cell, built.Def) ?? BuildModule(craft.ModuleInterface, built, needsGhost);
 			if (m == null)
 				return false;
 			var identity = m.gameObject.AddOrGet<NetworkIdentity>();
@@ -549,14 +552,21 @@ namespace ONI_Together.Networking.Rockets
 			return true;
 		}
 
-		private static RocketModuleCluster BuildFromGhost(CraftModuleInterface rocket, RocketModuleBuilt built)
+		private static RocketModuleCluster BuildModule(CraftModuleInterface rocket, RocketModuleBuilt built, bool needsGhost)
 		{
 			var def = Assets.GetBuildingDef(built.Def);
-			var ghost = def != null ? FindGhost(rocket, built.Cell, def) : null;
-			if (ghost == null)
+			if (def == null)
 				return null;
-			ghost.gameObject.DeleteObject();
-			Grid.Objects[built.Cell, (int)def.ObjectLayer] = null;
+			var ghost = FindGhost(rocket, built.Cell, def);
+			if (ghost != null)
+			{
+				ghost.gameObject.DeleteObject();
+				Grid.Objects[built.Cell, (int)def.ObjectLayer] = null;
+			}
+			else if (needsGhost || Grid.Objects[built.Cell, (int)def.ObjectLayer] != null)
+			{
+				return null;
+			}
 			var module = def.Build(built.Cell, Orientation.Neutral, null, Tags(built.Materials), built.Temperature,
 				string.IsNullOrEmpty(built.Facade) ? "DEFAULT_FACADE" : built.Facade, playsound: false, GameClock.Instance.GetTime()).GetComponent<RocketModuleCluster>();
 			// it joins the ghost's rocket before it spawns, as in Constructable.FinishConstruction
