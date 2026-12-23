@@ -209,5 +209,17 @@ namespace ONI_Together.Patches.World
 					seat.HostDeconstructed();
 			}
 		}
+
+		/// <summary>The same for a module that melts or is deleted; after a deconstruction the seat is empty by now.</summary>
+		[HarmonyPatch(typeof(BuildingComplete), nameof(BuildingComplete.OnCleanUp))]
+		public static class BuildingComplete_OnCleanUp_Patch
+		{
+			public static void Prefix(BuildingComplete __instance)
+			{
+				if (MultiplayerSession.IsHostInSession && !App.IsExiting && !Game.IsQuitting() && !GameServerHardSync.IsHardSyncInProgress
+					&& __instance.TryGetComponent<RocketSeatSyncer>(out var seat))
+					seat.HostDeconstructed();
+			}
+		}
 	}
 }
