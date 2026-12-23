@@ -15,6 +15,12 @@ namespace ONI_Together.Patches.World
 	{
 		private static bool IsModule(Component building) => building != null && building.TryGetComponent<RocketModuleCluster>(out _);
 
+		/// <summary>
+		/// Another player's cancel drag names a cell, and the modules may have moved into it since. That player's
+		/// game sent the order by NetId too, so the drag leaves modules alone.
+		/// </summary>
+		private static bool IsRemoteDrag(Component building) => DragToolPacket.ProcessingIncoming && IsModule(building);
+
 		[HarmonyPatch(typeof(Deconstructable), nameof(Deconstructable.QueueDeconstruction), typeof(bool))]
 		public static class Deconstructable_QueueDeconstruction_Patch
 		{
@@ -28,11 +34,17 @@ namespace ONI_Together.Patches.World
 		[HarmonyPatch(typeof(Deconstructable), nameof(Deconstructable.CancelDeconstruction))]
 		public static class Deconstructable_CancelDeconstruction_Patch
 		{
-			public static void Prefix(Deconstructable __instance, out bool __state) => __state = __instance.IsMarkedForDeconstruction();
+			public static bool Prefix(Deconstructable __instance, out bool __state)
+			{
+				bool skip = IsRemoteDrag(__instance);
+				__state = !skip && __instance.IsMarkedForDeconstruction();
+				return !skip;
+			}
 
 			public static void Postfix(Deconstructable __instance, bool __state)
 			{
-				if (__state && IsModule(__instance))
+				// on a client, one the game made itself (SetAllowDeconstruction(false), a module that moves) is no order
+				if (__state && IsModule(__instance) && (!MultiplayerSession.IsClient || __instance.allowDeconstruction))
 					RocketModuleOps.OnModuleOrder(__instance, RocketModuleOrder.CancelDeconstruct);
 			}
 		}
@@ -40,11 +52,19 @@ namespace ONI_Together.Patches.World
 		[HarmonyPatch(typeof(Constructable), nameof(Constructable.OnCancel))]
 		public static class Constructable_OnCancel_Patch
 		{
+			public static bool Prefix(Constructable __instance) => !IsRemoteDrag(__instance);
+
 			public static void Postfix(Constructable __instance)
 			{
-				if (IsModule(__instance))
+				if (IsModule(__instance) && !DragToolPacket.ProcessingIncoming)
 					RocketModuleOps.OnModuleOrder(__instance, RocketModuleOrder.CancelBuild);
 			}
+		}
+
+		[HarmonyPatch(typeof(ReorderableBuilding), nameof(ReorderableBuilding.OnCancel))]
+		public static class ReorderableBuilding_OnCancel_Patch
+		{
+			public static bool Prefix(ReorderableBuilding __instance) => !IsRemoteDrag(__instance);
 		}
 
 		[HarmonyPatch(typeof(Deconstructable), nameof(Deconstructable.OnCompleteWork))]
