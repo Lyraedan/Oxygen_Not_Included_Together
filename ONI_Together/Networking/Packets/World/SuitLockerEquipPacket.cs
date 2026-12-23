@@ -99,7 +99,7 @@ namespace ONI_Together.Networking.Packets.World
 
 			// The calls below assign, unassign and may request a new suit; the host does that on its side.
 			AssignmentPacket.IsApplying = true;
-			BuildingConfigPacket.IsApplyingPacket = true;
+			BuildingConfigPacket.BeginApplyingPacket();
 			try
 			{
 				if (Equip)
@@ -110,7 +110,7 @@ namespace ONI_Together.Networking.Packets.World
 			finally
 			{
 				AssignmentPacket.IsApplying = false;
-				BuildingConfigPacket.IsApplyingPacket = false;
+				BuildingConfigPacket.EndApplyingPacket();
 			}
 		}
 	}

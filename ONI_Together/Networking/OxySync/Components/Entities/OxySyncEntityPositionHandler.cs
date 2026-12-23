@@ -107,6 +107,10 @@ namespace ONI_Together.Networking.OxySync.Components
             _lastPosition = transform.position;
             _shownFlipX = kbac != null && kbac.FlipX;
             _shownFlipY = kbac != null && kbac.FlipY;
+
+            // Temp force entity to sync positions, there is an issue where *some* not all critters positions get stale.
+            SyncInterval = 0.033f; // 30 Hz for duplicants
+            InterestGroup = -1;
         }
 
         [Server]
@@ -114,17 +118,9 @@ namespace ONI_Together.Networking.OxySync.Components
         {
             base.ServerUpdate();
 
-            if (facing != null)
-            {
-                _netFlipX = facing.GetFacing();
-                if (kbac != null)
-                    _netFlipY = kbac.FlipY;
-            }
-            else if (kbac != null)
-            {
-                _netFlipX = kbac.FlipX;
+            _netFlipX = GetCurrentFlipX();
+            if (kbac != null)
                 _netFlipY = kbac.FlipY;
-            }
 
             if (navigator != null && navigator.CurrentNavType != NavType.NumNavTypes)
                 _netNavType = navigator.CurrentNavType;
@@ -298,9 +294,16 @@ namespace ONI_Together.Networking.OxySync.Components
             return Time.unscaledTime - _lastAcceptedSnapshotTime > STALE_THRESHOLD;
         }
 
+        private bool GetCurrentFlipX()
+        {
+            if (facing != null)
+                return facing.GetFacing();
+            return kbac != null && kbac.FlipX;
+        }
+
         protected override void OnServerPositionRequest(ulong requesterId)
         {
-            bool flipX = kbac != null && kbac.FlipX;
+            bool flipX = GetCurrentFlipX();
             bool flipY = kbac != null && kbac.FlipY;
             NavType navType = navigator != null && navigator.CurrentNavType != NavType.NumNavTypes ? navigator.CurrentNavType : NavType.Floor;
             CallTargetRpc(requesterId, nameof(TargetRpcReceiveFullState), transform.position, flipX, flipY, navType);
@@ -320,14 +323,16 @@ namespace ONI_Together.Networking.OxySync.Components
             ResetSnapshots(position, _netRotation, _netScale);
 
             transform.SetPosition(position);
-            if (facing != null)
+            if (facing != null && facing.GetFacing() != flipX)
             {
                 facing.SetFacing(flipX);
             }
             if (kbac != null)
             {
-                kbac.FlipX = flipX;
-                kbac.FlipY = flipY;
+                if (kbac.FlipX != flipX)
+                    kbac.FlipX = flipX;
+                if (kbac.FlipY != flipY)
+                    kbac.FlipY = flipY;
             }
 
             if (navigator != null)

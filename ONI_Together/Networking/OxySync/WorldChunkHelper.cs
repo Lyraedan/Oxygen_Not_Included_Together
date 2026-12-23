@@ -49,5 +49,49 @@ namespace ONI_Together.Networking.OxySync
 				for (int cx = scx; cx <= ecx; cx++)
 					yield return GetGroupId(worldId, cx, cy);
 		}
+
+		public static bool IsChunkFullyFogged(int worldId, int chunkX, int chunkY)
+		{
+			if (!PropertyTextures.IsFogOfWarEnabled)
+				return false;
+			if (Grid.Visible == null || Grid.WidthInCells <= 0 || Grid.HeightInCells <= 0)
+				return false;
+
+			int startX = chunkX * ChunkSize;
+			int startY = chunkY * ChunkSize;
+			int endX = Mathf.Min(startX + ChunkSize, Grid.WidthInCells);
+			int endY = Mathf.Min(startY + ChunkSize, Grid.HeightInCells);
+			if (startX >= endX || startY >= endY)
+				return false;
+
+			bool foundWorldCell = false;
+			for (int y = startY; y < endY; y++)
+			{
+				int row = y * Grid.WidthInCells;
+				for (int x = startX; x < endX; x++)
+				{
+					int cell = row + x;
+					if (Grid.WorldIdx != null && Grid.WorldIdx[cell] != worldId)
+						continue;
+					foundWorldCell = true;
+					if (Grid.Visible[cell] > 0)
+						return false;
+				}
+			}
+			return foundWorldCell;
+		}
+
+		public static bool IsGroupFullyFogged(int groupId)
+		{
+			if (groupId < GROUP_BASE)
+				return false;
+			int worldId = groupId / GROUP_BASE - 1;
+			int remainder = groupId % GROUP_BASE;
+			int chunkY = remainder / MAX_CHUNKS_AXIS;
+			int chunkX = remainder % MAX_CHUNKS_AXIS;
+			if (worldId < 0 || chunkX < 0 || chunkY < 0)
+				return false;
+			return IsChunkFullyFogged(worldId, chunkX, chunkY);
+		}
 	}
 }

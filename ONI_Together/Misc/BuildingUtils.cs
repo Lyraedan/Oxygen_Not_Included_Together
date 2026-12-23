@@ -74,6 +74,33 @@ namespace ONI_Together.Misc
             RebuildFromBlob(storage, data, diseaseReason);
         }
 
+        public static bool StorageBlobsEqual(byte[] a, byte[] b)
+        {
+            if (ReferenceEquals(a, b))
+                return true;
+            if (a == null || b == null || a.Length != b.Length)
+                return false;
+
+            for (int i = 0; i < a.Length; i++)
+            {
+                if (a[i] != b[i])
+                    return false;
+            }
+            return true;
+        }
+
+        public static bool TryRebuildStorageFromBytes(Storage storage, byte[] data, ref byte[] lastAppliedBlob, string diseaseReason = "Multiplayer Sync")
+        {
+            if (storage == null || data == null)
+                return false;
+            if (StorageBlobsEqual(data, lastAppliedBlob))
+                return false;
+
+            RebuildStorageFromBytes(storage, data, diseaseReason);
+            lastAppliedBlob = data;
+            return true;
+        }
+
         public static void RebuildStorageFromData(Storage storage, Dictionary<string, Variant> data, string keyPrefix = "", string diseaseReason = "Multiplayer Sync")
         {
             if (storage == null) return;
@@ -131,6 +158,9 @@ namespace ONI_Together.Misc
                         if (diseaseIdx != byte.MaxValue)
                             pe.AddDisease(diseaseIdx, diseaseCount, diseaseReason);
                     }
+                    // a stored critter: this copy is the host's, not a client-local spawn
+                    if (scrapObject.TryGetComponent<Scripts.Creatures.CreatureMultiplayerInitializer>(out var initializer))
+                        initializer.MarkHostSpawned();
                     scrapObject.SetActive(true);
                     // block_events also skips the item's own OnStore, so the item would not know it is stored:
                     // it would stay visible and selectable on the floor next to the storage and be saved twice.

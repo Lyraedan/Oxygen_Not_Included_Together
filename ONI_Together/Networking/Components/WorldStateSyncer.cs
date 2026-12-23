@@ -1,4 +1,5 @@
 using ONI_Together.DebugTools;
+using ONI_Together.Networking.OxySync.OxyRecon;
 using ONI_Together.Networking.Packets.World;
 using ONI_Together.Networking.Trackers;
 using ONI_Together.Networking.Transport.Steamworks;
@@ -276,7 +277,7 @@ namespace ONI_Together.Networking.Components
 					{
 						case 0: SyncDigging(); break;
 						case 1: SyncChores(); break;
-						case 2: SyncResearchProgress(); break;
+						case 2: break; // Research is synced via OxySync
 						case 3: SteamLobby.UpdateGameInfo(); break; // Update lobby metadata
 					}
 				}
@@ -485,113 +486,6 @@ namespace ONI_Together.Networking.Components
 			catch (System.Exception ex)
 			{
 				DebugConsole.LogError($"[WorldStateSyncer] Error in OnChoreStateReceived: {ex.Message}");
-			}
-		}
-
-		// --- Research Logic ---
-		private void SyncResearch()
-		{
-			using var _ = Profiler.Scope();
-
-			if (Db.Get().Techs == null || Research.Instance == null) return;
-
-			try
-			{
-				var packet = new ResearchStatePacket();
-
-				// Include the current active research
-				var activeResearch = Research.Instance.GetActiveResearch();
-				packet.ActiveTechId = activeResearch?.tech?.Id ?? string.Empty;
-
-				// Include the research queue
-				try
-				{
-					var queueField = HarmonyLib.AccessTools.Field(typeof(Research), "queuedTech");
-					if (queueField != null)
-					{
-						var queue = queueField.GetValue(Research.Instance) as System.Collections.IList;
-						if (queue != null)
-						{
-							foreach (var item in queue)
-							{
-								var techInstance = item as TechInstance;
-								if (techInstance?.tech != null)
-								{
-									packet.QueuedTechIds.Add(techInstance.tech.Id);
-								}
-							}
-						}
-					}
-				}
-				catch { }
-
-				if (Db.Get().Techs != null)
-				{
-					foreach (var tech in Db.Get().Techs.resources)
-					{
-						var techInst = Research.Instance.Get(tech);
-						if (techInst != null && techInst.IsComplete())
-						{
-							packet.UnlockedTechIds.Add(tech.Id);
-						}
-					}
-				}
-
-				PacketSender.SendToAllClients(packet, PacketSendMode.Unreliable);
-			}
-			catch (System.Exception ex)
-			{
-				DebugConsole.LogError($"[WorldStateSyncer] Error in SyncResearch: {ex.Message}");
-			}
-		}
-
-		// --- Research Progress Logic ---
-		private void SyncResearchProgress()
-		{
-			using var _ = Profiler.Scope();
-
-			if (Research.Instance == null) return;
-
-			var sw = System.Diagnostics.Stopwatch.StartNew();
-			try
-			{
-				var activeResearch = Research.Instance.GetActiveResearch();
-				if (activeResearch == null || activeResearch.tech == null) return;
-
-				var techInstance = activeResearch;
-				var tech = techInstance.tech;
-
-				// Calculate total progress percentage
-				float totalCost = 0f;
-				float totalProgress = 0f;
-
-				foreach (var researchType in tech.costsByResearchTypeID.Keys)
-				{
-					float cost = tech.costsByResearchTypeID[researchType];
-					float points = techInstance.progressInventory.PointsByTypeID.ContainsKey(researchType)
-						? techInstance.progressInventory.PointsByTypeID[researchType]
-						: 0f;
-
-					totalCost += cost;
-					totalProgress += Mathf.Min(points, cost);
-				}
-
-				float progressPercent = totalCost > 0 ? totalProgress / totalCost : 0f;
-
-				var packet = new ResearchProgressPacket
-				{
-					TechId = tech.Id,
-					Progress = progressPercent
-				};
-
-				PacketSender.SendToAllClients(packet, PacketSendMode.Unreliable);
-
-				sw.Stop();
-				SyncStats.RecordSync(SyncStats.Research, 1, 20, sw.ElapsedMilliseconds);
-			}
-			catch (System.Exception ex)
-			{
-				DebugConsole.LogError($"[WorldStateSyncer] Error in SyncResearchProgress: {ex.Message}");
 			}
 		}
 
@@ -845,10 +739,11 @@ namespace ONI_Together.Networking.Components
 					int cell = y * Grid.WidthInCells + x;
 					if (!Grid.IsValidCell(cell)) continue;
 
+					ushort previousElement = _shadowElements[cell];
 					ushort currentElement = Grid.ElementIdx[cell];
 					float currentMass = Grid.Mass[cell];
 
-					bool elementChanged = currentElement != _shadowElements[cell];
+					bool elementChanged = currentElement != previousElement;
 					bool changed = elementChanged || Mathf.Abs(currentMass - _shadowMass[cell]) > 0.01f; // 10g threshold
 
 					if (changed)
@@ -856,6 +751,29 @@ namespace ONI_Together.Networking.Components
 						// Update Shadow
 						_shadowElements[cell] = currentElement;
 						_shadowMass[cell] = currentMass;
+
+						// The host sim may still report the cell's old gas/liquid in the short window
+						// after a tile completes. Never queue that stale element over a constructed tile.
+						if (WorldUpdatePacket.IsCellOwnedBySolidTile(cell))
+							continue;
+
+						// Natural solid terrain is owned by WorldTileLifecycleSyncer. Gas/liquid
+						// updates still flow through when the current host cell is not solid.
+						if (WorldTilePresenceDomain.IsNaturalSolidTile(cell))
+							continue;
+
+						// Solid -> vacuum is also a tile structural edit. Sending the vacuum here
+						// would race the tile domain and keep tile removals on the legacy path.
+						if (elementChanged
+							&& previousElement < ElementLoader.elements.Count
+							&& ElementLoader.elements[previousElement] != null
+							&& ElementLoader.elements[previousElement].IsSolid
+							&& currentElement < ElementLoader.elements.Count
+							&& ElementLoader.elements[currentElement] != null
+							&& ElementLoader.elements[currentElement].IsVacuum)
+						{
+							continue;
+						}
 
 						// Queue for Network (element transitions sent Reliable to prevent ghost tiles/desyncs)
 						ONI_Together.Misc.World.WorldUpdateBatcher.Queue(new WorldUpdatePacket.CellUpdate

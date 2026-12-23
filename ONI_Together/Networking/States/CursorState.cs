@@ -8,7 +8,7 @@
 		DIG,           // Dig terrain
 		CANCEL,        // Cancel tasks
 		DECONSTRUCT,   // Deconstruct buildings
-		PRIORITIZE,    // Set priority levels >= 5
+		PRIORITIZE,    // Set priority levels >= 5 or top priority
 		DEPRIORITIZE,  // Set priority levels < 5
 		SWEEP,         // Mark items to be swept
 		MOP,           // Mop up liquids
@@ -33,6 +33,11 @@
 		SANDBOX_REVEAL,
 		SANDBOX_CLEAR_FLOOR,
 		SANDBOX_CRITTER,
-		SANDBOX_STORY_TRAIT
+		SANDBOX_STORY_TRAIT,
+		// Menus
+		MENU_RESEARCH,
+		MENU_SKILLS,
+		MENU_STARMAP,
+		MENU_PRINTING_POD
 	}
 }

@@ -20,6 +20,9 @@ namespace ONI_Together.Networking.OxySync.Components
         private bool _reactionDirty;
         private bool _wasteDirty;
         private float _storageSyncTimer;
+        private byte[] _lastAppliedSupplyStorageBlob;
+        private byte[] _lastAppliedReactionStorageBlob;
+        private byte[] _lastAppliedWasteStorageBlob;
 
         private const float STORAGE_SYNC_DELAY = 0.2f;
 
@@ -221,12 +224,9 @@ namespace ONI_Together.Networking.OxySync.Components
 
             var sm = _smi.sm;
 
-            if (_supplyStorageBlob != null)
-                BuildingUtils.RebuildStorageFromBytes(_supplyStorage, _supplyStorageBlob);
-            if (_reactionStorageBlob != null)
-                BuildingUtils.RebuildStorageFromBytes(_reactionStorage, _reactionStorageBlob);
-            if (_wasteStorageBlob != null)
-                BuildingUtils.RebuildStorageFromBytes(_wasteStorage, _wasteStorageBlob);
+            BuildingUtils.TryRebuildStorageFromBytes(_supplyStorage, _supplyStorageBlob, ref _lastAppliedSupplyStorageBlob);
+            BuildingUtils.TryRebuildStorageFromBytes(_reactionStorage, _reactionStorageBlob, ref _lastAppliedReactionStorageBlob);
+            BuildingUtils.TryRebuildStorageFromBytes(_wasteStorage, _wasteStorageBlob, ref _lastAppliedWasteStorageBlob);
 
             if (_reactionStorageBlob != null)
             {
