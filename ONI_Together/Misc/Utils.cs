@@ -212,11 +212,26 @@ namespace ONI_Together.Misc
 			if (behavior.IsNullOrDestroyed() || !behavior.TryGetComponent<KSelectable>(out var selectable))
 				return;
 
-			if(SelectTool.Instance?.selected == selectable)
-			{
-				SelectTool.Instance.Select(null);
-				SelectTool.Instance.Select(selectable);
-			}
+			if (SelectTool.Instance?.selected != selectable || Utils.IsEditingInputField())
+				return;
+
+			var details = DetailsScreen.Instance;
+			if (details != null && details.target == behavior.gameObject && details.gameObject.activeInHierarchy)
+				details.RefreshTitle();
+		}
+
+		public static bool IsEditingInputField()
+		{
+			using var _ = Profiler.Scope();
+
+			var selected = UnityEngine.EventSystems.EventSystem.current?.currentSelectedGameObject;
+			if (selected == null)
+				return false;
+
+			if (selected.TryGetComponent<TMP_InputField>(out var tmp) && tmp.isFocused)
+				return true;
+
+			return selected.TryGetComponent<UnityEngine.UI.InputField>(out var legacy) && legacy.isFocused;
 		}
 
 		private static ChunkData CreateChunk(int x0, int y0, int width, int height)
@@ -616,6 +631,17 @@ namespace ONI_Together.Misc
 
             int scheduleIndex = schedules.IndexOf(schedule);
 			return scheduleIndex;
+        }
+        #endregion
+
+        #region Array Extensions
+        public static bool ByteArraysEqual(byte[] a, byte[] b)
+        {
+            if (ReferenceEquals(a, b)) return true;
+            if (a == null || b == null || a.Length != b.Length) return false;
+            for (int i = 0; i < a.Length; i++)
+                if (a[i] != b[i]) return false;
+            return true;
         }
         #endregion
 

@@ -172,6 +172,7 @@ public static class SaveHelper
 			App.LoadScene("frontend");
 		}
 
+		TryCaptureDisconnectSnapshot();
 		yield return new WaitForSeconds(5);
 
 		try
@@ -461,6 +462,70 @@ public static class SaveHelper
 
 		var path = SaveLoader.GetActiveSaveFilePath();
 		SaveLoader.Instance.Save(path); // Saves current state to that file
+	}
+
+	private const string DISCONNECT_SNAPSHOT_SUFFIX = " - Disconnect Snapshot";
+
+	private static bool _disconnectSnapshotAttempted;
+
+	internal static void ResetDisconnectSnapshotState()
+	{
+		_disconnectSnapshotAttempted = false;
+	}
+
+	internal static string GetDisconnectSnapshotPath(string activeSavePath, string suffix)
+	{
+		if (string.IsNullOrEmpty(activeSavePath) || string.IsNullOrEmpty(suffix))
+			return null;
+
+		string folder = Path.GetDirectoryName(activeSavePath);
+		if (string.IsNullOrEmpty(folder))
+			return null;
+
+		foreach (char invalid in Path.GetInvalidFileNameChars())
+			suffix = suffix.Replace(invalid, '_');
+
+		string colonyName = Path.GetFileNameWithoutExtension(activeSavePath);
+		string snapshotPath = Path.Combine(folder, $"{colonyName}{suffix.TrimEnd()}.sav");
+		if (string.Equals(Path.GetFullPath(snapshotPath), Path.GetFullPath(activeSavePath), StringComparison.OrdinalIgnoreCase))
+			return null;
+
+		return snapshotPath;
+	}
+
+	internal static bool TryCaptureDisconnectSnapshot()
+	{
+		using var _ = Profiler.Scope();
+
+		if (_disconnectSnapshotAttempted)
+			return false;
+
+		try
+		{
+			if (MultiplayerSession.IsHost || !Utils.IsInGame())
+				return false;
+
+			if (GameClient.IsHardSyncInProgress || IsLoadingMultiplayerSave)
+				return false;
+
+			if (Game.Instance == null || SaveLoader.Instance == null || !Game.Instance.CanSave())
+				return false;
+
+			string activeSavePath = SaveLoader.GetActiveSaveFilePath();
+			string snapshotPath = GetDisconnectSnapshotPath(activeSavePath, DISCONNECT_SNAPSHOT_SUFFIX);
+			if (string.IsNullOrEmpty(snapshotPath))
+				return false;
+
+			_disconnectSnapshotAttempted = true;
+			SaveLoader.Instance.Save(snapshotPath, isAutoSave: false, updateSavePointer: false);
+			DebugConsole.Log($"[SaveHelper] Saved disconnect snapshot to {snapshotPath}");
+			return true;
+		}
+		catch (Exception e)
+		{
+			DebugConsole.LogWarning($"[SaveHelper] Failed to save disconnect snapshot: {e}");
+			return false;
+		}
 	}
 
 	public static void LoadDownloadedSave(string fileName)

@@ -2,6 +2,7 @@ using HarmonyLib;
 using ONI_Together.DebugTools;
 using ONI_Together.Networking;
 using ONI_Together.Networking.Components;
+using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.Packets.World;
 using Shared.Profiling;
 
@@ -15,19 +16,25 @@ namespace ONI_Together.Patches.World.SideScreen
     {
         public static void Postfix(SingleEntityReceptacle __instance)
         {
-	        using var _ = Profiler.Scope();
+		using var _ = Profiler.Scope();
 
             var receptacleIdentity = __instance.gameObject.AddOrGet<NetworkIdentity>();
             receptacleIdentity.RegisterIdentity();
+
+            if (__instance is PlantablePlot plot && plot != null)
+                plot.gameObject.AddOrGet<PlantPlotSyncer>();
         }
     }
 
     [HarmonyPatch(typeof(SingleEntityReceptacle), nameof(SingleEntityReceptacle.CreateOrder))]
 	public static class SingleEntityReceptacle_CreateOrder_Patch
 	{
-		public static bool Prefix()
+		public static bool Prefix(SingleEntityReceptacle __instance)
 		{
+			using var _ = Profiler.Scope();
+
 			if (!MultiplayerSession.InActiveSession) return true;
+			if (__instance is PlantablePlot) return true; // PlantPlotPatches owns plant plots
 			if (MultiplayerSession.IsHost) return true;
 			return false; // Client: skip CreateOrder to prevent preview plant; Postfix still sends packet
 		}
@@ -38,7 +45,8 @@ namespace ONI_Together.Patches.World.SideScreen
 
             if (BuildingConfigPacket.IsApplyingPacket) return;
 			if (!MultiplayerSession.InActiveSession) return;
-			if (__instance.IsNullOrDestroyed()) return;
+			if (__instance == null || __instance.IsNullOrDestroyed()) return;
+			if (__instance is PlantablePlot) return; // PlantPlotPatches owns plant plots
 
             var identity = __instance.gameObject.GetComponent<NetworkIdentity>();
 			if (!identity)
@@ -80,9 +88,22 @@ namespace ONI_Together.Patches.World.SideScreen
 	[HarmonyPatch(typeof(SingleEntityReceptacle), nameof(SingleEntityReceptacle.CancelActiveRequest))]
 	public static class SingleEntityReceptacle_CancelActiveRequest_Patch
 	{
-		public static bool Prefix()
+		public static bool Prefix(SingleEntityReceptacle __instance)
 		{
+			using var _ = Profiler.Scope();
+
 			if (!MultiplayerSession.InActiveSession) return true;
+			if (PlantLifecycleSyncer.IsApplyingState || PlantPlotSyncer.IsApplyingRemoteState) return true;
+			if (BuildingConfigPacket.IsApplyingPacket) return true;
+
+			if (__instance is PlantablePlot plot && plot != null &&
+				plot.TryGetComponent<PlantPlotSyncer>(out var plotSyncer) && plotSyncer != null)
+			{
+				if (MultiplayerSession.IsHost) return true;
+				plotSyncer.RequestCancel();
+				return false;
+			}
+
 			if (MultiplayerSession.IsHost) return true;
 			return false; // Client: skip, let host handle it
 		}
@@ -93,7 +114,17 @@ namespace ONI_Together.Patches.World.SideScreen
 
 			if (BuildingConfigPacket.IsApplyingPacket) return;
 			if (!MultiplayerSession.InActiveSession) return;
-			if (__instance.IsNullOrDestroyed()) return;
+			if (__instance == null || __instance.IsNullOrDestroyed()) return;
+
+			if (__instance is PlantablePlot plot)
+			{
+				if (MultiplayerSession.IsHostInSession && !PlantLifecycleSyncer.IsApplyingState)
+				{
+					if (plot != null && plot.TryGetComponent<PlantPlotSyncer>(out var plotSyncer) && plotSyncer != null)
+						plotSyncer.NotifyHostOrderChanged();
+				}
+				return;
+			}
 
             var identity = __instance.gameObject.GetComponent<NetworkIdentity>();
 			if (!identity)

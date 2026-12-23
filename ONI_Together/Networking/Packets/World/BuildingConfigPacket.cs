@@ -8,7 +8,6 @@ using UnityEngine;
 using HarmonyLib;
 using Shared.Profiling;
 using System.Security.Principal;
-using System.Threading.Tasks;
 using ONI_Together.Misc;
 
 namespace ONI_Together.Networking.Packets.World
@@ -34,10 +33,37 @@ namespace ONI_Together.Networking.Packets.World
 		public string StringValue = ""; // For tag names and text fields
 
 		public static bool IsApplyingPacket = false;
+		private static float _applyingResetAt = -1f;
         
 		// Delay refreshing because things like storage lockers cause lag
 		private static float _lastRefreshTime = -999f;
         private const float REFRESH_COOLDOWN = 0.1f; // ~30 frames at 60fps, consistent regardless of FPS
+        private const float APPLYING_GRACE_SECONDS = 0.015f;
+
+		internal static void BeginApplyingPacket()
+		{
+			IsApplyingPacket = true;
+			_applyingResetAt = -1f;
+		}
+
+		internal static void HoldApplyingPacket(float seconds)
+		{
+			IsApplyingPacket = true;
+			_applyingResetAt = Time.unscaledTime + seconds;
+		}
+
+		internal static void EndApplyingPacket()
+		{
+			IsApplyingPacket = false;
+			_applyingResetAt = -1f;
+		}
+
+		// Keeps the apply guard active briefly after a packet without using a background task.
+		internal static void TickApplyingState()
+		{
+			if (IsApplyingPacket && _applyingResetAt >= 0f && Time.unscaledTime >= _applyingResetAt)
+				EndApplyingPacket();
+		}
 
         public void Serialize(BinaryWriter writer)
 		{
@@ -109,17 +135,13 @@ namespace ONI_Together.Networking.Packets.World
 			{
 				try
 				{
-					IsApplyingPacket = true;
+					BeginApplyingPacket();
 					ApplyConfig(identity.gameObject);
 				}
 				finally
 				{
                     RefreshSideScreenIfOpen(identity.gameObject);
-                    Task.Run( async () =>
-                    {
-	                    await Task.Delay( 15 );
-	                    IsApplyingPacket = false;
-                    } );
+                    HoldApplyingPacket(APPLYING_GRACE_SECONDS);
 				}
 
                 // HOST RELAY: re-broadcast to the other clients, not back to the sender. Serialize()
@@ -161,16 +183,20 @@ namespace ONI_Together.Networking.Packets.World
             using var _ = Profiler.Scope();
             if (go == null) return;
 
+            // Never rebuild the screen while the player is typing in any input field.
+            if (Utils.IsEditingInputField()) return;
+
             if (Time.unscaledTime - _lastRefreshTime < REFRESH_COOLDOWN) return;
             _lastRefreshTime = Time.unscaledTime;
 
             try
             {
-                if (go.TryGetComponent<KSelectable>(out var selectable) && SelectTool.Instance.selected == selectable)
-                {
-                    SelectTool.Instance.Select(null, true);
-                    SelectTool.Instance.Select(selectable, true);
-                }
+                if (!go.TryGetComponent<KSelectable>(out var selectable) || SelectTool.Instance == null || SelectTool.Instance.selected != selectable)
+                    return;
+
+                var details = DetailsScreen.Instance;
+                if (details != null && details.target == go && details.gameObject.activeInHierarchy)
+                    details.Refresh(go);
             }
             catch (System.Exception e)
             {

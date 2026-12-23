@@ -1,7 +1,8 @@
-﻿using HarmonyLib;
+using ONI_Together.Networking.OxySync.Building;
+using HarmonyLib;
 using ONI_Together.DebugTools;
 using ONI_Together.Networking;
-using ONI_Together.Networking.Packets.Tools.Build;
+using ONI_Together.Networking.OxySync.Components;
 using System;
 using System.Collections.Generic;
 using Shared.Profiling;
@@ -9,70 +10,107 @@ using UnityEngine;
 
 namespace ONI_Together.Patches.ToolPatches.Build
 {
-    [HarmonyPatch(typeof(BuildTool), nameof(BuildTool.TryBuild))]
-    public static class BuildToolPatch
-    {
-        static void Prefix(BuildTool __instance, int cell)
-        {
-            using var _ = Profiler.Scope();
+	[HarmonyPatch(typeof(BuildTool), nameof(BuildTool.TryBuild))]
+	public static class BuildToolPatch
+	{
+		public struct Snapshot
+		{
+			public GameObject OnLayer;
+			public GameObject OnReplacementLayer;
+		}
 
-            try
-            {
-                var def = __instance.def;
-                if (def != null)
-                {
-                    DebugConsole.Log($"[BuildTool] Attempting to build: {def.PrefabID} at cell {cell}");
-                }
-            }
-            catch (Exception ex)
-            {
-                DebugConsole.LogError($"[BuildToolPatch.Prefix] {ex}");
-            }
-        }
+		private static bool _inTryBuild;
+		private static int _instantiated;
 
-        static void Postfix(BuildTool __instance, int cell)
-        {
-            using var _ = Profiler.Scope();
+		public static void NoteInstantiated()
+		{
+			if (_inTryBuild)
+				_instantiated++;
+		}
 
-            try
-            {
-                if (!MultiplayerSession.InActiveSession || __instance == null)
-                    return;
+		private static void Prefix(BuildTool __instance, int cell, out Snapshot __state)
+		{
+			using var _ = Profiler.Scope();
 
-                var def = __instance.def;
-                var selectedElements = __instance.selectedElements;
-                var orientation = __instance.GetBuildingOrientation;
+			__state = default;
+			_inTryBuild = true;
+			_instantiated = 0;
+			try
+			{
+				var def = __instance != null ? __instance.def : null;
+				if (def != null && Grid.IsValidCell(cell))
+					__state = Capture(def, cell);
+			}
+			catch (Exception ex)
+			{
+				DebugConsole.LogError($"[BuildToolPatch.Prefix] {ex}");
+			}
+		}
 
-                if (def == null || selectedElements == null)
-                    return;
+		private static void Finalizer()
+		{
+			_inTryBuild = false;
+		}
 
-                GameObject obj = Grid.Objects[cell, (int) def.ObjectLayer];
-                if (obj != null)
-                {
-                    DebugConsole.Log($"[BuildTool] Successfully placed {def.PrefabID} at cell {cell}");
-                }
-                else
-                {
-                    // It might be a ghost/preview, so we still send the packet!
-                    DebugConsole.Log($"[BuildTool] Placed intention/ghost for {def.PrefabID} at cell {cell}");
-                }
+		private static void Postfix(BuildTool __instance, int cell, Snapshot __state)
+		{
+			using var _ = Profiler.Scope();
 
-                bool instantBuild = DebugHandler.InstantBuildMode || (Game.Instance.SandboxModeActive && SandboxToolParameterMenu.instance.settings.InstantBuild);
-                var packet = new BuildPacket(
-                    def.PrefabID,
-                    cell,
-                    orientation,
-                    selectedElements,
-                    def.ObjectLayer,
-                    instantBuild
-                );
+			_inTryBuild = false;
+			try
+			{
+				if (!MultiplayerSession.InActiveSession || BuildingLifecycleSyncer.IsApplyingLifecycle)
+					return;
+				if (!MultiplayerSession.IsClient || __instance == null)
+					return;
 
-                PacketSender.SendToAllOtherPeers(packet);
-            }
-            catch (Exception ex)
-            {
-                DebugConsole.LogError($"[BuildToolPatch.Postfix] {ex}");
-            }
-        }
-    }
+				var def = __instance.def;
+				var selectedElements = __instance.selectedElements;
+				if (def == null || selectedElements == null || !Grid.IsValidCell(cell))
+					return;
+
+				var after = Capture(def, cell);
+				bool gridChanged =
+					(after.OnLayer != null && after.OnLayer != __state.OnLayer) ||
+					(after.OnReplacementLayer != null && after.OnReplacementLayer != __state.OnReplacementLayer);
+
+				if (_instantiated == 0 && !gridChanged)
+					return;
+
+				bool instantBuild = DebugHandler.InstantBuildMode
+					|| (Game.Instance.SandboxModeActive && SandboxToolParameterMenu.instance.settings.InstantBuild);
+				PrioritySetting priority = PlanScreen.Instance != null
+					? PlanScreen.Instance.GetBuildingPriority()
+					: new PrioritySetting(PriorityScreen.PriorityClass.basic, 5);
+
+				var materialTags = new List<string>();
+				foreach (var tag in selectedElements)
+				{
+					if (tag.IsValid)
+						materialTags.Add(tag.ToString());
+				}
+
+				BuildingLifecycleSyncer.RequestPlaceBuilding(
+					def.PrefabID,
+					cell,
+					__instance.GetBuildingOrientation,
+					materialTags,
+					string.IsNullOrEmpty(__instance.facadeID) ? "DEFAULT_FACADE" : __instance.facadeID,
+					priority,
+					instantBuild);
+			}
+			catch (Exception ex)
+			{
+				DebugConsole.LogError($"[BuildToolPatch.Postfix] {ex}");
+			}
+		}
+
+		private static Snapshot Capture(BuildingDef def, int cell)
+		{
+			var snapshot = new Snapshot { OnLayer = Grid.Objects[cell, (int)def.ObjectLayer] };
+			if (def.ReplacementLayer != ObjectLayer.NumLayers)
+				snapshot.OnReplacementLayer = Grid.Objects[cell, (int)def.ReplacementLayer];
+			return snapshot;
+		}
+	}
 }

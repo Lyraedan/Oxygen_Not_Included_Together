@@ -37,22 +37,15 @@ namespace ONI_Together.Networking
 				return 0;
 
 			
-			/* Backup
-			 int hash = GetDeterministicEntityId(go,false,false) ^ workable.GetType().Name.GetHashCode() ^ ((int)workable.workTime).GetHashCode()
-			   ^ workable.multitoolHitEffectTag.GetHashCode() ^ workable.multitoolContext.GetHashCode();
-			 */
-			
-			// Include cell and PrefabID directly so Workables without PrimaryElement
-			// (such as Diggable) still get a cell-deterministic NetId that matches
-			// between host and clients regardless of creation order.
+			// Only stable identity fields belong here. workTime, multitoolContext and
+			// multitoolHitEffectTag are mutated during OnSpawn (Diggable sets workTime
+			// to Infinity and picks its context from local element hardness), which can
+			// make host and client compute different NetIds for the same workable.
 			int entityHash = GetDeterministicEntityId(go, false, false);
-			int hash = cell.GetHashCode() // This might cause problems
+			int hash = cell.GetHashCode()
 				^ go.PrefabID().GetHashCode()
 				^ entityHash
-				^ workable.GetType().Name.GetHashCode()
-				^ ((int)workable.workTime).GetHashCode()
-				^ workable.multitoolHitEffectTag.GetHashCode()
-				^ workable.multitoolContext.GetHashCode();
+				^ workable.GetType().Name.GetHashCode();
 			int breakoff = 0;
 			while (NetworkIdentityRegistry.Exists(hash + breakoff))
 			{
@@ -62,6 +55,21 @@ namespace ONI_Together.Networking
 			return hash;
 		}
 
+
+		public static int GetDeterministicMovePlacerId(GameObject go)
+		{
+			using var _ = Profiler.Scope();
+
+			if (go == null) return 0;
+
+			int cell = Grid.PosToCell(go);
+			if (!Grid.IsValidCell(cell)) return 0;
+
+			// Move placers are created independently on each peer at the same cell, so
+			// host marker-removal broadcasts can only resolve the client copy with a
+			// deterministic id. Prefab differs from buildings, keeping the id separate.
+			return cell.GetHashCode() ^ go.PrefabID().GetHashCode() ^ ObjectLayer.MovePlacer.GetHashCode();
+		}
 
 		public static int GetDeterministicEntityId(GameObject go, bool useBreakOff = true, bool useCell = true)
 		{

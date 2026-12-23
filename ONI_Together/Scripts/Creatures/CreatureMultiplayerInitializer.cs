@@ -16,11 +16,25 @@ namespace ONI_Together.Scripts.Creatures
 		[MyCmpGet] KPrefabID kpref;
 
 		private bool HasInit = false;
+		private bool _hostSpawned = false;
+
+		public void MarkHostSpawned()
+		{
+			_hostSpawned = true;
+		}
 
 		public override void OnSpawn()
 		{
 			using var _ = Profiler.Scope();
 			base.OnSpawn();
+
+			if (CritterSpawnGuard.ShouldRejectLocalClientSpawn(_hostSpawned))
+			{
+				DebugConsole.LogWarning($"[CreatureMultiplayerInitializer] Rejected client-local spawn of '{gameObject.name}'; only the host may spawn critters.");
+				Util.KDestroyGameObject(gameObject);
+				return;
+			}
+
 			if (MultiplayerSession.InActiveSession)
 			{
 				FinalizeInit();
