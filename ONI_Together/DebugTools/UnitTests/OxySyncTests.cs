@@ -41,6 +41,26 @@ namespace ONI_Together.DebugTools.UnitTests
 			return UnitTestResult.Pass("OxySync identifiers use GetHashCode (deterministic on Unity Mono)");
 		}
 
+        [UnitTest(name: "Storage blobs compare by content, not array identity", category: "OxySync")]
+        public static UnitTestResult StorageBlobsCompareByContent()
+        {
+            byte[] first = { 1, 2, 3 };
+            byte[] sameContent = { 1, 2, 3 };
+
+            if (!BuildingUtils.StorageBlobsEqual(first, sameContent))
+                return UnitTestResult.Fail("Equal blobs in different arrays were treated as different");
+            if (!BuildingUtils.StorageBlobsEqual(null, null))
+                return UnitTestResult.Fail("Two null blobs should be equal");
+            if (BuildingUtils.StorageBlobsEqual(first, null))
+                return UnitTestResult.Fail("A blob should not equal null");
+            if (BuildingUtils.StorageBlobsEqual(first, new byte[] { 1, 2, 4 }))
+                return UnitTestResult.Fail("Different blob contents compared equal");
+            if (BuildingUtils.StorageBlobsEqual(first, new byte[] { 1, 2 }))
+                return UnitTestResult.Fail("Different blob lengths compared equal");
+
+            return UnitTestResult.Pass("Storage resends are comparable without reference equality");
+        }
+
         [UnitTest(name: "Snapshot timeline ignores clock skew and arrival jitter", category: "OxySync")]
         public static UnitTestResult SnapshotTimelineNormalizesRemoteTime()
         {

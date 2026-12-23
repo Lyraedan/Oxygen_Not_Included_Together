@@ -17,6 +17,7 @@ namespace ONI_Together.Networking.OxySync.Components
         private bool _isFlushToilet;
         private bool _storageDirty;
         private float _syncTimer;
+        private byte[] _lastAppliedStorageBlob;
         private const float STORAGE_SYNC_DELAY = 0.2f;
 
         [SyncVar(Hook = nameof(OnStorageChanged), SendMode = (int) PacketSendMode.ReliableImmediate)]
@@ -139,7 +140,8 @@ namespace ONI_Together.Networking.OxySync.Components
         {
             if (!_isFlushToilet || _storage == null || newValue == null) return;
 
-            BuildingUtils.RebuildStorageFromBytes(_storage, newValue);
+            if (!BuildingUtils.TryRebuildStorageFromBytes(_storage, newValue, ref _lastAppliedStorageBlob))
+                return;
 
             float totalWater = 0f;
             foreach (var item in _storage.items)

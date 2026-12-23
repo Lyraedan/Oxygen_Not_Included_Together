@@ -1,3 +1,4 @@
+using ONI_Together.Networking.OxySync.Components.Tools;
 using ONI_Together.Networking.Packets.Architecture;
 using System.IO;
 using Shared.Profiling;
@@ -43,7 +44,16 @@ namespace ONI_Together.Networking.Packets.World
 			// vanilla OnCancel path destroys the placer, instead of bare destroying it.
 			if (go.TryGetComponent<CancellableMove>(out var cancellableMove))
 			{
-				cancellableMove.CancelAll();
+				bool previous = MoveToLocationToolSyncer.IsApplyingRemoteMove;
+				MoveToLocationToolSyncer.IsApplyingRemoteMove = true;
+				try
+				{
+					cancellableMove.CancelAll();
+				}
+				finally
+				{
+					MoveToLocationToolSyncer.IsApplyingRemoteMove = previous;
+				}
 				return;
 			}
 

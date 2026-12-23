@@ -14,6 +14,7 @@ namespace ONI_Together.Networking.OxySync.Components
         private Storage _storage;
         private bool _storageDirty;
         private float _syncTimer;
+        private byte[] _lastAppliedStorageBlob;
         private const float STORAGE_SYNC_DELAY = 0.2f;
 
         [SyncVar(Hook = nameof(OnStorageChanged), SendMode = (int) PacketSendMode.Reliable)]
@@ -83,7 +84,7 @@ namespace ONI_Together.Networking.OxySync.Components
             if (_storage == null || newValue == null)
                 return;
 
-            BuildingUtils.RebuildStorageFromBytes(_storage, newValue);
+            BuildingUtils.TryRebuildStorageFromBytes(_storage, newValue, ref _lastAppliedStorageBlob);
         }
     }
 }

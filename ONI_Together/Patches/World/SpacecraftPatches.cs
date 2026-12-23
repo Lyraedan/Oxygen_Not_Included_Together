@@ -198,5 +198,16 @@ namespace ONI_Together.Patches.World
 
 			public static void Finalizer() => RocketSeatSyncer.EndRelease();
 		}
+
+		/// <summary>A seat's dupe comes out first, while the clients still have the module.</summary>
+		[HarmonyPatch(typeof(Deconstructable), nameof(Deconstructable.OnCompleteWork))]
+		public static class Deconstructable_OnCompleteWork_Patch
+		{
+			public static void Prefix(Deconstructable __instance)
+			{
+				if (MultiplayerSession.IsHostInSession && __instance.TryGetComponent<RocketSeatSyncer>(out var seat))
+					seat.HostDeconstructed();
+			}
+		}
 	}
 }

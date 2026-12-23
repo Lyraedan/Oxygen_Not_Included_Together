@@ -1,4 +1,5 @@
 using ONI_Together.Networking.Components;
+using ONI_Together.Networking.Packets.Tools;
 using ONI_Together.Patches.World.Buildings;
 using Shared.Helpers;
 using System;
@@ -15,6 +16,23 @@ namespace ONI_Together.Networking.Rockets
 		Convert = 3,   // ReorderableBuilding.ConvertModule
 		SwapUp = 4,    // ReorderableBuilding.SwapWithAbove
 		SwapDown = 5,  // ReorderableBuilding.SwapWithBelow
+	}
+
+	/// <summary>What a player orders on a standing module or on a module's ghost.</summary>
+	public enum RocketModuleOrder
+	{
+		Deconstruct = 1,
+		CancelDeconstruct = 2,
+		CancelBuild = 3,
+	}
+
+	/// <summary>A module the host's dupes finished from its ghost.</summary>
+	public class RocketModuleBuilt
+	{
+		public int Cell, NetId;
+		public string Def, GroupId, Facade;
+		public string[] Materials;
+		public float Temperature;
 	}
 
 	/// <summary>One rocket side-screen operation, as the host ran it.</summary>
@@ -137,14 +155,70 @@ namespace ONI_Together.Networking.Rockets
 		}
 
 		/// <summary>
-		/// A module finished from its ghost (RocketModuleCluster.OnNewConstruction). BuildCompletePacket builds it
-		/// on clients; its NetId and crew group follow here.
+		/// A module finished from its ghost (RocketModuleCluster.OnNewConstruction): clients build it from theirs.
 		/// </summary>
 		public static void OnHostModuleBuilt(RocketModuleCluster module)
 		{
 			if (!MultiplayerSession.IsHostInSession || !module.TryGetComponent<Building>(out var building))
 				return;
-			RocketSyncer.Of(module)?.SendModuleBuilt(Grid.PosToCell(module), building.Def.PrefabID, NetIdentityHelper.AddNetId(module.gameObject), HostGroupId(module.gameObject));
+			RocketSyncer.Of(module)?.SendModuleBuilt(Grid.PosToCell(module), building.Def.PrefabID, NetIdentityHelper.AddNetId(module.gameObject), HostGroupId(module.gameObject),
+				Names(module.GetComponent<Deconstructable>().constructionElements), module.GetComponent<PrimaryElement>().Temperature, module.GetComponent<BuildingFacade>().CurrentFacade ?? "");
+		}
+
+		/// <summary>A standing module goes, for any reason. One in space is part of its rocket's flight, not sent here.</summary>
+		public static void OnHostModuleRemoved(KMonoBehaviour module)
+		{
+			if (MultiplayerSession.IsHostInSession && Grid.IsValidCell(Grid.PosToCell(module)))
+				RocketSyncer.Of(module)?.SendModuleRemoved(module.GetNetId());
+		}
+
+		/// <summary>
+		/// The game took an order on a module. On a client only the player's own goes to the host: not one the host
+		/// sent, one a replayed rocket change made, or one of a drag tool, which reaches the host as its packet.
+		/// </summary>
+		public static void OnModuleOrder(KMonoBehaviour module, RocketModuleOrder order)
+		{
+			if (!MultiplayerSession.InActiveSession)
+				return;
+			if (MultiplayerSession.IsClient && (applyingOrder || Replaying || RocketFlight.Applying || DragToolPacket.ProcessingIncoming))
+				return;
+			RocketSyncer.Of(module)?.SendModuleOrder(module.GetNetId(), order);
+		}
+
+		private static bool applyingOrder;
+
+		/// <summary>On the host: a client's order, run like the host's own click. On a client: the host's.</summary>
+		public static void ApplyModuleOrder(int netId, RocketModuleOrder order)
+		{
+			if (!TryGetModule(netId, out var module))
+				return; // gone here already
+			applyingOrder = true;
+			try
+			{
+				if (order == RocketModuleOrder.CancelBuild)
+				{
+					if (module.GetComponent<Constructable>() != null)
+						module.Trigger((int)GameHashes.Cancel);
+				}
+				else if (module.TryGetComponent<Deconstructable>(out var deconstructable))
+				{
+					if (order == RocketModuleOrder.Deconstruct)
+						deconstructable.QueueDeconstruction(MultiplayerSession.IsHost);
+					else
+						deconstructable.CancelDeconstruction();
+				}
+			}
+			finally
+			{
+				applyingOrder = false;
+			}
+		}
+
+		private static bool TryGetModule(int netId, out GameObject module)
+		{
+			module = null;
+			return netId != 0 && NetworkIdentityRegistry.Exists(netId) && NetworkIdentityRegistry.TryGetGameObject(netId, out module)
+				&& module.GetComponent<RocketModuleCluster>() != null;
 		}
 
 		/// <summary>Host: waits for the module of an instant habitat change, then sends its NetId and crew group.</summary>
@@ -170,6 +244,18 @@ namespace ONI_Together.Networking.Rockets
 			{
 				var m = r?.Get();
 				if (m != null && Grid.PosToCell(m) == cell && m.PrefabID().Name == prefabId && m.GetComponent<BuildingComplete>() != null)
+					return m;
+			}
+			return null;
+		}
+
+		/// <summary>The ghost of <paramref name="def"/> in this rocket at <paramref name="cell"/>, or null.</summary>
+		private static RocketModuleCluster FindGhost(CraftModuleInterface rocket, int cell, BuildingDef def)
+		{
+			foreach (var r in rocket.ClusterModules)
+			{
+				var m = r?.Get();
+				if (m != null && Grid.PosToCell(m) == cell && m.GetComponent<Constructable>() != null && m.GetComponent<Building>().Def == def)
 					return m;
 			}
 			return null;
@@ -229,7 +315,7 @@ namespace ONI_Together.Networking.Rockets
 					}
 				}
 				// the facade the client picked, as the side screen applies it after the order (a ghost passes it on
-				// to the finished module, which BuildCompletePacket then sends)
+				// to the finished module, which OnHostModuleBuilt then sends)
 				if (made != null && !string.IsNullOrEmpty(facade) && facade != "DEFAULT_FACADE")
 				{
 					var resource = Db.GetBuildingFacades().TryGet(facade);
@@ -428,40 +514,69 @@ namespace ONI_Together.Networking.Rockets
 			RocketLog.Detail($"client: {op.Kind} made {RocketLog.Describe(result)}");
 		}
 
-		/// <summary>A module this client built from BuildCompletePacket takes the host's NetId and crew group.</summary>
-		public static void ApplyModuleBuilt(Clustercraft craft, int cell, string prefabId, int netId, string groupId)
+		/// <summary>The host's finished module: built here from its ghost, with the host's NetId and crew group.</summary>
+		public static void ApplyModuleBuilt(Clustercraft craft, RocketModuleBuilt built)
 		{
-			if (!TryApplyModuleBuilt(craft, cell, prefabId, netId, groupId))
-				CoroutineRunner.RunOne(ApplyModuleBuiltWhenThere(craft, cell, prefabId, netId, groupId));
+			if (!TryApplyModuleBuilt(craft, built))
+				CoroutineRunner.RunOne(ApplyModuleBuiltWhenThere(craft, built));
 		}
 
-		// the module may not be here yet: BuildCompletePacket comes after this call, and this client's own instant
-		// habitat change builds the module a few frames later
-		private static System.Collections.IEnumerator ApplyModuleBuiltWhenThere(Clustercraft craft, int cell, string prefabId, int netId, string groupId)
+		// this client's own instant habitat change builds the module a few frames later
+		private static System.Collections.IEnumerator ApplyModuleBuiltWhenThere(Clustercraft craft, RocketModuleBuilt built)
 		{
 			float giveUpAt = Time.unscaledTime + 5f;
 			while (Time.unscaledTime < giveUpAt && craft != null)
 			{
 				yield return null;
-				if (craft != null && TryApplyModuleBuilt(craft, cell, prefabId, netId, groupId))
+				if (craft != null && TryApplyModuleBuilt(craft, built))
 					yield break;
 			}
-			RocketLog.Warn($"client: finished module {prefabId} at cell {cell} not found in its rocket here, host NetId {netId} not applied");
+			RocketLog.Warn($"client: finished module {built.Def} at cell {built.Cell}: neither it nor its ghost is in its rocket here, host NetId {built.NetId} not applied");
 		}
 
-		private static bool TryApplyModuleBuilt(Clustercraft craft, int cell, string prefabId, int netId, string groupId)
+		private static bool TryApplyModuleBuilt(Clustercraft craft, RocketModuleBuilt built)
 		{
-			var m = FindModule(craft.ModuleInterface, cell, prefabId);
+			var m = FindModule(craft.ModuleInterface, built.Cell, built.Def) ?? BuildFromGhost(craft.ModuleInterface, built);
 			if (m == null)
 				return false;
 			var identity = m.gameObject.AddOrGet<NetworkIdentity>();
-			if (identity.NetId != netId)
+			if (identity.NetId != built.NetId)
 			{
-				RocketLog.Detail($"client: module {RocketLog.Describe(m.gameObject)} takes the host's NetId {netId}");
-				identity.OverrideNetId(netId);
+				RocketLog.Detail($"client: module {RocketLog.Describe(m.gameObject)} takes the host's NetId {built.NetId}");
+				identity.OverrideNetId(built.NetId);
 			}
-			ApplyGroupId(m.gameObject, groupId);
+			ApplyGroupId(m.gameObject, built.GroupId);
 			return true;
+		}
+
+		private static RocketModuleCluster BuildFromGhost(CraftModuleInterface rocket, RocketModuleBuilt built)
+		{
+			var def = Assets.GetBuildingDef(built.Def);
+			var ghost = def != null ? FindGhost(rocket, built.Cell, def) : null;
+			if (ghost == null)
+				return null;
+			ghost.gameObject.DeleteObject();
+			Grid.Objects[built.Cell, (int)def.ObjectLayer] = null;
+			var module = def.Build(built.Cell, Orientation.Neutral, null, Tags(built.Materials), built.Temperature,
+				string.IsNullOrEmpty(built.Facade) ? "DEFAULT_FACADE" : built.Facade, playsound: false, GameClock.Instance.GetTime()).GetComponent<RocketModuleCluster>();
+			// it joins the ghost's rocket before it spawns, as in Constructable.FinishConstruction
+			rocket.AddModule(module);
+			return module;
+		}
+
+		/// <summary>The module is gone on the host. Its drops come from there: marked as destroyed, the game's own
+		/// module cleanup (ReorderableBuilding.RemoveModule) drops nothing here.</summary>
+		public static void ApplyModuleRemoved(int netId)
+		{
+			if (!TryGetModule(netId, out var module))
+				return;
+			if (module.TryGetComponent<Deconstructable>(out var deconstructable))
+			{
+				if (deconstructable.HasBeenDestroyed)
+					return;
+				deconstructable.destroyed = true;
+			}
+			module.DeleteObject();
 		}
 
 		/// <summary>The rocket side screen on a client: the same build order, sent to the host.</summary>

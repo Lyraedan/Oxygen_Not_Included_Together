@@ -121,7 +121,7 @@ namespace ONI_Together.Networking.Rockets
 		}
 
 		/// <summary>
-		/// The host's module is deconstructed (DeconstructablePatch, before the packet that removes it there): its dupe
+		/// The host's module is deconstructed (before the building reconciliation removes it there): its dupe
 		/// comes out now, as its OnCleanUp would let it out, and the clients let theirs out with the new dupe's NetId while
 		/// they still have the module. Its SyncVars would not go out: the module is gone by then.
 		/// </summary>

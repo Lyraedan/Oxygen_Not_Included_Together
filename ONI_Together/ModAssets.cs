@@ -23,10 +23,23 @@ namespace ONI_Together
 			using var _ = Profiler.Scope();
 
 			var bundle = AssetUtils.LoadAssetBundle("oni_mp_ui_assets", platformSpecific: true);
+			if (bundle == null)
+				bundle = AssetUtils.LoadAssetBundle("oni_mp_ui_assets", platformSpecific: true);
+			if (bundle == null)
+			{
+				DebugConsole.LogError("[ONI_Together] UI AssetBundle did not load; skipping UI prefab initialization.");
+				return;
+			}
+
 			MP_ScreenPrefab = bundle.LoadAsset<GameObject>("Assets/UIs/mp_screen.prefab");
 			MP_PW_Dialogue = bundle.LoadAsset<GameObject>("Assets/UIs/mp_password_dialogue.prefab");
 			MP_LobbyState_Dialogue = bundle.LoadAsset<GameObject>("Assets/UIs/mp_lobby_state_dialogue.prefab");
 			MP_Chatbox = bundle.LoadAsset<GameObject>("Assets/UIs/mp_chatbox.prefab");
+			if (MP_ScreenPrefab == null || MP_PW_Dialogue == null || MP_LobbyState_Dialogue == null || MP_Chatbox == null)
+			{
+				DebugConsole.LogError("[ONI_Together] UI AssetBundle loaded but one or more UI prefabs are missing; skipping UI prefab initialization.");
+				return;
+			}
 			MP_Chatbox.AddComponent<UnityChatBoxUI>();
 
 			var TMPConverter = new TMPConverter();

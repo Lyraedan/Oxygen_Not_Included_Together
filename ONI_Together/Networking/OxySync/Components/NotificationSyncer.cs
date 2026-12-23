@@ -4,7 +4,7 @@ using KSerialization;
 using ONI_Together.DebugTools;
 using ONI_Together.Misc;
 using ONI_Together.Networking.Components;
-using ONI_Together.Networking.OxySync.Codecs;
+using ONI_Together.Networking.OxySync.Codecs.Notifications;
 using ONI_Together.Patches.Events;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
@@ -434,7 +434,7 @@ namespace ONI_Together.Networking.OxySync.Components
 
 		private void ApplyClientSnapshot(byte[] blob)
 		{
-			if (!NotificationSyncCodec.TryDecode(blob, out var records) || records == null)
+			if (!NotificationListCodec.Instance.TryDecode(blob, out var records) || records == null)
 			{
 				DebugConsole.LogWarning(LogPrefix + "Ignoring malformed notification snapshot.");
 				return;
@@ -861,13 +861,13 @@ namespace ONI_Together.Networking.OxySync.Components
 			}
 
 			records.Sort((a, b) => a.Id.CompareTo(b.Id));
-			if (records.Count > NotificationSyncCodec.MaxEntries)
+			if (records.Count > NotificationListCodec.MaxEntries)
 			{
-				DebugConsole.LogWarning(LogPrefix + "Notification snapshot truncated to " + NotificationSyncCodec.MaxEntries + " entries.");
-				records.RemoveRange(NotificationSyncCodec.MaxEntries, records.Count - NotificationSyncCodec.MaxEntries);
+				DebugConsole.LogWarning(LogPrefix + "Notification snapshot truncated to " + NotificationListCodec.MaxEntries + " entries.");
+				records.RemoveRange(NotificationListCodec.MaxEntries, records.Count - NotificationListCodec.MaxEntries);
 			}
 
-			byte[] next = NotificationSyncCodec.Encode(records);
+			byte[] next = NotificationListCodec.Instance.Encode(records);
 			if (!Utils.ByteArraysEqual(_lastPublishedBlob, next))
 			{
 				_lastPublishedBlob = next;

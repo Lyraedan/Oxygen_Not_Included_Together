@@ -96,17 +96,47 @@ namespace ONI_Together.Networking.Rockets
 				RocketLog.Warn($"client: {op.Kind} target #{targetNetId} not found here, skipped (this client is out of step until a hard sync)");
 		}
 
-		/// <summary>A module finished from its ghost: BuildCompletePacket builds it on clients, this brings its NetId and crew group.</summary>
-		public void SendModuleBuilt(int cell, string prefabId, int netId, string groupId)
+		/// <summary>A module finished from its ghost.</summary>
+		public void SendModuleBuilt(int cell, string prefabId, int netId, string groupId, string[] materials, float temperature, string facade)
 		{
-			CallClientRpc(nameof(RpcModuleBuilt), cell, prefabId, netId, groupId);
+			CallClientRpc(nameof(RpcModuleBuilt), cell, prefabId, netId, groupId, materials, temperature, facade);
 		}
 
 		[ClientRpc]
-		private void RpcModuleBuilt(int cell, string prefabId, int netId, string groupId)
+		private void RpcModuleBuilt(int cell, string prefabId, int netId, string groupId, string[] materials, float temperature, string facade)
 		{
-			RocketModuleOps.ApplyModuleBuilt(craft, cell, prefabId, netId, groupId);
+			RocketModuleOps.ApplyModuleBuilt(craft, new RocketModuleBuilt
+			{
+				Cell = cell,
+				Def = prefabId,
+				NetId = netId,
+				GroupId = groupId,
+				Materials = materials,
+				Temperature = temperature,
+				Facade = facade,
+			});
 		}
+
+		/// <summary>A module that is gone on the host: deconstructed, melted, deleted.</summary>
+		public void SendModuleRemoved(int netId) => CallClientRpc(nameof(RpcModuleRemoved), netId);
+
+		[ClientRpc]
+		private void RpcModuleRemoved(int netId) => RocketModuleOps.ApplyModuleRemoved(netId);
+
+		/// <summary>Deconstruct, cancel deconstruct, cancel build: the host's goes to the clients, a client's to the host.</summary>
+		public void SendModuleOrder(int netId, RocketModuleOrder order)
+		{
+			if (isServer)
+				CallClientRpc(nameof(RpcModuleOrder), netId, (int)order);
+			else
+				CallCommand(nameof(CmdModuleOrder), netId, (int)order);
+		}
+
+		[ClientRpc]
+		private void RpcModuleOrder(int netId, int order) => RocketModuleOps.ApplyModuleOrder(netId, (RocketModuleOrder)order);
+
+		[Command]
+		private void CmdModuleOrder(int netId, int order) => RocketModuleOps.ApplyModuleOrder(netId, (RocketModuleOrder)order);
 
 		// ---- modules: client -> host (the rocket side screens on a client) ----
 
