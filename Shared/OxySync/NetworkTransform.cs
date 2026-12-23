@@ -37,6 +37,10 @@ namespace Shared.OxySync
         public float lerpSpeed = 20f;
 
         public bool useSnapshotInterpolation;
+
+        // Moves of half a cell or more between two snapshots happen at once instead of gliding: the game moves a
+        // duplicant up a step or onto a ladder in whole cells while its animation shows the way.
+        public bool holdCellJumps;
         public double bufferTimeMultiplier = 2.5;
 
         private struct SnapshotEntry
@@ -102,6 +106,27 @@ namespace Shared.OxySync
         private static readonly double StopwatchTicksToMs = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
         private static long GetLocalTimeMs() => (long)(System.Diagnostics.Stopwatch.GetTimestamp() * StopwatchTicksToMs);
 
+        public static double NowMs => GetLocalTimeMs();
+
+        // The moment of the host's timeline the client shows right now
+        protected long PlaybackTimeMs => GetLocalTimeMs() - CurrentBufferMs;
+
+        // A host timestamp on that timeline, so other changes play at the same moment as the position. Unknown: at once.
+        protected long ToLocalTimeline(long hostTimestamp) => _hasClockOffset && hostTimestamp > 0 ? hostTimestamp + (long)_clockOffsetMs : long.MinValue;
+
+        // Minimum 150ms buffer + adaptive jitter margin (up to 280ms) prevents buffer underruns
+        // at 30 Hz (0.033s) when Steam P2P relay jitter spikes.
+        private long CurrentBufferMs => Math.Max(150L, (long)(SyncInterval * bufferTimeMultiplier * 1000)) + (long)_jitterEstimateMs;
+
+        // When something the host stamped at hostTimestamp shows here, in step with this transform's position. Now if not known yet.
+        public double LocalPlayTimeMs(long hostTimestamp) => _hasClockOffset && hostTimestamp > 0 ? hostTimestamp + _clockOffsetMs + CurrentBufferMs : GetLocalTimeMs();
+
+        // The same for objects without a transform of their own, like doors, taken from the last duplicant that moved
+        private static bool _hasSharedClock;
+        private static double _sharedOffsetMs, _sharedBufferMs;
+
+        public static double SharedPlayTimeMs(long hostTimestamp) => _hasSharedClock && hostTimestamp > 0 ? hostTimestamp + _sharedOffsetMs + _sharedBufferMs : GetLocalTimeMs();
+
         /// <summary>
         /// Called on a client after <see cref="_netPosition"/> has been written for a received
         /// packet, before the value is appended to the interpolation buffer.
@@ -165,6 +190,9 @@ namespace Shared.OxySync
             }
 
             long adjustedTimestamp = hostTimestamp + (long)_clockOffsetMs;
+            _hasSharedClock = true;
+            _sharedOffsetMs = _clockOffsetMs;
+            _sharedBufferMs = CurrentBufferMs;
 
             if (_snapshots.Count > 0)
             {
@@ -185,6 +213,22 @@ namespace Shared.OxySync
             }
 
             _lastHostTimestamp = hostTimestamp;
+
+            // The host only sends while something moves. After a pause the old position held until just before this one;
+            // without it the pause is spread over the next move, like a duplicant drifting up a step while it climbs it.
+            if (_snapshots.Count > 0)
+            {
+                var held = _snapshots[_snapshots.Count - 1];
+                long stepMs = Math.Max(1L, (long)(SyncInterval * 1000));
+                long until = holdCellJumps && (_netPosition - held.position).sqrMagnitude >= 0.25f ? adjustedTimestamp - 1
+                    : adjustedTimestamp - held.timestamp > stepMs * 2 ? adjustedTimestamp - stepMs
+                    : long.MinValue;
+                if (until > held.timestamp)
+                {
+                    held.timestamp = until;
+                    _snapshots.Add(held);
+                }
+            }
 
             _snapshots.Add(new SnapshotEntry
             {
@@ -275,7 +319,7 @@ namespace Shared.OxySync
                 {
                     ApplyTargetPosition(desired);
                 }
-                else if (interpolatePosition)
+                else if (interpolatePosition && !useSnapshotInterpolation)
                 {
                     // Frame-rate independent exponential smoothing eliminates micro-stutter
                     // when unreliable position snapshots arrive with jitter or a dropped packet.
@@ -368,11 +412,7 @@ namespace Shared.OxySync
                 return;
             }
 
-            // Minimum 150ms buffer + adaptive jitter margin (up to 280ms) prevents buffer underruns
-            // at 30 Hz (0.033s) when Steam P2P relay jitter spikes.
-            long baseBufferMs = Math.Max(150L, (long)(SyncInterval * bufferTimeMultiplier * 1000));
-            long bufferMs = baseBufferMs + (long)_jitterEstimateMs;
-            long playbackTime = now - bufferMs;
+            long playbackTime = now - CurrentBufferMs;
 
             int index = -1;
             for (int i = 0; i < _snapshots.Count - 1; i++)
@@ -401,7 +441,7 @@ namespace Shared.OxySync
 
                     // Short bounded velocity extrapolation (up to 100ms) bridges a late or dropped
                     // unreliable packet without stopping dead and lurching forward on the next one.
-                    if (_snapshots.Count >= 2)
+                    if (!holdCellJumps && _snapshots.Count >= 2)
                     {
                         var prev = _snapshots[_snapshots.Count - 2];
                         long dtMs = last.timestamp - prev.timestamp;

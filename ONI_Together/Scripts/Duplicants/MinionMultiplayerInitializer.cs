@@ -68,7 +68,6 @@ namespace ONI_Together.Scripts.Duplicants
 
 		void InitializeHost(GameObject go)
 		{
-			go.AddOrGet<DuplicantStateSender>();
 			go.AddOrGet<DuplicantChoreBroadcaster>();
 			go.AddOrGet<StatusItemsSyncer>();
 		}

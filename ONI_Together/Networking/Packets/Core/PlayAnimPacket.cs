@@ -82,6 +82,7 @@ public class PlayAnimPacket : IPacket
 	public static void ClearState()
 	{
 		LastIdUpdates.Clear();
+		ClientPlayback.Clear();
 	}
 
 	public void OnDispatched()
@@ -105,6 +106,17 @@ public class PlayAnimPacket : IPacket
 			DebugConsole.LogWarning("emtpy anim list dispatched for " + go.name);
 			return;
 		}
+
+		// Played when the client shows the host's moment of it, together with the position
+		ClientPlayback.Run(NetId, TimeStamp, go.GetComponent<Shared.OxySync.NetworkTransform>(), () =>
+		{
+			if (go != null)
+				Apply(go);
+		});
+	}
+
+	private void Apply(NetworkIdentity go)
+	{
 
 		//// Check for DuplicantClientController first (for duplicants)
 		//var clientController = go.GetComponent<DuplicantClientController>();

@@ -74,12 +74,10 @@ namespace ONI_Together.DebugTools.UnitTests
             if (!selected.TryGetComponent(out MinionMultiplayerInitializer _))
                 return UnitTestResult.Fail("MinionMultiplayerInitializer not found");
 
-            if (!selected.TryGetComponent<DuplicantStateSender>(out _))
-                return UnitTestResult.Fail("DuplicantStateSender not found");
             if (!selected.TryGetComponent<DuplicantChoreBroadcaster>(out _))
                 return UnitTestResult.Fail("DuplicantChoreBroadcaster not found");
 
-            return UnitTestResult.Pass("DuplicantStateSender and DuplicantChoreBroadcaster present");
+            return UnitTestResult.Pass("DuplicantChoreBroadcaster present");
         }
 
         [UnitTest(name: "BaseMinion tag guard", category: "Duplicant")]

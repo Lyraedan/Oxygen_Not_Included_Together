@@ -55,6 +55,9 @@ namespace ONI_Together.Patches.KleiPatches
 			bool door = __instance.GetComponent<Door>() != null;
 			if (!id.HasTag(GameTags.BaseMinion) && !id.HasTag(GameTags.Creature) && !door) // Allow BaseMinion, Creature and doors
 				return;
+			// Duplicants send their animation with their position, in the same frame
+			if (ONI_Together.Networking.OxySync.Components.OxySyncEntityPositionHandler.SyncsAnimation(__instance.gameObject))
+				return;
 
 			int netId = __instance.GetNetId();
 			if (netId == 0 && door)

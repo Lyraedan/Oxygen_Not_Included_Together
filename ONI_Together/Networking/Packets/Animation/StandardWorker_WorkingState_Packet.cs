@@ -1,5 +1,6 @@
 ﻿using HarmonyLib;
 using ONI_Together.DebugTools;
+using ONI_Together.Networking.Components;
 using ONI_Together.Networking.Packets.Architecture;
 using System;
 using System.Collections;
@@ -24,6 +25,7 @@ namespace ONI_Together.Networking.Packets.Animation
 
 			WorkerNetId = worker.GetNetId();
 			StartingToWork = startedWorking;
+			TimeStamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 			if (startedWorking)
 			{
 				WorkableNetId = workable.GetNetId();
@@ -34,6 +36,7 @@ namespace ONI_Together.Networking.Packets.Animation
 		int WorkerNetId, WorkableNetId;
 		string WorkableType;
 		bool StartingToWork;
+		long TimeStamp;
 
 		public void Serialize(BinaryWriter writer)
 		{
@@ -41,6 +44,7 @@ namespace ONI_Together.Networking.Packets.Animation
 
 			writer.Write(WorkerNetId);
 			writer.Write(StartingToWork);
+			writer.Write(TimeStamp);
 			if (StartingToWork)
 			{
 				writer.Write(WorkableNetId);
@@ -53,6 +57,7 @@ namespace ONI_Together.Networking.Packets.Animation
 
 			WorkerNetId = reader.ReadInt32();
 			StartingToWork = reader.ReadBoolean();
+			TimeStamp = reader.ReadInt64();
 			if (StartingToWork)
 			{
 				WorkableNetId = reader.ReadInt32();
@@ -67,6 +72,12 @@ namespace ONI_Together.Networking.Packets.Animation
 			if (MultiplayerSession.IsHost)
 				return;
 
+			NetworkIdentityRegistry.TryGetComponent<Shared.OxySync.NetworkTransform>(WorkerNetId, out var clock);
+			ClientPlayback.Run(WorkerNetId, TimeStamp, clock, Dispatch);
+		}
+
+		private void Dispatch()
+		{
 			if (TryApply())
 				return;
 

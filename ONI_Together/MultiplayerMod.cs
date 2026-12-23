@@ -93,6 +93,7 @@ namespace ONI_Together
 				worldTileSyncGo.AddComponent<WorldTileLifecycleSyncer>();
 				go.AddComponent<ConduitFlowSyncer>();
 				go.AddComponent<AnimSyncCoordinator>();
+				go.AddComponent<ClientPlayback>();
 				go.AddComponent<AnimResyncRequester>();
 				go.AddComponent<BulkPacketMonitor>();
 				go.AddComponent<LogicStateSyncer>();

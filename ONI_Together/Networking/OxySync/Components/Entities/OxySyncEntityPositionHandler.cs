@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using KSerialization;
 using ONI_Together.Networking.Components;
+using ONI_Together.Patches.KleiPatches;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using UnityEngine;
@@ -25,7 +27,8 @@ namespace ONI_Together.Networking.OxySync.Components
         [MyCmpGet]
         private CreatureBrain brain;
 
-        // Reliable: a lost flip leaves the client mirrored the wrong way until the entity turns again.
+        // Reliable: the game turns a duplicant to its target when work starts, and the tool's direction follows the facing.
+        // A lost facing left the duplicant mirrored on a client, working the other way, until it turned again.
         [SyncVar(SendMode = (int)PacketSendMode.ReliableImmediate)]
         private bool _netFlipX;
         [SyncVar(SendMode = (int)PacketSendMode.ReliableImmediate)]
@@ -34,9 +37,11 @@ namespace ONI_Together.Networking.OxySync.Components
         [SyncVar(Hook = nameof(OnNavTypeChanged), SendMode = (int)PacketSendMode.ReliableImmediate)]
         private NavType _netNavType;
 
-        private static readonly int FlipXHash = nameof(_netFlipX).GetHashCode();
-        private static readonly int FlipYHash = nameof(_netFlipY).GetHashCode();
-        private static readonly int NavTypeHash = nameof(_netNavType).GetHashCode();
+        // A duplicant's animation, sampled in the same frame as its position so both arrive with one timestamp:
+        // the game moves a duplicant up a step or onto a ladder in whole cells and lets the animation show the way,
+        // so position and animation have to change at exactly the same moment on a client too.
+        [SyncVar(SendMode = (int)PacketSendMode.ReliableImmediate)] // an animation that never arrives stays wrong until the next one
+        private long _netAnim;
 
         private const int VIEWPORT_MARGIN = 2;
         // Must stay above HEARTBEAT_INTERVAL: an idle duplicant legitimately sends only
@@ -45,6 +50,7 @@ namespace ONI_Together.Networking.OxySync.Components
         private const float HEARTBEAT_INTERVAL = 1f;
         private float _lastHeartbeatTime;
         private Vector3 _lastPosition;
+        private bool _isMinion;
 
         public bool IsDuplicant
         {
@@ -60,8 +66,37 @@ namespace ONI_Together.Networking.OxySync.Components
             }
         }
 
+        // Host: how the current animation was last seen, to notice it starting again
+        private int _lastAnimHash;
+        private float _lastAnimElapsed;
+        private int _animSerial;
+
+        // Client: what the host did, played when the position reaches that moment
+        private struct Change
+        {
+            public long At;
+            public int Field;
+            public long Anim;
+            public bool FlipX, FlipY;
+            public NavType NavType;
+        }
+
+        private readonly List<Change> _changes = new();
+        private bool _shownFlipX, _shownFlipY;
+        private long _shownAnim;
+
+        private static readonly int FlipXHash = nameof(_netFlipX).GetHashCode();
+        private static readonly int FlipYHash = nameof(_netFlipY).GetHashCode();
+        private static readonly int NavTypeHash = nameof(_netNavType).GetHashCode();
+        private static readonly int AnimHash = nameof(_netAnim).GetHashCode();
+
+        // Duplicants play their animations from this handler, not from PlayAnimPacket
+        public static bool SyncsAnimation(GameObject go) => go != null && go.TryGetComponent<MinionIdentity>(out _);
+
         public override void OnSpawn()
         {
+            _isMinion = TryGetComponent<MinionIdentity>(out _);
+            holdCellJumps = _isMinion;
             base.OnSpawn();
             syncRotation = false;
             syncScale = false;
@@ -70,7 +105,9 @@ namespace ONI_Together.Networking.OxySync.Components
             _lastHeartbeatTime = Time.unscaledTime;
             _lastAcceptedSnapshotTime = Time.unscaledTime;
             _lastPosition = transform.position;
-            
+            _shownFlipX = kbac != null && kbac.FlipX;
+            _shownFlipY = kbac != null && kbac.FlipY;
+
             // Temp force entity to sync positions, there is an issue where *some* not all critters positions get stale.
             SyncInterval = 0.033f; // 30 Hz for duplicants
             InterestGroup = -1;
@@ -88,6 +125,9 @@ namespace ONI_Together.Networking.OxySync.Components
             if (navigator != null && navigator.CurrentNavType != NavType.NumNavTypes)
                 _netNavType = navigator.CurrentNavType;
 
+            if (_isMinion && kbac != null)
+                SampleAnimation();
+
             Vector3 currentPos = transform.position;
             if (Vector3.Distance(currentPos, _lastPosition) >= 0.01f)
             {
@@ -96,14 +136,53 @@ namespace ONI_Together.Networking.OxySync.Components
             }
             else if (Time.unscaledTime - _lastHeartbeatTime >= HEARTBEAT_INTERVAL)
             {
-                // MarkAllDirty();
+                //MarkAllDirty();
                 MarkSyncVarAsDirty(NetPositionHash);
-                // Resend facing/nav so clients that missed initial state or a change recover.
+                // Also what is shown: sent only when it changes, a client that joined later or lost a packet would never get it
                 MarkSyncVarAsDirty(FlipXHash);
                 MarkSyncVarAsDirty(FlipYHash);
                 MarkSyncVarAsDirty(NavTypeHash);
+                if (_isMinion)
+                    MarkSyncVarAsDirty(AnimHash);
                 _lastHeartbeatTime = Time.unscaledTime;
             }
+        }
+
+        private void SampleAnimation()
+        {
+            int hash = kbac.currentAnim.HashValue;
+            float elapsed = kbac.GetElapsedTime();
+            // A new animation, or the same one started again (one step after another on stairs)
+            if (hash != _lastAnimHash || elapsed + 0.0001f < _lastAnimElapsed)
+                _animSerial++;
+            _lastAnimHash = hash;
+            _lastAnimElapsed = elapsed;
+            _netAnim = PackAnim(hash, _animSerial, (int)kbac.PlayMode, kbac.GetPlaySpeed());
+        }
+
+        // hash 32 bits, serial 8, play mode 4, speed in thousandths 20
+        private static long PackAnim(int hash, int serial, int mode, float speed) =>
+            (uint)hash
+            | ((long)(serial & 0xFF) << 32)
+            | ((long)(mode & 0xF) << 40)
+            | ((long)Mathf.Clamp(Mathf.RoundToInt(speed * 1000f), 0, 0xFFFFF) << 44);
+
+        public override void ApplySyncVar(int fieldHash, object value, long timestamp)
+        {
+            base.ApplySyncVar(fieldHash, value, timestamp);
+
+            if (fieldHash != FlipXHash && fieldHash != FlipYHash && fieldHash != NavTypeHash && fieldHash != AnimHash)
+                return;
+
+            _changes.Add(new Change
+            {
+                At = ToLocalTimeline(timestamp),
+                Field = fieldHash,
+                Anim = _netAnim,
+                FlipX = _netFlipX,
+                FlipY = _netFlipY,
+                NavType = _netNavType,
+            });
         }
 
         protected override void OnNetPositionChanged(Vector3 previousPosition, Vector3 newPosition)
@@ -129,24 +208,75 @@ namespace ONI_Together.Networking.OxySync.Components
         {
             base.ClientUpdate();
 
-            if (facing != null && facing.GetFacing() != _netFlipX)
+            long playback = PlaybackTimeMs;
+            int due = 0;
+            while (due < _changes.Count && _changes[due].At <= playback)
+                due++;
+            for (int i = 0; i < due; i++)
+                Apply(_changes[i]);
+            if (due > 0)
+                _changes.RemoveRange(0, due);
+            // A clock that never catches up must not keep everything
+            if (_changes.Count > 256)
             {
-                facing.SetFacing(_netFlipX);
+                foreach (var change in _changes)
+                    Apply(change);
+                _changes.Clear();
+            }
+
+            if (facing != null)
+            {
+                facing.SetFacing(_shownFlipX);
             }
             if (kbac != null)
             {
-                if (kbac.FlipX != _netFlipX)
-                    kbac.FlipX = _netFlipX;
-                if (kbac.FlipY != _netFlipY)
-                    kbac.FlipY = _netFlipY;
+                kbac.FlipX = _shownFlipX;
+                kbac.FlipY = _shownFlipY;
+                // Paused, the game skips animations that are not always-updated, so a loaded duplicant is never drawn
+                if (_isMinion && Time.deltaTime == 0f)
+                    kbac.UpdateAnim(0f);
             }
         }
 
-        private bool GetCurrentFlipX()
+        private void Apply(Change change)
         {
-            if (facing != null)
-                return facing.GetFacing();
-            return kbac != null && kbac.FlipX;
+            if (change.Field == FlipXHash || change.Field == FlipYHash)
+            {
+                (_shownFlipX, _shownFlipY) = (change.FlipX, change.FlipY);
+            }
+            else if (change.Field == NavTypeHash)
+            {
+                if (navigator != null && change.NavType != NavType.NumNavTypes && navigator.CurrentNavType != change.NavType)
+                    navigator.SetCurrentNavType(change.NavType);
+            }
+            else if (_isMinion && kbac != null)
+            {
+                PlayAnim(change.Anim);
+            }
+        }
+
+        private void PlayAnim(long packed)
+        {
+            // The heartbeat sends the same animation again, it keeps playing
+            if (packed == _shownAnim)
+                return;
+            _shownAnim = packed;
+            var anim = new HashedString((int)(packed & 0xFFFFFFFF));
+            var mode = (KAnim.PlayMode)((packed >> 40) & 0xF);
+            float speed = ((packed >> 44) & 0xFFFFF) / 1000f;
+            if (!kbac.HasAnimation(anim))
+                return;
+
+            KAnimControllerBase_Patches.AllowAnims();
+            try
+            {
+                kbac.PlaySpeedMultiplier = 1f;
+                kbac.Play(anim, mode, speed, 0f);
+            }
+            finally
+            {
+                KAnimControllerBase_Patches.ForbidAnims();
+            }
         }
 
         protected override bool ShouldRequestPosition()
@@ -162,6 +292,13 @@ namespace ONI_Together.Networking.OxySync.Components
             int margin = WorldChunkHelper.ChunkSize * 2;
             if (!WorldStateSyncer.IsCellInRect(cell, viewport, margin)) return false;
             return Time.unscaledTime - _lastAcceptedSnapshotTime > STALE_THRESHOLD;
+        }
+
+        private bool GetCurrentFlipX()
+        {
+            if (facing != null)
+                return facing.GetFacing();
+            return kbac != null && kbac.FlipX;
         }
 
         protected override void OnServerPositionRequest(ulong requesterId)
@@ -181,6 +318,8 @@ namespace ONI_Together.Networking.OxySync.Components
             _netFlipX = flipX;
             _netFlipY = flipY;
             _netNavType = navType;
+            (_shownFlipX, _shownFlipY) = (flipX, flipY);
+            _changes.Clear();
             ResetSnapshots(position, _netRotation, _netScale);
 
             transform.SetPosition(position);
@@ -203,10 +342,9 @@ namespace ONI_Together.Networking.OxySync.Components
             _lastRequestTime = Time.unscaledTime;
         }
 
+        // Applied in ClientUpdate at the moment the position reaches it, not when it arrives
         private void OnNavTypeChanged(NavType old, NavType current)
         {
-            if (navigator != null)
-                navigator.SetCurrentNavType(current);
         }
     }
 }
