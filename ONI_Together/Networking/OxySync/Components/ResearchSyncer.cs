@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using KSerialization;
 using ONI_Together.DebugTools;
-using ONI_Together.Networking.OxySync.Codecs;
+using ONI_Together.Networking.OxySync.Codecs.Research;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -176,7 +176,7 @@ namespace ONI_Together.Networking.OxySync.Components
                 }
             }
 
-            byte[] next = ResearchSyncCodec.EncodeState(snapshot);
+            byte[] next = ResearchStateCodec.Instance.Encode(snapshot);
             if (!ByteArraysEqual(_stateBlob, next))
                 _stateBlob = next;
         }
@@ -225,7 +225,7 @@ namespace ONI_Together.Networking.OxySync.Components
                 }
             }
 
-            byte[] next = ResearchSyncCodec.EncodeProgress(snapshot);
+            byte[] next = ResearchProgressCodec.Instance.Encode(snapshot);
             if (!ByteArraysEqual(_progressBlob, next))
                 _progressBlob = next;
         }
@@ -288,7 +288,7 @@ namespace ONI_Together.Networking.OxySync.Components
             if (isServer || Research.Instance == null)
                 return;
 
-            if (!ResearchSyncCodec.TryDecodeState(newValue, out var snapshot))
+            if (!ResearchStateCodec.Instance.TryDecode(newValue, out var snapshot))
             {
                 DebugConsole.LogWarning("[ResearchSyncer] Ignoring malformed research state.");
                 return;
@@ -465,7 +465,7 @@ namespace ONI_Together.Networking.OxySync.Components
             if (isServer || Research.Instance == null)
                 return;
 
-            if (!ResearchSyncCodec.TryDecodeProgress(newValue, out var snapshot))
+            if (!ResearchProgressCodec.Instance.TryDecode(newValue, out var snapshot))
             {
                 DebugConsole.LogWarning("[ResearchSyncer] Ignoring malformed research progress.");
                 return;

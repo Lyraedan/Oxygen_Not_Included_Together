@@ -5,7 +5,9 @@ using ONI_Together.DebugTools;
 using ONI_Together.Misc;
 using ONI_Together.Networking.Components;
 using ONI_Together.Networking.OxySync.Components;
-using ONI_Together.Networking.OxySync.Codecs;
+using ONI_Together.Networking.OxySync.Codecs.Building;
+using ONI_Together.Networking.OxySync.Codecs.Reconciliation;
+using ONI_Together.Networking.OxySync.Reconciliation;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -38,11 +40,12 @@ namespace ONI_Together.Networking.OxySync.Building
 			new Dictionary<BuildingLifecycleKey, BuildingLifecycleRecord>();
 		private readonly Dictionary<BuildingLifecycleKey, BuildingLifecycleOp> _pendingOps =
 			new Dictionary<BuildingLifecycleKey, BuildingLifecycleOp>();
-		private readonly BuildingLifecyclePresenceIndex _presenceIndex = new BuildingLifecyclePresenceIndex();
 
 		private readonly HashSet<GameObject> _dirtyObjects = new HashSet<GameObject>();
 		private readonly HashSet<BuildingLifecycleKey> _removedKeys = new HashSet<BuildingLifecycleKey>();
-		private readonly HashSet<GameObject> _pendingClientRefreshes = new HashSet<GameObject>();
+
+		private BuildingPresenceDomain _domain;
+		private ChunkReconciliationEngine<BuildingLifecycleKey, BuildingLifecycleRecord> _engine;
 
 		private PlayerJoinReconciler _joinReconciler;
 		private bool _hostInitialized;
@@ -53,30 +56,15 @@ namespace ONI_Together.Networking.OxySync.Building
 		private float _pendingSince = -1f;
 		private float _nextPresenceManifestTime;
 		private int _revision;
-		private int _manifestRevision;
 		private int _appliedRevision = -1;
 		private int _nextChunkSnapshotId = 1;
-		private readonly Dictionary<int, List<BuildingLifecycleRecord>> _chunkSnapshotParts =
-			new Dictionary<int, List<BuildingLifecycleRecord>>();
-		private readonly Dictionary<int, (BuildingChunkKey Chunk, int Revision, float Time)> _chunkSnapshotMeta =
-			new Dictionary<int, (BuildingChunkKey, int, float)>();
 
-		private sealed class RegionManifestAccumulator
-		{
-			public readonly Dictionary<BuildingRegionKey, ulong> Expected = new Dictionary<BuildingRegionKey, ulong>();
-			public readonly HashSet<int> Parts = new HashSet<int>();
-			public int TotalParts = 1;
-		}
-
-		private readonly Dictionary<int, RegionManifestAccumulator> _regionManifestAccumulators =
-			new Dictionary<int, RegionManifestAccumulator>();
-
-		private bool _presenceInitialized;
-		private PresenceWorldManifest _latestWorldManifest;
 		private bool _hasReceivedWorldManifest;
 		private bool _wasClientInSession;
 		private float _requestRetryTimer;
-		private float _lastRegionRequestTime = -10f;
+		private byte[] _pendingWorldManifestBlob;
+		private float _fogRevealTimer;
+		private readonly List<long> _revealedChunkKeys = new List<long>();
 
 		public override void OnSpawn()
 		{
@@ -91,21 +79,18 @@ namespace ONI_Together.Networking.OxySync.Building
 			_forceWorldManifest = true;
 			_nextPresenceManifestTime = 0f;
 			_appliedRevision = -1;
-			_manifestRevision = 0;
-			_presenceInitialized = false;
-			_latestWorldManifest = null;
 			_hasReceivedWorldManifest = false;
 			_wasClientInSession = false;
+			_pendingWorldManifestBlob = null;
+			_fogRevealTimer = 0f;
+			_revealedChunkKeys.Clear();
 			_authoritative.Clear();
 			_pendingOps.Clear();
 			_dirtyObjects.Clear();
 			_removedKeys.Clear();
-			_pendingClientRefreshes.Clear();
-			_presenceIndex.Clear();
-			_chunkSnapshotParts.Clear();
-			_chunkSnapshotMeta.Clear();
-			_regionManifestAccumulators.Clear();
-			BuildingLifecycleApplier.ResetTracking();
+			BuildingLifecycleApplier.PrepareWorldTracking();
+			_domain = new BuildingPresenceDomain();
+			_engine = new ChunkReconciliationEngine<BuildingLifecycleKey, BuildingLifecycleRecord>(_domain);
 			InterestGroupManager.OnPlayerSubscribed -= HandlePlayerSubscribed;
 			InterestGroupManager.OnPlayerSubscribed += HandlePlayerSubscribed;
 		}
@@ -120,11 +105,10 @@ namespace ONI_Together.Networking.OxySync.Building
 			_pendingOps.Clear();
 			_dirtyObjects.Clear();
 			_removedKeys.Clear();
-			_pendingClientRefreshes.Clear();
-			_presenceIndex.Clear();
-			_chunkSnapshotParts.Clear();
-			_chunkSnapshotMeta.Clear();
-			_regionManifestAccumulators.Clear();
+			_pendingWorldManifestBlob = null;
+			_revealedChunkKeys.Clear();
+			_engine?.ResetClientState();
+			_engine?.ResetHostState();
 			_joinReconciler.Reset();
 			BuildingLifecycleApplier.ResetTracking();
 			base.OnCleanUp();
@@ -158,12 +142,7 @@ namespace ONI_Together.Networking.OxySync.Building
 			if (instance == null || go == null)
 				return;
 			if (instance.isServer)
-			{
 				instance._dirtyObjects.Add(go);
-				return;
-			}
-			if (instance.isClient && !IsApplyingLifecycle)
-				instance._pendingClientRefreshes.Add(go);
 		}
 
 		internal static void NotifyObjectUnregistered(BuildingLifecycleKey key)
@@ -172,12 +151,7 @@ namespace ONI_Together.Networking.OxySync.Building
 			if (instance == null)
 				return;
 			if (instance.isServer)
-			{
 				instance._removedKeys.Add(key);
-				return;
-			}
-			if (instance.isClient && !IsApplyingLifecycle)
-				instance._presenceIndex.Remove(key);
 		}
 
 		public static void NotifyObjectChanged(GameObject go)
@@ -186,41 +160,12 @@ namespace ONI_Together.Networking.OxySync.Building
 			if (instance == null || go == null)
 				return;
 			if (instance.isServer)
-			{
 				instance._dirtyObjects.Add(go);
-				return;
-			}
-			if (instance.isClient && !IsApplyingLifecycle)
-				instance._pendingClientRefreshes.Add(go);
 		}
 
 		internal void RefreshClientPresenceForKeys(IEnumerable<BuildingLifecycleKey> keys)
 		{
-			if (!isClient || keys == null)
-				return;
-			if (!_presenceInitialized)
-				return;
-			foreach (var key in keys)
-				RefreshClientPresenceForKey(key);
-		}
-
-		private void RefreshClientPresenceForKey(BuildingLifecycleKey key)
-		{
-			if (!_presenceInitialized || !isClient)
-				return;
-			if (BuildingLifecycleApplier.TryFindLocalObject(key, out var go)
-				&& BuildingLifecycleApplier.TryCaptureRecord(go, out var record))
-				_presenceIndex.SetRecord(record);
-			else
-				_presenceIndex.Remove(key);
-		}
-
-		private void RefreshClientPresenceForKey(GameObject go)
-		{
-			if (!_presenceInitialized || !isClient || go == null)
-				return;
-			if (BuildingLifecycleApplier.TryCaptureRecord(go, out var record))
-				_presenceIndex.SetRecord(record);
+			// Local presence is captured by BuildingPresenceDomain from the applier's tracked registry.
 		}
 
 		private void Update()
@@ -246,8 +191,6 @@ namespace ONI_Together.Networking.OxySync.Building
 			{
 				_wasClientInSession = false;
 				_hasReceivedWorldManifest = false;
-				_presenceInitialized = false;
-				_regionManifestAccumulators.Clear();
 			}
 		}
 
@@ -323,7 +266,7 @@ namespace ONI_Together.Networking.OxySync.Building
 			{
 				var key = removed[i];
 				_authoritative.Remove(key);
-				_presenceIndex.Remove(key);
+				_engine.RemoveHostRecord(key);
 				QueueOp(BuildingLifecycleOp.Remove(key));
 			}
 
@@ -332,13 +275,11 @@ namespace ONI_Together.Networking.OxySync.Building
 				if (!_authoritative.TryGetValue(kvp.Key, out var previous))
 				{
 					_authoritative[kvp.Key] = kvp.Value;
-					_presenceIndex.SetRecord(kvp.Value);
 					QueueOp(BuildingLifecycleOp.Upsert(kvp.Value));
 				}
 				else if (BuildingLifecycleReconciler.NeedsHostOp(previous, kvp.Value))
 				{
 					_authoritative[kvp.Key] = kvp.Value;
-					_presenceIndex.SetRecord(kvp.Value);
 					QueueOp(BuildingLifecycleOp.Upsert(kvp.Value));
 				}
 				else
@@ -346,6 +287,7 @@ namespace ONI_Together.Networking.OxySync.Building
 					_authoritative[kvp.Key] = kvp.Value;
 				}
 			}
+			_engine.RebuildHostRecords(new List<BuildingLifecycleRecord>(_authoritative.Values));
 			_dirtyObjects.Clear();
 			_removedKeys.Clear();
 		}
@@ -360,7 +302,7 @@ namespace ONI_Together.Networking.OxySync.Building
 				{
 					if (_authoritative.Remove(key))
 					{
-						_presenceIndex.Remove(key);
+						_engine.RemoveHostRecord(key);
 						QueueOp(BuildingLifecycleOp.Remove(key));
 					}
 				}
@@ -386,7 +328,7 @@ namespace ONI_Together.Networking.OxySync.Building
 			if (!_authoritative.TryGetValue(record.Key, out var previous))
 			{
 				_authoritative[record.Key] = record;
-				_presenceIndex.SetRecord(record);
+				_engine.UpsertHostRecord(record);
 				QueueOp(BuildingLifecycleOp.Upsert(record));
 				return;
 			}
@@ -394,12 +336,13 @@ namespace ONI_Together.Networking.OxySync.Building
 			if (BuildingLifecycleReconciler.NeedsHostOp(previous, record))
 			{
 				_authoritative[record.Key] = record;
-				_presenceIndex.SetRecord(record);
+				_engine.UpsertHostRecord(record);
 				QueueOp(BuildingLifecycleOp.Upsert(record));
 				return;
 			}
 
 			_authoritative[record.Key] = record;
+			_engine.UpsertHostRecord(record);
 		}
 
 		private void QueueOp(BuildingLifecycleOp op)
@@ -439,33 +382,24 @@ namespace ONI_Together.Networking.OxySync.Building
 		{
 			var delta = new BuildingLifecycleDelta { Revision = _revision + 1 };
 			delta.Ops.AddRange(ops);
-			return BuildingLifecycleSyncCodec.EncodeDelta(delta);
+			return BuildingLifecycleDeltaCodec.Instance.Encode(delta);
 		}
 
 		private void SendDeltaBatch(List<BuildingLifecycleOp> ops)
 		{
 			var delta = new BuildingLifecycleDelta { Revision = ++_revision };
 			delta.Ops.AddRange(ops);
-			byte[] blob = BuildingLifecycleSyncCodec.EncodeDelta(delta);
+			byte[] blob = BuildingLifecycleDeltaCodec.Instance.Encode(delta);
 			CallClientRpc(nameof(RpcApplyDelta), blob);
 		}
 
 		private void PublishWorldManifest()
 		{
 			using var _ = Profiler.Scope();
+			if (!MultiplayerSession.IsHost || _engine == null || !_hostInitialized)
+				return;
 
-			var manifest = new PresenceWorldManifest { Revision = ++_manifestRevision };
-			var worlds = _presenceIndex.GetWorldIds();
-			for (int i = 0; i < worlds.Count; i++)
-			{
-				manifest.Worlds.Add(new PresenceWorldEntry
-				{
-					WorldId = worlds[i],
-					Hash = _presenceIndex.GetWorldHash(worlds[i]),
-				});
-			}
-
-			_worldManifestBlob = BuildingLifecyclePresenceCodec.EncodeWorldManifest(manifest);
+			_worldManifestBlob = _engine.BuildWorldManifestBlob();
 			MarkSyncVarAsDirty(WorldManifestHash);
 			_forceWorldManifest = false;
 			_nextPresenceManifestTime = Time.unscaledTime + PresenceManifestInterval;
@@ -479,7 +413,7 @@ namespace ONI_Together.Networking.OxySync.Building
 				{
 					_wasClientInSession = false;
 					_hasReceivedWorldManifest = false;
-					_presenceInitialized = false;
+					_pendingWorldManifestBlob = null;
 				}
 				return;
 			}
@@ -488,19 +422,47 @@ namespace ONI_Together.Networking.OxySync.Building
 			{
 				_wasClientInSession = true;
 				_hasReceivedWorldManifest = false;
-				_presenceInitialized = false;
+				_pendingWorldManifestBlob = null;
 				_requestRetryTimer = 0f;
+				_fogRevealTimer = 0f;
+				_revealedChunkKeys.Clear();
+				_engine.ResetClientState();
 			}
 
-			if (!_presenceInitialized)
+			_engine.Prune(Time.unscaledTime);
+
+			if (_pendingWorldManifestBlob != null)
 			{
-				InitializeClientPresence();
+				byte[] blob = _pendingWorldManifestBlob;
+				_pendingWorldManifestBlob = null;
+				var mismatches = new List<int>();
+				if (!_engine.ProcessWorldManifestBlob(blob, mismatches))
+				{
+					DebugConsole.LogWarning("[BuildingLifecycleSyncer] Rejected malformed world manifest.");
+					_hasReceivedWorldManifest = false;
+				}
+				else if (mismatches.Count > 0)
+				{
+					mismatches.Sort();
+					CallCommand(nameof(CmdRequestRegionManifests), MultiplayerSession.LocalUserID, mismatches);
+				}
 			}
 
-			PruneChunkSnapshotParts();
-			FlushPendingClientRefreshes();
+			float dt = Time.unscaledDeltaTime;
+			_fogRevealTimer += dt;
+			if (_fogRevealTimer >= 0.25f)
+			{
+				_fogRevealTimer = 0f;
+				_engine.CollectRevealedSuppressedChunks(_revealedChunkKeys);
+				if (_revealedChunkKeys.Count > 0)
+				{
+					var requests = new List<long>(_revealedChunkKeys);
+					_revealedChunkKeys.Clear();
+					CallCommand(nameof(CmdRequestChunkSnapshots), MultiplayerSession.LocalUserID, requests);
+				}
+			}
 
-			_requestRetryTimer += Time.unscaledDeltaTime;
+			_requestRetryTimer += dt;
 			if (!_hasReceivedWorldManifest && _requestRetryTimer >= ClientRequestRetryInterval)
 			{
 				_requestRetryTimer = 0f;
@@ -508,192 +470,54 @@ namespace ONI_Together.Networking.OxySync.Building
 			}
 		}
 
-		private void FlushPendingClientRefreshes()
-		{
-			if (_pendingClientRefreshes.Count == 0)
-				return;
-			foreach (var go in _pendingClientRefreshes)
-			{
-				if (go == null)
-					continue;
-				RefreshClientPresenceForKey(go);
-			}
-			_pendingClientRefreshes.Clear();
-		}
-
-		private void InitializeClientPresence()
-		{
-			if (_presenceInitialized || Grid.WidthInCells == 0)
-				return;
-
-			_presenceIndex.Clear();
-			var records = BuildingLifecycleApplier.CaptureAllRecords();
-			for (int i = 0; i < records.Count; i++)
-				_presenceIndex.SetRecord(records[i]);
-			_presenceInitialized = true;
-
-			if (_latestWorldManifest != null)
-				ProcessWorldManifest(_latestWorldManifest);
-		}
-
 		private void OnWorldManifestChanged(byte[] oldValue, byte[] newValue)
 		{
 			using var _ = Profiler.Scope();
-			if (isServer)
+			if (isServer || !MultiplayerSession.InActiveSession)
 				return;
-			if (!BuildingLifecyclePresenceCodec.TryDecodeWorldManifest(newValue, out var manifest))
-			{
-				DebugConsole.LogWarning("[BuildingLifecycleSyncer] Rejected malformed world manifest.");
+			if (newValue == null || newValue.Length == 0)
 				return;
-			}
-
-			_latestWorldManifest = manifest;
+			_pendingWorldManifestBlob = newValue;
 			_hasReceivedWorldManifest = true;
-			if (_presenceInitialized)
-				ProcessWorldManifest(manifest);
-		}
-
-		private void ProcessWorldManifest(PresenceWorldManifest manifest)
-		{
-			float now = Time.unscaledTime;
-			if (now - _lastRegionRequestTime < 1f)
-				return;
-
-			var expected = new Dictionary<int, ulong>();
-			for (int i = 0; i < manifest.Worlds.Count; i++)
-				expected[manifest.Worlds[i].WorldId] = manifest.Worlds[i].Hash;
-
-			var localWorlds = _presenceIndex.GetWorldIds();
-			var mismatchWorlds = new HashSet<int>();
-			foreach (var kvp in expected)
-			{
-				if (_presenceIndex.GetWorldHash(kvp.Key) != kvp.Value)
-					mismatchWorlds.Add(kvp.Key);
-			}
-			for (int i = 0; i < localWorlds.Count; i++)
-			{
-				if (!expected.ContainsKey(localWorlds[i]))
-					mismatchWorlds.Add(localWorlds[i]);
-			}
-
-			if (mismatchWorlds.Count == 0)
-				return;
-
-			_lastRegionRequestTime = now;
-			var worldList = new List<int>(mismatchWorlds);
-			worldList.Sort();
-			CallCommand(nameof(CmdRequestRegionManifests), MultiplayerSession.LocalUserID, worldList);
 		}
 
 		[TargetRpc(SendMode = (int)PacketSendMode.Reliable)]
 		private void TargetRpcRegionManifests(byte[] blob)
 		{
-			if (isServer)
+			using var _ = Profiler.Scope();
+			if (isServer || !MultiplayerSession.InActiveSession)
 				return;
-			if (!BuildingLifecyclePresenceCodec.TryDecodeRegionManifestBatch(blob, out var batch))
+
+			var mismatches = new List<long>();
+			if (!_engine.AccumulateRegionManifestBlob(blob, mismatches))
 			{
 				DebugConsole.LogWarning("[BuildingLifecycleSyncer] Rejected malformed region manifest.");
 				return;
 			}
-			if (!_presenceInitialized)
-				return;
-
-			for (int i = 0; i < batch.Worlds.Count; i++)
+			if (mismatches.Count > 0)
 			{
-				var world = batch.Worlds[i];
-				if (!_regionManifestAccumulators.TryGetValue(world.WorldId, out var accumulator))
-				{
-					accumulator = new RegionManifestAccumulator();
-					_regionManifestAccumulators[world.WorldId] = accumulator;
-				}
-				accumulator.TotalParts = world.TotalParts;
-				accumulator.Parts.Add(world.PartIndex);
-				for (int j = 0; j < world.Regions.Count; j++)
-				{
-					var entry = world.Regions[j];
-					accumulator.Expected[new BuildingRegionKey(world.WorldId, entry.RegionX, entry.RegionY)] = entry.Hash;
-				}
-
-				if (accumulator.Parts.Count < accumulator.TotalParts)
-					continue;
-
-				_regionManifestAccumulators.Remove(world.WorldId);
-				CompareRegionManifest(world.WorldId, accumulator.Expected);
+				mismatches.Sort();
+				CallCommand(nameof(CmdRequestChunkManifests), MultiplayerSession.LocalUserID, mismatches);
 			}
-		}
-
-		private void CompareRegionManifest(int worldId, Dictionary<BuildingRegionKey, ulong> expected)
-		{
-			var localRegions = _presenceIndex.GetRegions(worldId);
-			var allRegions = new HashSet<BuildingRegionKey>(expected.Keys);
-			allRegions.UnionWith(localRegions);
-			var mismatches = new List<long>();
-			foreach (var region in allRegions)
-			{
-				ulong expectedHash = expected.TryGetValue(region, out var value) ? value : 0UL;
-				if (_presenceIndex.GetRegionHash(region) != expectedHash)
-					mismatches.Add(region.ToLong());
-			}
-			if (mismatches.Count == 0)
-				return;
-			mismatches.Sort();
-			CallCommand(nameof(CmdRequestChunkManifests), MultiplayerSession.LocalUserID, mismatches);
 		}
 
 		[TargetRpc(SendMode = (int)PacketSendMode.Reliable)]
 		private void TargetRpcChunkManifests(byte[] blob)
 		{
-			if (isServer)
+			using var _ = Profiler.Scope();
+			if (isServer || !MultiplayerSession.InActiveSession)
 				return;
-			if (!BuildingLifecyclePresenceCodec.TryDecodeChunkManifestBatch(blob, out var batch))
+
+			var mismatches = new List<long>();
+			if (!_engine.AccumulateChunkManifestBlob(blob, mismatches))
 			{
 				DebugConsole.LogWarning("[BuildingLifecycleSyncer] Rejected malformed chunk manifest.");
 				return;
 			}
-			if (!_presenceInitialized)
-				return;
-
-			var mismatches = new HashSet<long>();
-			for (int i = 0; i < batch.Regions.Count; i++)
-			{
-				var regionEntry = batch.Regions[i];
-				var region = new BuildingRegionKey(regionEntry.WorldId, regionEntry.RegionX, regionEntry.RegionY);
-				var expected = new Dictionary<byte, ulong>();
-				for (int j = 0; j < regionEntry.Chunks.Count; j++)
-				{
-					var entry = regionEntry.Chunks[j];
-					expected[entry.LocalChunkIndex] = entry.Hash;
-				}
-
-				var localChunks = _presenceIndex.GetChunks(region);
-				var seenLocal = new HashSet<byte>();
-				for (int j = 0; j < localChunks.Count; j++)
-				{
-					var chunk = localChunks[j];
-					byte localIndex = chunk.LocalIndex;
-					seenLocal.Add(localIndex);
-					ulong expectedHash = expected.TryGetValue(localIndex, out var value) ? value : 0UL;
-					if (_presenceIndex.GetChunkHash(chunk) != expectedHash)
-						mismatches.Add(chunk.ToLong());
-				}
-
-				foreach (var kvp in expected)
-				{
-					if (seenLocal.Contains(kvp.Key) || kvp.Value == 0UL)
-						continue;
-					var chunk = new BuildingChunkKey(
-						region.WorldId,
-						region.RegionX * 2 + (kvp.Key % 2),
-						region.RegionY * 2 + (kvp.Key / 2));
-					mismatches.Add(chunk.ToLong());
-				}
-			}
-
 			if (mismatches.Count > 0)
 			{
-				var list = new List<long>(mismatches);
-				list.Sort();
-				CallCommand(nameof(CmdRequestChunkSnapshots), MultiplayerSession.LocalUserID, list);
+				mismatches.Sort();
+				CallCommand(nameof(CmdRequestChunkSnapshots), MultiplayerSession.LocalUserID, mismatches);
 			}
 		}
 
@@ -701,55 +525,17 @@ namespace ONI_Together.Networking.OxySync.Building
 		private void TargetRpcChunkSnapshotPart(long chunkKeyValue, int snapshotId, int revision, bool isLast, byte[] blob)
 		{
 			using var _ = Profiler.Scope();
-			if (isServer)
+			if (isServer || !MultiplayerSession.InActiveSession)
 				return;
-			if (!BuildingLifecycleSyncCodec.TryDecodeSnapshot(blob, out var part))
+
+			try
 			{
-				DebugConsole.LogWarning("[BuildingLifecycleSyncer] Rejected malformed chunk snapshot part.");
-				return;
+				if (!_engine.AccumulateChunkSnapshotPart(chunkKeyValue, snapshotId, revision, isLast, blob))
+					DebugConsole.LogWarning("[BuildingLifecycleSyncer] Rejected malformed chunk snapshot part.");
 			}
-			if (revision < _appliedRevision)
-				return;
-
-			var chunk = BuildingChunkKey.FromLong(chunkKeyValue);
-			if (!_chunkSnapshotParts.TryGetValue(snapshotId, out var records))
+			catch (Exception ex)
 			{
-				records = new List<BuildingLifecycleRecord>();
-				_chunkSnapshotParts[snapshotId] = records;
-			}
-			if (part.Records != null)
-				records.AddRange(part.Records);
-			_chunkSnapshotMeta[snapshotId] = (chunk, revision, Time.unscaledTime);
-
-			if (!isLast)
-				return;
-
-			_chunkSnapshotParts.Remove(snapshotId);
-			_chunkSnapshotMeta.Remove(snapshotId);
-			var snapshot = new BuildingLifecycleSnapshot { Revision = revision, Records = records };
-			ApplyGuarded(() => BuildingLifecycleApplier.ApplyChunkSnapshot(chunk, snapshot));
-			_appliedRevision = revision;
-		}
-
-		private void PruneChunkSnapshotParts()
-		{
-			if (_chunkSnapshotMeta.Count == 0)
-				return;
-			float cutoff = Time.unscaledTime - 30f;
-			List<int> expired = null;
-			foreach (var kvp in _chunkSnapshotMeta)
-			{
-				if (kvp.Value.Time < cutoff)
-				{
-					(expired ??= new List<int>()).Add(kvp.Key);
-				}
-			}
-			if (expired == null)
-				return;
-			for (int i = 0; i < expired.Count; i++)
-			{
-				_chunkSnapshotParts.Remove(expired[i]);
-				_chunkSnapshotMeta.Remove(expired[i]);
+				DebugConsole.LogError($"[BuildingLifecycleSyncer] Chunk snapshot apply failed: {ex}");
 			}
 		}
 
@@ -759,7 +545,7 @@ namespace ONI_Together.Networking.OxySync.Building
 			using var _ = Profiler.Scope();
 			if (isServer)
 				return;
-			if (!BuildingLifecycleSyncCodec.TryDecodeDelta(blob, out var delta))
+			if (!BuildingLifecycleDeltaCodec.Instance.TryDecode(blob, out var delta))
 			{
 				DebugConsole.LogWarning("[BuildingLifecycleSyncer] Rejected malformed delta blob.");
 				return;
@@ -769,6 +555,7 @@ namespace ONI_Together.Networking.OxySync.Building
 
 			ApplyGuarded(() => BuildingLifecycleApplier.ApplyDelta(delta));
 			_appliedRevision = delta.Revision;
+			_engine?.RefreshLocalPresence();
 		}
 
 		private static void ApplyGuarded(System.Action action)
@@ -801,68 +588,28 @@ namespace ONI_Together.Networking.OxySync.Building
 		{
 			if (!isServer || !inSession)
 				return;
-			if (!BuildingLifecycleChunks.TryDecodeGroupId(groupId, out var chunk))
+			if (!ReconChunkKey.TryDecodeGroupId(groupId, out var chunk))
 				return;
 			SendChunkSnapshotToPlayer(playerId, chunk);
 		}
 
-		private void SendChunkSnapshotToPlayer(ulong playerId, BuildingChunkKey chunk)
+		private void SendChunkSnapshotToPlayer(ulong playerId, ReconChunkKey chunk)
 		{
+			using var _ = Profiler.Scope();
 			if (!isServer || !_hostInitialized || playerId == MultiplayerSession.HostUserID)
 				return;
 
 			int snapshotId = _nextChunkSnapshotId++;
 			if (_nextChunkSnapshotId <= 0)
 				_nextChunkSnapshotId = 1;
-			int revision = _revision;
-			var keys = _presenceIndex.GetKeysForChunk(chunk);
-			var records = new List<BuildingLifecycleRecord>(keys.Count);
-			for (int i = 0; i < keys.Count; i++)
+
+			var packets = _engine.BuildChunkSnapshotPackets(chunk, MaxSnapshotBlobBytes);
+			for (int i = 0; i < packets.Count; i++)
 			{
-				if (_authoritative.TryGetValue(keys[i], out var record))
-					records.Add(record);
+				var packet = packets[i];
+				CallTargetRpc(playerId, nameof(TargetRpcChunkSnapshotPart),
+					chunk.ToLong(), snapshotId, packet.Revision, packet.IsLast, packet.Payload);
 			}
-
-			if (records.Count == 0)
-			{
-				byte[] emptyBlob = BuildingLifecycleSyncCodec.EncodeSnapshot(
-					new BuildingLifecycleSnapshot { Revision = revision });
-				CallTargetRpc(playerId, nameof(TargetRpcChunkSnapshotPart), chunk.ToLong(), snapshotId, revision, true, emptyBlob);
-				return;
-			}
-
-			var batch = new List<BuildingLifecycleRecord>();
-			for (int i = 0; i < records.Count; i++)
-			{
-				batch.Add(records[i]);
-				if (batch.Count > 1 && EncodeSnapshotBatch(batch, revision).Length > MaxSnapshotBlobBytes)
-				{
-					batch.RemoveAt(batch.Count - 1);
-					SendChunkSnapshotPart(playerId, chunk, snapshotId, revision, false, batch);
-					batch.Clear();
-					batch.Add(records[i]);
-				}
-			}
-			if (batch.Count > 0)
-				SendChunkSnapshotPart(playerId, chunk, snapshotId, revision, true, batch);
-		}
-
-		private static byte[] EncodeSnapshotBatch(List<BuildingLifecycleRecord> records, int revision)
-		{
-			var snapshot = new BuildingLifecycleSnapshot { Revision = revision, Records = records };
-			return BuildingLifecycleSyncCodec.EncodeSnapshot(snapshot);
-		}
-
-		private void SendChunkSnapshotPart(
-			ulong playerId,
-			BuildingChunkKey chunk,
-			int snapshotId,
-			int revision,
-			bool isLast,
-			List<BuildingLifecycleRecord> records)
-		{
-			byte[] blob = EncodeSnapshotBatch(records, revision);
-			CallTargetRpc(playerId, nameof(TargetRpcChunkSnapshotPart), chunk.ToLong(), snapshotId, revision, isLast, blob);
 		}
 
 		public static void RequestPlaceBuilding(
@@ -955,140 +702,43 @@ namespace ONI_Together.Networking.OxySync.Building
 		[Command(SendMode = (int)PacketSendMode.Reliable)]
 		private void CmdRequestRegionManifests(ulong requesterId, List<int> worldIds)
 		{
+			using var _ = Profiler.Scope();
 			if (!isServer || worldIds == null || !MultiplayerSession.ConnectedPlayers.ContainsKey(requesterId))
 				return;
 
 			for (int i = 0; i < worldIds.Count; i++)
-				SendRegionManifestForWorld(requesterId, worldIds[i]);
-		}
-
-		private void SendRegionManifestForWorld(ulong requesterId, int worldId)
-		{
-			var allEntries = new List<PresenceRegionEntry>();
-			var regions = _presenceIndex.GetRegions(worldId);
-			for (int j = 0; j < regions.Count; j++)
 			{
-				var region = regions[j];
-				allEntries.Add(new PresenceRegionEntry
-				{
-					RegionX = (byte)region.RegionX,
-					RegionY = (byte)region.RegionY,
-					Hash = _presenceIndex.GetRegionHash(region),
-				});
+				var blobs = _engine.BuildRegionManifestBlobs(worldIds[i], MaxManifestBlobBytes);
+				for (int j = 0; j < blobs.Count; j++)
+					CallTargetRpc(requesterId, nameof(TargetRpcRegionManifests), blobs[j]);
 			}
-
-			if (allEntries.Count == 0)
-			{
-				SendRegionManifestPart(requesterId, worldId, 0, 1, allEntries);
-				return;
-			}
-
-			var parts = new List<List<PresenceRegionEntry>>();
-			var current = new List<PresenceRegionEntry>();
-			for (int i = 0; i < allEntries.Count; i++)
-			{
-				var entry = allEntries[i];
-				current.Add(entry);
-				if (current.Count > 1 && EncodeRegionManifest(worldId, 0, 1, current).Length > MaxManifestBlobBytes)
-				{
-					current.RemoveAt(current.Count - 1);
-					parts.Add(current);
-					current = new List<PresenceRegionEntry> { entry };
-				}
-			}
-			if (current.Count > 0)
-				parts.Add(current);
-
-			for (int i = 0; i < parts.Count; i++)
-				SendRegionManifestPart(requesterId, worldId, i, parts.Count, parts[i]);
-		}
-
-		private byte[] EncodeRegionManifest(int worldId, int partIndex, int totalParts, List<PresenceRegionEntry> regions)
-		{
-			var batch = new PresenceRegionManifestBatch { Revision = _manifestRevision };
-			batch.Worlds.Add(new PresenceRegionManifestEntry
-			{
-				WorldId = worldId,
-				PartIndex = partIndex,
-				TotalParts = totalParts,
-				Regions = regions,
-			});
-			return BuildingLifecyclePresenceCodec.EncodeRegionManifestBatch(batch);
-		}
-
-		private void SendRegionManifestPart(
-			ulong requesterId, int worldId, int partIndex, int totalParts, List<PresenceRegionEntry> regions)
-		{
-			byte[] blob = EncodeRegionManifest(worldId, partIndex, totalParts, regions);
-			CallTargetRpc(requesterId, nameof(TargetRpcRegionManifests), blob);
 		}
 
 		[Command(SendMode = (int)PacketSendMode.Reliable)]
 		private void CmdRequestChunkManifests(ulong requesterId, List<long> regionKeys)
 		{
+			using var _ = Profiler.Scope();
 			if (!isServer || regionKeys == null || !MultiplayerSession.ConnectedPlayers.ContainsKey(requesterId))
 				return;
 
-			var entries = new List<PresenceChunkManifestEntry>(regionKeys.Count);
+			var regions = new List<ReconRegionKey>(regionKeys.Count);
 			for (int i = 0; i < regionKeys.Count; i++)
-			{
-				var region = BuildingRegionKey.FromLong(regionKeys[i]);
-				var entry = new PresenceChunkManifestEntry
-				{
-					WorldId = region.WorldId,
-					RegionX = (byte)region.RegionX,
-					RegionY = (byte)region.RegionY,
-				};
-				var chunks = _presenceIndex.GetChunks(region);
-				for (int j = 0; j < chunks.Count; j++)
-				{
-					var chunk = chunks[j];
-					entry.Chunks.Add(new PresenceChunkEntry
-					{
-						LocalChunkIndex = chunk.LocalIndex,
-						Hash = _presenceIndex.GetChunkHash(chunk),
-					});
-				}
-				entries.Add(entry);
-			}
+				regions.Add(ReconRegionKey.FromLong(regionKeys[i]));
 
-			if (entries.Count == 0)
-				return;
-
-			var batchEntries = new List<PresenceChunkManifestEntry>();
-			for (int i = 0; i < entries.Count; i++)
-			{
-				batchEntries.Add(entries[i]);
-				if (batchEntries.Count > 1 && EncodeChunkManifest(batchEntries).Length > MaxManifestBlobBytes)
-				{
-					batchEntries.RemoveAt(batchEntries.Count - 1);
-					SendChunkManifestBatch(requesterId, batchEntries);
-					batchEntries = new List<PresenceChunkManifestEntry> { entries[i] };
-				}
-			}
-			if (batchEntries.Count > 0)
-				SendChunkManifestBatch(requesterId, batchEntries);
-		}
-
-		private byte[] EncodeChunkManifest(List<PresenceChunkManifestEntry> entries)
-		{
-			var batch = new PresenceChunkManifestBatch { Revision = _manifestRevision, Regions = entries };
-			return BuildingLifecyclePresenceCodec.EncodeChunkManifestBatch(batch);
-		}
-
-		private void SendChunkManifestBatch(ulong requesterId, List<PresenceChunkManifestEntry> entries)
-		{
-			byte[] blob = EncodeChunkManifest(entries);
-			CallTargetRpc(requesterId, nameof(TargetRpcChunkManifests), blob);
+			var blobs = _engine.BuildChunkManifestBlobs(regions, MaxManifestBlobBytes);
+			for (int i = 0; i < blobs.Count; i++)
+				CallTargetRpc(requesterId, nameof(TargetRpcChunkManifests), blobs[i]);
 		}
 
 		[Command(SendMode = (int)PacketSendMode.Reliable)]
 		private void CmdRequestChunkSnapshots(ulong requesterId, List<long> chunkKeys)
 		{
+			using var _ = Profiler.Scope();
 			if (!isServer || chunkKeys == null || !MultiplayerSession.ConnectedPlayers.ContainsKey(requesterId))
 				return;
+
 			for (int i = 0; i < chunkKeys.Count; i++)
-				SendChunkSnapshotToPlayer(requesterId, BuildingChunkKey.FromLong(chunkKeys[i]));
+				SendChunkSnapshotToPlayer(requesterId, ReconChunkKey.FromLong(chunkKeys[i]));
 		}
 
 		[Command(SendMode = (int)PacketSendMode.ReliableImmediatePriority)]
@@ -1191,7 +841,7 @@ namespace ONI_Together.Networking.OxySync.Building
 				}
 			}
 			foreach (var chunk in chunks)
-				SendChunkSnapshotToPlayer(requesterId, chunk);
+				SendChunkSnapshotToPlayer(requesterId, new ReconChunkKey(chunk.WorldId, chunk.ChunkX, chunk.ChunkY));
 		}
 
 		[Command(SendMode = (int)PacketSendMode.ReliableImmediatePriority)]

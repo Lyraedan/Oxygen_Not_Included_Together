@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using ONI_Together.Networking.OxySync.Codecs;
+using ONI_Together.Networking.OxySync.Codecs.Building;
 
 namespace ONI_Together.Networking.OxySync.Building
 {

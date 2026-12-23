@@ -4,7 +4,8 @@ using System.Collections.Generic;
 using System.Reflection;
 using ONI_Together.Networking;
 using ONI_Together.Networking.OxySync;
-using ONI_Together.Networking.OxySync.Codecs;
+using ONI_Together.Networking.OxySync.Codecs.Building;
+using ONI_Together.Networking.OxySync.Codecs.Reconciliation;
 using ONI_Together.Networking.OxySync.Components;
 using Shared.OxySync.Attributes;
 
@@ -51,8 +52,8 @@ namespace ONI_Together.DebugTools.UnitTests
 				AllowDeconstruction = false,
 			});
 
-			byte[] blob = BuildingLifecycleSyncCodec.EncodeSnapshot(snapshot);
-			if (!BuildingLifecycleSyncCodec.TryDecodeSnapshot(blob, out var decoded))
+			byte[] blob = BuildingLifecycleSnapshotCodec.Instance.Encode(snapshot);
+			if (!BuildingLifecycleSnapshotCodec.Instance.TryDecode(blob, out var decoded))
 				return UnitTestResult.Fail("Failed to decode encoded snapshot");
 			if (decoded.Revision != 7 || decoded.Records.Count != 2)
 				return UnitTestResult.Fail("Snapshot revision/record count mismatch");
@@ -87,7 +88,7 @@ namespace ONI_Together.DebugTools.UnitTests
 			b.Records.Add(new BuildingLifecycleRecord { WorldId = 0, Cell = 10, Layer = 1, PrefabId = "A" });
 			b.Records.Add(new BuildingLifecycleRecord { WorldId = 0, Cell = 20, Layer = 1, PrefabId = "B" });
 
-			if (!BytesEqual(BuildingLifecycleSyncCodec.EncodeSnapshot(a), BuildingLifecycleSyncCodec.EncodeSnapshot(b)))
+			if (!BytesEqual(BuildingLifecycleSnapshotCodec.Instance.Encode(a), BuildingLifecycleSnapshotCodec.Instance.Encode(b)))
 				return UnitTestResult.Fail("Equivalent snapshots encoded to different bytes");
 			return UnitTestResult.Pass("Building lifecycle snapshot ordering is deterministic");
 		}
@@ -108,8 +109,8 @@ namespace ONI_Together.DebugTools.UnitTests
 			}));
 			delta.Ops.Add(BuildingLifecycleOp.Remove(new BuildingLifecycleKey(0, 6, 1)));
 
-			byte[] blob = BuildingLifecycleSyncCodec.EncodeDelta(delta);
-			if (!BuildingLifecycleSyncCodec.TryDecodeDelta(blob, out var decoded))
+			byte[] blob = BuildingLifecycleDeltaCodec.Instance.Encode(delta);
+			if (!BuildingLifecycleDeltaCodec.Instance.TryDecode(blob, out var decoded))
 				return UnitTestResult.Fail("Failed to decode encoded delta");
 			if (decoded.Revision != 9 || decoded.Ops.Count != 2)
 				return UnitTestResult.Fail("Delta revision/op count mismatch");
@@ -122,24 +123,61 @@ namespace ONI_Together.DebugTools.UnitTests
 			return UnitTestResult.Pass("Building lifecycle delta round-trips");
 		}
 
+		[UnitTest(name: "Building lifecycle record list codec round-trips", category: "OxySync")]
+		public static UnitTestResult RecordListCodecRoundTrip()
+		{
+			var records = new List<BuildingLifecycleRecord>
+			{
+				new BuildingLifecycleRecord
+				{
+					WorldId = 1,
+					Cell = 1234,
+					Layer = 2,
+					Phase = BuildingLifecyclePhase.Complete,
+					PrefabId = "Tile",
+					Orientation = 1,
+					MaterialTags = new List<string> { "Sandstone" },
+				},
+				new BuildingLifecycleRecord
+				{
+					WorldId = 1,
+					Cell = 5678,
+					Layer = 2,
+					Phase = BuildingLifecyclePhase.UnderConstruction,
+					PrefabId = "Ladder",
+					HasPriority = true,
+					PriorityClass = 2,
+					PriorityValue = 5,
+				},
+			};
+			byte[] blob = BuildingLifecycleRecordListCodec.Instance.Encode(records);
+			if (!BuildingLifecycleRecordListCodec.Instance.TryDecode(blob, out var copy) || copy == null)
+				return UnitTestResult.Fail("Building record list codec failed to decode");
+			if (copy.Count != 2 || copy[0].PrefabId != "Tile" || copy[0].Cell != 1234
+				|| copy[1].PrefabId != "Ladder" || copy[1].Phase != BuildingLifecyclePhase.UnderConstruction
+				|| !copy[1].HasPriority || copy[1].PriorityValue != 5)
+				return UnitTestResult.Fail("Building record list codec roundtrip changed data");
+			return UnitTestResult.Pass("Building record list codec roundtrips");
+		}
+
 		[UnitTest(name: "Building lifecycle codec rejects malformed blobs", category: "OxySync")]
 		public static UnitTestResult CodecRejectsMalformed()
 		{
-			if (BuildingLifecycleSyncCodec.TryDecodeSnapshot(null, out _))
+			if (BuildingLifecycleSnapshotCodec.Instance.TryDecode(null, out _))
 				return UnitTestResult.Fail("Null snapshot should be rejected");
-			if (BuildingLifecycleSyncCodec.TryDecodeSnapshot(Array.Empty<byte>(), out _))
+			if (BuildingLifecycleSnapshotCodec.Instance.TryDecode(Array.Empty<byte>(), out _))
 				return UnitTestResult.Fail("Empty snapshot should be rejected");
-			if (BuildingLifecycleSyncCodec.TryDecodeSnapshot(new byte[] { 99 }, out _))
+			if (BuildingLifecycleSnapshotCodec.Instance.TryDecode(new byte[] { 99 }, out _))
 				return UnitTestResult.Fail("Unknown version should be rejected");
-			if (BuildingLifecycleSyncCodec.TryDecodeDelta(new byte[] { 1, 0, 0, 0, 0, 255, 255, 255, 127 }, out _))
+			if (BuildingLifecycleDeltaCodec.Instance.TryDecode(new byte[] { 1, 0, 0, 0, 0, 255, 255, 255, 127 }, out _))
 				return UnitTestResult.Fail("Oversized delta count should be rejected");
 
 			var snapshot = new BuildingLifecycleSnapshot { Revision = 1 };
 			snapshot.Records.Add(new BuildingLifecycleRecord { WorldId = 0, Cell = 1, Layer = 1, PrefabId = "Tile" });
-			byte[] valid = BuildingLifecycleSyncCodec.EncodeSnapshot(snapshot);
+			byte[] valid = BuildingLifecycleSnapshotCodec.Instance.Encode(snapshot);
 			byte[] truncated = new byte[valid.Length - 1];
 			Array.Copy(valid, truncated, truncated.Length);
-			if (BuildingLifecycleSyncCodec.TryDecodeSnapshot(truncated, out _))
+			if (BuildingLifecycleSnapshotCodec.Instance.TryDecode(truncated, out _))
 				return UnitTestResult.Fail("Truncated snapshot should be rejected");
 
 			return UnitTestResult.Pass("Malformed building lifecycle blobs are rejected");
@@ -326,8 +364,8 @@ namespace ONI_Together.DebugTools.UnitTests
 		{
 			var world = new PresenceWorldManifest { Revision = 4 };
 			world.Worlds.Add(new PresenceWorldEntry { WorldId = 2, Hash = 99UL });
-			if (!BuildingLifecyclePresenceCodec.TryDecodeWorldManifest(
-				BuildingLifecyclePresenceCodec.EncodeWorldManifest(world), out var worldDecoded)
+			if (!PresenceWorldManifestCodec.Instance.TryDecode(
+				PresenceWorldManifestCodec.Instance.Encode(world), out var worldDecoded)
 				|| worldDecoded.Revision != 4 || worldDecoded.Worlds.Count != 1
 				|| worldDecoded.Worlds[0].WorldId != 2 || worldDecoded.Worlds[0].Hash != 99UL)
 				return UnitTestResult.Fail("World manifest round-trip failed");
@@ -336,8 +374,8 @@ namespace ONI_Together.DebugTools.UnitTests
 			var worldRegions = new PresenceRegionManifestEntry { WorldId = 2 };
 			worldRegions.Regions.Add(new PresenceRegionEntry { RegionX = 1, RegionY = 2, Hash = 123UL });
 			regions.Worlds.Add(worldRegions);
-			if (!BuildingLifecyclePresenceCodec.TryDecodeRegionManifestBatch(
-				BuildingLifecyclePresenceCodec.EncodeRegionManifestBatch(regions), out var regionDecoded)
+			if (!PresenceRegionManifestBatchCodec.Instance.TryDecode(
+				PresenceRegionManifestBatchCodec.Instance.Encode(regions), out var regionDecoded)
 				|| regionDecoded.Worlds.Count != 1 || regionDecoded.Worlds[0].Regions.Count != 1
 				|| regionDecoded.Worlds[0].Regions[0].Hash != 123UL)
 				return UnitTestResult.Fail("Region manifest round-trip failed");
@@ -346,16 +384,16 @@ namespace ONI_Together.DebugTools.UnitTests
 			var regionChunks = new PresenceChunkManifestEntry { WorldId = 2, RegionX = 1, RegionY = 2 };
 			regionChunks.Chunks.Add(new PresenceChunkEntry { LocalChunkIndex = 3, Hash = 456UL });
 			chunks.Regions.Add(regionChunks);
-			if (!BuildingLifecyclePresenceCodec.TryDecodeChunkManifestBatch(
-				BuildingLifecyclePresenceCodec.EncodeChunkManifestBatch(chunks), out var chunkDecoded)
+			if (!PresenceChunkManifestBatchCodec.Instance.TryDecode(
+				PresenceChunkManifestBatchCodec.Instance.Encode(chunks), out var chunkDecoded)
 				|| chunkDecoded.Regions.Count != 1 || chunkDecoded.Regions[0].Chunks.Count != 1
 				|| chunkDecoded.Regions[0].Chunks[0].LocalChunkIndex != 3
 				|| chunkDecoded.Regions[0].Chunks[0].Hash != 456UL)
 				return UnitTestResult.Fail("Chunk manifest round-trip failed");
 
-			if (BuildingLifecyclePresenceCodec.TryDecodeWorldManifest(null, out _)
-				|| BuildingLifecyclePresenceCodec.TryDecodeRegionManifestBatch(new byte[] { 1, 0, 0, 0, 0, 255, 255, 255, 127 }, out _)
-				|| BuildingLifecyclePresenceCodec.TryDecodeChunkManifestBatch(new byte[] { 1, 0, 0, 0, 0, 255, 255, 255, 127 }, out _))
+			if (PresenceWorldManifestCodec.Instance.TryDecode(null, out _)
+				|| PresenceRegionManifestBatchCodec.Instance.TryDecode(new byte[] { 1, 0, 0, 0, 0, 255, 255, 255, 127 }, out _)
+				|| PresenceChunkManifestBatchCodec.Instance.TryDecode(new byte[] { 1, 0, 0, 0, 0, 255, 255, 255, 127 }, out _))
 				return UnitTestResult.Fail("Malformed presence manifest blob was accepted");
 
 			return UnitTestResult.Pass("Presence manifests round-trip and reject malformed data");

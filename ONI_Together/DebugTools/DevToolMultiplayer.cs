@@ -25,6 +25,7 @@ using Steamworks;
 using ONI_Together.Networking.Transport.Steamworks;
 using ONI_Together.Networking.OxySync;
 using ONI_Together.Networking.OxySync.Components;
+using ONI_Together.Networking.OxySync.Reconciliation;
 using Shared.OxySync;
 using System.Linq;
 using Shared;
@@ -62,6 +63,8 @@ namespace ONI_Together.DebugTools
         private bool unitTestAutoRun = false;
         private float unitTestAutoRunInterval = 2.0f;
         private float unitTestAutoRunTimer = 0f;
+
+        private readonly OxyReconPanel _oxyReconPanel = new OxyReconPanel();
 
         // OxySync
         private string _oxySyncFilter = string.Empty;
@@ -206,6 +209,12 @@ namespace ONI_Together.DebugTools
                 if (ImGui.BeginTabItem("OxySync"))
                 {
                     DrawOxySyncTab();
+                    ImGui.EndTabItem();
+                }
+
+                if (ImGui.BeginTabItem("OxyRecon"))
+                {
+                    DrawOxyReconTab();
                     ImGui.EndTabItem();
                 }
 
@@ -901,6 +910,11 @@ namespace ONI_Together.DebugTools
                 Configuration.Instance.Save();
             }
         }
+        private void DrawOxyReconTab()
+        {
+            _oxyReconPanel.Draw();
+        }
+
         private void DrawOxySyncTab()
         {
             if (OxySyncManager.Instance == null)

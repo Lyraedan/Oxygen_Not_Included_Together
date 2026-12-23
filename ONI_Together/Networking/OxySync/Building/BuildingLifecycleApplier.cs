@@ -5,7 +5,7 @@ using ONI_Together.DebugTools;
 using ONI_Together.Misc;
 using ONI_Together.Networking;
 using ONI_Together.Networking.Components;
-using ONI_Together.Networking.OxySync.Codecs;
+using ONI_Together.Networking.OxySync.Codecs.Building;
 using ONI_Together.Networking.Packets.Tools.Build;
 using Shared.Profiling;
 using UnityEngine;
@@ -122,6 +122,29 @@ namespace ONI_Together.Networking.OxySync.Building
 			_didInitialScan = false;
 		}
 
+		public static void PrepareWorldTracking()
+		{
+			List<BuildingLifecycleKey> dead = null;
+			foreach (var kvp in TrackedObjects)
+			{
+				if (kvp.Value == null)
+				{
+					dead ??= new List<BuildingLifecycleKey>();
+					dead.Add(kvp.Key);
+				}
+			}
+			if (dead != null)
+			{
+				for (int i = 0; i < dead.Count; i++)
+				{
+					if (TrackedObjects.TryGetValue(dead[i], out var go))
+						RemoveRegistration(dead[i], go, notify: false);
+				}
+			}
+			_didInitialScan = true;
+			_inInitialScan = false;
+		}
+
 		private static void EnsureInitialScan()
 		{
 			if (_didInitialScan || Grid.WidthInCells == 0)
@@ -137,11 +160,6 @@ namespace ONI_Together.Networking.OxySync.Building
 					var building = completes[i];
 					if (building != null)
 						RegisterBuildingInternal(building.gameObject, notify: false);
-				}
-				foreach (var constructable in UnityEngine.Object.FindObjectsByType<Constructable>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-				{
-					if (constructable != null && constructable.isSpawned)
-						RegisterBuildingInternal(constructable.gameObject, notify: false);
 				}
 			}
 			catch (Exception ex)
