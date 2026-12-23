@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using ONI_Together.Networking;
-using ONI_Together.Networking.OxySync.Codecs;
+using ONI_Together.Networking.OxySync.Codecs.Notifications;
 using ONI_Together.Networking.OxySync.Components;
 using Shared.OxySync.Attributes;
 
@@ -66,8 +66,8 @@ namespace ONI_Together.DebugTools.UnitTests
 				TutorialIcon = "icon_action_dig",
 			};
 
-			byte[] blob = NotificationSyncCodec.Encode(new List<NotificationRecord> { plain, management, message });
-			if (!NotificationSyncCodec.TryDecode(blob, out var decoded) || decoded.Count != 3)
+			byte[] blob = NotificationListCodec.Instance.Encode(new List<NotificationRecord> { plain, management, message });
+			if (!NotificationListCodec.Instance.TryDecode(blob, out var decoded) || decoded.Count != 3)
 				return UnitTestResult.Fail("Failed to decode notification snapshot");
 
 			var p = decoded[0];
@@ -97,21 +97,21 @@ namespace ONI_Together.DebugTools.UnitTests
 		[UnitTest(name: "Notification sync codec rejects malformed blobs", category: "OxySync")]
 		public static UnitTestResult CodecRejectsMalformed()
 		{
-			if (NotificationSyncCodec.TryDecode(null, out _))
+			if (NotificationListCodec.Instance.TryDecode(null, out _))
 				return UnitTestResult.Fail("Null blob should be rejected");
-			if (NotificationSyncCodec.TryDecode(Array.Empty<byte>(), out _))
+			if (NotificationListCodec.Instance.TryDecode(Array.Empty<byte>(), out _))
 				return UnitTestResult.Fail("Empty blob should be rejected");
-			if (NotificationSyncCodec.TryDecode(new byte[] { 99 }, out _))
+			if (NotificationListCodec.Instance.TryDecode(new byte[] { 99 }, out _))
 				return UnitTestResult.Fail("Unknown version should be rejected");
 
-			byte[] valid = NotificationSyncCodec.Encode(new List<NotificationRecord> { new NotificationRecord { Id = 1, Title = "A", Tooltip = "B" } });
+			byte[] valid = NotificationListCodec.Instance.Encode(new List<NotificationRecord> { new NotificationRecord { Id = 1, Title = "A", Tooltip = "B" } });
 			byte[] truncated = new byte[valid.Length - 1];
 			Array.Copy(valid, truncated, truncated.Length);
-			if (NotificationSyncCodec.TryDecode(truncated, out _))
+			if (NotificationListCodec.Instance.TryDecode(truncated, out _))
 				return UnitTestResult.Fail("Truncated blob should be rejected");
 
 			// Version 1 followed by an absurd entry count.
-			if (NotificationSyncCodec.TryDecode(new byte[] { 1, 255, 255, 255, 127 }, out _))
+			if (NotificationListCodec.Instance.TryDecode(new byte[] { 1, 255, 255, 255, 127 }, out _))
 				return UnitTestResult.Fail("Oversized entry count should be rejected");
 
 			return UnitTestResult.Pass("Malformed notification blobs are rejected");

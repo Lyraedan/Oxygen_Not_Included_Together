@@ -205,17 +205,8 @@ namespace ONI_Together.Networking.OxySync.StateMachines
 
         protected override void OnClientApplyExtra()
         {
-            if (_storage != null && _storageBlob != null && _storageBlob != _lastAppliedStorageBlob)
-            {
-                BuildingUtils.RebuildStorageFromBytes(_storage, _storageBlob);
-                _lastAppliedStorageBlob = _storageBlob;
-            }
-
-            if (_pollutedWaterStorage != null && _pollutedWaterStorageBlob != null && _pollutedWaterStorageBlob != _lastAppliedPollutedWaterStorageBlob)
-            {
-                BuildingUtils.RebuildStorageFromBytes(_pollutedWaterStorage, _pollutedWaterStorageBlob);
-                _lastAppliedPollutedWaterStorageBlob = _pollutedWaterStorageBlob;
-            }
+            BuildingUtils.TryRebuildStorageFromBytes(_storage, _storageBlob, ref _lastAppliedStorageBlob);
+            BuildingUtils.TryRebuildStorageFromBytes(_pollutedWaterStorage, _pollutedWaterStorageBlob, ref _lastAppliedPollutedWaterStorageBlob);
 
             _algaeHabitat.lightBonusMultiplier = _lightBonusMultiplier;
         }

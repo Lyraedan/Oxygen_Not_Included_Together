@@ -142,7 +142,9 @@ namespace ONI_Together.Patches
 
 		private static CursorState GetPriorityCursorState(PrioritySetting priority)
 		{
-			return priority.priority_value >= 5 ? CursorState.PRIORITIZE : CursorState.DEPRIORITIZE;
+			return priority.priority_value >= 5 || priority.priority_class >= PriorityScreen.PriorityClass.topPriority
+				? CursorState.PRIORITIZE
+				: CursorState.DEPRIORITIZE;
 		}
 	}
 }

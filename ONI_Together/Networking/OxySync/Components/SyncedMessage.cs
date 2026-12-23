@@ -1,5 +1,5 @@
 using System;
-using ONI_Together.Networking.OxySync.Codecs;
+using ONI_Together.Networking.OxySync.Codecs.Notifications;
 
 namespace ONI_Together.Networking.OxySync.Components
 {
