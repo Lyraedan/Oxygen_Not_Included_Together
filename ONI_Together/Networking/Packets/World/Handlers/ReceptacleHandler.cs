@@ -23,6 +23,9 @@ namespace ONI_Together.Networking.Packets.World.Handlers
 		{
 			using var _ = Profiler.Scope();
 
+			if (go.GetComponent<PlantablePlot>() != null)
+				return false; // PlantablePlot orders are synchronized by PlantPlotSyncer
+
 			int hash = packet.ConfigHash;
 
 			// Handle SingleEntityReceptacle

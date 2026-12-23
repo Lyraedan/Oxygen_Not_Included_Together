@@ -553,6 +553,43 @@ namespace ONI_Together.Networking.OxySync.Components
             }
         }
 
+        public static void SendFullStateForEntityToPlayer(ulong playerId, int netId)
+        {
+            if (Instance == null || netId == 0)
+                return;
+            if (!MultiplayerSession.IsHost)
+                return;
+
+            for (int i = 0; i < Instance._behaviours.Count; i++)
+            {
+                var behaviour = Instance._behaviours[i];
+                if (behaviour == null || behaviour.IsDestroyed || behaviour.NetId != netId)
+                    continue;
+
+                behaviour.RefreshSyncVars();
+                int fieldCount = behaviour.SyncVarCount;
+                if (fieldCount == 0)
+                    continue;
+
+                var updates = new List<(int Hash, Variant Value)>(fieldCount);
+                for (int j = 0; j < fieldCount; j++)
+                {
+                    var field = behaviour.GetSyncVar(j);
+                    updates.Add((field.Hash, VariantHelper.ObjectToVariant(field.GetValue())));
+                }
+
+                if (updates.Count == 0)
+                    continue;
+
+                long timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                var batch = new SyncVarBatchPacket(behaviour.NetId, behaviour.BehaviourId, updates)
+                {
+                    Timestamp = timestamp,
+                };
+                PacketSender.SendToPlayer(playerId, batch, PacketSendMode.Reliable);
+            }
+        }
+
         public static void SendFullStateToPlayerForGroup(ulong playerId, int groupId)
         {
             if (Instance == null) return;
