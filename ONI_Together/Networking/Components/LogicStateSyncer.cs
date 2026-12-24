@@ -349,8 +349,25 @@ namespace ONI_Together.Networking.Components
                 value = (Variant)(automatable.GetAutomationOnly() ? 1 : 0);
             }
 
+            // LogicBroadcastReceiver (channel is a Ref to a LogicBroadcaster;
+            // replicate the broadcaster NetId so clients can resolve it)
+            var broadcastReceiver = go.GetComponent<LogicBroadcastReceiver>();
+            if (broadcastReceiver != null)
+            {
+                var channel = broadcastReceiver.GetChannel();
+                int channelNetId = -1;
+                if (channel != null)
+                {
+                    var channelIdentity = channel.gameObject.GetNetIdentity();
+                    if (channelIdentity != null)
+                        channelNetId = channelIdentity.NetId;
+                }
+                value = (Variant)(channelNetId != -1 ? 1 : 0);
+                optional["broadcastChannelNetId"] = channelNetId;
+            }
+
             // If we found nothing, skip this building
-            if (sw == null && gate == null && memory == null && ribbonReader == null && ribbonWriter == null && automatable == null)
+            if (sw == null && gate == null && memory == null && ribbonReader == null && ribbonWriter == null && automatable == null && broadcastReceiver == null)
                 return false;
 
             return true;
@@ -456,6 +473,24 @@ namespace ONI_Together.Networking.Components
                 bool targetOn = packet.Value.Int != 0 || (packet.Value.Type == Variant.TypeCode.Float && packet.Value.Float > 0.5f);
                 if (automatable.GetAutomationOnly() != targetOn)
                     automatable.SetAutomationOnly(targetOn);
+            }
+
+            // LogicBroadcastReceiver channel (resolved via broadcaster NetId,
+            // mirrors the host channel set through SetChannel)
+            var broadcastReceiver = go.GetComponent<LogicBroadcastReceiver>();
+            if (broadcastReceiver != null && packet.OptionalValues.TryGetValue("broadcastChannelNetId", out var channelNetIdVar))
+            {
+                int channelNetId = channelNetIdVar.Int;
+                LogicBroadcaster target = null;
+                if (channelNetId != -1 && NetworkIdentityRegistry.TryGet(channelNetId, out var channelIdentity) && channelIdentity != null)
+                    target = channelIdentity.gameObject.GetComponent<LogicBroadcaster>();
+                if (broadcastReceiver.GetChannel() != target)
+                {
+                    // Its patch would send this old value to the host and undo a fresh click.
+                    BuildingConfigPacket.BeginApplyingPacket();
+                    try { broadcastReceiver.SetChannel(target); }
+                    finally { BuildingConfigPacket.EndApplyingPacket(); }
+                }
             }
         }
     }
