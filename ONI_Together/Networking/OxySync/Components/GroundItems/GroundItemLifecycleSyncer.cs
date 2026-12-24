@@ -29,6 +29,7 @@ namespace ONI_Together.Networking.OxySync.Components
 		private const float ClientManifestRefreshInterval = 30f;
 		private const float RegionRequestThrottle = 1f;
 		private const float LiveSpawnGraceWindow = 3f;
+		private const float StuckFallingGrace = 1.5f;
 		private const int MaxManifestBlobBytes = 800;
 		private const int MaxSnapshotBlobBytes = 800;
 
@@ -57,6 +58,7 @@ namespace ONI_Together.Networking.OxySync.Components
 		private float _fogRevealTimer;
 		private readonly List<long> _revealedChunkKeys = new List<long>();
 		private readonly Dictionary<int, float> _clientLocalSpawnTimes = new Dictionary<int, float>();
+		private readonly Dictionary<int, float> _stuckFallingSince = new Dictionary<int, float>();
 
 		public static bool CanBroadcastLive =>
 			Instance != null &&
@@ -86,6 +88,7 @@ namespace ONI_Together.Networking.OxySync.Components
 				Instance = null;
 
 			_clientLocalSpawnTimes.Clear();
+			_stuckFallingSince.Clear();
 			_pendingRegionMismatchWorlds.Clear();
 			_revealedChunkKeys.Clear();
 			_pendingWorldManifestBlob = null;
@@ -895,10 +898,51 @@ namespace ONI_Together.Networking.OxySync.Components
 			}
 		}
 
+		private bool TryAdoptStuckFallingItem(GroundItemReconRecord record, out GameObject adopted)
+		{
+			adopted = null;
+			if (record.NetId == 0)
+				return false;
+			if (!NetworkIdentityRegistry.TryGet(record.NetId, out var identity) || identity == null || identity.gameObject == null)
+				return false;
+
+			var go = identity.gameObject;
+			if (!GroundItemPresenceDomain.IsFalling(go) || !GroundItemMatches(go, record))
+			{
+				_stuckFallingSince.Remove(record.NetId);
+				return false;
+			}
+
+			if (!_stuckFallingSince.TryGetValue(record.NetId, out float since))
+			{
+				_stuckFallingSince[record.NetId] = Time.unscaledTime;
+				return false;
+			}
+			if (Time.unscaledTime - since < StuckFallingGrace)
+				return false;
+
+			int cell = Grid.PosToCell(go);
+			int below = Grid.CellBelow(cell);
+			bool belowSolid = Grid.IsValidCell(below) && Grid.Solid[below];
+			DebugConsole.LogWarning($"[GroundItemLifecycle] Force-landing stuck falling NetId {record.NetId} after {Time.unscaledTime - since:F1}s (prefab='{record.PrefabTag}' clientCell={cell} hostCell={Grid.PosToCell(record.Position)} belowSolid={belowSolid})");
+			GameComps.Gravities.Remove(go);
+			if (go.TryGetComponent<Pickupable>(out var pickupable) && pickupable != null)
+				pickupable.handleFallerComponents = false;
+			go.transform.SetPosition(record.Position);
+			UpdateExistingItem(go, record);
+			_domain.Register(go);
+			_domain.UpdateEntryFromRecord(go, record);
+			_stuckFallingSince.Remove(record.NetId);
+			adopted = go;
+			return true;
+		}
+
 		private bool TryAdoptExistingItem(GroundItemReconRecord record)
 		{
 			if (record.NetId == 0)
 				return false;
+			if (TryAdoptStuckFallingItem(record, out _))
+				return true;
 			if (!_domain.TryFindItemByNetId(record.NetId, out var go, allowPending: true) || go == null)
 				return false;
 			if (!GroundItemMatches(go, record))
@@ -928,6 +972,10 @@ namespace ONI_Together.Networking.OxySync.Components
 			if (NetworkIdentityRegistry.TryGet(record.NetId, out var identity) && identity != null && identity.gameObject != null)
 			{
 				var existingGo = identity.gameObject;
+				if (GroundItemPresenceDomain.IsFalling(existingGo) && GroundItemMatches(existingGo, record))
+				{
+					return TryAdoptStuckFallingItem(record, out var landedGo) ? landedGo : null;
+				}
 				if ((GroundItemPresenceDomain.IsGroundItem(existingGo) || GroundItemPresenceDomain.IsGroundItemCandidate(existingGo)) && GroundItemMatches(existingGo, record))
 				{
 					UpdateExistingItem(existingGo, record);
