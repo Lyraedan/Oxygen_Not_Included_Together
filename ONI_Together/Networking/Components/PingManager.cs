@@ -366,7 +366,7 @@ namespace ONI_Together.Networking.Components
 		{
 			using var _ = Profiler.Scope();
 
-			Vector3 mousePos = Input.mousePosition;
+			Vector3 mousePos = KInputManager.GetMousePos();
 			mousePos.z = 0f;
 			if (Camera.main != null)
 				return Camera.main.ScreenToWorldPoint(mousePos);

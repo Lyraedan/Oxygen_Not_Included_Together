@@ -1,4 +1,5 @@
 using HarmonyLib;
+using ONI_Together.Networking;
 using ONI_Together.Networking.OxySync.Components;
 using Shared.Profiling;
 
@@ -27,6 +28,18 @@ namespace ONI_Together.Patches.World
 				if (__instance == null || GroundItemLifecycleSyncer.Instance == null)
 					return;
 				GroundItemLifecycleSyncer.Instance.NotifyItemRemoved(__instance.gameObject);
+			}
+		}
+
+		// Ground-item absorption is a host-side simulation result. A client that merges
+		// locally deletes one NetId, so the next snapshot spawns it again in a loop.
+		[HarmonyPatch(typeof(Pickupable), nameof(Pickupable.TryAbsorb))]
+		public static class PickupableTryAbsorbPatch
+		{
+			public static bool Prefix(bool allow_cross_storage)
+			{
+				using var _ = Profiler.Scope();
+				return !MultiplayerSession.IsClient || allow_cross_storage;
 			}
 		}
 

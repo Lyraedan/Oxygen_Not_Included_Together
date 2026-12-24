@@ -681,7 +681,7 @@ namespace ONI_Together.Networking.OxySync.Components
 					if (go == null)
 						continue;
 
-					if (!_domain.TryGetItemKey(go, out int key, out bool hasIdentity) || !hasIdentity || key <= 0
+					if (!_domain.TryGetItemKey(go, out int key, out bool hasIdentity) || !hasIdentity || key == 0
 						|| !authoritative.ContainsKey(key))
 					{
 						extras.Add(go);

@@ -710,6 +710,16 @@ namespace ONI_Together.Networking.OxySync.Components
                     if (localById.TryGetValue(data.PlantNetId, out var list) && list.Count > 0)
                     {
                         var current = list[0];
+                        if (current != null && !PlantMatches(current, data))
+                        {
+                            // Host records carry the plot's host NetId. Bind it before
+                            // deciding the plant is stale, otherwise a plot loaded with a
+                            // different identity causes destroy/respawn every snapshot.
+                            var rm = current.GetComponent<ReceptacleMonitor>();
+                            var plot = rm != null ? rm.GetReceptacle() : null;
+                            BindReceptacleIdentity(plot, data.ReceptacleNetId);
+                        }
+
                         if (current != null && PlantMatches(current, data))
                         {
                             ApplyClientState(current, data.State, force: false);
@@ -941,7 +951,7 @@ namespace ONI_Together.Networking.OxySync.Components
                 identity.gameObject.TryGetComponent<PlantablePlot>(out var byId) &&
                 byId != null)
             {
-                return byId;
+                return BindReceptacleIdentity(byId, data.ReceptacleNetId);
             }
 
             if (!Grid.IsValidCell(data.Cell))
@@ -959,10 +969,21 @@ namespace ONI_Together.Networking.OxySync.Components
             {
                 var obj = Grid.Objects[data.Cell, (int)layer];
                 if (obj != null && obj.TryGetComponent<PlantablePlot>(out var plot) && plot != null)
-                    return plot;
+                    return BindReceptacleIdentity(plot, data.ReceptacleNetId);
             }
 
             return null;
+        }
+
+        private static PlantablePlot BindReceptacleIdentity(PlantablePlot plot, int receptacleNetId)
+        {
+            using var _ = Profiler.Scope();
+
+            if (plot == null || plot.gameObject == null || receptacleNetId == 0)
+                return plot;
+            if (GetExistingIdentityId(plot.gameObject) != receptacleNetId)
+                EnsureIdentity(plot.gameObject, receptacleNetId);
+            return plot;
         }
 
         private static int EnsureIdentity(GameObject go, int targetNetId)

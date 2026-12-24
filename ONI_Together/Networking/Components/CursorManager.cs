@@ -358,7 +358,7 @@ namespace ONI_Together.Networking.Components
 			var canvas = GameScreenManager.Instance.ssCameraCanvas?.GetComponent<Canvas>();
 			var planeZ = canvas != null && canvas.renderMode == RenderMode.ScreenSpaceCamera ? canvas.planeDistance : 10f; // default fallback
 
-			Vector3 screenPos = Input.mousePosition;
+			Vector3 screenPos = KInputManager.GetMousePos();
 			screenPos.z = planeZ; // match the UI plane
 
 			return camera.ScreenToWorldPoint(screenPos);
