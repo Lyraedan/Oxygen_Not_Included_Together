@@ -337,7 +337,12 @@ namespace ONI_Together.Networking.OxySync.Components
 			else if (MultiplayerSession.IsClient)
 			{
 				if (_domain.TryGetItemKey(go, out int key, out bool hasIdentity) && hasIdentity && key != 0)
+				{
+					bool expectedSpawn = _clientLocalSpawnTimes.ContainsKey(key);
 					_clientLocalSpawnTimes[key] = Time.unscaledTime;
+					if (_clientHasManifest && !IsApplyingReconciliation && !expectedSpawn)
+						DebugConsole.LogWarning($"[GroundItemLifecycle] Client spawned local ground item outside reconciliation: NetId={key} prefab='{go.PrefabID().Name}' world={go.GetMyWorldId()} cell={Grid.PosToCell(go)}");
+				}
 			}
 		}
 
@@ -375,16 +380,26 @@ namespace ONI_Together.Networking.OxySync.Components
 				NotifyItemRemoved(go, broadcastRemoval: false);
 				return;
 			}
+			bool wasRegistered = _domain.IsRegistered(go);
 			if (!_domain.Register(go))
 				return;
 
 			if (!MultiplayerSession.IsHost || !_hostInitialized)
+			{
+				if (MultiplayerSession.IsClient && !wasRegistered
+					&& _domain.TryGetItemKey(go, out int landedKey, out bool landedHasIdentity)
+					&& landedHasIdentity && landedKey != 0)
+				{
+					// The client can land before the host lands/publishes the record.
+					_clientLocalSpawnTimes[landedKey] = Time.unscaledTime;
+				}
 				return;
+			}
 			if (!_domain.TryCaptureHostRecord(go, out var record))
 				return;
 
-			if (_engine.TryGetHostRecord(record.NetId, out var previous)
-				&& _domain.HashRecord(previous) == _domain.HashRecord(record))
+			bool hadPrevious = _engine.TryGetHostRecord(record.NetId, out var previous);
+			if (hadPrevious && _domain.HashRecord(previous) == _domain.HashRecord(record))
 			{
 				_engine.RefreshHostRecord(record);
 				return;
@@ -392,6 +407,8 @@ namespace ONI_Together.Networking.OxySync.Components
 
 			_engine.UpsertHostRecord(record);
 			_forceManifestPublish = true;
+			if (!hadPrevious && CanBroadcastLive)
+				BroadcastSpawnRpc(record);
 		}
 
 		public void NotifyItemRemoved(GameObject go, bool broadcastRemoval = true)
@@ -633,7 +650,7 @@ namespace ONI_Together.Networking.OxySync.Components
 			if (isServer || !MultiplayerSession.InActiveSession || netId == 0 || _domain == null)
 				return;
 
-			if (!_domain.TryFindItemByNetId(netId, out var go) || go == null)
+			if (!_domain.TryFindItemByNetId(netId, out var go, allowPending: true) || go == null)
 				return;
 
 			bool previousApplying = IsApplyingReconciliation;
@@ -882,7 +899,7 @@ namespace ONI_Together.Networking.OxySync.Components
 		{
 			if (record.NetId == 0)
 				return false;
-			if (!_domain.TryFindItemByNetId(record.NetId, out var go) || go == null)
+			if (!_domain.TryFindItemByNetId(record.NetId, out var go, allowPending: true) || go == null)
 				return false;
 			if (!GroundItemMatches(go, record))
 				return false;
@@ -896,11 +913,12 @@ namespace ONI_Together.Networking.OxySync.Components
 			if (record.NetId == 0 || string.IsNullOrEmpty(record.PrefabTag))
 				return null;
 
-			if (_domain.TryFindItemByNetId(record.NetId, out var existing) && existing != null)
+			if (_domain.TryFindItemByNetId(record.NetId, out var existing, allowPending: true) && existing != null)
 			{
 				if (GroundItemMatches(existing, record))
 				{
 					UpdateExistingItem(existing, record);
+					_domain.Register(existing);
 					_domain.UpdateEntryFromRecord(existing, record);
 					return existing;
 				}
@@ -910,14 +928,14 @@ namespace ONI_Together.Networking.OxySync.Components
 			if (NetworkIdentityRegistry.TryGet(record.NetId, out var identity) && identity != null && identity.gameObject != null)
 			{
 				var existingGo = identity.gameObject;
-				if (GroundItemPresenceDomain.IsGroundItem(existingGo) && GroundItemMatches(existingGo, record))
+				if ((GroundItemPresenceDomain.IsGroundItem(existingGo) || GroundItemPresenceDomain.IsGroundItemCandidate(existingGo)) && GroundItemMatches(existingGo, record))
 				{
 					UpdateExistingItem(existingGo, record);
 					_domain.Register(existingGo);
 					_domain.UpdateEntryFromRecord(existingGo, record);
 					return existingGo;
 				}
-				DebugConsole.LogWarning($"[GroundItemLifecycle] NetId {record.NetId} already belongs to non-ground object '{existingGo.name}'; not spawning ground item");
+				DebugConsole.LogWarning($"[GroundItemLifecycle] NetId {record.NetId} already belongs to non-ground object '{existingGo.name}'; not spawning ground item prefab='{record.PrefabTag}' substance={record.IsSubstance} world={record.WorldId} cell={Grid.PosToCell(record.Position)} state=[{GroundItemPresenceDomain.DescribeGroundItemState(existingGo)}]");
 				return null;
 			}
 
@@ -931,8 +949,11 @@ namespace ONI_Together.Networking.OxySync.Components
 				return null;
 			}
 
-			_domain.Register(go);
-			_domain.UpdateEntryFromRecord(go, record);
+			if (GroundItemPresenceDomain.IsGroundItemCandidate(go))
+			{
+				_domain.Register(go);
+				_domain.UpdateEntryFromRecord(go, record);
+			}
 			return go;
 		}
 

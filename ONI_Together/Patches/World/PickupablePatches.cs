@@ -41,6 +41,18 @@ namespace ONI_Together.Patches.World
 				using var _ = Profiler.Scope();
 				return !MultiplayerSession.IsClient || allow_cross_storage;
 			}
+
+			public static void Postfix(Pickupable other, bool __result)
+			{
+				using var _ = Profiler.Scope();
+				if (!__result || other == null || other.gameObject == null)
+					return;
+				if (!MultiplayerSession.IsHost || GroundItemLifecycleSyncer.Instance == null)
+					return;
+				// Broadcast the absorbed NetId removal now. Deferred destruction may run
+				// after other ground-item notifications have already unregistered it.
+				GroundItemLifecycleSyncer.Instance.NotifyItemRemoved(other.gameObject);
+			}
 		}
 
 		// Pickupable.OnStore is the single storage/unstorage event (Storage.Store and
