@@ -10,6 +10,7 @@ using Shared.OxySync.Attributes;
 using Shared.Profiling;
 using System;
 using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
 
 namespace ONI_Together.Networking.OxySync.Components
@@ -653,6 +654,8 @@ namespace ONI_Together.Networking.OxySync.Components
 
             var localById = new Dictionary<int, List<Growing>>();
             int removed = 0, spawned = 0, updated = 0;
+            string firstMismatch = null;
+            List<PlantSpawnData> deferredBranches = null;
             bool previousApplying = IsApplyingState;
             IsApplyingState = true;
             try
@@ -729,6 +732,7 @@ namespace ONI_Together.Networking.OxySync.Components
 
                         if (current != null)
                         {
+                            firstMismatch ??= $"NetId={data.PlantNetId}: {DescribePlantMismatch(current, data)}";
                             DestroyLocalPlant(current, data.PlantNetId);
                             removed++;
                         }
@@ -738,6 +742,24 @@ namespace ONI_Together.Networking.OxySync.Components
                     {
                         spawned++;
                         _clientLocalSpawnTimes[data.PlantNetId] = Time.unscaledTime;
+                    }
+                    else if (IsBranchPrefab(data.PrefabTag))
+                    {
+                        deferredBranches ??= new List<PlantSpawnData>();
+                        deferredBranches.Add(data);
+                    }
+                }
+
+                if (deferredBranches != null)
+                {
+                    for (int i = 0; i < deferredBranches.Count; i++)
+                    {
+                        var data = deferredBranches[i];
+                        if (SpawnOrUpdatePlant(data, skipExistingLookup: true))
+                        {
+                            spawned++;
+                            _clientLocalSpawnTimes[data.PlantNetId] = Time.unscaledTime;
+                        }
                     }
                 }
             }
@@ -753,6 +775,8 @@ namespace ONI_Together.Networking.OxySync.Components
             if (removed > 0 || spawned > 0 || updated > 0)
             {
                 DebugConsole.Log($"[PlantLifecycle] Reconciled chunk {chunk.WorldId}:{chunk.ChunkX},{chunk.ChunkY}: removed={removed}, spawned={spawned}, updated={updated}");
+                if (firstMismatch != null)
+                    DebugConsole.LogWarning($"[PlantLifecycle] Plant mismatch in chunk {chunk.WorldId}:{chunk.ChunkX},{chunk.ChunkY}: {firstMismatch}");
             }
 
             float elapsedMs = (float)((System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0
@@ -816,10 +840,115 @@ namespace ONI_Together.Networking.OxySync.Components
             int plotNetId = plot != null ? GetExistingIdentityId(plot.gameObject) : 0;
             if (plotNetId != data.ReceptacleNetId)
                 return false;
-            if (plot != null && plot.Occupant != growing.gameObject)
+
+            bool isBranch = IsBranchPlant(growing);
+            if (isBranch)
+            {
+                var branch = growing.gameObject.GetSMI<PlantBranch.Instance>();
+                if (branch == null || !branch.HasTrunk)
+                    return false;
+            }
+            else if (plot != null && plot.Occupant != growing.gameObject)
+            {
                 return false;
+            }
 
             return MutationsMatch(growing, data);
+        }
+
+        private static bool IsBranchPlant(Growing growing)
+        {
+            return growing != null && growing.TryGetComponent<KPrefabID>(out var kpid)
+                && kpid != null && kpid.HasTag(GameTags.PlantBranch);
+        }
+
+        private static bool IsBranchPrefab(string prefabTag)
+        {
+            if (string.IsNullOrEmpty(prefabTag))
+                return false;
+            GameObject prefab = Assets.GetPrefab(new Tag(prefabTag));
+            if (prefab == null)
+                prefab = Assets.GetPrefab(prefabTag);
+            return prefab != null && prefab.TryGetComponent<KPrefabID>(out var kpid)
+                && kpid != null && kpid.HasTag(GameTags.PlantBranch);
+        }
+
+        private static PlantBranchGrower.Instance FindTrunkGrower(PlantablePlot plot, int branchCell)
+        {
+            if (plot != null && plot.Occupant != null)
+            {
+                var onPlot = plot.Occupant.GetSMI<PlantBranchGrower.Instance>();
+                if (onPlot != null)
+                    return onPlot;
+            }
+            if (!Grid.IsValidCell(branchCell))
+                return null;
+
+            Grid.CellToXY(branchCell, out int cx, out int cy);
+            ObjectLayer[] layers = { ObjectLayer.Building, ObjectLayer.FoundationTile, ObjectLayer.Plants };
+            for (int dy = -2; dy <= 2; dy++)
+            {
+                for (int dx = -2; dx <= 2; dx++)
+                {
+                    int x = cx + dx;
+                    int y = cy + dy;
+                    if (x < 0 || y < 0 || x >= Grid.WidthInCells || y >= Grid.HeightInCells)
+                        continue;
+                    int cell = Grid.XYToCell(x, y);
+                    for (int i = 0; i < layers.Length; i++)
+                    {
+                        var obj = Grid.Objects[cell, (int)layers[i]];
+                        if (obj == null)
+                            continue;
+                        var grower = obj.GetSMI<PlantBranchGrower.Instance>();
+                        if (grower != null)
+                            return grower;
+                    }
+                }
+            }
+            return null;
+        }
+
+        private static string DescribePlantMismatch(Growing growing, PlantSpawnData data)
+        {
+            if (growing == null || growing.gameObject == null)
+                return "growing missing";
+
+            var sb = new StringBuilder();
+            int cell = Grid.PosToCell(growing.gameObject);
+            if (cell != data.Cell)
+                sb.Append($"cell={cell} expected={data.Cell}; ");
+
+            string prefab = string.Empty;
+            if (growing.TryGetComponent<KPrefabID>(out var kpid) && kpid != null)
+                prefab = kpid.PrefabTag.Name;
+            if (!string.Equals(prefab, data.PrefabTag))
+                sb.Append($"prefab='{prefab}' expected='{data.PrefabTag}'; ");
+
+            var rm = growing.GetComponent<ReceptacleMonitor>();
+            var plot = rm != null ? rm.GetReceptacle() : null;
+            int plotNetId = plot != null ? GetExistingIdentityId(plot.gameObject) : 0;
+            if (plotNetId != data.ReceptacleNetId)
+                sb.Append($"plotNetId={plotNetId} expected={data.ReceptacleNetId} plot={(plot != null ? plot.name : "null")}; ");
+            if (IsBranchPlant(growing))
+            {
+                var branch = growing.gameObject.GetSMI<PlantBranch.Instance>();
+                if (branch == null || !branch.HasTrunk)
+                    sb.Append($"branchHasTrunk={branch != null && branch.HasTrunk}; ");
+            }
+            else if (plot != null && plot.Occupant != growing.gameObject)
+                sb.Append($"plotOccupant={(plot.Occupant != null ? plot.Occupant.name : "null")} plant={growing.name}; ");
+
+            var mutant = growing.GetComponent<MutantPlant>();
+            int expectedCount = data.MutationIds != null ? data.MutationIds.Length : 0;
+            int actualCount = mutant != null && mutant.MutationIDs != null ? mutant.MutationIDs.Count : 0;
+            bool actualAnalyzed = mutant != null && mutant.analyzed;
+            if (!MutationsMatch(growing, data))
+                sb.Append($"mutations={actualCount} expected={expectedCount} analyzed={actualAnalyzed}/{data.Analyzed}; ");
+
+            if (sb.Length == 0)
+                sb.Append("unknown mismatch");
+            return sb.ToString();
         }
 
         private static bool MutationsMatch(Growing growing, PlantSpawnData data)
@@ -861,7 +990,8 @@ namespace ONI_Together.Networking.OxySync.Components
             }
 
             var plot = ResolvePlot(data);
-            if (!skipExistingLookup && plot != null && plot.Occupant != null)
+            bool isBranch = IsBranchPrefab(data.PrefabTag);
+            if (!isBranch && !skipExistingLookup && plot != null && plot.Occupant != null)
             {
                 if (plot.Occupant.TryGetComponent<Growing>(out var occupantPlant) && occupantPlant != null)
                 {
@@ -915,7 +1045,18 @@ namespace ONI_Together.Networking.OxySync.Components
 
             plantGo.SetActive(true);
 
-            if (plot != null)
+            if (isBranch)
+            {
+                var trunk = FindTrunkGrower(plot, data.Cell);
+                var branch = plantGo.GetSMI<PlantBranch.Instance>();
+                if (trunk == null || branch == null)
+                {
+                    Util.KDestroyGameObject(plantGo);
+                    return false;
+                }
+                branch.SetTrunk(trunk);
+            }
+            else if (plot != null)
             {
                 plot.ReplacePlant(plantGo, keepStorage: true);
             }
