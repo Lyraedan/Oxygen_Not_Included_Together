@@ -173,6 +173,10 @@ Contributions are welcome. If you have improvements, fixes, or new features, fee
 
 Please make sure your changes are clear and well-documented where necessary.
 
+Any contributor who makes a significant contribution will be credited on the ONI Together Workshop page as my way of showing appreciation and crediting them for their work.
+
+> All contributors are independent developers.
+
 ## AI Notice
 
 Some contributors use AI in their contributions. These models vary from ChatGPT, Gemini, etc.
