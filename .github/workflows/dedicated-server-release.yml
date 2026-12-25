@@ -1,0 +1,50 @@
+name: Dedicated server release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to attach the server builds to
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Publish
+        run: |
+          set -eu
+          mkdir -p out
+          for rid in win-x64 linux-x64 linux-arm64 osx-x64 osx-arm64; do
+            dotnet publish ONI_Together_DedicatedServer/ONI_Together_DedicatedServer.csproj -c Release -r "$rid" \
+              --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+              -p:PublishTrimmed=false -p:InformationalVersion="$TAG" -o "pub/$rid"
+            case "$rid" in
+              win-*) cp ONI_Together_DedicatedServer/packaging/windows/*.bat "pub/$rid/" ;;
+              linux-*) cp ONI_Together_DedicatedServer/packaging/linux/* "pub/$rid/" ;;
+              osx-*) cp ONI_Together_DedicatedServer/packaging/macos/*.command "pub/$rid/" ;;
+            esac
+            rm -f "pub/$rid"/*.pdb
+            (cd "pub/$rid" && zip -q -X "../../out/ONI_Together_DedicatedServer-$rid.zip" *)
+          done
+          (cd out && sha256sum *.zip > ONI_Together_DedicatedServer-SHA256SUMS.txt)
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" out/* --clobber

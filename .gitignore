@@ -661,5 +661,8 @@ mod/oni_mp/
 ONI_Together_DedicatedServer/testing/
 *.mo
 
+# Dedicated server secrets
+ONI_Together_DedicatedServer/.env
+
 # Local AI agent memory
 /AGENTS.local.md

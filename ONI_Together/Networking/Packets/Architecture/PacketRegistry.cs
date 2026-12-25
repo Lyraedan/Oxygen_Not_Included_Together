@@ -112,7 +112,8 @@ namespace ONI_Together.Networking.Packets.Architecture
 		{
 			using var _ = Profiler.Scope();
 
-			int[] ids = _PacketTypes.Keys.OrderBy(id => id).ToArray();
+			// Packets of API mods are left out: their ids carry the mod's assembly version, and the mod check compares those mods
+			int[] ids = _PacketTypes.Where(p => !typeof(IModApiPacket).IsAssignableFrom(p.Value)).Select(p => p.Key).OrderBy(id => id).ToArray();
 			using var ms = new MemoryStream();
 			using var writer = new BinaryWriter(ms);
 			foreach (int id in ids)

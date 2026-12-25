@@ -37,7 +37,7 @@ namespace ONI_Together.Networking
 
 		public static void NotifyCycleStarted()
 		{
-			int interval = Configuration.Instance.Host.Server.GetHardSyncCycleInterval();
+			int interval = Networking.Transport.Relay.RelaySession.HostSettings?.hardSyncInterval ?? Configuration.Instance.Host.Server.GetHardSyncCycleInterval();
 
 			if (interval <= 0)
 			{

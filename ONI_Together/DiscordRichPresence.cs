@@ -4,6 +4,7 @@ using DiscordRPC.Message;
 using ONI_Together.DebugTools;
 using ONI_Together.Misc;
 using ONI_Together.Networking;
+using ONI_Together.Networking.Transport.Relay;
 using ONI_Together.Networking.Transport.Steamworks;
 using ONI_Together.UI;
 using Steamworks;
@@ -20,6 +21,11 @@ namespace ONI_Together
         private const string LARGE_IMAGE_KEY = "oni_together_logo";
         private const string LARGE_IMAGE_TEXT = "ONI Together";
         private const float PRESENCE_UPDATE_INTERVAL = 5f;
+
+        // Kept for the whole run, a player who closes Discord while playing can still reconnect
+        private static ulong _userId;
+        internal static string UserName { get; private set; } = string.Empty;
+        internal static ulong UserId => Configuration.Instance.UseDiscordRichPresence ? _userId : 0;
 
         private DiscordRpcClient _client;
         private System.DateTime _sessionStartTime = System.DateTime.UtcNow;
@@ -153,7 +159,7 @@ namespace ONI_Together
 
             if (info.InSession)
             {
-                string party_id = "oni_together_session";
+                string party_id = info.DedicatedServer ? $"oni_together_{RelaySession.ServerSessionId}" : "oni_together_session";
                 bool isPublic = false;
                 NetworkConfig.GetPartySizes(out int partySize, out int partyMax);
                 
@@ -207,6 +213,8 @@ namespace ONI_Together
         private void OnDiscordReady(object sender, ReadyMessage msg)
         {
             DebugConsole.Log($"[DiscordRichPresence] Discord RPC ready for user {msg.User.Username}");
+            _userId = msg.User.ID;
+            UserName = msg.User.Username;
             UpdatePresence();
         }
 

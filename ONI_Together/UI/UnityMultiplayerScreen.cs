@@ -156,6 +156,11 @@ namespace ONI_Together.UI
 
 			HostGame = transform.Find("MainMenu/HostGameButton").gameObject.AddOrGet<FButton>();
 			HostGame.OnClick += () => ShowHostSegment(true);
+			GameObject serversGo = Util.KInstantiateUI(HostGame.gameObject, MainMenuSegment, true);
+			serversGo.name = "DedicatedServersButton";
+			serversGo.transform.SetSiblingIndex(HostGame.transform.GetSiblingIndex() + 1);
+			serversGo.GetComponentInChildren<LocText>(true)?.SetText(STRINGS.UI.MP_OVERLAY.CLIENT.RELAY.SERVERS.TITLE);
+			serversGo.AddOrGet<FButton>().OnClick += DedicatedServerScreen.OpenList;
 			MainCancel = transform.Find("MainMenu/Cancel").gameObject.AddOrGet<FButton>();
 			MainCancel.OnClick += () => Show(false);
 			///init tabs
