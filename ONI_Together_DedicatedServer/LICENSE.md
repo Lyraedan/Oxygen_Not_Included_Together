@@ -1,11 +1,11 @@
 # ONI Together Dedicated Server
 ## Supplemental Dedicated Server Permission
 
-**Draft Version 0.2 – Subject to approval**
+**Version 1.0 – Effective 2026-12-25**
 
 **Project:** ONI Together  
 **Base License:** Lyraedan ONI Together License v1.0 (`../LICENSE.md`)  
-**Effective Date:** Pending final approval by all Licensors
+**Effective Date:** 2026-12-25
 
 ### 1. Scope and Definitions
 
@@ -181,8 +181,8 @@ The person signing on behalf of the project must have the legal authority to gra
 Legal Name: Luke Rapkin  
 Project Identity: Lyraedan  
 Authority to grant permission: Project Maintainer and Copyright Holder of ONI Together  
-Date: Pending  
-Signature / Written Approval: Pending
+Date: 2026-12-25  
+Signature / Written Approval: Approved by Lyraedan
 
 **Additional Copyright Holders:**
 
