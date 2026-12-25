@@ -1,3 +1,5 @@
+[README](README.md) · [License (Mod)](../LICENSE.md) · [License (Dedicated Server)](LICENSE.md)
+
 # ONI Together Dedicated Server
 
 A small standalone server that players join instead of joining each other. It keeps the colony, decides which player hosts it, and keeps the session going when that player leaves or crashes.
