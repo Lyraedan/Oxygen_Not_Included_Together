@@ -191,7 +191,7 @@ Covered Contributions: `ONI_Together_DedicatedServer` (and related dedicated ser
 Date: 2026-12-25  
 Signature / Written Approval: Approved via PR #319 (Malionaro)
 
-**Governing Law and Jurisdiction:** Applicable law of the Project Maintainer's jurisdiction (England and Wales), without prejudice to mandatory statutory provisions
+**Governing Law and Jurisdiction:** Applicable law of the Project Maintainer's jurisdiction, without prejudice to mandatory statutory provisions
 
 ---
 
