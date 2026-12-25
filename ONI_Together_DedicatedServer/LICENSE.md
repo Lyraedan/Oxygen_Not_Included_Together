@@ -5,7 +5,7 @@
 
 **Project:** ONI Together  
 **Base License:** Lyraedan ONI Together License v1.0 (`../LICENSE.md`)  
-**Effective Date:** [Date of final approval]
+**Effective Date:** Pending final approval by all Licensors
 
 ### 1. Scope and Definitions
 
@@ -180,18 +180,18 @@ The person signing on behalf of the project must have the legal authority to gra
 
 Legal Name: Luke Rapkin  
 Project Identity: Lyraedan  
-Authority to grant permission: [Confirmation of ownership or authorization]  
-Date: [Date]  
-Signature / Written Approval: [Approval]
+Authority to grant permission: Project Maintainer and Copyright Holder of ONI Together  
+Date: Pending  
+Signature / Written Approval: Pending
 
 **Additional Copyright Holders:**
 
 Project Identity / Name: Malionaro  
 Covered Contributions: `ONI_Together_DedicatedServer` (and related dedicated server contributions)  
 Date: 2026-12-25  
-Signature / Written Approval: [Approval]
+Signature / Written Approval: Approved via PR #319 (Malionaro)
 
-**Governing Law and Jurisdiction:** [To be agreed upon by the Licensors following legal review]
+**Governing Law and Jurisdiction:** To be agreed upon by the Licensors following legal review
 
 ---
 
