@@ -185,7 +185,7 @@ Some contributors use AI in their contributions. These models vary from ChatGPT,
 
 AI is basically an intern who knows everything about everything, but without proper oversight, it'll take the most overcomplicated route imaginable when an obvious shortcut is sitting right there. You have to use it like a tool, not fall for that "make no mistakes" nonsense.
 
-> Full AI PRs will be ignored.
+Whilst I am not against fully AI generated PR's, do note that I will be reviewing them personally. And I would at least request you manually code review what it makes yourself. That way we can communicate better and potentially find better ways of implementing features.
 
 ---
 
