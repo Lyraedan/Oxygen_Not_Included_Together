@@ -67,7 +67,8 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 				|| go.TryGetComponent<MinionIdentity>(out _)
 				|| go.TryGetComponent<StoredMinionIdentity>(out _)
 				|| go.TryGetComponent<Baggable>(out _)
-				|| go.TryGetComponent<WorkerBase>(out _))
+				|| go.TryGetComponent<WorkerBase>(out _)
+				|| go.TryGetComponent<Rockets.PayloadSyncer>(out _))
 				return false;
 
 			if (go.TryGetComponent<KPrefabID>(out var rootKpid) && rootKpid != null

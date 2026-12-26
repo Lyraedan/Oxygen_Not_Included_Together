@@ -1,5 +1,6 @@
 using ONI_Together.Misc;
 using ONI_Together.Networking.Components;
+using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.Packets.World;
 using ONI_Together.Networking.States;
 using Shared.OxySync;
@@ -12,10 +13,10 @@ namespace ONI_Together.Networking.Rockets
 {
 	/// <summary>
 	/// A payload (RailGunPayload state machine: a rocket's debris, an orbital cargo pod, an interplanetary
-	/// launcher's shot) as the host has it. The host makes it; a client gets it from the host's spawn broadcast,
-	/// then takes the host's route, its hex on the starmap and the x it lands at (StartLand picks a random one on
-	/// each peer). Its contents are the host's too; when a dupe empties it on the host, the dropped items go to the
-	/// clients with the host's NetIds.
+	/// launcher's shot) as the host has it, in space too, so it is not one of the ground items the reconciliation keeps
+	/// (GroundItemPresenceDomain). The host makes it and tells the clients (its removal too); a client's payload
+	/// takes the host's route, its hex on the starmap and the x it lands at (StartLand picks a random one on
+	/// each peer). Its contents are the host's too; what falls out when a dupe empties it is a ground item again.
 	/// </summary>
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
@@ -45,6 +46,10 @@ namespace ONI_Together.Networking.Rockets
 		[SyncVar(SendMode = Reliable)]
 		private byte[] _contents;
 
+		// the host's empty order (DropAllWorkable's chore)
+		[SyncVar(SendMode = Reliable)]
+		private bool _emptyOrdered;
+
 		[MyCmpGet] private Pickupable pickupable;
 		[MyCmpGet] private Storage storage;
 		[MyCmpGet] private ClusterGridEntity entity;
@@ -54,10 +59,12 @@ namespace ONI_Together.Networking.Rockets
 		// set by the game before this behaviour has spawned (OxySync would take it as already sent): goes out in the tick
 		private (AxialI from, AxialI to, bool launched, float takeoffVelocity)? hostRoute;
 		private byte[] appliedContents;
-		// the blob is built only when the storage changes (as StorageSyncer's _storageDirty); held: what DroppedAll dropped
+		// the blob is built only when the storage changes (as StorageSyncer's _storageDirty)
 		private bool changed = true;
-		private readonly List<GameObject> held = new List<GameObject>();
-		private int storageChangeHandle = -1, droppedAllHandle = -1;
+		private int storageChangeHandle = -1;
+
+		/// <summary>True while this client takes the host's empty order: DropAll then is no request.</summary>
+		public bool ApplyingEmpty { get; private set; }
 
 		public override void OnPrefabInit()
 		{
@@ -82,23 +89,29 @@ namespace ONI_Together.Networking.Rockets
 			gameObject.AddOrGet<NetworkIdentity>().RegisterIdentity();
 			base.OnSpawn();
 			storageChangeHandle = storage.Subscribe((int)GameHashes.OnStorageChange, _ => changed = true);
-			droppedAllHandle = Subscribe((int)GameHashes.DroppedAll, OnDroppedAll);
+			storage.onDestroyItemsDropped += OnDestroyItemsDropped;
+			if (GroundItemLifecycleSyncer.CanBroadcastLive && pickupable.storage == null)
+				SpawnUtils.BroadcastSpawn(gameObject);
 		}
 
 		public override void OnCleanUp()
 		{
 			storage.Unsubscribe(ref storageChangeHandle);
-			Unsubscribe(ref droppedAllHandle);
-			// the client's contents are copies of the host's: they go with the payload (its storage only warns)
-			if (MultiplayerSession.IsClient)
-			{
-				foreach (var item in storage.items.ToList())
-				{
-					if (item != null)
-						Util.KDestroyGameObject(item);
-				}
-			}
+			if (GroundItemLifecycleSyncer.CanBroadcastLive)
+				SpawnUtils.BroadcastRemoval(gameObject);
 			base.OnCleanUp();
+		}
+
+		/// <summary>
+		/// A storage drops what it holds when its object goes. The client's contents are copies of the host's, whose
+		/// items come as spawns: the copies go with the payload.
+		/// </summary>
+		private void OnDestroyItemsDropped(List<GameObject> items)
+		{
+			if (!MultiplayerSession.IsClient)
+				return;
+			foreach (var item in items)
+				Util.KDestroyGameObject(item);
 		}
 
 		public void Sim200ms(float dt)
@@ -128,14 +141,13 @@ namespace ONI_Together.Networking.Rockets
 		private void CmdResend() => MarkAllDirty();
 
 		/// <summary>
-		/// The Empty button of a client (DropAllWorkable.DropAll): it has no chore here, so it always reads Empty and
-		/// always asks the host to empty. Not before the payload has spawned here: a saved order calls DropAll from
-		/// DropAllWorkable.OnSpawn.
+		/// The Empty / Cancel Empty button of a client: its chore here is the host's order, so it asks for the other state.
+		/// Not before the payload has spawned here: a saved order calls DropAll from DropAllWorkable.OnSpawn.
 		/// </summary>
 		public void RequestEmpty()
 		{
 			if (isSpawned)
-				CallCommand(nameof(CmdEmpty), true);
+				CallCommand(nameof(CmdEmpty), workable.Chore == null);
 		}
 
 		[Command]
@@ -149,21 +161,9 @@ namespace ONI_Together.Networking.Rockets
 				workable.DropAll();
 		}
 
-		/// <summary>A dupe emptied the host's payload: what fell out goes to the clients (the payload deletes itself now).</summary>
-		private void OnDroppedAll(object _)
-		{
-			if (!isServer || !inSession)
-				return;
-			foreach (var go in held)
-			{
-				if (go != null && go.TryGetComponent<Pickupable>(out var item) && item.storage == null)
-					SpawnUtils.BroadcastResourceSpawn(go);
-			}
-			held.Clear();
-		}
-
 		private void ReadHost(RailGunPayload.StatesInstance smi)
 		{
+			_emptyOrdered = workable.Chore != null;
 			if (hostRoute.HasValue)
 			{
 				var route = hostRoute.Value;
@@ -191,8 +191,6 @@ namespace ONI_Together.Networking.Rockets
 				return;
 			changed = false;
 			_contents = BuildingUtils.EncodeStorageToBytes(storage);
-			held.Clear();
-			held.AddRange(storage.items);
 		}
 
 		/// <summary>
@@ -222,6 +220,14 @@ namespace ONI_Together.Networking.Rockets
 				var pos = transform.GetPosition();
 				if (Mathf.Abs(pos.x - _landX) > 0.01f)
 					transform.SetPosition(new Vector3(_landX, pos.y, pos.z));
+			}
+			if (_emptyOrdered != (workable.Chore != null))
+			{
+				// the game's own order here (client dupes do no chores): its status item, and the menu's Cancel Empty
+				ApplyingEmpty = true;
+				workable.DropAll();
+				ApplyingEmpty = false;
+				Game.Instance.userMenu.Refresh(gameObject);
 			}
 			if (_contents == null || ReferenceEquals(_contents, appliedContents))
 				return;

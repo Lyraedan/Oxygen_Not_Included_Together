@@ -377,15 +377,22 @@ namespace ONI_Together.Patches.World
 			public static void Finalizer() => RocketFlight.FromLaunchButton = false;
 		}
 
-		/// <summary>Cluster map, clear destination, "land here": on a client only these call it for a rocket.</summary>
+		/// <summary>Cluster map, clear destination, "land here": on a client only these call it for a rocket or a launcher (RailGunSyncer).</summary>
 		[HarmonyPatch(typeof(ClusterDestinationSelector), nameof(ClusterDestinationSelector.SetDestination))]
 		public static class ClusterDestinationSelector_SetDestination_Patch
 		{
 			public static bool Prefix(ClusterDestinationSelector __instance, AxialI location)
 			{
-				if (!IsClient || RocketModuleOps.Replaying || RocketFlight.Applying || __instance is not RocketClusterDestinationSelector)
+				if (!IsClient || RocketModuleOps.Replaying || RocketFlight.Applying)
 					return true;
-				RocketFlight.Request(__instance.GetComponent<Clustercraft>(), RocketFlightRequest.Destination, hex: location);
+				if (__instance is RocketClusterDestinationSelector)
+				{
+					RocketFlight.Request(__instance.GetComponent<Clustercraft>(), RocketFlightRequest.Destination, hex: location);
+					return false;
+				}
+				if (!__instance.TryGetComponent<RailGunSyncer>(out var gun) || gun.Applying)
+					return true;
+				gun.RequestDestination(location);
 				return false;
 			}
 		}
