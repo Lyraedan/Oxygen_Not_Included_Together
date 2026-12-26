@@ -91,6 +91,9 @@ namespace ONI_Together
 				var worldTileSyncGo = new GameObject("WorldTileLifecycleSyncer");
 				UnityEngine.Object.DontDestroyOnLoad(worldTileSyncGo);
 				worldTileSyncGo.AddComponent<WorldTileLifecycleSyncer>();
+				var radiationSyncGo = new GameObject("RadiationSyncer");
+				UnityEngine.Object.DontDestroyOnLoad(radiationSyncGo);
+				radiationSyncGo.AddComponent<RadiationSyncer>();
 				go.AddComponent<ConduitFlowSyncer>();
 				go.AddComponent<AnimSyncCoordinator>();
 				go.AddComponent<AnimResyncRequester>();
