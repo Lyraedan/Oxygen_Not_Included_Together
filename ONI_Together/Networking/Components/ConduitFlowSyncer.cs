@@ -24,9 +24,7 @@ namespace ONI_Together.Networking.Components
 	//   in oni-architecture.md.
 	// - Per-packet update cap chosen to keep on-wire size under Steam P2P's
 	//   ~1200 byte MTU for unreliable, so fragmentation does not amplify drops.
-	// - Solid rails are out of scope for this iteration: SolidConduitFlow
-	//   contents reference a host-local pickupable handle that does not
-	//   round-trip through serialisation.
+	// - Solid rails are handled in RailSyncer.
 	public class ConduitFlowSyncer : MonoBehaviour
 	{
 		public static ConduitFlowSyncer Instance { get; private set; }

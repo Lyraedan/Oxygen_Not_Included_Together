@@ -92,6 +92,9 @@ namespace ONI_Together
 				UnityEngine.Object.DontDestroyOnLoad(worldTileSyncGo);
 				worldTileSyncGo.AddComponent<WorldTileLifecycleSyncer>();
 				go.AddComponent<ConduitFlowSyncer>();
+				var railSyncGo = new GameObject("RailSyncer");
+				UnityEngine.Object.DontDestroyOnLoad(railSyncGo);
+				railSyncGo.AddComponent<RailSyncer>();
 				go.AddComponent<AnimSyncCoordinator>();
 				go.AddComponent<AnimResyncRequester>();
 				go.AddComponent<BulkPacketMonitor>();
