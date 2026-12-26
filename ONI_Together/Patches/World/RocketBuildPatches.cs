@@ -22,7 +22,7 @@ namespace ONI_Together.Patches.World
 		/// <summary>
 		/// A landed rocket's pad moves cargo between the rocket and its ports (LaunchPadMaterialDistributor) on the host.
 		/// A client's pad works out the same state (loading, unloading, transfer complete) from the host's cargo bays and
-		/// port buffers, which are synced, but moves nothing: <see cref="PickupablePatches.PickupableTakePatch"/> takes
+		/// port buffers, which are synced, but moves nothing: <see cref="Pickupable_Take_Patch"/> takes
 		/// nothing while <see cref="ClientDryRun"/> is set.
 		/// </summary>
 		[HarmonyPatch]
@@ -40,6 +40,18 @@ namespace ONI_Together.Patches.World
 			public static void Prefix() => ClientDryRun = MultiplayerSession.IsClient;
 
 			public static void Finalizer() => ClientDryRun = false;
+		}
+
+		[HarmonyPatch(typeof(Pickupable), nameof(Pickupable.Take))]
+		public static class Pickupable_Take_Patch
+		{
+			public static bool Prefix(ref Pickupable __result)
+			{
+				if (!LaunchPadMaterialDistributor_Transfer_Patch.ClientDryRun)
+					return true;
+				__result = null;
+				return false;
+			}
 		}
 
 		[HarmonyPatch(typeof(LaunchPad), nameof(LaunchPad.AddBaseModule))]
