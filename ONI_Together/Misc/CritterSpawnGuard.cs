@@ -1,5 +1,6 @@
 using ONI_Together.Networking;
 using ONI_Together.Networking.Packets.World;
+using ONI_Together.Networking.States;
 using ONI_Together.Scripts.Creatures;
 using UnityEngine;
 
@@ -26,6 +27,8 @@ namespace ONI_Together.Misc
 				&& MultiplayerSession.InActiveSession
 				&& Game.Instance != null
 				&& Game.Instance.isSpawned
+				// before InGame the client is still spawning the critters of the host's save
+				&& GameClient.State == ClientState.InGame
 				&& !SpawnPrefabPacket.ProcessingIncoming
 				&& !GameClient.IsHardSyncInProgress;
 		}

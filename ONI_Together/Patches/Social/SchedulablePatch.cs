@@ -4,6 +4,7 @@ using ONI_Together.DebugTools;
 using ONI_Together.Misc;
 using ONI_Together.Networking;
 using ONI_Together.Networking.Components;
+using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.Packets.Social;
 using System.Collections.Generic;
 using Shared.Profiling;
@@ -20,6 +21,7 @@ namespace ONI_Together.Patches.Social
 
 			if (!MultiplayerSession.InActiveSession) return;
 			if (ScheduleAssignmentPacket.IsApplying) return;
+			if (EntityLifecycleSyncer.IsApplyingReconciliation) return;
 
 			int netId = schedulable.GetNetId();
 			if (netId != 0)
