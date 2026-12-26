@@ -47,6 +47,30 @@ namespace ONI_Together.DebugTools.UnitTests
 			return UnitTestResult.Pass("Delivered storage FX prefix and amount roundtrip OK");
 		}
 
+		[UnitTest(name: "Known issues: item popup FX roundtrip", category: "KnownIssues")]
+		public static UnitTestResult ItemPopFXRoundtrip()
+		{
+			var original = new ItemPopFXPacket
+			{
+				Style = (byte)ItemPopFXStyle.Delivered,
+				PrefabHash = 1234,
+				Amount = 4.5f,
+				Position = new UnityEngine.Vector3(1f, 2f, 3f)
+			};
+			using var stream = new MemoryStream();
+			using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, true))
+				original.Serialize(writer);
+			stream.Position = 0;
+			var copy = new ItemPopFXPacket();
+			using (var reader = new BinaryReader(stream))
+				copy.Deserialize(reader);
+
+			if (copy.Style != original.Style || copy.PrefabHash != original.PrefabHash ||
+				copy.Amount != original.Amount || copy.Position != original.Position)
+				return UnitTestResult.Fail("Item popup FX data changed during serialization");
+			return UnitTestResult.Pass("Item popup FX data roundtrip OK");
+		}
+
 		[UnitTest(name: "Known issues: client WorldDamage is suppressed", category: "KnownIssues")]
 		public static UnitTestResult ClientWorldDamageSuppressed()
 		{

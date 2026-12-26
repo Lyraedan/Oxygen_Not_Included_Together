@@ -175,6 +175,8 @@ namespace ONI_Together.Networking.OxySync.Components
         {
             if (!inSession || !isClient || string.IsNullOrEmpty(skillId))
                 return;
+            if (EntityLifecycleSyncer.IsApplyingReconciliation)
+                return;
 
             DebugConsole.Log($"[MinionSkillSyncer] Client {name} requests skill mastery '{skillId}'");
             CallCommand(nameof(CmdMasterSkill), skillId);
@@ -183,6 +185,8 @@ namespace ONI_Together.Networking.OxySync.Components
         public void RequestSetHat(string targetHat)
         {
             if (!inSession || !isClient)
+                return;
+            if (EntityLifecycleSyncer.IsApplyingReconciliation)
                 return;
 
             DebugConsole.Log($"[MinionSkillSyncer] Client {name} requests hat change to '{targetHat ?? string.Empty}'");
@@ -193,6 +197,8 @@ namespace ONI_Together.Networking.OxySync.Components
         {
             if (!inSession || !isClient || string.IsNullOrEmpty(skillId))
                 return;
+            if (EntityLifecycleSyncer.IsApplyingReconciliation)
+                return;
 
             DebugConsole.Log($"[MinionSkillSyncer] Client {name} requests unmaster skill '{skillId}'");
             CallCommand(nameof(CmdUnmasterSkill), skillId);
@@ -202,6 +208,8 @@ namespace ONI_Together.Networking.OxySync.Components
         {
             if (!inSession || !isClient || string.IsNullOrEmpty(skillId))
                 return;
+            if (EntityLifecycleSyncer.IsApplyingReconciliation)
+                return;
 
             DebugConsole.Log($"[MinionSkillSyncer] Client {name} requests granted skill '{skillId}'");
             CallCommand(nameof(CmdGrantSkill), skillId);
@@ -210,6 +218,8 @@ namespace ONI_Together.Networking.OxySync.Components
         public void RequestUngrantSkill(string skillId)
         {
             if (!inSession || !isClient || string.IsNullOrEmpty(skillId))
+                return;
+            if (EntityLifecycleSyncer.IsApplyingReconciliation)
                 return;
 
             DebugConsole.Log($"[MinionSkillSyncer] Client {name} requests ungrant skill '{skillId}'");
