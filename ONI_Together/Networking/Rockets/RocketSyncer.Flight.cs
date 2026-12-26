@@ -471,6 +471,15 @@ namespace ONI_Together.Networking.Rockets
 			}
 		}
 
+		/// <summary>The host's pad is free for a new rocket: one that still takes off from it here goes to space now.</summary>
+		public static void LeavePad(LaunchPad pad)
+		{
+			var rocket = Of(pad.LandedRocket);
+			string why = null;
+			if (rocket != null && rocket.craft.Status == Clustercraft.CraftStatus.Launching && rocket.StateMachines(out var sms, ref why))
+				GoToSpace(sms);
+		}
+
 		private static void Touchdown(List<LaunchableRocketCluster.StatesInstance> sms)
 		{
 			foreach (var smi in sms)
