@@ -515,6 +515,11 @@ namespace ONI_Together.Networking.Rockets
 		private void RpcSelfDestructed()
 		{
 			RocketLog.Info($"client: rocket #{NetId} '{craft.Name}' self-destructed on the host, removed here");
+			RemoveRocketHere();
+		}
+
+		private void RemoveRocketHere()
+		{
 			// a rocket that has not left the ground here yet: its modules must not drop their materials
 			foreach (var module in craft.ModuleInterface.ClusterModules)
 			{
@@ -522,6 +527,28 @@ namespace ONI_Together.Networking.Rockets
 					deconstructable.destroyed = true;
 			}
 			craft.DestroyCraftAndModules();
+		}
+
+		/// <summary>The host's rocket flew into the open Temporal Tear.</summary>
+		public void SendEnteredTear() => CallClientRpc(nameof(RpcEnteredTear));
+
+		/// <summary>What TemporalTear.ConsumeCraft did on the host: the crew goes with the rocket.</summary>
+		[ClientRpc]
+		private void RpcEnteredTear()
+		{
+			RocketLog.Info($"client: rocket #{NetId} '{craft.Name}' went into the Temporal Tear on the host, removed here");
+			var interior = craft.ModuleInterface.GetInteriorWorld();
+			if (interior != null)
+			{
+				// before the rocket: a crew still here when its interior goes would get escape pods
+				foreach (var dupe in global::Components.MinionIdentities.GetWorldItems(interior.id))
+					Util.KDestroyGameObject(dupe.gameObject);
+			}
+			RemoveRocketHere();
+
+			var tear = ClusterManager.Instance.GetClusterPOIManager().GetTemporalTear();
+			tear.m_hasConsumedCraft = true;
+			tear.Open(); // it is open on the host, or it would not have taken the rocket
 		}
 
 		/// <summary>A change of this rocket's crew group on the host.</summary>
