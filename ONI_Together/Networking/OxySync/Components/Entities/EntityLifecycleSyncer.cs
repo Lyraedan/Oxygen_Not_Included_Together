@@ -925,6 +925,8 @@ namespace ONI_Together.Networking.OxySync.Components
 			using var _ = Profiler.Scope();
 			if (record.NetId == 0 || string.IsNullOrEmpty(record.PrefabTag))
 				return false;
+			if (Rockets.LanderDeploySyncer.HoldsRover(record.NetId))
+				return false;
 			if (string.Equals(record.PrefabTag, GameTags.MinionSelectPreview.Name, StringComparison.Ordinal))
 			{
 				DebugConsole.LogWarning($"[EntityLifecycle] Refusing to spawn printing pod preview '{record.PrefabTag}' (NetId {record.NetId})");

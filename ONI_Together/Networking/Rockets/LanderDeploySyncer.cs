@@ -49,6 +49,14 @@ namespace ONI_Together.Networking.Rockets
 		/// <summary>A client's lander leaves its module only when the host's did.</summary>
 		public bool ClientMayDeploy => clientMayDeploy;
 
+		/// <summary>
+		/// This rover is here, still in its module or lander (a client that came in from a save made before the host's
+		/// lander let it out): it comes out of the lander here too, so the entity reconciliation makes no second one.
+		/// </summary>
+		public static bool HoldsRover(int netId)
+			=> NetworkIdentityRegistry.TryGetGameObject(netId, out var rover) && rover != null
+				&& rover.PrefabID() == ScoutRoverConfig.ID && rover.HasTag(GameTags.Stored);
+
 		public override void OnSpawn()
 		{
 			// the identity first, so OxySync registers this behaviour under the module's NetId (not 0, shared with others)
