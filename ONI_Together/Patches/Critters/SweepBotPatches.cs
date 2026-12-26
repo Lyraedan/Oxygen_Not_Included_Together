@@ -27,6 +27,24 @@ namespace ONI_Together.Patches.Critters
 			}
 		}
 
+		[HarmonyPatch(typeof(SweepBotConfig), nameof(SweepBotConfig.OnSpawn))]
+		public static class SweepBotConfig_OnSpawn_Patch
+		{
+			public static void Postfix(GameObject inst)
+			{
+				using var _ = Profiler.Scope();
+
+				if (!MultiplayerSession.IsClient || inst == null)
+					return;
+
+				// Only the host links a new SweepBot to its station. Without one,
+				// SweepBotTrappedMonitor destroys it, so point it at its own storage.
+				var smi = inst.GetSMI<StorageUnloadMonitor.Instance>();
+				if (smi != null && smi.sm.sweepLocker.Get(smi) == null)
+					smi.sm.sweepLocker.Set(inst.GetComponent<Storage>(), smi);
+			}
+		}
+
 		[HarmonyPatch(typeof(SweepBotStation), nameof(SweepBotStation.OnSpawn))]
 		public static class SweepBotStation_OnSpawn_Patch
 		{
