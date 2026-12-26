@@ -72,18 +72,8 @@ namespace ONI_Together.Networking.Packets.World
         {
             using var _ = Profiler.Scope();
 
-            // FX Only
             if (NetId == 0)
-            {
-                if (!NetworkIdentityRegistry.TryGetComponent<Storage>(StorageNetId, out var container))
-                    return;
-
-                if (PopFXManager.Instance != null && ConsumedPrefabHash != 0)
-                {
-                    DisplayFX(null, container); // FX Only
-                }
                 return;
-            }
 
             if (!NetworkIdentityRegistry.TryGetComponent<Pickupable>(NetId, out var pickupable))
             {
@@ -102,8 +92,6 @@ namespace ONI_Together.Networking.Packets.World
                     Util.KDestroyGameObject(pickupable.gameObject); // Still destroy non-critter pickupables
                 return;
             }
-
-            DisplayFX(pickupable.gameObject, storage);
 
             // Living critters (e.g. wrangled hatchlings delivered to a Critter Drop-Off or trap)
             // must NEVER be destroyed on clients: the host re-releases the same GameObject without
@@ -139,45 +127,6 @@ namespace ONI_Together.Networking.Packets.World
 
             HandleDiseaseTransfer(pickupable.gameObject, storage);
             Util.KDestroyGameObject(pickupable.gameObject);
-        }
-
-        public void DisplayFX(GameObject pickupable, Storage storage)
-        {
-            Tag prefabTag = new Tag(ConsumedPrefabHash);
-            GameObject prefab = Assets.GetPrefab(prefabTag);
-            if (prefab != null)
-            {
-                LocString locString;
-                Sprite sprite;
-                if (FxPrefix == FXPrefix.Delivered)
-                {
-                    // Added too storage
-                    locString = global::STRINGS.UI.DELIVERED;
-                    sprite = PopFXManager.Instance.sprite_Plus;
-                }
-                else
-                {
-                    // Taken from storage
-                    locString = global::STRINGS.UI.PICKEDUP;
-                    sprite = PopFXManager.Instance.sprite_Negative;
-                }
-
-                float amount = Mathf.Max(0f, ConsumedAmount);
-                if (pickupable != null)
-                {
-                    PrimaryElement component = pickupable.GetComponent<PrimaryElement>();
-                    if (component != null)
-                        amount = Assets.IsTagCountable(prefabTag) ? component.Units : component.Mass;
-                }
-
-                string text = Assets.IsTagCountable(prefabTag)
-                    ? string.Format(locString, Mathf.Max(1, Mathf.RoundToInt(amount)), prefab.GetProperName())
-                    : string.Format(locString, GameUtil.GetFormattedMass(amount), prefab.GetProperName());
-
-                PopFXManager.Instance.SpawnFX(
-                    Def.GetUISprite(prefab).first, sprite,
-                    text, storage.transform, Vector3.zero);
-            }
         }
 
         public void HandleDiseaseTransfer(GameObject go, Storage storage)

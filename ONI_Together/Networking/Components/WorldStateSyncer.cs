@@ -1,4 +1,5 @@
 using ONI_Together.DebugTools;
+using ONI_Together.Networking.OxySync.OxyRecon;
 using ONI_Together.Networking.Packets.World;
 using ONI_Together.Networking.Trackers;
 using ONI_Together.Networking.Transport.Steamworks;
@@ -738,10 +739,11 @@ namespace ONI_Together.Networking.Components
 					int cell = y * Grid.WidthInCells + x;
 					if (!Grid.IsValidCell(cell)) continue;
 
+					ushort previousElement = _shadowElements[cell];
 					ushort currentElement = Grid.ElementIdx[cell];
 					float currentMass = Grid.Mass[cell];
 
-					bool elementChanged = currentElement != _shadowElements[cell];
+					bool elementChanged = currentElement != previousElement;
 					bool changed = elementChanged || Mathf.Abs(currentMass - _shadowMass[cell]) > 0.01f; // 10g threshold
 
 					if (changed)
@@ -754,6 +756,24 @@ namespace ONI_Together.Networking.Components
 						// after a tile completes. Never queue that stale element over a constructed tile.
 						if (WorldUpdatePacket.IsCellOwnedBySolidTile(cell))
 							continue;
+
+						// Natural solid terrain is owned by WorldTileLifecycleSyncer. Gas/liquid
+						// updates still flow through when the current host cell is not solid.
+						if (WorldTilePresenceDomain.IsNaturalSolidTile(cell))
+							continue;
+
+						// Solid -> vacuum is also a tile structural edit. Sending the vacuum here
+						// would race the tile domain and keep tile removals on the legacy path.
+						if (elementChanged
+							&& previousElement < ElementLoader.elements.Count
+							&& ElementLoader.elements[previousElement] != null
+							&& ElementLoader.elements[previousElement].IsSolid
+							&& currentElement < ElementLoader.elements.Count
+							&& ElementLoader.elements[currentElement] != null
+							&& ElementLoader.elements[currentElement].IsVacuum)
+						{
+							continue;
+						}
 
 						// Queue for Network (element transitions sent Reliable to prevent ghost tiles/desyncs)
 						ONI_Together.Misc.World.WorldUpdateBatcher.Queue(new WorldUpdatePacket.CellUpdate

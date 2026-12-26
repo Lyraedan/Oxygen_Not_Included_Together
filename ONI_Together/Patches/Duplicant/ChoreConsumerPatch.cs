@@ -2,6 +2,7 @@ using HarmonyLib;
 using ONI_Together.DebugTools;
 using ONI_Together.Networking;
 using ONI_Together.Networking.Components;
+using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.Packets.DuplicantActions;
 using Shared.Profiling;
 
@@ -19,6 +20,7 @@ namespace ONI_Together.Patches.Duplicant
 
 			// Check if we are currently applying a packet to avoid loops
 			if (DuplicantPriorityPacket.IsApplying) return;
+			if (EntityLifecycleSyncer.IsApplyingReconciliation) return;
 
 			var identity = __instance.GetComponent<NetworkIdentity>();
 			if (identity != null)

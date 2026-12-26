@@ -3,6 +3,7 @@ using ONI_Together.DebugTools;
 using ONI_Together.Networking;
 using ONI_Together.Networking.Components;
 using ONI_Together.Networking.OxySync.Components;
+using ONI_Together.Networking.OxySync.OxyRecon;
 using ONI_Together.Networking.Packets.Tools.Sandbox;
 using ONI_Together.Networking.Packets.World;
 using ONI_Together.Scripts.Creatures;
@@ -210,6 +211,14 @@ namespace ONI_Together.Patches.ToolPatches.Sandbox
                             spawned.AddOrGet<OxySyncEntityPositionHandler>();
                             spawned.AddOrGet<AnimStateSyncer>();
                             spawned.AddOrGet<CreatureMultiplayerInitializer>();
+                        }
+
+                        if (GroundItemPresenceDomain.IsGroundItemCandidate(spawned))
+                        {
+                            if (GroundItemLifecycleSyncer.Instance != null)
+                                GroundItemLifecycleSyncer.Instance.BroadcastSpawn(spawned);
+                            DebugConsole.Log($"[SandboxSpawnerToolPatch] Broadcasted spawned ground item '{spawned.PrefabID().Name}' (NetId: {identity.NetId}) at {spawned.transform.position}");
+                            return;
                         }
 
                         if (identity.NetId != 0)

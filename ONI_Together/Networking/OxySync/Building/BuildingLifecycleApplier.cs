@@ -12,8 +12,22 @@ using UnityEngine;
 
 namespace ONI_Together.Networking.OxySync.Building
 {
+	internal enum HostPlacementResult
+	{
+		Rejected,
+		Applied,
+		AcceptedDeferred,
+	}
+
 	internal static class BuildingLifecycleApplier
 	{
+		private struct GridOccupancy
+		{
+			public BuildingDef Def;
+			public int Cell;
+			public Orientation Orientation;
+		}
+
 		private static readonly Dictionary<BuildingLifecycleKey, GameObject> TrackedObjects =
 			new Dictionary<BuildingLifecycleKey, GameObject>();
 		private static readonly Dictionary<GameObject, BuildingLifecycleKey> ObjectKeys =
@@ -498,6 +512,7 @@ namespace ONI_Together.Networking.OxySync.Building
 			if (go == null)
 				return;
 
+			var occupancy = CaptureGridOccupancy(go);
 			if (go.GetComponent<Constructable>() != null)
 			{
 				// Mirrors the vanilla cancel path (Cancellable.OnCancel + Constructable.OnCancel)
@@ -506,10 +521,55 @@ namespace ONI_Together.Networking.OxySync.Building
 				go.Trigger((int)GameHashes.Cancel);
 				if (!hasCancellable && go != null)
 					go.DeleteObject();
+				ClearGridOccupancy(occupancy, go);
 				return;
 			}
 
 			go.DeleteObject();
+			ClearGridOccupancy(occupancy, go);
+		}
+
+		private static GridOccupancy CaptureGridOccupancy(GameObject go)
+		{
+			var occupancy = default(GridOccupancy);
+			if (go == null || !go.TryGetComponent<global::Building>(out var building) || building == null || building.Def == null)
+				return occupancy;
+			occupancy.Def = building.Def;
+			occupancy.Cell = Grid.PosToCell(go);
+			occupancy.Orientation = building.Orientation;
+			return occupancy;
+		}
+
+		private static void ClearGridOccupancy(GridOccupancy occupancy, GameObject go)
+		{
+			var def = occupancy.Def;
+			if (def == null || !Grid.IsValidCell(occupancy.Cell))
+				return;
+
+			def.RunOnArea(occupancy.Cell, occupancy.Orientation, cell =>
+			{
+				if (!Grid.IsValidCell(cell))
+					return;
+				ClearGridLayer(cell, def.ObjectLayer, go);
+				if (def.IsTilePiece)
+					ClearGridLayer(cell, def.TileLayer, go);
+				if (def.ReplacementLayer != ObjectLayer.NumLayers)
+					ClearGridLayer(cell, def.ReplacementLayer, go);
+				if (def.EquivalentReplacementLayers != null)
+				{
+					for (int i = 0; i < def.EquivalentReplacementLayers.Count; i++)
+						ClearGridLayer(cell, def.EquivalentReplacementLayers[i], go);
+				}
+			});
+		}
+
+		private static void ClearGridLayer(int cell, ObjectLayer layer, GameObject go)
+		{
+			int index = (int)layer;
+			if (index < 0 || index >= (int)ObjectLayer.NumLayers)
+				return;
+			if (ReferenceEquals(Grid.Objects[cell, index], go))
+				Grid.Objects[cell, index] = null;
 		}
 
 		internal static bool ArePlacementCellsValid(BuildingDef def, int cell, Orientation orientation)
@@ -596,7 +656,7 @@ namespace ONI_Together.Networking.OxySync.Building
 					go = def.TryPlace(visualizer, pos, orientation, tags, facade);
 				}
 
-				if (go == null)
+				if (go == null && CanSpawnConstructableFallback(def, record, orientation))
 					go = InstantiateConstructableFallback(def, pos, orientation, tags, facade, record.IsReplacement);
 			}
 			catch (Exception ex)
@@ -622,6 +682,61 @@ namespace ONI_Together.Networking.OxySync.Building
 
 			ApplySpawnedConnections(go, record);
 			ApplyMetadata(go, record);
+		}
+
+		private static bool CanSpawnConstructableFallback(BuildingDef def, BuildingLifecycleRecord record, Orientation orientation)
+		{
+			if (def == null || record == null || !Grid.IsValidCell(record.Cell))
+				return false;
+			Vector3 pos = Grid.CellToPosCBC(record.Cell, def.SceneLayer);
+			if (record.IsReplacement)
+			{
+				if (def.ReplacementLayer == ObjectLayer.NumLayers)
+					return false;
+				if (IsReplacementLayerOccupiedInArea(def, record.Cell, orientation))
+					return false;
+				var candidate = def.GetReplacementCandidate(record.Cell);
+				if (candidate == null || candidate.GetComponent<BuildingComplete>() == null)
+					return false;
+				return ValidatePlacement(def, pos, record.Cell, orientation, replaceTile: true);
+			}
+
+			if (def.ReplacementLayer != ObjectLayer.NumLayers && IsReplacementLayerOccupiedInArea(def, record.Cell, orientation))
+				return false;
+			return ValidatePlacement(def, pos, record.Cell, orientation, replaceTile: false);
+		}
+
+		private static bool ValidatePlacement(BuildingDef def, Vector3 pos, int cell, Orientation orientation, bool replaceTile)
+		{
+			GameObject visualizer = def.BuildingPreview != null ? Util.KInstantiate(def.BuildingPreview, pos) : null;
+			try
+			{
+				return def.IsValidBuildLocation(visualizer, pos, orientation, replaceTile)
+					&& def.IsValidPlaceLocation(visualizer, cell, orientation, replaceTile, out _);
+			}
+			finally
+			{
+				if (visualizer != null)
+					Util.KDestroyGameObject(visualizer);
+			}
+		}
+
+		private static bool IsReplacementLayerOccupiedInArea(BuildingDef def, int cell, Orientation orientation)
+		{
+			if (def == null || def.ReplacementLayer == ObjectLayer.NumLayers)
+				return false;
+			if (Grid.IsValidCell(cell) && def.IsReplacementLayerOccupied(cell))
+				return true;
+			if (def.PlacementOffsets == null)
+				return false;
+			for (int i = 0; i < def.PlacementOffsets.Length; i++)
+			{
+				var rotated = Rotatable.GetRotatedCellOffset(def.PlacementOffsets[i], orientation);
+				int offsetCell = Grid.OffsetCell(cell, rotated);
+				if (Grid.IsValidCell(offsetCell) && def.IsReplacementLayerOccupied(offsetCell))
+					return true;
+			}
+			return false;
 		}
 
 		private static GameObject InstantiateConstructableFallback(
@@ -716,21 +831,17 @@ namespace ONI_Together.Networking.OxySync.Building
 				GameObject replExisting = Grid.Objects[cell, replLayer];
 				if (replExisting != null && replExisting.TryGetComponent<Constructable>(out var replConstructable) && replConstructable != null)
 				{
+					var replOccupancy = CaptureGridOccupancy(replExisting);
 					replExisting.DeleteObject();
+					ClearGridOccupancy(replOccupancy, replExisting);
 					Grid.Objects[cell, replLayer] = null;
 				}
 			}
 
-			if (existing != null)
+			if (existing != null && CompleteBuildingMatchesRecord(existing, def, orientation, record))
 			{
-				if (existing.TryGetComponent<BuildingComplete>(out var existingComplete)
-					&& existing.TryGetComponent<KPrefabID>(out var existingKpid)
-					&& existingKpid.PrefabTag.Name == record.PrefabId
-					&& existingComplete.Orientation == orientation)
-				{
-					ApplyCompleteMetadata(existing, def, record);
-					return;
-				}
+				ApplyCompleteMetadata(existing, def, record);
+				return;
 			}
 
 			bool existingIsConstructable = existing != null && existing.GetComponent<Constructable>() != null;
@@ -747,7 +858,9 @@ namespace ONI_Together.Networking.OxySync.Building
 			{
 				if (existing != null && existing != replacementCandidate)
 				{
+					var existingOccupancy = CaptureGridOccupancy(existing);
 					existing.DeleteObject();
+					ClearGridOccupancy(existingOccupancy, existing);
 					Grid.Objects[cell, layerIndex] = null;
 				}
 
@@ -757,11 +870,56 @@ namespace ONI_Together.Networking.OxySync.Building
 
 			if (existing != null)
 			{
+				var existingOccupancy = CaptureGridOccupancy(existing);
 				existing.DeleteObject();
+				ClearGridOccupancy(existingOccupancy, existing);
 				Grid.Objects[cell, layerIndex] = null;
 			}
 
 			BuildAndFinalize(def, tags, safeTemp, safeFacade, orientation, record);
+		}
+
+		private static bool CompleteBuildingMatchesRecord(GameObject existing, BuildingDef def, Orientation orientation, BuildingLifecycleRecord record)
+		{
+			if (existing == null || def == null || record == null)
+				return false;
+			if (!existing.TryGetComponent<BuildingComplete>(out var complete) || complete == null)
+				return false;
+			if (!existing.TryGetComponent<KPrefabID>(out var kpid) || kpid == null || kpid.PrefabTag.Name != record.PrefabId)
+				return false;
+			if (complete.Orientation != orientation)
+				return false;
+
+			string existingFacade = existing.GetComponent<BuildingFacade>()?.CurrentFacade ?? "DEFAULT_FACADE";
+			string recordFacade = string.IsNullOrEmpty(record.FacadeId) ? "DEFAULT_FACADE" : record.FacadeId;
+			if (!string.Equals(existingFacade, recordFacade))
+				return false;
+
+			var recordMaterials = record.MaterialTags ?? new List<string>();
+			var deconstructable = existing.GetComponent<Deconstructable>();
+			if (deconstructable != null && deconstructable.constructionElements != null && deconstructable.constructionElements.Length > 0)
+			{
+				if (deconstructable.constructionElements.Length != recordMaterials.Count)
+					return false;
+				for (int i = 0; i < recordMaterials.Count; i++)
+				{
+					if (!string.Equals(deconstructable.constructionElements[i].ToString(), recordMaterials[i]))
+						return false;
+				}
+				return true;
+			}
+
+			if (recordMaterials.Count == 0)
+				return true;
+			var defaults = def.DefaultElements();
+			if (defaults == null || defaults.Count != recordMaterials.Count)
+				return false;
+			for (int i = 0; i < defaults.Count; i++)
+			{
+				if (!string.Equals(defaults[i].ToString(), recordMaterials[i]))
+					return false;
+			}
+			return true;
 		}
 
 		private static void CompleteReplacement(
@@ -918,52 +1076,65 @@ namespace ONI_Together.Networking.OxySync.Building
 				complete.SetCreationTime(record.CreationTime);
 		}
 
-		internal static GameObject HostPlaceBuilding(
+		internal static HostPlacementResult HostPlaceBuilding(
 			string prefabId,
 			int cell,
 			Orientation orientation,
 			List<string> materialTags,
 			string facadeId,
 			PrioritySetting priority,
-			bool instantBuild)
+			bool instantBuild,
+			out bool wasReplacement)
 		{
+			wasReplacement = false;
 			if (!Grid.IsValidCell(cell))
-				return null;
+				return HostPlacementResult.Rejected;
 
 			var def = Assets.GetBuildingDef(prefabId);
 			if (def == null)
 			{
 				DebugConsole.LogWarning($"[BuildingLifecycleSyncer] Unknown building def: {prefabId}");
-				return null;
+				return HostPlacementResult.Rejected;
 			}
 
-			if (IsRepeat(def, cell, prefabId))
-				return null;
+			if (IsRepeat(def, cell, prefabId, orientation))
+				return HostPlacementResult.Rejected;
 
 			var selectedElements = ResolveTags(def, materialTags);
 			if (selectedElements == null || selectedElements.Count == 0)
-				return null;
+				return HostPlacementResult.Rejected;
 
 			string safeFacade = string.IsNullOrEmpty(facadeId) ? "DEFAULT_FACADE" : facadeId;
 			Vector3 pos = Grid.CellToPosCBC(cell, Grid.SceneLayer.Building);
 
-			GameObject builtItem = null;
-			if (!IsSameDef<BuildingComplete>(Grid.Objects[cell, (int)def.ObjectLayer], def))
+			// Match BuildTool.TryBuild: normal placement first, then the replacement branch.
+			GameObject builtItem = instantBuild
+				? InstantBuildBuilding(def, selectedElements, pos, orientation, safeFacade)
+				: QueueBuild(def, selectedElements, pos, orientation, safeFacade);
+			if (builtItem != null)
 			{
-				if (instantBuild)
-					builtItem = InstantBuildBuilding(def, selectedElements, pos, orientation, safeFacade);
-				else
-					builtItem = QueueBuild(def, selectedElements, pos, orientation, safeFacade);
+				SetPriority(builtItem, priority);
+				return HostPlacementResult.Applied;
 			}
 
-			if (builtItem == null && def.ReplacementLayer != ObjectLayer.NumLayers)
+			if (def.ReplacementLayer == ObjectLayer.NumLayers)
+				return HostPlacementResult.Rejected;
+
+			if (instantBuild)
 			{
-				builtItem = HandleReplacementInstant(def, pos, selectedElements, orientation, safeFacade, instantBuild)
-					?? HandleReplacementQueued(def, pos, selectedElements, orientation, safeFacade);
+				var result = HandleReplacementInstant(def, selectedElements, pos, orientation, safeFacade, cell, priority);
+				if (result != HostPlacementResult.Rejected)
+					wasReplacement = true;
+				return result;
 			}
+
+			builtItem = HandleReplacementQueued(def, selectedElements, pos, orientation, safeFacade, cell);
+			if (builtItem == null)
+				return HostPlacementResult.Rejected;
 
 			SetPriority(builtItem, priority);
-			return builtItem;
+			wasReplacement = true;
+			return HostPlacementResult.Applied;
 		}
 
 		internal static bool HostPlaceUtilityPath(
@@ -1037,7 +1208,7 @@ namespace ONI_Together.Networking.OxySync.Building
 			return true;
 		}
 
-		private static bool IsRepeat(BuildingDef def, int cell, string prefabId)
+		private static bool IsRepeat(BuildingDef def, int cell, string prefabId, Orientation orientation)
 		{
 			if (Time.frameCount != _frame)
 			{
@@ -1046,9 +1217,41 @@ namespace ONI_Together.Networking.OxySync.Building
 			}
 			if (!_appliedThisFrame.Add((cell, prefabId, (int)def.ObjectLayer)))
 				return true;
+			return HasSameDefConstructableInArea(def, cell, orientation);
+		}
+
+		private static bool HasSameDefConstructableInArea(BuildingDef def, int cell, Orientation orientation)
+		{
+			if (def.PlacementOffsets == null || def.PlacementOffsets.Length == 0)
+				return HasSameDefConstructableAt(def, cell);
+			for (int i = 0; i < def.PlacementOffsets.Length; i++)
+			{
+				var rotated = Rotatable.GetRotatedCellOffset(def.PlacementOffsets[i], orientation);
+				int offsetCell = Grid.OffsetCell(cell, rotated);
+				if (Grid.IsValidCell(offsetCell) && HasSameDefConstructableAt(def, offsetCell))
+					return true;
+			}
+			return false;
+		}
+
+		private static bool HasSameDefConstructableAt(BuildingDef def, int cell)
+		{
 			if (IsSameDef<Constructable>(Grid.Objects[cell, (int)def.ObjectLayer], def))
 				return true;
-			return def.ReplacementLayer != ObjectLayer.NumLayers && IsSameDef<Constructable>(Grid.Objects[cell, (int)def.ReplacementLayer], def);
+			if (def.IsTilePiece && IsSameDef<Constructable>(Grid.Objects[cell, (int)def.TileLayer], def))
+				return true;
+			if (def.ReplacementLayer != ObjectLayer.NumLayers && IsSameDef<Constructable>(Grid.Objects[cell, (int)def.ReplacementLayer], def))
+				return true;
+			if (def.EquivalentReplacementLayers != null)
+			{
+				for (int i = 0; i < def.EquivalentReplacementLayers.Count; i++)
+				{
+					int layer = (int)def.EquivalentReplacementLayers[i];
+					if (layer >= 0 && layer < (int)ObjectLayer.NumLayers && IsSameDef<Constructable>(Grid.Objects[cell, layer], def))
+						return true;
+				}
+			}
+			return false;
 		}
 
 		private static bool IsSameDef<T>(GameObject go, BuildingDef def) where T : Component
@@ -1070,22 +1273,48 @@ namespace ONI_Together.Networking.OxySync.Building
 			}
 		}
 
-		private static GameObject HandleReplacementQueued(
-			BuildingDef def, Vector3 pos, List<Tag> selectedElements, Orientation orientation, string facade)
+		private static bool TryValidateReplacementCandidate(
+			BuildingDef def,
+			GameObject replacementCandidate,
+			List<Tag> selectedElements,
+			out BuildingComplete complete)
 		{
-			int cell = Grid.PosToCell(pos);
-			GameObject replacementCandidate = def.GetReplacementCandidate(cell);
-			if (replacementCandidate == null || def.IsReplacementLayerOccupied(cell))
-				return null;
+			complete = replacementCandidate != null ? replacementCandidate.GetComponent<BuildingComplete>() : null;
+			if (complete == null || complete.Def == null || !complete.Def.Replaceable)
+				return false;
+			if (!def.CanReplace(replacementCandidate))
+				return false;
+			if (selectedElements == null || selectedElements.Count == 0)
+				return false;
 
-			BuildingComplete component = replacementCandidate.GetComponent<BuildingComplete>();
-			if (component == null || !component.Def.Replaceable || !def.CanReplace(replacementCandidate))
-				return null;
-
-			Tag tag = replacementCandidate.GetComponent<PrimaryElement>().Element.tag;
+			var primaryElement = replacementCandidate.GetComponent<PrimaryElement>();
+			if (primaryElement == null || primaryElement.Element == null)
+				return false;
+			Tag tag = primaryElement.Element.tag;
 			if (tag.GetHash() == (int)SimHashes.StableSnow)
 				tag = SimHashes.Snow.CreateTag();
-			if (component.Def == def && selectedElements[0] == tag)
+			if (complete.Def == def && selectedElements[0] == tag)
+				return false;
+			return true;
+		}
+
+		private static bool ValidateReplacementPlacement(BuildingDef def, Vector3 pos, Orientation orientation)
+		{
+			return ValidatePlacement(def, pos, Grid.PosToCell(pos), orientation, replaceTile: true);
+		}
+
+		private static GameObject HandleReplacementQueued(
+			BuildingDef def,
+			List<Tag> selectedElements,
+			Vector3 pos,
+			Orientation orientation,
+			string facade,
+			int cell)
+		{
+			if (IsReplacementLayerOccupiedInArea(def, cell, orientation))
+				return null;
+			GameObject replacementCandidate = def.GetReplacementCandidate(cell);
+			if (!TryValidateReplacementCandidate(def, replacementCandidate, selectedElements, out _))
 				return null;
 
 			GameObject visualizer = def.BuildingPreview != null ? Util.KInstantiate(def.BuildingPreview, pos) : null;
@@ -1107,7 +1336,7 @@ namespace ONI_Together.Networking.OxySync.Building
 			BuildingDef def, List<Tag> selectedElements, Vector3 pos, Orientation orientation, string facade)
 		{
 			int cell = Grid.PosToCell(pos);
-			if (!def.IsValidBuildLocation(null, pos, orientation) || !def.IsValidPlaceLocation(null, pos, orientation, out _))
+			if (!ValidatePlacement(def, pos, cell, orientation, replaceTile: false))
 				return null;
 
 			if (def.ObjectLayer == ObjectLayer.Building)
@@ -1132,34 +1361,85 @@ namespace ONI_Together.Networking.OxySync.Building
 				GameClock.Instance != null ? GameClock.Instance.GetTime() : 0f);
 		}
 
-		private static GameObject HandleReplacementInstant(
-			BuildingDef def, Vector3 pos, List<Tag> selectedElements, Orientation orientation, string facade, bool instantBuild)
+		private static HostPlacementResult HandleReplacementInstant(
+			BuildingDef def,
+			List<Tag> selectedElements,
+			Vector3 pos,
+			Orientation orientation,
+			string facade,
+			int cell,
+			PrioritySetting priority)
 		{
-			if (!instantBuild)
-				return null;
+			if (IsReplacementLayerOccupiedInArea(def, cell, orientation))
+				return HostPlacementResult.Rejected;
 
-			int cell = Grid.PosToCell(pos);
 			GameObject replacementCandidate = def.GetReplacementCandidate(cell);
-			if (replacementCandidate == null || def.IsReplacementLayerOccupied(cell))
-				return null;
+			if (!TryValidateReplacementCandidate(def, replacementCandidate, selectedElements, out _))
+				return HostPlacementResult.Rejected;
 
-			BuildingComplete component = replacementCandidate.GetComponent<BuildingComplete>();
-			if (component == null || !component.Def.Replaceable || !def.CanReplace(replacementCandidate))
-				return null;
+			if (!ValidateReplacementPlacement(def, pos, orientation))
+				return HostPlacementResult.Rejected;
 
-			Tag tag = replacementCandidate.GetComponent<PrimaryElement>().Element.tag;
-			if (tag.GetHash() == (int)SimHashes.StableSnow)
-				tag = SimHashes.Snow.CreateTag();
-			if (component.Def == def && selectedElements[0] == tag)
-				return null;
-
-			if (!def.IsValidBuildLocation(null, pos, orientation, replace_tile: true)
-				|| !def.IsValidPlaceLocation(null, pos, orientation, replace_tile: true, out _))
-				return null;
+			if (def.PlacementOffsets != null && def.PlacementOffsets.Length > 1)
+			{
+				def.RunOnArea(cell, orientation, offsetCell =>
+				{
+					if (offsetCell == cell)
+						return;
+					var neighbor = def.GetReplacementCandidate(offsetCell);
+					if (neighbor == null)
+						return;
+					var neighborSim = neighbor.GetComponent<SimCellOccupier>();
+					if (neighborSim != null)
+						neighborSim.DestroySelf(() =>
+						{
+							if (neighbor != null)
+								UnityEngine.Object.Destroy(neighbor);
+						});
+					else
+						UnityEngine.Object.Destroy(neighbor);
+				});
+			}
 
 			float temp = Mathf.Min(def.Temperature, ElementLoader.GetMinMeltingPointAmongElements(selectedElements) - 10f);
-			return def.Build(cell, orientation, null, selectedElements, temp, facade, playsound: false,
-				GameClock.Instance != null ? GameClock.Instance.GetTime() : 0f);
+			bool finishStarted = false;
+			System.Action finish = () =>
+			{
+				if (finishStarted)
+					return;
+				finishStarted = true;
+				try
+				{
+					if (replacementCandidate != null)
+						UnityEngine.Object.Destroy(replacementCandidate);
+					GameObject builtItem = def.Build(
+						cell,
+						orientation,
+						null,
+						selectedElements,
+						temp,
+						facade,
+						playsound: false,
+						GameClock.Instance != null ? GameClock.Instance.GetTime() : 0f);
+					SetPriority(builtItem, priority);
+				}
+				catch (Exception ex)
+				{
+					DebugConsole.LogError($"[BuildingLifecycleApplier] Instant replacement {def.PrefabID} at cell {cell} failed: {ex}");
+				}
+			};
+
+			var simCellOccupier = replacementCandidate.GetComponent<SimCellOccupier>();
+			if (simCellOccupier == null)
+			{
+				finish();
+				return HostPlacementResult.Applied;
+			}
+
+			// SimCellOccupier.DestroySelf invokes finish synchronously unless the element
+			// replacement goes through the sim callback.
+			simCellOccupier.DestroySelf(finish);
+			return finishStarted ? HostPlacementResult.Applied : HostPlacementResult.AcceptedDeferred;
 		}
 
 		private static void SetPriority(GameObject gameObject, PrioritySetting priority)
