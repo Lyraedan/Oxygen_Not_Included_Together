@@ -983,8 +983,17 @@ namespace ONI_Together.Networking.OxySync.Components
 					_domain.UpdateEntryFromRecord(existingGo, record);
 					return existingGo;
 				}
-				DebugConsole.LogWarning($"[GroundItemLifecycle] NetId {record.NetId} already belongs to non-ground object '{existingGo.name}'; not spawning ground item prefab='{record.PrefabTag}' substance={record.IsSubstance} world={record.WorldId} cell={Grid.PosToCell(record.Position)} state=[{GroundItemPresenceDomain.DescribeGroundItemState(existingGo)}]");
-				return null;
+				// still falling here, in a world the host's has left (a rocket interior that was taken down): made anew
+				if (GroundItemPresenceDomain.IsFalling(existingGo) && existingGo.GetMyWorldId() != record.WorldId
+					&& existingGo.PrefabID().Name == record.PrefabTag)
+				{
+					DestroyLocalItem(existingGo, record.NetId);
+				}
+				else
+				{
+					DebugConsole.LogWarning($"[GroundItemLifecycle] NetId {record.NetId} already belongs to non-ground object '{existingGo.name}'; not spawning ground item prefab='{record.PrefabTag}' substance={record.IsSubstance} world={record.WorldId} cell={Grid.PosToCell(record.Position)} state=[{GroundItemPresenceDomain.DescribeGroundItemState(existingGo)}]");
+					return null;
+				}
 			}
 
 			var go = SpawnNewItem(record);
