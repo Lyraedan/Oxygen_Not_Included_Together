@@ -233,6 +233,10 @@ namespace ONI_Together.Networking.OxySync.Building
 			if (!go.TryGetComponent<global::Building>(out var building) || building == null || building.Def == null)
 				return false;
 
+			// Rocket modules move (launch, landing, reordering), so a cell does not name one: RocketSyncer syncs them.
+			if (go.TryGetComponent<RocketModuleCluster>(out _))
+				return false;
+
 			int cell = Grid.PosToCell(go);
 			if (!Grid.IsValidCell(cell))
 				return false;
@@ -490,6 +494,10 @@ namespace ONI_Together.Networking.OxySync.Building
 		private static void SpawnRecord(BuildingLifecycleRecord record)
 		{
 			if (record == null)
+				return;
+
+			// Not yet here: a rocket is still in the way or its interior is still being made. The next manifest brings it.
+			if (Rockets.RocketSyncer.BlocksBuilding(record))
 				return;
 
 			if (record.Phase == BuildingLifecyclePhase.Complete)
