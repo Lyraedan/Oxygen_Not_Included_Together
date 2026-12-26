@@ -65,7 +65,8 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 				chunkArray = new[] { new ReconChunkKey(0, 0, 0) };
 			}
 
-			_entries[key] = new Entry { Hash = hash, Chunks = chunkArray };
+			var entry = new Entry { Hash = hash, Chunks = chunkArray };
+			_entries[key] = entry;
 			for (int i = 0; i < chunkArray.Length; i++)
 			{
 				var chunk = chunkArray[i];
@@ -74,7 +75,12 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 					map = new Dictionary<TKey, Entry>();
 					_chunks[chunk] = map;
 				}
-				map[key] = _entries[key];
+				if (!_entries.TryGetValue(key, out var storedEntry))
+				{
+					storedEntry = entry;
+					_entries[key] = storedEntry;
+				}
+				map[key] = storedEntry;
 			}
 		}
 

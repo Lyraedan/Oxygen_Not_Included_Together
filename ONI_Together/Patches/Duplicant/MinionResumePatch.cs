@@ -18,6 +18,9 @@ namespace ONI_Together.Patches.Duplicant
 			if (!MultiplayerSession.InActiveSession || !MultiplayerSession.IsClient)
 				return true;
 
+			if (EntityLifecycleSyncer.IsApplyingReconciliation)
+				return true;
+
 			if (!__instance.TryGetComponent(out MinionSkillSyncer syncer) || syncer == null)
 			{
 				DebugConsole.LogWarning("[MinionResumePatch] Minion has no MinionSkillSyncer; blocking client MasterSkill.");
@@ -71,6 +74,9 @@ namespace ONI_Together.Patches.Duplicant
 			if (!MultiplayerSession.InActiveSession || !MultiplayerSession.IsClient)
 				return true;
 
+			if (EntityLifecycleSyncer.IsApplyingReconciliation)
+				return true;
+
 			if (!__instance.TryGetComponent(out MinionSkillSyncer syncer) || syncer == null)
 			{
 				DebugConsole.LogWarning("[MinionResumePatch] Minion has no MinionSkillSyncer; blocking client UnmasterSkill.");
@@ -100,6 +106,9 @@ namespace ONI_Together.Patches.Duplicant
 			if (!MultiplayerSession.InActiveSession || !MultiplayerSession.IsClient)
 				return true;
 
+			if (EntityLifecycleSyncer.IsApplyingReconciliation)
+				return true;
+
 			if (!__instance.TryGetComponent(out MinionSkillSyncer syncer) || syncer == null)
 			{
 				DebugConsole.LogWarning("[MinionResumePatch] Minion has no MinionSkillSyncer; blocking client GrantSkill.");
@@ -127,6 +136,9 @@ namespace ONI_Together.Patches.Duplicant
 			using var _ = Profiler.Scope();
 
 			if (!MultiplayerSession.InActiveSession || !MultiplayerSession.IsClient)
+				return true;
+
+			if (EntityLifecycleSyncer.IsApplyingReconciliation)
 				return true;
 
 			if (!__instance.TryGetComponent(out MinionSkillSyncer syncer) || syncer == null)
@@ -174,6 +186,9 @@ namespace ONI_Together.Patches.Duplicant
 			using var _ = Profiler.Scope();
 
 			if (!MultiplayerSession.InActiveSession || !MultiplayerSession.IsClient)
+				return true;
+
+			if (EntityLifecycleSyncer.IsApplyingReconciliation)
 				return true;
 
 			if (!__instance.TryGetComponent(out MinionSkillSyncer syncer) || syncer == null)
