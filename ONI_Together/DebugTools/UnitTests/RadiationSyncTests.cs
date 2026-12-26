@@ -17,12 +17,12 @@ namespace ONI_Together.DebugTools.UnitTests
 			foreach (float rads in new[] { 0f, 0.5f, 1f, 7f, 250f, 9000f, 500000f })
 			{
 				byte band = RadiationBands.FromRads(rads);
-				if (!RadiationBands.Contains(band, rads) || !RadiationBands.Contains(band, rads * 1.05f)
-					|| !RadiationBands.Contains(band, rads * 0.95f))
+				if (!RadiationBands.Contains(band, rads) || !RadiationBands.Contains(band, rads * 1.03f)
+					|| !RadiationBands.Contains(band, rads * 0.97f))
 					return UnitTestResult.Fail($"{rads} rads jitters out of band {band}");
 				if (!RadiationBands.Contains(band, RadiationBands.ToRads(band)))
 					return UnitTestResult.Fail($"Band {band} does not contain its own value");
-				if (rads > 1f && RadiationBands.Contains(band, rads * 2f))
+				if (rads > 1f && RadiationBands.Contains(band, rads * 1.15f))
 					return UnitTestResult.Fail($"Band {band} hides a doubled value");
 			}
 			return UnitTestResult.Pass("Radiation bands absorb jitter and keep real changes");

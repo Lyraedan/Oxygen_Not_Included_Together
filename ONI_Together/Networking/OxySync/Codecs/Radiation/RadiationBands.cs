@@ -5,8 +5,8 @@ namespace ONI_Together.Networking.OxySync.Codecs.Radiation
 	// Radiation changes a bit every tick. Rounding it to bands keeps the chunk hashes stable.
 	internal static class RadiationBands
 	{
-		private const float Ratio = 1.15f;
-		private const float Overlap = 1.08f;
+		private const float Ratio = 1.06f;
+		private const float Overlap = 1.04f;
 		private const float MinRads = 1f;
 
 		private static readonly float LogRatio = Mathf.Log(Ratio);

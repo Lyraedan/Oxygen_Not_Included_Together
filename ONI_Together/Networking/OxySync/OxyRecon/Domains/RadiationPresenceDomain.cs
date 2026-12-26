@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using ONI_Together.Networking.Components;
 using ONI_Together.Networking.OxySync.Codecs.Radiation;
 using Shared.OxySync;
+using UnityEngine;
 
 namespace ONI_Together.Networking.OxySync.OxyRecon
 {
@@ -9,6 +10,7 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 	internal sealed class RadiationPresenceDomain : IReconciliationDomain<long, RadiationChunkRecord>
 	{
 		private const int ChunkSize = 16;
+		private const float EnforceTolerance = 0.01f;
 
 		private sealed class Target
 		{
@@ -157,8 +159,12 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 					if (!WorldTilePresenceDomain.TryGetChunkCell(kvp.Key, local, out int cell))
 						continue;
 					float current = Grid.Radiation[cell];
-					if (!RadiationBands.Contains(bands[local], current))
-						SimMessages.ModifyRadiationOnCell(cell, RadiationBands.ToRads(bands[local]) - current);
+					float target = RadiationBands.ToRads(bands[local]);
+					bool close = bands[local] == 0
+						? RadiationBands.Contains(0, current)
+						: Mathf.Abs(current - target) <= target * EnforceTolerance;
+					if (!close)
+						SimMessages.ModifyRadiationOnCell(cell, target - current);
 				}
 			}
 		}
