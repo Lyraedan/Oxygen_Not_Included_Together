@@ -82,17 +82,41 @@ namespace ONI_Together.Patches.World
 			{
 				if (!MultiplayerSession.IsClient)
 					return true;
-				var entries = ListPool<ScenePartitionerEntry, FunctionScope>.Allocate();
-				GameScenePartitioner.Instance.GatherEntries((int)__instance.minimumBounds.x, (int)__instance.minimumBounds.y,
-					__instance.Width, __instance.Height, GameScenePartitioner.Instance.pickupablesLayer, entries);
-				foreach (var entry in entries)
-				{
-					if (entry.obj is Pickupable item && item != null)
-						Util.KDestroyGameObject(item.gameObject);
-				}
-				entries.Recycle();
+				DestroyLooseItems(__instance.WorldOffset, __instance.WorldSize);
 				return false;
 			}
+		}
+
+		/// <summary>
+		/// The same where a client has removed the whole rocket (RocketSyncer.SendSelfDestructed): its world container
+		/// is gone when the game gets to the interior, and what its buildings held would fall out of the grid here.
+		/// </summary>
+		[HarmonyPatch(typeof(ClusterManager), nameof(ClusterManager.DeleteWorldObjects))]
+		public static class ClusterManager_DeleteWorldObjects_Patch
+		{
+			public static void Prefix(ClusterManager __instance)
+			{
+				if (!MultiplayerSession.IsClient)
+					return;
+				foreach (var interior in __instance.m_pendingRocketInteriorDestructions)
+				{
+					if (interior.container.IsNullOrDestroyed())
+						DestroyLooseItems(interior.position, interior.size);
+				}
+			}
+		}
+
+		private static void DestroyLooseItems(Vector2I offset, Vector2I size)
+		{
+			var entries = ListPool<ScenePartitionerEntry, FunctionScope>.Allocate();
+			GameScenePartitioner.Instance.GatherEntries(offset.x, offset.y, size.x, size.y,
+				GameScenePartitioner.Instance.pickupablesLayer, entries);
+			foreach (var entry in entries)
+			{
+				if (entry.obj is Pickupable item && item != null)
+					Util.KDestroyGameObject(item.gameObject);
+			}
+			entries.Recycle();
 		}
 
 		/// <summary>The Empty / Cancel Empty button of a landed payload on a client: dupes work on the host, whose order comes back.</summary>
