@@ -1,6 +1,8 @@
 ﻿using HarmonyLib;
 using ONI_Together.Misc.World;
 using ONI_Together.Networking;
+using ONI_Together.Networking.OxySync.Components;
+using ONI_Together.Networking.OxySync.OxyRecon;
 using ONI_Together.Networking.Packets.World;
 using Shared.Profiling;
 
@@ -26,7 +28,19 @@ namespace ONI_Together.Patches.World
 
 			if (!MultiplayerSession.IsHost || !Grid.IsValidCell(gameCell)) return;
 
-			// Enqueue update to batcher
+			bool naturalTile = WorldTilePresenceDomain.IsNaturalSolidTile(gameCell);
+			bool incomingSolid = elementIdx < ElementLoader.elements.Count
+				&& ElementLoader.elements[elementIdx] != null
+				&& ElementLoader.elements[elementIdx].IsSolid;
+			if (naturalTile || incomingSolid)
+			{
+				// Natural solid terrain is owned by WorldTileLifecycleSyncer. Do not let the
+				// legacy cell packet race a reconciled tile or overwrite a constructed tile.
+				WorldTileLifecycleSyncer.NotifyCellMutation(gameCell);
+				return;
+			}
+
+			// Enqueue gas/liquid and other non-tile updates to batcher
 			WorldUpdateBatcher.Queue(new WorldUpdatePacket.CellUpdate
 			{
 				Cell = gameCell,
