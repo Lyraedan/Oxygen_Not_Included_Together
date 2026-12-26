@@ -112,11 +112,14 @@ namespace ONI_Together.Networking.Components
 			using var _ = Profiler.Scope();
 
 			int oldNetId = NetId;
-			// Unregister old NetId
-			NetworkIdentityRegistry.Unregister(NetId);
+			// Unregister old NetId only if it still resolves to this identity. A deferred
+			// destruction of an older object must not remove a newer replacement's mapping.
+			if (oldNetId != netIdOverride)
+				NetworkIdentityRegistry.Unregister(this);
 
 			// Override internal value
 			NetId = netIdOverride;
+			IsRegistered = true;
 
 			// Re-register with new NetId
 			NetworkIdentityRegistry.RegisterOverride(this, netIdOverride);
@@ -132,7 +135,7 @@ namespace ONI_Together.Networking.Components
 			using var _ = Profiler.Scope();
 
 			RemoteProgressRegistry.Clear(NetId);
-			NetworkIdentityRegistry.Unregister(NetId);
+			NetworkIdentityRegistry.Unregister(this);
 			//DebugConsole.Log($"[NetworkIdentity] Unregistered NetId {NetId} for {gameObject.name}");
 			base.OnCleanUp();
 		}

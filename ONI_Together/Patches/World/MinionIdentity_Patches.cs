@@ -1,5 +1,6 @@
 ﻿using HarmonyLib;
 using ONI_Together.Networking;
+using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.Packets.World;
 using ONI_Together.Networking.Packets.World.Buildings;
 using System;
@@ -34,6 +35,8 @@ namespace ONI_Together.Patches.World
 					return;
 
 				if (ApplyingPacket)
+					return;
+				if (EntityLifecycleSyncer.IsApplyingReconciliation)
 					return;
 				PacketSender.SendToAllOtherPeers(new MinionIdentitySetNamePacket(__instance.GetNetId(), name));
 			}

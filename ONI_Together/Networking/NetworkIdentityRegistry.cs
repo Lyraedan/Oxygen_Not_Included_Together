@@ -33,6 +33,24 @@ namespace ONI_Together.Networking
 			return id;
 		}
 
+		/// <summary>
+		/// Unregisters a specific identity, leaving a newer identity that has since taken
+		/// over the same NetId alone. Destruction can be deferred, so cleanup for a replaced
+		/// object must not delete the replacement's registry entry.
+		/// </summary>
+		public static void Unregister(NetworkIdentity entity)
+		{
+			using var _ = Profiler.Scope();
+			if (entity == null)
+				return;
+			int netId = entity.NetId;
+			if (identities.TryGetValue(netId, out var current) && !ReferenceEquals(current, entity))
+				return;
+			identities.Remove(netId);
+			PlayAnimPacket.ForgetNetId(netId);
+			Overlay.NetIdActivityTracker.Instance?.Forget(netId);
+		}
+
 		public static void Unregister(int netId)
 		{
 			using var _ = Profiler.Scope();
@@ -47,23 +65,25 @@ namespace ONI_Together.Networking
 		{
 			using var _ = Profiler.Scope();
 
-			if (!identities.ContainsKey(netId))
+			if (!identities.TryGetValue(netId, out var existing))
 			{
 				identities[netId] = entity;
 				//DebugConsole.Log($"[NetEntityRegistry] Registered existing entity with net id: {netId}");
 			}
-			//else
-			//{
-			//    DebugConsole.LogWarning($"[NetEntityRegistry] NetId {netId} already registered. Skipping duplicate registration.");
-			//}
+			else if (existing == null || existing.IsNullOrDestroyed() || existing.gameObject.IsNullOrDestroyed())
+			{
+				identities[netId] = entity;
+			}
 		}
 
 		public static void RegisterOverride(NetworkIdentity entity, int netId)
 		{
 			using var _ = Profiler.Scope();
 
-			if (identities.ContainsKey(netId))
+			if (identities.TryGetValue(netId, out var existing))
 			{
+				if (ReferenceEquals(existing, entity))
+					return;
 				DebugConsole.LogWarning($"[NetEntityRegistry] Overwriting existing entity for NetId {netId}");
 				identities[netId] = entity;
 			}
@@ -177,8 +197,6 @@ namespace ONI_Together.Networking
 
 			identities.Clear();
 			_lookupFailCount = 0;
-			// TODO Rope into 1
-			GroundItemPickedUpPacket.ClearPending();
 			StorageItemPacket.ClearPending();
 
 			PlayAnimPacket.ClearState();

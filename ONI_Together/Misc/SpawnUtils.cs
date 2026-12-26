@@ -1,5 +1,7 @@
 using ONI_Together.Networking;
 using ONI_Together.Networking.Components;
+using ONI_Together.Networking.OxySync.Components;
+using ONI_Together.Networking.OxySync.OxyRecon;
 using ONI_Together.Networking.Packets.World;
 using UnityEngine;
 
@@ -49,6 +51,16 @@ public static class SpawnUtils
         
         if (go == null)
             return 0;
+
+        if (GroundItemPresenceDomain.IsGroundItemCandidate(go))
+        {
+            var groundIdentity = AssignIdentity(go);
+            if (groundIdentity.NetId == 0)
+                return 0;
+            if (GroundItemLifecycleSyncer.Instance != null && GroundItemPresenceDomain.IsGroundItem(go))
+                GroundItemLifecycleSyncer.Instance.BroadcastSpawn(go);
+            return groundIdentity.NetId;
+        }
 
         var identity = AssignIdentity(go);
         if (identity.NetId == 0)
@@ -128,6 +140,16 @@ public static class SpawnUtils
         
         if (go == null)
             return 0;
+
+        if (GroundItemPresenceDomain.IsGroundItemCandidate(go))
+        {
+            var groundIdentity = AssignIdentity(go);
+            if (groundIdentity.NetId == 0)
+                return 0;
+            if (GroundItemLifecycleSyncer.Instance != null && GroundItemPresenceDomain.IsGroundItem(go))
+                GroundItemLifecycleSyncer.Instance.BroadcastSpawn(go);
+            return groundIdentity.NetId;
+        }
 
         var primaryElement = go.GetComponent<PrimaryElement>();
         if (primaryElement == null || primaryElement.Element == null || go.PrefabID() != primaryElement.Element.tag)
