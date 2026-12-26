@@ -1,0 +1,118 @@
+# Written by Tools/run-sync-tests.ps1 -UpdateBaseline. These tests must pass without the game.
+Anim packets: bypass bulk queue
+Anim resync request packet: roundtrip
+Anim sync: non-minion snapshots use coordinator
+Auto chunking: split and reassemble roundtrip
+Building chunk/region keys encode consistently
+Building lifecycle codec rejects malformed blobs
+Building lifecycle codec round-trips delta ops
+Building lifecycle codec round-trips snapshot
+Building lifecycle reconciler classifies local/remote differences
+Building lifecycle record list codec round-trips
+Building lifecycle snapshot encoding is deterministic
+Building lifecycle sync modes and manifest hierarchy
+Building presence hash ignores continuous fields and changes with structure
+Building presence manifest codecs round-trip
+Check for duplicate network identities
+ChoreErrandsPacket clamps oversize list
+ChoreErrandsPacket roundtrip preserves current and upcoming
+ChoreErrandsSubscribePacket roundtrip
+ChunkPresence manifest codecs: batches roundtrip
+ClientRpcPacket round-trip (broadcast)
+ClientRpcPacket round-trip (targeted)
+CommandPacket round-trip
+Custom transport adapters bind and send raw bytes
+Custom transport provider metadata and settings
+Custom transport registration is idempotent per id
+Diagnostic sync codec rejects malformed blobs
+Diagnostic sync codec round-trips snapshot
+Diagnostic sync uses UI priority commands and SyncVar
+Disconnect snapshot: path stays beside active save
+Disconnect snapshot: sanitizes suffix and rejects active save
+Effects: gas exposure simulation is host-only
+Entity facing and nav SyncVars are reliable
+EntityLifecycleSyncer: sync modes and request hierarchy
+EntityPresenceDomain: presence hash ignores volatile fields
+EntityReconRecordListCodec: roundtrip and malformed rejection
+EntityRemovalPacket: sends immediately
+EntityRemovalPacket: serialization roundtrip
+GroundItemLifecycleSyncer: sync modes and request hierarchy
+GroundItemPresenceDomain: presence hash ignores volatile fields
+GroundItemReconRecordListCodec: roundtrip and malformed rejection
+ICodec: shared codec interface over plant/order/state codecs
+Join reconciler: baseline and player join
+Join reconciler: ready client transition and reset
+Known issues: Bottle Emptier configuration key
+Known issues: client seed drops are suppressed
+Known issues: client WorldDamage is suppressed
+Known issues: delivered storage FX roundtrip
+Known issues: item popup FX roundtrip
+Known issues: null crash guards
+Known issues: speed sync skips unchanged state and selection
+Known issues: stale world cell update cannot overwrite constructed tile
+Known issues: state handler keys
+Known issues: status receiver tolerates helper objects
+MinionSkillSyncer: rejects malformed blob
+MinionSkillSyncer: resume blob roundtrip
+MinnowSpawnPacket: serialization roundtrip
+MoveTo: client marker removal clears movable state
+MoveTo: critter resolves to the Movable branch
+MoveTo: duplicant resolves to the Navigator branch
+MoveTo: re-mark already marked movable does not throw
+MoveTo: re-mark guard truth table
+Notification next-message selection skips invalid entries
+Notification suppression only applies to active clients
+Notification sync codec rejects malformed blobs
+Notification sync codec round-trips all kinds
+Notification sync uses UI priority commands and SyncVar
+OxySync API RPC delegate types are closed generics
+OxySync protocol hashes are deterministic
+PlantOrderCodec: order blob roundtrip and malformed rejection
+PlantSpawnBatchCodec: spawn batch roundtrip and malformed rejection
+PlantSpawnCodec: spawn blob roundtrip
+PlantStateCodec: state blob roundtrip
+Realtime snapshots bypass the optional packet queue
+Research codec rejects malformed blobs
+Research progress codec round-trip
+Research progress encoding is deterministic
+Research state codec round-trip
+Research state encoding is deterministic
+Research sync uses UI priority send modes
+RpcSerializer Dictionary<K,V> round-trip
+RpcSerializer empty args
+RpcSerializer HashSet, Queue, Stack round-trip
+RpcSerializer IsSupportedType covers new types
+RpcSerializer List<T> round-trip
+RpcSerializer nested collections round-trip
+RpcSerializer new primitives round-trip
+RpcSerializer null collection elements
+RpcSerializer Nullable<T> round-trip
+RpcSerializer string handles null
+RpcSerializer typed arrays round-trip
+Sandbox tool packet round-trip
+Snapshot timeline adapts its buffer to arrival jitter
+Snapshot timeline ignores clock skew and arrival jitter
+Snapshot timeline ignores reordered arrivals
+Storage blobs compare by content, not array identity
+Sync contract: Harmony patch targets exist in this game build
+Sync contract: nothing that was synced has disappeared
+Sync contract: packets read back exactly what they wrote
+Sync contract: RPC parameters can be sent and ids are unique
+Sync contract: SyncVars have a sendable type and a valid hook
+SyncedMessage exposes synced dialog fields
+SyncVar Variant rejects invalid data
+SyncVarBatchPacket round-trip
+SyncVarPacket round-trip
+TCP transfer start packet roundtrip
+Transport server/client types match NetworkConfig
+Using LiteNetLib Transport
+VariantToObject collections round-trip
+VariantToObject null byte[] fallback
+VariantToObject null string fallback
+VariantToObject supports all types
+VitalStatsSyncer: continuous and discrete sync lanes
+WorkerToolEffectSyncer: active state roundtrip
+WorkerToolEffectSyncer: inactive state roundtrip
+WorkerToolEffectSyncer: rejects malformed blob
+WorldTileChunkCodec: roundtrip and malformed rejection
+WorldTileLifecycleSyncer: sync modes

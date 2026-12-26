@@ -1,0 +1,907 @@
+# Written by Tools/run-sync-tests.ps1 -UpdateBaseline. A removed line means something is no longer synced.
+clientrpc ONI_Together.Networking.OxySync.Building.BuildingLifecycleSyncer.RpcApplyDelta(Byte[])
+clientrpc ONI_Together.Networking.OxySync.Components.GameSpeedSyncer.RpcApplySpeed(Int32, String)
+clientrpc ONI_Together.Networking.OxySync.Components.GroundItemLifecycleSyncer.RpcRemoveItem(Int32)
+clientrpc ONI_Together.Networking.OxySync.Components.GroundItemLifecycleSyncer.RpcSpawnItem(Byte[])
+clientrpc ONI_Together.Networking.OxySync.Components.OxySyncChat.RpcBroadcastMessage(UInt64, String, Color, String, Int64)
+clientrpc ONI_Together.Networking.OxySync.Components.PlantLifecycleSyncer.RpcSpawnPlant(Byte[])
+clientrpc ONI_Together.Networking.OxySync.Components.PrintingPodSyncer.RpcCloseScreen(Int32)
+clientrpc ONI_Together.Networking.OxySync.Components.PrintingPodSyncer.RpcOptionsReceived(Byte[])
+clientrpc ONI_Together.Networking.OxySync.Components.PrintingPodSyncer.RpcOptionsRefreshed(Byte[])
+clientrpc ONI_Together.Networking.OxySync.Components.Tools.MoveToLocationToolSyncer.RpcClearMove(Int32)
+clientrpc ONI_Together.Networking.OxySync.Components.Tools.MoveToLocationToolSyncer.RpcMoveToLocation(Int32, Int32)
+clientrpc ONI_Together.Networking.OxySync.Components.WorldTileLifecycleSyncer.RpcTileChunkChanged(Int64, Byte[])
+clientrpc ONI_Together.Networking.OxySync.OxySyncTestComponent.RpcOnCounterUpdated(Int32)
+clientrpc ONI_Together.Networking.OxySync.OxySyncTestComponent.RpcPlayEffect(String)
+command ONI_Together.DebugTools.UnitTests.AdapterTestBehaviour.CmdSetValue(Int32)
+command ONI_Together.Networking.OxySync.Building.BuildingLifecycleSyncer.CmdCancelConstruction(Int32, Int32, Int32)
+command ONI_Together.Networking.OxySync.Building.BuildingLifecycleSyncer.CmdCancelDeconstruct(Int32, Int32, Int32)
+command ONI_Together.Networking.OxySync.Building.BuildingLifecycleSyncer.CmdDeconstructCell(Int32)
+command ONI_Together.Networking.OxySync.Building.BuildingLifecycleSyncer.CmdPlaceBuilding(UInt64, String, Int32, Int32, List<String>, String, Int32, Int32, Boolean)
+command ONI_Together.Networking.OxySync.Building.BuildingLifecycleSyncer.CmdPlaceUtilityPath(UInt64, String, UInt64[], List<String>, String, Int32, Int32, Boolean)
+command ONI_Together.Networking.OxySync.Building.BuildingLifecycleSyncer.CmdQueueDeconstruct(Int32, Int32, Int32)
+command ONI_Together.Networking.OxySync.Building.BuildingLifecycleSyncer.CmdRequestChunkManifests(UInt64, List<Int64>)
+command ONI_Together.Networking.OxySync.Building.BuildingLifecycleSyncer.CmdRequestChunkSnapshots(UInt64, List<Int64>)
+command ONI_Together.Networking.OxySync.Building.BuildingLifecycleSyncer.CmdRequestEntityState(UInt64, Int32)
+command ONI_Together.Networking.OxySync.Building.BuildingLifecycleSyncer.CmdRequestRegionManifests(UInt64, List<Int32>)
+command ONI_Together.Networking.OxySync.Building.BuildingLifecycleSyncer.CmdRequestWorldManifest()
+command ONI_Together.Networking.OxySync.Components.ColonyDiagnosticSyncer.CmdRequestSnapshot()
+command ONI_Together.Networking.OxySync.Components.EntityLifecycleSyncer.CmdRequestChunkManifests(UInt64, List<Int64>)
+command ONI_Together.Networking.OxySync.Components.EntityLifecycleSyncer.CmdRequestChunkSnapshots(UInt64, List<Int64>)
+command ONI_Together.Networking.OxySync.Components.EntityLifecycleSyncer.CmdRequestEntityState(UInt64, Int32)
+command ONI_Together.Networking.OxySync.Components.EntityLifecycleSyncer.CmdRequestRegionManifests(UInt64, List<Int32>)
+command ONI_Together.Networking.OxySync.Components.EntityLifecycleSyncer.CmdRequestWorldManifest()
+command ONI_Together.Networking.OxySync.Components.GameSpeedSyncer.CmdSetSpeed(Int32, String)
+command ONI_Together.Networking.OxySync.Components.GroundItemLifecycleSyncer.CmdRequestChunkManifests(UInt64, List<Int64>)
+command ONI_Together.Networking.OxySync.Components.GroundItemLifecycleSyncer.CmdRequestChunkSnapshots(UInt64, List<Int64>)
+command ONI_Together.Networking.OxySync.Components.GroundItemLifecycleSyncer.CmdRequestRegionManifests(UInt64, List<Int32>)
+command ONI_Together.Networking.OxySync.Components.GroundItemLifecycleSyncer.CmdRequestWorldManifest()
+command ONI_Together.Networking.OxySync.Components.MinionSkillSyncer.CmdGrantSkill(String)
+command ONI_Together.Networking.OxySync.Components.MinionSkillSyncer.CmdMasterSkill(String)
+command ONI_Together.Networking.OxySync.Components.MinionSkillSyncer.CmdSetHat(String)
+command ONI_Together.Networking.OxySync.Components.MinionSkillSyncer.CmdUngrantSkill(String)
+command ONI_Together.Networking.OxySync.Components.MinionSkillSyncer.CmdUnmasterSkill(String)
+command ONI_Together.Networking.OxySync.Components.NotificationSyncer.CmdNotificationClicked(UInt32)
+command ONI_Together.Networking.OxySync.Components.NotificationSyncer.CmdRequestSnapshot()
+command ONI_Together.Networking.OxySync.Components.OxySyncChat.CmdRequestChatHistory(UInt64)
+command ONI_Together.Networking.OxySync.Components.OxySyncChat.CmdSendMessage(UInt64, String, Color, String, Int64)
+command ONI_Together.Networking.OxySync.Components.PlantLifecycleSyncer.CmdRequestChunkManifests(UInt64, List<Int64>)
+command ONI_Together.Networking.OxySync.Components.PlantLifecycleSyncer.CmdRequestChunkSnapshots(UInt64, List<Int64>)
+command ONI_Together.Networking.OxySync.Components.PlantLifecycleSyncer.CmdRequestRegionManifests(UInt64, List<Int32>)
+command ONI_Together.Networking.OxySync.Components.PlantLifecycleSyncer.CmdRequestWorldManifest()
+command ONI_Together.Networking.OxySync.Components.PlantPlotSyncer.CmdCancelOrder()
+command ONI_Together.Networking.OxySync.Components.PlantPlotSyncer.CmdCreateOrder(String, String)
+command ONI_Together.Networking.OxySync.Components.PlantPlotSyncer.CmdRequestOrderState()
+command ONI_Together.Networking.OxySync.Components.PlantSyncer.CmdCancelUproot()
+command ONI_Together.Networking.OxySync.Components.PlantSyncer.CmdMarkForUproot()
+command ONI_Together.Networking.OxySync.Components.PlantSyncer.CmdSetHarvestWhenReady(Boolean)
+command ONI_Together.Networking.OxySync.Components.PrintingPodSyncer.CmdBroadcastOptions(Byte[], Int32)
+command ONI_Together.Networking.OxySync.Components.PrintingPodSyncer.CmdMakeSelection(Byte[], Int32)
+command ONI_Together.Networking.OxySync.Components.PrintingPodSyncer.CmdRefreshOptions(Byte[], Int32)
+command ONI_Together.Networking.OxySync.Components.PrintingPodSyncer.CmdRejectAll(Int32)
+command ONI_Together.Networking.OxySync.Components.ResearchSyncer.CmdCancelResearch(String)
+command ONI_Together.Networking.OxySync.Components.ResearchSyncer.CmdSelectResearch(String)
+command ONI_Together.Networking.OxySync.Components.Tools.MoveToLocationToolSyncer.CmdCancelMoveMarker(Int32)
+command ONI_Together.Networking.OxySync.Components.Tools.MoveToLocationToolSyncer.CmdCancelMoveToLocation(Int32)
+command ONI_Together.Networking.OxySync.Components.Tools.MoveToLocationToolSyncer.CmdClientMoveToLocation(Int32, Int32)
+command ONI_Together.Networking.OxySync.Components.Tools.MoveToLocationToolSyncer.CmdHostMoveToLocation(Int32, Int32)
+command ONI_Together.Networking.OxySync.Components.WorldTileLifecycleSyncer.CmdRequestChunkManifests(UInt64, List<Int64>)
+command ONI_Together.Networking.OxySync.Components.WorldTileLifecycleSyncer.CmdRequestChunkSnapshots(UInt64, List<Int64>)
+command ONI_Together.Networking.OxySync.Components.WorldTileLifecycleSyncer.CmdRequestRegionManifests(UInt64, List<Int32>)
+command ONI_Together.Networking.OxySync.Components.WorldTileLifecycleSyncer.CmdRequestWorldManifest()
+command ONI_Together.Networking.OxySync.OxySyncTestComponent.CmdIncrementCounter()
+command ONI_Together.Networking.OxySync.OxySyncTestComponent.CmdReset()
+command ONI_Together.Networking.OxySync.OxySyncTestComponent.CmdSetCounter(Int32)
+command ONI_Together.Networking.OxySync.OxySyncTestComponent.CmdSetLabel(String)
+command ONI_Together.Networking.OxySync.OxySyncTestComponent.CmdSetTemperature(Single)
+command ONI_Together.Networking.OxySync.OxySyncTestComponent.CmdToggleActive()
+command Shared.OxySync.NetworkTransform.CmdRequestPositionSync(UInt64)
+packet DigCompletePacket
+packet ONI_Together.Networking.OxySync.Packets.ClientRpcPacket
+packet ONI_Together.Networking.OxySync.Packets.CommandPacket
+packet ONI_Together.Networking.OxySync.Packets.InterestGroupSubscribePacket
+packet ONI_Together.Networking.OxySync.Packets.SyncVarBatchPacket
+packet ONI_Together.Networking.OxySync.Packets.SyncVarPacket
+packet ONI_Together.Networking.Packets.Animation.AnimResyncRequestPacket
+packet ONI_Together.Networking.Packets.Animation.AnimSyncPacket
+packet ONI_Together.Networking.Packets.Animation.MultiToolSyncPacket
+packet ONI_Together.Networking.Packets.Animation.StandardWorker_WorkingState_Packet
+packet ONI_Together.Networking.Packets.Animation.SymbolOverridePacket
+packet ONI_Together.Networking.Packets.Animation.SymbolVisibilityTogglePacket
+packet ONI_Together.Networking.Packets.Chores.ChoreErrandsPacket
+packet ONI_Together.Networking.Packets.Chores.ChoreErrandsSubscribePacket
+packet ONI_Together.Networking.Packets.Core.AllClientsReadyPacket
+packet ONI_Together.Networking.Packets.Core.BulkSenderPacket
+packet ONI_Together.Networking.Packets.Core.ChunkedPacket
+packet ONI_Together.Networking.Packets.Core.ClientReadyStatusPacket
+packet ONI_Together.Networking.Packets.Core.ClientReadyStatusUpdatePacket
+packet ONI_Together.Networking.Packets.Core.DedicatedServerMessagePacket
+packet ONI_Together.Networking.Packets.Core.HardSyncCompletePacket
+packet ONI_Together.Networking.Packets.Core.HardSyncPacket
+packet ONI_Together.Networking.Packets.Core.HostBroadcastPacket
+packet ONI_Together.Networking.Packets.Core.NavigatorPathPacket
+packet ONI_Together.Networking.Packets.Core.PlayerCursorPacket
+packet ONI_Together.Networking.Packets.Core.ToggleAnimOverridePacket
+packet ONI_Together.Networking.Packets.DuplicantActions.ConsumablePermissionPacket
+packet ONI_Together.Networking.Packets.DuplicantActions.DuplicantCarryItemPacket
+packet ONI_Together.Networking.Packets.DuplicantActions.DuplicantPriorityPacket
+packet ONI_Together.Networking.Packets.DuplicantActions.DuplicantStatePacket
+packet ONI_Together.Networking.Packets.DuplicantActions.ToggleEffectPacket
+packet ONI_Together.Networking.Packets.DuplicantActions.ToolEquipPacket
+packet ONI_Together.Networking.Packets.DuplicantActions.VitalStatsPacket
+packet ONI_Together.Networking.Packets.Events.EventTriggeredPacket
+packet ONI_Together.Networking.Packets.Handshake.GameStateRequestPacket
+packet ONI_Together.Networking.Packets.InstantiationsPacket
+packet ONI_Together.Networking.Packets.Social.ChatHistorySyncPacket
+packet ONI_Together.Networking.Packets.Social.ChatMessagePacket
+packet ONI_Together.Networking.Packets.Social.DreamBubblePacket
+packet ONI_Together.Networking.Packets.Social.ImmigrantOptionsPacket
+packet ONI_Together.Networking.Packets.Social.ImmigrantSelectionPacket
+packet ONI_Together.Networking.Packets.Social.PingPacket
+packet ONI_Together.Networking.Packets.Social.ScheduleAddPacket
+packet ONI_Together.Networking.Packets.Social.ScheduleAssignmentPacket
+packet ONI_Together.Networking.Packets.Social.ScheduleBlockUpdatePacket
+packet ONI_Together.Networking.Packets.Social.ScheduleDeletePacket
+packet ONI_Together.Networking.Packets.Social.ScheduleDetailsUpdatePacket
+packet ONI_Together.Networking.Packets.Social.ScheduleRowPacket
+packet ONI_Together.Networking.Packets.Social.ThoughtBubblePacket
+packet ONI_Together.Networking.Packets.Social.TrailDeletePacket
+packet ONI_Together.Networking.Packets.Social.TrailPointsPacket
+packet ONI_Together.Networking.Packets.Tools.Attack.AttackToolPacket
+packet ONI_Together.Networking.Packets.Tools.Build.BuildCompletePacket
+packet ONI_Together.Networking.Packets.Tools.Build.BuildPacket
+packet ONI_Together.Networking.Packets.Tools.Build.UtilityBuildPacket
+packet ONI_Together.Networking.Packets.Tools.BuildingActionPacket
+packet ONI_Together.Networking.Packets.Tools.Cancel.CancelPacket
+packet ONI_Together.Networking.Packets.Tools.Capture.CaptureToolPacket
+packet ONI_Together.Networking.Packets.Tools.Clear.ClearPacket
+packet ONI_Together.Networking.Packets.Tools.Clear.ClearableActionPacket
+packet ONI_Together.Networking.Packets.Tools.CopySettingsTool.CopySettingsToolPacket
+packet ONI_Together.Networking.Packets.Tools.Deconstruct.DeconstructCompletePacket
+packet ONI_Together.Networking.Packets.Tools.Deconstruct.DeconstructPacket
+packet ONI_Together.Networking.Packets.Tools.Dig.DiggablePacket
+packet ONI_Together.Networking.Packets.Tools.DisconnectPacket
+packet ONI_Together.Networking.Packets.Tools.Disinfect.DisinfectPacket
+packet ONI_Together.Networking.Packets.Tools.EmptyPipePacket
+packet ONI_Together.Networking.Packets.Tools.Harvest.HarvestToolPacket
+packet ONI_Together.Networking.Packets.Tools.Mop.MopToolPacket
+packet ONI_Together.Networking.Packets.Tools.Prioritize.PrioritizePacket
+packet ONI_Together.Networking.Packets.Tools.Sandbox.SandboxModePacket
+packet ONI_Together.Networking.Packets.Tools.Sandbox.SandboxToolPacket
+packet ONI_Together.Networking.Packets.World.AssignmentPacket
+packet ONI_Together.Networking.Packets.World.BuildingConfigPacket
+packet ONI_Together.Networking.Packets.World.Buildings.ComplexFabricatorSpawnProductPacket
+packet ONI_Together.Networking.Packets.World.Buildings.OperationalStatePacket
+packet ONI_Together.Networking.Packets.World.Buildings.RequestOperationalStatePacket
+packet ONI_Together.Networking.Packets.World.Buildings.UserNameableChangePacket
+packet ONI_Together.Networking.Packets.World.ChoreStatePacket
+packet ONI_Together.Networking.Packets.World.ChunkAckPacket
+packet ONI_Together.Networking.Packets.World.ConduitContentsPacket
+packet ONI_Together.Networking.Packets.World.DiggingStatePacket
+packet ONI_Together.Networking.Packets.World.DisinfectStatePacket
+packet ONI_Together.Networking.Packets.World.EntityRemovalPacket
+packet ONI_Together.Networking.Packets.World.FallingObjectPacket
+packet ONI_Together.Networking.Packets.World.ItemPopFXPacket
+packet ONI_Together.Networking.Packets.World.LogicStatePacket
+packet ONI_Together.Networking.Packets.World.MinionIdentitySetNamePacket
+packet ONI_Together.Networking.Packets.World.MinnowSpawnPacket
+packet ONI_Together.Networking.Packets.World.PrioritizeStatePacket
+packet ONI_Together.Networking.Packets.World.RedAlertStatePacket
+packet ONI_Together.Networking.Packets.World.ResourceCountPacket
+packet ONI_Together.Networking.Packets.World.SaveFileChunkPacket
+packet ONI_Together.Networking.Packets.World.SaveFileRequestPacket
+packet ONI_Together.Networking.Packets.World.SecureTransferPacket
+packet ONI_Together.Networking.Packets.World.SpawnPrefabPacket
+packet ONI_Together.Networking.Packets.World.SpeedChangePacket
+packet ONI_Together.Networking.Packets.World.StatusItemsPacket
+packet ONI_Together.Networking.Packets.World.StatusItemsSubscribePacket
+packet ONI_Together.Networking.Packets.World.StorageItemPacket
+packet ONI_Together.Networking.Packets.World.StructureStatePacket
+packet ONI_Together.Networking.Packets.World.StructureStateRequestPacket
+packet ONI_Together.Networking.Packets.World.SuitLockerEquipPacket
+packet ONI_Together.Networking.Packets.World.SyncProgressPacket
+packet ONI_Together.Networking.Packets.World.TcpFallbackRequestPacket
+packet ONI_Together.Networking.Packets.World.TcpTransferStartPacket
+packet ONI_Together.Networking.Packets.World.TelepadEntitySpawnPacket
+packet ONI_Together.Networking.Packets.World.WorkProgressPacket
+packet ONI_Together.Networking.Packets.World.WorkableProgressPacket
+packet ONI_Together.Networking.Packets.World.WorldDataPacket
+packet ONI_Together.Networking.Packets.World.WorldDataRequestPacket
+packet ONI_Together.Networking.Packets.World.WorldUpdatePacket
+packet ONI_Together.Tests.TestPacket
+packet PlayAnimPacket
+packet ToggleMinionKanimEffectPacket
+patch CameraControllerPatch -> CameraController.OnKeyDown
+patch ConstructablePatch -> Constructable.FinishConstruction
+patch DisinfectToolPatch -> DisinfectTool.OnDragTool
+patch DuplicantPatch -> BaseMinionConfig.BaseMinion
+patch DuplicantSpawnPatch -> BaseMinionConfig.BaseOnSpawn
+patch KBatchedAnimEventTogglerPatch -> KBatchedAnimEventToggler.Disable
+patch KBatchedAnimEventTogglerPatch -> KBatchedAnimEventToggler.Enable
+patch KInputManagerPatch -> KInputManager.Update
+patch KInstantiatePatch -> Util.KInstantiate(GameObject, Vector3, Quaternion, GameObject, String, Boolean, Int32)
+patch LoadingOverlayPatch -> LoadingOverlay.Load
+patch MainMenuPatch -> MainMenu.OnPrefabInit
+patch MoveablePatch -> Movable.OnSpawn
+patch ONI_Together.DebugTools.TestHarness_KleiRootPatch -> Util.GetKleiRootPath
+patch ONI_Together.DebugTools.TestHarness_MainMenuPatch -> MainMenu.OnSpawn
+patch ONI_Together.Misc.BuildingUtils+LogicPorts_OnCleanUp_Patch -> LogicPorts.OnCleanUp
+patch ONI_Together.Misc.BuildingUtils+LogicPorts_OnSpawn_Patch -> LogicPorts.OnSpawn
+patch ONI_Together.Networking.Overlay.NetworkingOverlayPatches+HoverTextDrawer_EndDrawing_Patch -> HoverTextDrawer.EndDrawing
+patch ONI_Together.Networking.Overlay.NetworkingOverlayPatches+OverlayLegend_OnSpawn_Patch -> OverlayLegend.OnSpawn
+patch ONI_Together.Networking.Overlay.NetworkingOverlayPatches+OverlayMenu_InitializeToggles_Patch -> OverlayMenu.InitializeToggles
+patch ONI_Together.Networking.Overlay.NetworkingOverlayPatches+OverlayScreen_LateUpdate_Patch -> OverlayScreen.LateUpdate
+patch ONI_Together.Networking.Overlay.NetworkingOverlayPatches+OverlayScreen_RegisterModes_Patch -> OverlayScreen.RegisterModes
+patch ONI_Together.Networking.Overlay.NetworkingOverlayPatches+SelectToolHoverTextCard_OnSpawn_Patch -> SelectToolHoverTextCard.OnSpawn
+patch ONI_Together.Networking.Overlay.NetworkingOverlayPatches+SimDebugView_OnPrefabInit_Patch -> SimDebugView.OnPrefabInit
+patch ONI_Together.Networking.Synchronization.RationTrackerCountAmountOutPatch -> WorldResourceAmountTracker`1[[RationTracker, Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null]].CountAmount(Dictionary<String, Single>, Single&, WorldInventory, Boolean)
+patch ONI_Together.Networking.Synchronization.RationTrackerCountAmountPatch -> WorldResourceAmountTracker`1[[RationTracker, Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null]].CountAmount(Dictionary<String, Single>, WorldInventory, Boolean)
+patch ONI_Together.Networking.Synchronization.WorldInventoryGetAccessibleAmountsPatch -> WorldInventory.GetAccessibleAmounts
+patch ONI_Together.Networking.Synchronization.WorldInventoryGetAmountPatch -> WorldInventory.GetAmount
+patch ONI_Together.Networking.Synchronization.WorldInventoryGetTotalAmountPatch -> WorldInventory.GetTotalAmount
+patch ONI_Together.Networking.Trackers.DisinfectTracker+Disinfectable_OnCleanUp_Patch -> KPrefabID.OnCleanUp
+patch ONI_Together.Networking.Trackers.DisinfectTracker+Disinfectable_OnSpawn_Patch -> KPrefabID.OnSpawn
+patch ONI_Together.Networking.Trackers.MopTracker+KPrefabID_OnCleanUp_Patch -> KPrefabID.OnCleanUp
+patch ONI_Together.Networking.Trackers.MopTracker+KPrefabID_OnSpawn_Patch -> KPrefabID.OnSpawn
+patch ONI_Together.Patches.Bionics.BionicPatches+BionicOilMonitor_Instance_GetEffect_Patch -> BionicOilMonitor+Instance.GetEffect
+patch ONI_Together.Patches.Bionics.BionicPatches+BionicOilMonitor_Instance_StartSM_Patch -> BionicOilMonitor+Instance.StartSM
+patch ONI_Together.Patches.Bionics.BionicPatches+BionicOilMonitor_ReportOilRanOut_Patch -> BionicOilMonitor+Instance.ReportOilRanOut
+patch ONI_Together.Patches.Bionics.BionicPatches+BionicOilMonitor_ReportOilTankFilled_Patch -> BionicOilMonitor+Instance.ReportOilTankFilled
+patch ONI_Together.Patches.Bionics.BionicPatches+BionicOilMonitor_ReportOilValueChanged_Patch -> BionicOilMonitor+Instance.ReportOilValueChanged
+patch ONI_Together.Patches.Chores.MinionTodoSideScreenPatch+ClearTarget_Patch -> MinionTodoSideScreen.ClearTarget
+patch ONI_Together.Patches.Chores.MinionTodoSideScreenPatch+PopulateElements_Patch -> MinionTodoSideScreen.PopulateElements
+patch ONI_Together.Patches.Chores.MinionTodoSideScreenPatch+SetTarget_Patch -> MinionTodoSideScreen.SetTarget
+patch ONI_Together.Patches.Critters.Bee_AddRadiationModifier_Patch -> Bee.AddRadiationModifier
+patch ONI_Together.Patches.Critters.CreatureRemovalPatches+KPrefabID_OnCleanUp_Patch -> KPrefabID.OnCleanUp
+patch ONI_Together.Patches.Critters.CreatureTemperaturePatches+CreatureSimTemperatureTransfer_UpdateAverage_Patch -> CreatureSimTemperatureTransfer.unsafeUpdateAverageKiloWattsExchanged
+patch ONI_Together.Patches.Critters.CreatureVitalSyncPatches+CreatureSimTemperatureTransfer_Sim200ms_Patch -> CreatureSimTemperatureTransfer.Sim200ms
+patch ONI_Together.Patches.Critters.CreatureVitalSyncPatches+CritterTemperatureMonitor_RefreshInternalTemperature_Patch -> CritterTemperatureMonitor.RefreshInternalTemperature
+patch ONI_Together.Patches.Critters.CreatureVitalSyncPatches+IncubationMonitor_DeleteSelf_Patch -> IncubationMonitor.DeleteSelf
+patch ONI_Together.Patches.Critters.CreatureVitalSyncPatches+IncubationMonitor_DropSelfFromStorage_Patch -> IncubationMonitor.DropSelfFromStorage
+patch ONI_Together.Patches.Critters.EggVitalPatches+FertilityMonitor_ShowEgg_Patch -> FertilityMonitor+Instance.ShowEgg
+patch ONI_Together.Patches.Critters.EggVitalPatches+IncubationMonitor_Def_Configure_Patch -> IncubationMonitor+Def.Configure
+patch ONI_Together.Patches.Critters.EntityTemplatesPatch+AddCreatureBrain_Patch -> EntityTemplates.AddCreatureBrain
+patch ONI_Together.Patches.Critters.EntityTemplatesPatch+ExtendEntityToBasicCreature_Patch -> EntityTemplates.ExtendEntityToBasicCreature(ExtendEntityToBasicCreatureData)
+patch ONI_Together.Patches.Critters.MinnowSpawnPatches+MinionStartingStats_Apply_Patch -> MinionStartingStats.Apply
+patch ONI_Together.Patches.Critters.MinnowSpawnPatches+MinnowImperativePOIStates_SpawnMinnow_Patch -> MinnowImperativePOIStates+Instance.SpawnMinnow
+patch ONI_Together.Patches.Critters.OvercrowdingMonitorPatches+FetchEggPersonalSpace_Patch -> OvercrowdingMonitor.FetchEggPersonalSpace
+patch ONI_Together.Patches.Critters.OvercrowdingMonitorPatches+FetchIsFishEgg_Patch -> OvercrowdingMonitor.FetchIsFishEgg
+patch ONI_Together.Patches.Critters.RoverPatches+BaseRoverConfig_BaseRover_Patch -> BaseRoverConfig.BaseRover
+patch ONI_Together.Patches.Critters.RoverPatches+BaseRoverConfig_OnSpawn_Patch -> BaseRoverConfig.OnSpawn
+patch ONI_Together.Patches.Critters.RoverPatches+MorbRoverMaker_SpawnRover_Patch -> MorbRoverMaker+Instance.SpawnRover
+patch ONI_Together.Patches.Critters.SweepBotPatches+SweepBotConfig_CreatePrefab_Patch -> SweepBotConfig.CreatePrefab
+patch ONI_Together.Patches.Critters.SweepBotPatches+SweepBotStation_RequestNewSweepBot_Patch -> SweepBotStation.RequestNewSweepBot
+patch ONI_Together.Patches.Db_Patches+Db_Initialize_Patch -> Db.Initialize
+patch ONI_Together.Patches.DevTool.ImGuiPatch -> KImGuiUtil.SetKAssertCB
+patch ONI_Together.Patches.Duplicant.Chatty_Patches+Chatty_SimEveryTick_Patch -> Chatty.SimEveryTick
+patch ONI_Together.Patches.Duplicant.ChoreConsumerPatch -> ChoreConsumer.SetPersonalPriority
+patch ONI_Together.Patches.Duplicant.ConversationManager_Patches+ConversationManager_Sim200ms_Patch -> ConversationManager.Sim200ms
+patch ONI_Together.Patches.Duplicant.Dreamer_Patches+Dreamer_PrepareDream_Patch -> Dreamer.PrepareDream
+patch ONI_Together.Patches.Duplicant.Dreamer_Patches+Dreamer_RemoveDream_Patch -> Dreamer.RemoveDream
+patch ONI_Together.Patches.Duplicant.Dreamer_Patches+Dreamer_UpdateDream_Patch -> Dreamer.UpdateDream
+patch ONI_Together.Patches.Duplicant.DupeGreetingManager_Patches+DupeGreetingManager_Sim200ms_Patch -> DupeGreetingManager.Sim200ms
+patch ONI_Together.Patches.Duplicant.EffectsPatch+Effects_Add_Patch -> Klei.AI.Effects.Add(Effect, Boolean, Func<String, Object, String>)
+patch ONI_Together.Patches.Duplicant.EffectsPatch+Effects_RemoveEffect_Patch -> Klei.AI.Effects.Remove(Effect)
+patch ONI_Together.Patches.Duplicant.EffectsPatch+Effects_RemoveHash_Patch -> Klei.AI.Effects.Remove(HashedString)
+patch ONI_Together.Patches.Duplicant.EffectsPatch+Effects_RemoveString_Patch -> Klei.AI.Effects.Remove(String)
+patch ONI_Together.Patches.Duplicant.FallMonitor_UpdateFalling_Patch -> FallMonitor+Instance.UpdateFalling
+patch ONI_Together.Patches.Duplicant.Flatulence_Patch+Flatulence_Emit_Patch -> Flatulence.Emit
+patch ONI_Together.Patches.Duplicant.GasLiquidExposureMonitorPatch+GasLiquidExposureMonitor_UpdateExposure_Patch -> GasLiquidExposureMonitor.UpdateExposure
+patch ONI_Together.Patches.Duplicant.MinionResume_AddExperience_Patch -> MinionResume.AddExperience
+patch ONI_Together.Patches.Duplicant.MinionResume_ApplyTargetHat_Patch -> MinionResume.ApplyTargetHat
+patch ONI_Together.Patches.Duplicant.MinionResume_CreateHatChangeChore_Patch -> MinionResume.CreateHatChangeChore
+patch ONI_Together.Patches.Duplicant.MinionResume_ForceSetSkillPoints_Patch -> MinionResume.ForceSetSkillPoints
+patch ONI_Together.Patches.Duplicant.MinionResume_GrantSkill_Patch -> MinionResume.GrantSkill
+patch ONI_Together.Patches.Duplicant.MinionResume_MasterSkill_Patch -> MinionResume.MasterSkill
+patch ONI_Together.Patches.Duplicant.MinionResume_SetAptitude_Patch -> MinionResume.SetAptitude
+patch ONI_Together.Patches.Duplicant.MinionResume_SetHats_Patch -> MinionResume.SetHats
+patch ONI_Together.Patches.Duplicant.MinionResume_UngrantSkill_Patch -> MinionResume.UngrantSkill
+patch ONI_Together.Patches.Duplicant.MinionResume_UnmasterSkill_Patch -> MinionResume.UnmasterSkill
+patch ONI_Together.Patches.Duplicant.SkillMinionWidget_OnHatDropEntryClick_Patch -> SkillMinionWidget.OnHatDropEntryClick
+patch ONI_Together.Patches.Duplicant.SkillsScreen_OnHatDropEntryClick_Patch -> SkillsScreen.OnHatDropEntryClick
+patch ONI_Together.Patches.Duplicant.ThoughtGraph_Patches+ThoughtGraph_AddThought_Patch -> ThoughtGraph+Instance.AddThought
+patch ONI_Together.Patches.Duplicant.ThoughtGraph_Patches+ThoughtGraph_CreateBubble_Patch -> ThoughtGraph+Instance.CreateBubble
+patch ONI_Together.Patches.Duplicant.ThoughtGraph_Patches+ThoughtGraph_DestroyBubble_Patch -> ThoughtGraph+Instance.DestroyBubble
+patch ONI_Together.Patches.Duplicant.ThoughtGraph_Patches+ThoughtGraph_HasImmediateThought_Patch -> ThoughtGraph+Instance.HasImmediateThought
+patch ONI_Together.Patches.Duplicant.ThoughtGraph_Patches+ThoughtGraph_HasThoughts_Patch -> ThoughtGraph+Instance.HasThoughts
+patch ONI_Together.Patches.Duplicant.ThoughtGraph_Patches+ThoughtGraph_RemoveThought_Patch -> ThoughtGraph+Instance.RemoveThought
+patch ONI_Together.Patches.Duplicant.VitalSyncClientPatches+AmountInstance_Activate_Patch -> Klei.AI.AmountInstance.Activate
+patch ONI_Together.Patches.Duplicant.VitalSyncClientPatches+AmountInstance_ApplyDelta_Patch -> Klei.AI.AmountInstance.ApplyDelta
+patch ONI_Together.Patches.Duplicant.VitalSyncClientPatches+AmountInstance_SetValue_Patch -> Klei.AI.AmountInstance.SetValue
+patch ONI_Together.Patches.Duplicant.VitalSyncClientPatches+DeathMonitor_Kill_Patch -> DeathMonitor+Instance.Kill
+patch ONI_Together.Patches.Duplicant.VitalSyncClientPatches+Health_Damage_Patch -> Health.Damage
+patch ONI_Together.Patches.Duplicant.VitalSyncClientPatches+Health_Incapacitate_Patch -> Health.Incapacitate
+patch ONI_Together.Patches.Duplicant.VitalSyncClientPatches+OxygenBreather_Sim200ms_Patch -> OxygenBreather.Sim200ms
+patch ONI_Together.Patches.Duplicant.VitalSyncClientPatches+SicknessInstance_UpdateProgress_Patch -> Klei.AI.SicknessInstance+StatesInstance.UpdateProgress
+patch ONI_Together.Patches.Duplicant.VitalSyncClientPatches+Sicknesses_Cure_Patch -> Klei.AI.Sicknesses.Cure(String)
+patch ONI_Together.Patches.Duplicant.VitalSyncClientPatches+Sicknesses_Infect_Patch -> Klei.AI.Sicknesses.Infect
+patch ONI_Together.Patches.Duplicant.VitalSyncClientPatches+TemperatureMonitor_UpdateTemperature_Patch -> TemperatureMonitor+Instance.UpdateTemperature
+patch ONI_Together.Patches.DuplicantActions.ConsumablesTableScreenPatch -> ConsumablesTableScreen.set_value_consumable_info
+patch ONI_Together.Patches.DuplicantActions.MultitoolControllerPatches+CreateHitEffect_Patch -> MultitoolController+Instance.CreateHitEffect
+patch ONI_Together.Patches.DuplicantActions.MultitoolControllerPatches+DestroyHitEffect_Patch -> MultitoolController+Instance.DestroyHitEffect
+patch ONI_Together.Patches.DuplicantActions.MultitoolControllerPatches+UpdateHitEffectTarget_Patch -> MultitoolController+Instance.UpdateHitEffectTarget
+patch ONI_Together.Patches.DuplicantActions.RancherWorkablePatches+OnAbortWork_Patch -> RancherChore+RancherWorkable.OnAbortWork
+patch ONI_Together.Patches.DuplicantActions.RancherWorkablePatches+OnPendingCompleteWork_Patch -> RancherChore+RancherWorkable.OnPendingCompleteWork
+patch ONI_Together.Patches.DuplicantActions.RancherWorkablePatches+OnStartWork_Patch -> RancherChore+RancherWorkable.OnStartWork
+patch ONI_Together.Patches.DuplicantActions.RancherWorkablePatches+OnWorkTick_Patch -> RancherChore+RancherWorkable.OnWorkTick
+patch ONI_Together.Patches.DuplicantActions.StandardWorker_Patches+StandardWorker_StartWork_Patch -> StandardWorker.StartWork
+patch ONI_Together.Patches.DuplicantActions.StandardWorker_Patches+StandardWorker_StopWork_Patch -> StandardWorker.StopWork
+patch ONI_Together.Patches.Events.MessageDialogFrameMessagesChangedPatch -> MessageDialogFrame.OnMessagesChanged
+patch ONI_Together.Patches.Events.NotificationClearPatch -> Notification.Clear
+patch ONI_Together.Patches.Events.NotificationManagerAddPatch -> NotificationManager.AddNotification
+patch ONI_Together.Patches.Events.NotificationManagerRemovePatch -> NotificationManager.RemoveNotification
+patch ONI_Together.Patches.Events.NotificationNextMessagePatch -> NotificationScreen.OnClickNextMessage
+patch ONI_Together.Patches.Events.NotificationScreenAddPatch -> NotificationScreen.AddNotification
+patch ONI_Together.Patches.Events.NotificationScreenRemovePatch -> NotificationScreen.RemoveNotification
+patch ONI_Together.Patches.Events.NotificationShowMessageGuardPatch -> NotificationScreen.ShowMessage
+patch ONI_Together.Patches.Events.NotificationSyncerAttachPatch -> NotificationScreen.OnPrefabInit
+patch ONI_Together.Patches.Events.NotifierAddPatch -> Notifier.Add
+patch ONI_Together.Patches.Events.TextLinkHandlerPatches+TextLinkHandler_OnPointerClick_Patch -> TextLinkHandler.OnPointerClick
+patch ONI_Together.Patches.GamePatches.CarePackageContainerReshufflePatch -> CarePackageContainer.Reshuffle
+patch ONI_Together.Patches.GamePatches.CarePackageDeliverPatch -> CarePackageInfo.Deliver
+patch ONI_Together.Patches.GamePatches.CharacterContainerReshufflePatch -> CharacterContainer.Reshuffle
+patch ONI_Together.Patches.GamePatches.EventExtensionsPatch -> EventExtensions.Trigger(GameObject, Int32, Object)
+patch ONI_Together.Patches.GamePatches.GameClockPatch -> GameClock.AddTime
+patch ONI_Together.Patches.GamePatches.GameClockPatch -> GameClock.OnDeserialized
+patch ONI_Together.Patches.GamePatches.GameClockPatch -> GameClock.OnPrefabInit
+patch ONI_Together.Patches.GamePatches.GameOnSpawnPatch -> Game.OnSpawn
+patch ONI_Together.Patches.GamePatches.GameScreenPatch -> GameScreenManager.OnSpawn
+patch ONI_Together.Patches.GamePatches.GameUpdatePatch -> Game.Update
+patch ONI_Together.Patches.GamePatches.Game_OnLoadLevel_Patch -> Game.OnLoadLevel
+patch ONI_Together.Patches.GamePatches.ImmigrantScreenInitializePatch -> ImmigrantScreen.Initialize
+patch ONI_Together.Patches.GamePatches.ImmigrantScreenProceedPatch -> ImmigrantScreen.OnProceed
+patch ONI_Together.Patches.GamePatches.ImmigrantScreenRejectPatch -> ImmigrantScreen.OnRejectAll
+patch ONI_Together.Patches.GamePatches.ImmigrantScreenRejectionConfirmedPatch -> ImmigrantScreen.OnRejectionConfirmed
+patch ONI_Together.Patches.GamePatches.ImmigrationEndPatch -> Immigration.EndImmigration
+patch ONI_Together.Patches.GamePatches.MinionDeliverPatch -> MinionStartingStats.Deliver
+patch ONI_Together.Patches.GamePatches.StatusItemUISubscribePatch+DetailsScreen_Refresh_Patch -> DetailsScreen.Refresh
+patch ONI_Together.Patches.GamePatches.TelepadAcceptDeliveryPatch -> Telepad.OnAcceptDelivery
+patch ONI_Together.Patches.GamePatches.TelepadRejectAllPatch -> Telepad.RejectAll
+patch ONI_Together.Patches.InterfacePatches.DetailsScreen_Patches+DetailsScreen_CodexEntryButton_Refresh_Patch -> DetailsScreen.CodexEntryButton_Refresh
+patch ONI_Together.Patches.InterfacePatches.DetailsScreen_Patches+DetailsScreen_OnPrefabInit_Patch -> DetailsScreen.OnPrefabInit
+patch ONI_Together.Patches.InterfacePatches.TopLeftControlScreen_Patches+TopLeftControlScreen_OnActivate_Patch -> TopLeftControlScreen.OnActivate
+patch ONI_Together.Patches.KleiPatches.FMODEventPatch -> Assets.GetSimpleSoundEventName(EventReference)
+patch ONI_Together.Patches.KleiPatches.KAnimControllerBase_Patches+KAnimControllerBase_AddAnimOverrides_Patch -> KAnimControllerBase.AddAnimOverrides
+patch ONI_Together.Patches.KleiPatches.KAnimControllerBase_Patches+KAnimControllerBase_PlayRange_Patch -> KAnimControllerBase.Play(HashedString[], PlayMode)
+patch ONI_Together.Patches.KleiPatches.KAnimControllerBase_Patches+KAnimControllerBase_Play_Patch -> KAnimControllerBase.Play(HashedString, PlayMode, Single, Single)
+patch ONI_Together.Patches.KleiPatches.KAnimControllerBase_Patches+KAnimControllerBase_Queue_Patch -> KAnimControllerBase.Queue
+patch ONI_Together.Patches.KleiPatches.KAnimControllerBase_Patches+KAnimControllerBase_RemoveAnimOverrides_Patch -> KAnimControllerBase.RemoveAnimOverrides
+patch ONI_Together.Patches.KleiPatches.KAnimControllerBase_Patches+KAnimControllerBase_SetSymbolVisiblity_Patch -> KAnimControllerBase.SetSymbolVisiblity
+patch ONI_Together.Patches.KleiPatches.KFMODEventPathPatch -> KFMOD.GetEventReferencePath
+patch ONI_Together.Patches.KleiPatches.MusicManagerPatch -> MusicManager.ConfigureSongs
+patch ONI_Together.Patches.KleiPatches.SymbolOverrideController_Patch+SymbolOverrideController_AddSymbolOverride_Patch -> SymbolOverrideController.AddSymbolOverride
+patch ONI_Together.Patches.KleiPatches.SymbolOverrideController_Patch+SymbolOverrideController_RemoveAllSymbolOverrides_Patch -> SymbolOverrideController.RemoveAllSymbolOverrides
+patch ONI_Together.Patches.KleiPatches.SymbolOverrideController_Patch+SymbolOverrideController_RemoveSymbolOverride_Patch -> SymbolOverrideController.RemoveSymbolOverride
+patch ONI_Together.Patches.LocalizationPatch+Localization_Initialize_Patch -> Localization.Initialize
+patch ONI_Together.Patches.Navigation.GravityComponents_Add_Patch -> GravityComponents.Add
+patch ONI_Together.Patches.Navigation.GravityComponents_Remove_Patch -> KGameObjectComponentManager`1[[GravityComponent, Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null]].Remove
+patch ONI_Together.Patches.Navigation.NavigatorPatch -> Navigator.AdvancePath
+patch ONI_Together.Patches.Navigation.Navigator_GoTo_Target_Patch -> Navigator.GoTo(KMonoBehaviour, CellOffset[], NavTactic)
+patch ONI_Together.Patches.Navigation.Navigator_SimEveryTick_Patch -> Navigator.SimEveryTick
+patch ONI_Together.Patches.OxySync.AlgaeHabitat_OxySync_Patch -> AlgaeHabitat.OnSpawn
+patch ONI_Together.Patches.OxySync.BottleEmptierSpawnPatch -> BottleEmptier.OnSpawn
+patch ONI_Together.Patches.OxySync.ClinicSM_HealingActions_Patch -> Clinic+ClinicSM.InitializeStates
+patch ONI_Together.Patches.OxySync.Clinic_OxySync_Patch -> Clinic.OnSpawn
+patch ONI_Together.Patches.OxySync.Edible_StopConsuming_Patch -> Edible.StopConsuming
+patch ONI_Together.Patches.OxySync.Edible_Syncer_Patch -> Edible.OnPrefabInit
+patch ONI_Together.Patches.OxySync.Electrolyzer_OxySync_Patch -> Electrolyzer.OnSpawn
+patch ONI_Together.Patches.OxySync.GraveSpawnPatch -> Grave.OnSpawn
+patch ONI_Together.Patches.OxySync.RustDeoxidizer_OxySync_Patch -> RustDeoxidizer.OnSpawn
+patch ONI_Together.Patches.OxySync.StateMachineController_Cleanup_Patch -> StateMachineController.OnTargetDestroyed
+patch ONI_Together.Patches.OxySync.StateMachineGoToFreeze_Patch -> StateMachine+Instance.GoTo(String)
+patch ONI_Together.Patches.OxySync.StateMachine_Error_Patch -> StateMachine+Instance.Error
+patch ONI_Together.Patches.OxySync.StatusItemGroupSyncPatch -> ONI_Together.Networking.Components.NetworkIdentity.OnSpawn
+patch ONI_Together.Patches.Pathfinding_UpdateNavGrids_Patch -> Pathfinding.UpdateNavGrids
+patch ONI_Together.Patches.PauseScreenPatch -> PauseScreen.OnQuitConfirm
+patch ONI_Together.Patches.PauseScreenPatch -> SpeedControlScreen.Pause
+patch ONI_Together.Patches.PauseScreenPatch+ModalPauseScreen_PreventPauses -> KModalScreen.OnShow(Boolean)
+patch ONI_Together.Patches.PauseScreenPatch+PauseScreen_AddInviteButton -> PauseScreen.ConfigureButtonInfos
+patch ONI_Together.Patches.PlayerControllerPatch -> PlayerController.ActivateTool
+patch ONI_Together.Patches.PlayerControllerPatch -> PlayerController.DeactivateTool
+patch ONI_Together.Patches.PlayerControllerPatch -> PriorityScreen.SetScreenPriority
+patch ONI_Together.Patches.Selectable_Select_Patch -> UnityEngine.UI.Selectable.Select
+patch ONI_Together.Patches.Social.ScheduleAssignPatch -> Schedule.Assign
+patch ONI_Together.Patches.Social.SchedulePatch+AddSchedulePatch -> ScheduleManager.AddSchedule
+patch ONI_Together.Patches.Social.SchedulePatch+DeleteSchedulePatch -> ScheduleManager.DeleteSchedule
+patch ONI_Together.Patches.Social.SchedulePatch+DuplicateSchedulePatch -> ScheduleManager.DuplicateSchedule
+patch ONI_Together.Patches.Social.SchedulePatch+SetBlockGroupPatch -> Schedule.SetBlockGroup
+patch ONI_Together.Patches.Social.ScheduleScreenEntryPatches+ScheduleScreenEntry_DeleteSchedule_Patch -> ScheduleScreenEntry.RemoveTimetableRow
+patch ONI_Together.Patches.Social.ScheduleScreenEntryPatches+ScheduleScreenEntry_DuplicateTimetableRow_Postfix -> ScheduleScreenEntry.DuplicateTimetableRow
+patch ONI_Together.Patches.Social.ScheduleScreenEntryPatches+ScheduleScreenEntry_OnAlarmClicked_Postfix -> ScheduleScreenEntry.OnAlarmClicked
+patch ONI_Together.Patches.Social.ScheduleScreenEntryPatches+ScheduleScreenEntry_OnNameChanged_Postfix -> ScheduleScreenEntry.OnNameChanged
+patch ONI_Together.Patches.Social.Schedule_RotateBlocks_Patch -> Schedule.RotateBlocks
+patch ONI_Together.Patches.Social.Schedule_ShiftTimetable_Patch -> Schedule.ShiftTimetable
+patch ONI_Together.Patches.SpeedControlScreen_SendSpeedPacketPatch -> SpeedControlScreen.OnPrefabInit
+patch ONI_Together.Patches.SpeedControlScreen_SendSpeedPacketPatch -> SpeedControlScreen.SetSpeed
+patch ONI_Together.Patches.SpeedControlScreen_SendSpeedPacketPatch -> SpeedControlScreen.TogglePause
+patch ONI_Together.Patches.StateMachines.StateMachinePatches+StateMachine_IsRunning_Patch -> StateMachine+Instance.IsRunning
+patch ONI_Together.Patches.StateMachines.StateMachineSyncPatches+StateMachineController_StartSMIS_Patch -> StateMachineController.StartSMIS
+patch ONI_Together.Patches.SteamworksPatch -> SteamManager.Awake
+patch ONI_Together.Patches.SteamworksPatch -> SteamManager.OnDestroy
+patch ONI_Together.Patches.ToolPatches.Attack.AttackToolPatch -> AttackTool.OnDragComplete
+patch ONI_Together.Patches.ToolPatches.Build.BuildToolInstantBuildReplacePatch -> BuildTool.InstantBuildReplace
+patch ONI_Together.Patches.ToolPatches.Build.BuildToolPatch -> BuildTool.TryBuild
+patch ONI_Together.Patches.ToolPatches.Build.UtilityBuildToolPatch -> BaseUtilityBuildTool.BuildPath
+patch ONI_Together.Patches.ToolPatches.Cancel.CancelToolPatch -> CancelTool.OnDragTool
+patch ONI_Together.Patches.ToolPatches.Cancel.ConstructableCancelPatch -> Constructable.OnCancel
+patch ONI_Together.Patches.ToolPatches.Capture.CaptureToolPatch -> CaptureTool.OnDragComplete
+patch ONI_Together.Patches.ToolPatches.Clear.ClearTool_OnDragTool_Patch -> ClearTool.OnDragTool
+patch ONI_Together.Patches.ToolPatches.CopySettings.CopySettingsToolPatch -> CopySettingsTool.OnDragTool
+patch ONI_Together.Patches.ToolPatches.Deconstruct.DeconstructableCancelPatch -> Deconstructable.CancelDeconstruction
+patch ONI_Together.Patches.ToolPatches.Deconstruct.DeconstructablePatch -> Deconstructable.OnCompleteWork
+patch ONI_Together.Patches.ToolPatches.Deconstruct.DeconstructableQueuePatch -> Deconstructable.QueueDeconstruction(Boolean)
+patch ONI_Together.Patches.ToolPatches.Dig.DigTool_PlaceDig_Patch -> DigTool.PlaceDig
+patch ONI_Together.Patches.ToolPatches.Dig.Diggable_GetConversationTopic_Patch -> Diggable.GetConversationTopic
+patch ONI_Together.Patches.ToolPatches.DisconnectToolPatch+DisconnectTool_OnDragComplete_Patch -> DisconnectTool.OnDragComplete
+patch ONI_Together.Patches.ToolPatches.EmptyPipeToolPatch+EmptyPipeTool_OnDragTool_Patch -> EmptyPipeTool.OnDragTool
+patch ONI_Together.Patches.ToolPatches.Harvest.HarvestToolPatch -> HarvestTool.OnDragTool
+patch ONI_Together.Patches.ToolPatches.Mop.MoptoolPatch -> MopTool.OnDragTool
+patch ONI_Together.Patches.ToolPatches.Move.MovableMoveToPatches+CancellableMove_CancelAll_Patch -> CancellableMove.CancelAll
+patch ONI_Together.Patches.ToolPatches.Move.MovableMoveToPatches+CancellableMove_OnSpawn_Patch -> CancellableMove.OnSpawn
+patch ONI_Together.Patches.ToolPatches.Move.MovableMoveToPatches+Movable_ClearMove_Patch -> Movable.ClearMove
+patch ONI_Together.Patches.ToolPatches.Move.MovableMoveToPatches+Movable_ClearStorageProxy_Patch -> Movable.ClearStorageProxy
+patch ONI_Together.Patches.ToolPatches.Move.MovableMoveToPatches+Movable_MoveToLocation_Patch -> Movable.MoveToLocation
+patch ONI_Together.Patches.ToolPatches.Move.MovableMoveToPatches+Movable_OnClickCancel_Patch -> Movable.OnClickCancel
+patch ONI_Together.Patches.ToolPatches.Move.MoveToLocationMarkerPatch+CancellableMove_OnCleanUp_Patch -> CancellableMove.OnCleanUp
+patch ONI_Together.Patches.ToolPatches.Move.MoveToLocationToolPatch -> MoveToLocationTool.SetMoveToLocation
+patch ONI_Together.Patches.ToolPatches.Sandbox.SandboxBrushToolPatch -> SandboxBrushTool.OnPaintCell
+patch ONI_Together.Patches.ToolPatches.Sandbox.SandboxClearFloorToolPatch -> SandboxClearFloorTool.OnPaintCell
+patch ONI_Together.Patches.ToolPatches.Sandbox.SandboxCritterToolPatch -> SandboxCritterTool.OnPaintCell
+patch ONI_Together.Patches.ToolPatches.Sandbox.SandboxDestroyerToolPatch -> SandboxDestroyerTool.OnPaintCell
+patch ONI_Together.Patches.ToolPatches.Sandbox.SandboxFloodToolPatch -> SandboxFloodTool.PaintCell
+patch ONI_Together.Patches.ToolPatches.Sandbox.SandboxFowToolPatch -> SandboxFOWTool.OnPaintCell
+patch ONI_Together.Patches.ToolPatches.Sandbox.SandboxHeatToolPatch -> SandboxHeatTool.OnPaintCell
+patch ONI_Together.Patches.ToolPatches.Sandbox.SandboxSampleToolPatch -> SandboxSampleTool.Sample
+patch ONI_Together.Patches.ToolPatches.Sandbox.SandboxSpawnerToolPatch -> SandboxSpawnerTool.Place
+patch ONI_Together.Patches.ToolPatches.Sandbox.SandboxSprinkleToolPatch -> SandboxSprinkleTool.OnPaintCell
+patch ONI_Together.Patches.ToolPatches.Sandbox.SandboxStoryTraitToolPatch -> SandboxStoryTraitTool.OnLeftClickDown
+patch ONI_Together.Patches.ToolPatches.Sandbox.SandboxStressToolPatch -> SandboxStressTool.OnPaintCell
+patch ONI_Together.Patches.ToolPatches.SelectToolPatch -> SelectTool.Activate
+patch ONI_Together.Patches.World.AirConditionerPatch -> AirConditioner.UpdateState(Single)
+patch ONI_Together.Patches.World.BatteryClientSimSkipPatch+Battery_AddEnergy_Patch -> Battery.AddEnergy
+patch ONI_Together.Patches.World.BatteryClientSimSkipPatch+Battery_ConsumeEnergy_Patch -> Battery.ConsumeEnergy(Single)
+patch ONI_Together.Patches.World.BatteryClientSimSkipPatch+Battery_EnergySim200ms_Patch -> Battery.EnergySim200ms
+patch ONI_Together.Patches.World.BatterySpawnPatch -> Battery.OnSpawn
+patch ONI_Together.Patches.World.BatteryTrackerPatch -> BatteryTracker.UpdateData
+patch ONI_Together.Patches.World.BuildingConfigPatch+LogicSwitchTogglePatch -> LogicSwitch.Toggle
+patch ONI_Together.Patches.World.BuildingConfigPatch+ValvePatch -> Valve.ChangeFlow
+patch ONI_Together.Patches.World.BuildingDefPatches+BuildingDef_Instantiate_Patch -> BuildingDef.Instantiate
+patch ONI_Together.Patches.World.BuildingDefPatches+BuildingDef_IsAreaClear_Patch -> BuildingDef.IsAreaClear(GameObject, Int32, Orientation, ObjectLayer, ObjectLayer, Boolean, Boolean, String&, Boolean)
+patch ONI_Together.Patches.World.BuildingDefPatches+BuildingDef_IsValidPlaceLocation_Patch -> BuildingDef.IsValidPlaceLocation(GameObject, Int32, Orientation, Boolean, String&, Boolean)
+patch ONI_Together.Patches.World.BuildingDefPatches+BuildingDef_TryPlace_Patch -> BuildingDef.TryPlace(GameObject, Vector3, Orientation, IList<Tag>, String, Boolean, Int32)
+patch ONI_Together.Patches.World.BuildingSpawnPatch -> Building.OnSpawn
+patch ONI_Together.Patches.World.BuildingStatePatches+BuildingHP_DoDamage_Patch -> BuildingHP.DoDamage
+patch ONI_Together.Patches.World.BuildingStatePatches+BuildingHP_Repair_Patch -> BuildingHP.Repair
+patch ONI_Together.Patches.World.BuildingStatePatches+EmptyConduitWorkable_CancelEmptying_Patch -> EmptyConduitWorkable.CancelEmptying
+patch ONI_Together.Patches.World.BuildingStatePatches+EmptyConduitWorkable_MarkForEmptying_Patch -> EmptyConduitWorkable.MarkForEmptying
+patch ONI_Together.Patches.World.Buildings.BuildingComplete_Patches+BuildingComplete_OnCleanUp_Patch -> BuildingComplete.OnCleanUp
+patch ONI_Together.Patches.World.Buildings.BuildingComplete_Patches+BuildingComplete_OnPrefabInit_Patch -> BuildingComplete.OnPrefabInit
+patch ONI_Together.Patches.World.Buildings.BuildingComplete_Patches+BuildingComplete_OnSpawn_Patch -> BuildingComplete.OnSpawn
+patch ONI_Together.Patches.World.Buildings.BuildingLifecycleCancellableOnCancelPatch -> Cancellable.OnCancel
+patch ONI_Together.Patches.World.Buildings.BuildingLifecycleConstructableCleanUpPatch -> Constructable.OnCleanUp
+patch ONI_Together.Patches.World.Buildings.BuildingLifecycleConstructableSpawnPatch -> Constructable.OnSpawn
+patch ONI_Together.Patches.World.Buildings.ComplexFabricator_Patches+ComplexFabricatorSideScreen_HasAllRecipeRequirements_Patch -> ComplexFabricatorSideScreen.HasAllRecipeRequirements
+patch ONI_Together.Patches.World.Buildings.ComplexFabricator_Patches+ComplexFabricatorSideScreen_RefreshIngredientAvailabilityVis_Patch -> ComplexFabricatorSideScreen.RefreshIngredientAvailabilityVis
+patch ONI_Together.Patches.World.Buildings.ComplexFabricator_Patches+ComplexFabricatorWorkable_UpdateOrderProgress_Patch -> ComplexFabricatorWorkable.UpdateOrderProgress
+patch ONI_Together.Patches.World.Buildings.ComplexFabricator_Patches+ComplexFabricator_CancelWorkingOrder_Patch -> ComplexFabricator.CancelWorkingOrder
+patch ONI_Together.Patches.World.Buildings.ComplexFabricator_Patches+ComplexFabricator_SpawnOrderProduct_Patch -> ComplexFabricator.SpawnOrderProduct
+patch ONI_Together.Patches.World.Buildings.Operational_Patch+Operational_IsActive_Patch -> Operational.IsActive [Getter]
+patch ONI_Together.Patches.World.Buildings.Operational_Patch+Operational_IsFunctional_Patch -> Operational.IsFunctional [Getter]
+patch ONI_Together.Patches.World.Buildings.Operational_Patch+Operational_IsOperational_IsActive_Patch -> Operational.IsActive [Setter]
+patch ONI_Together.Patches.World.Buildings.Operational_Patch+Operational_IsOperational_IsFunctional_Patch -> Operational.IsFunctional [Setter]
+patch ONI_Together.Patches.World.Buildings.Operational_Patch+Operational_IsOperational_Patch -> Operational.IsOperational [Getter]
+patch ONI_Together.Patches.World.Buildings.Operational_Patch+Operational_IsOperational_Setter_Patch -> Operational.IsOperational [Setter]
+patch ONI_Together.Patches.World.Buildings.PhonoboxPatch+Phonobox_UpdateChores_Patch -> Phonobox.UpdateChores
+patch ONI_Together.Patches.World.Buildings.UserNameablePatch+UserNameable_SetName_Patch -> UserNameable.SetName
+patch ONI_Together.Patches.World.ClearablePatches+ClearableCancelClearingPatch -> Clearable.CancelClearing
+patch ONI_Together.Patches.World.ClearablePatches+ClearableMarkForClearPatch -> Clearable.MarkForClear
+patch ONI_Together.Patches.World.ClearablePatches+ClearableOnAbsorbPatch -> Clearable.OnAbsorb
+patch ONI_Together.Patches.World.ConduitFlowFastPathPatch+ConduitFlow_AddElement_FastPath -> ConduitFlow.AddElement
+patch ONI_Together.Patches.World.Diagnostics.AllDiagnosticsScreenRowsSyncPatch -> AllDiagnosticsScreen.RefreshRows
+patch ONI_Together.Patches.World.Diagnostics.ColonyDiagnosticEvaluateSyncPatch -> ColonyDiagnostic.Evaluate
+patch ONI_Together.Patches.World.Diagnostics.ColonyDiagnosticNextClickThroughSyncPatch -> ColonyDiagnostic.GetNextClickThroughObject
+patch ONI_Together.Patches.World.Diagnostics.ColonyDiagnosticRowUpdateSyncPatch -> ColonyDiagnosticScreen+DiagnosticRow.Update
+patch ONI_Together.Patches.World.Diagnostics.ColonyDiagnosticSyncerAttachPatch -> ColonyDiagnosticUtility.OnPrefabInit
+patch ONI_Together.Patches.World.Diagnostics.TrackerChartableDataSyncPatch -> Tracker.ChartableData
+patch ONI_Together.Patches.World.EnergyConsumer_Patches+EnergyConsumerSelfSustaining_IsPowered_Getter_Patch -> EnergyConsumerSelfSustaining.IsPowered [Getter]
+patch ONI_Together.Patches.World.EnergyConsumer_Patches+EnergyConsumerSelfSustaining_SetConnectionStatus_Patch -> EnergyConsumerSelfSustaining.SetConnectionStatus
+patch ONI_Together.Patches.World.EnergyConsumer_Patches+EnergyConsumer_SetConnectionStatus_Patch -> EnergyConsumer.SetConnectionStatus
+patch ONI_Together.Patches.World.EnergyConsumer_Patches+Operational_GetFlag_Patch -> Operational.GetFlag
+patch ONI_Together.Patches.World.Entities.EntityLifecyclePatches+KPrefabID_OnCleanUp_Patch -> KPrefabID.OnCleanUp
+patch ONI_Together.Patches.World.Entities.EntityLifecyclePatches+KPrefabID_OnSpawn_Patch -> KPrefabID.OnSpawn
+patch ONI_Together.Patches.World.Entities.EntityLifecyclePatches+MinionIdentity_SetName_Patch -> MinionIdentity.SetName
+patch ONI_Together.Patches.World.Entities.EntityLifecyclePatches+MinionStartingStats_Apply_Patch -> MinionStartingStats.Apply
+patch ONI_Together.Patches.World.Entities.EntityLifecyclePatches+NetworkIdentity_OverrideNetId_Patch -> ONI_Together.Networking.Components.NetworkIdentity.OverrideNetId
+patch ONI_Together.Patches.World.Entities.EntityLifecyclePatches+Pickupable_OnStore_Patch -> Pickupable.OnStore
+patch ONI_Together.Patches.World.EntitySpawnSyncPatches+BabyMonitor_SpawnAdult_Patch -> BabyMonitor+Instance.SpawnAdult
+patch ONI_Together.Patches.World.EntitySpawnSyncPatches+BeeHive_SpawnNewBeeFromHive_Patch -> BeeHive+StatesInstance.SpawnNewBeeFromHive
+patch ONI_Together.Patches.World.EntitySpawnSyncPatches+BeeHive_SpawnNewLarvaFromHive_Patch -> BeeHive+StatesInstance.SpawnNewLarvaFromHive
+patch ONI_Together.Patches.World.EntitySpawnSyncPatches+BeeMakeHiveStates_BuildHome_Patch -> BeeMakeHiveStates+Instance.BuildHome
+patch ONI_Together.Patches.World.EntitySpawnSyncPatches+Butcherable_CreateDrops_Patch -> Butcherable.CreateDrops
+patch ONI_Together.Patches.World.EntitySpawnSyncPatches+CarePackage_SpawnContents_Patch -> CarePackage.SpawnContents
+patch ONI_Together.Patches.World.EntitySpawnSyncPatches+CreatureSpawnEvent_SpawnCreature_Patch -> Klei.AI.CreatureSpawnEvent+StatesInstance.SpawnCreature
+patch ONI_Together.Patches.World.EntitySpawnSyncPatches+FertilityMonitor_LayEgg_Patch -> FertilityMonitor+Instance.LayEgg
+patch ONI_Together.Patches.World.EntitySpawnSyncPatches+GravitasCreatureManipulator_SpawnMorph_Patch -> GravitasCreatureManipulator+Instance.SpawnMorph
+patch ONI_Together.Patches.World.EntitySpawnSyncPatches+HijackedHeadquarters_PrintSelectedEntity_Patch -> HijackedHeadquarters+Instance.PrintSelectedEntity
+patch ONI_Together.Patches.World.EntitySpawnSyncPatches+IncubationMonitor_SpawnBaby_Patch -> IncubationMonitor.SpawnBaby
+patch ONI_Together.Patches.World.EntitySpawnSyncPatches+IncubationMonitor_SpawnGenericEgg_Patch -> IncubationMonitor.SpawnGenericEgg
+patch ONI_Together.Patches.World.EntitySpawnSyncPatches+MinnowImperativePOIStates_SpawnMerpip_Patch -> MinnowImperativePOIStates+Instance.SpawnMerpip
+patch ONI_Together.Patches.World.EntitySpawnSyncPatches+SeaTreeBranch_SpawnCritter_Patch -> SeaTreeBranch+Instance.SpawnCritter
+patch ONI_Together.Patches.World.EntitySpawnSyncPatches+SeedProducer_CropPickedInternal_Patch -> SeedProducer.CropPickedInternal(WorkerBase, Boolean)
+patch ONI_Together.Patches.World.EntitySpawnSyncPatches+SeedProducer_DropSeed_Patch -> SeedProducer.DropSeed
+patch ONI_Together.Patches.World.EntitySpawnSyncPatches+SeedProducer_ProduceSeed_Patch -> SeedProducer.ProduceSeed
+patch ONI_Together.Patches.World.EntitySpawnSyncPatches+Toilet_SpawnMonster_Patch -> Toilet.SpawnMonster
+patch ONI_Together.Patches.World.FallingWaterPatch -> FallingWater.AddParticle(Int32, UInt16, Single, Single, Byte, Int32, Boolean, Boolean, Boolean, Boolean)
+patch ONI_Together.Patches.World.FlushToiletSpawnPatch -> FlushToilet.OnSpawn
+patch ONI_Together.Patches.World.GameSpawnPatch -> Game.OnSpawn
+patch ONI_Together.Patches.World.GeneratorClientSimSkipPatch+EnergyGenerator_EnergySim200ms_Patch -> EnergyGenerator.EnergySim200ms(Single)
+patch ONI_Together.Patches.World.GeneratorClientSimSkipPatch+Generator_ConsumeEnergy_Patch -> Generator.ConsumeEnergy(Single)
+patch ONI_Together.Patches.World.GeneratorSpawnPatch -> Generator.OnSpawn
+patch ONI_Together.Patches.World.Growing_OnSpawn_OxySync_Patch -> Growing.OnSpawn
+patch ONI_Together.Patches.World.LogicBuildingCleanupRegistrationPatch -> Building.OnCleanUp
+patch ONI_Together.Patches.World.LogicBuildingSpawnRegistrationPatch -> Building.OnSpawn
+patch ONI_Together.Patches.World.MeterScreenPatches+MeterScreen_RedAlertPatch -> MeterScreen.OnRedAlertClick
+patch ONI_Together.Patches.World.MinionIdentity_Patches+MinionIdentity_SetName_Patch -> MinionIdentity.SetName
+patch ONI_Together.Patches.World.Operational_Patches+Operational_OnPrefabInit_Patch -> Operational.OnPrefabInit
+patch ONI_Together.Patches.World.PickupablePatches+PickupableCleanedUpPatch -> Pickupable.OnCleanUp
+patch ONI_Together.Patches.World.PickupablePatches+PickupableOnCellChangePatch -> Pickupable.OnCellChange
+patch ONI_Together.Patches.World.PickupablePatches+PickupableOnSpawnPatch -> Pickupable.OnSpawn
+patch ONI_Together.Patches.World.PickupablePatches+PickupableOnStorePatch -> Pickupable.OnStore
+patch ONI_Together.Patches.World.PickupablePatches+PickupableTryAbsorbPatch -> Pickupable.TryAbsorb
+patch ONI_Together.Patches.World.Plants.PlantLifecyclePatches+Growing_OnSpawn_Patch -> Growing.OnSpawn
+patch ONI_Together.Patches.World.Plants.PlantLifecyclePatches+KPrefabID_OnCleanUp_Patch -> KPrefabID.OnCleanUp
+patch ONI_Together.Patches.World.Plants.PlantLifecyclePatches+PlantablePlot_RegisterWithPlant_Patch -> PlantablePlot.RegisterWithPlant
+patch ONI_Together.Patches.World.Plants.PlantLifecyclePatches+PlantablePlot_SpawnOccupyingObject_Patch -> PlantablePlot.SpawnOccupyingObject
+patch ONI_Together.Patches.World.Plants.PlantLifecyclePatches+SingleEntityReceptacle_OnDepositObject_Patch -> SingleEntityReceptacle.OnDepositObject
+patch ONI_Together.Patches.World.Plants.PlantPlotPatches+PlantablePlot_CreateOrder_Patch -> PlantablePlot.CreateOrder
+patch ONI_Together.Patches.World.Plants.PlantPlotPatches+SingleEntityReceptacle_CreateFetchChore_Patch -> SingleEntityReceptacle.CreateFetchChore
+patch ONI_Together.Patches.World.Plants.PlantSyncPatches+HarvestDesignatable_SetHarvestWhenReady_Patch -> HarvestDesignatable.SetHarvestWhenReady
+patch ONI_Together.Patches.World.Plants.PlantSyncPatches+WiltCondition_CheckShouldWilt_Patch -> WiltCondition.CheckShouldWilt
+patch ONI_Together.Patches.World.Plants.PlantSyncPatches+WiltCondition_DoRecoverCallback_Patch -> WiltCondition.DoRecoverCallback
+patch ONI_Together.Patches.World.Plants.PlantSyncPatches+WiltCondition_DoWiltCallback_Patch -> WiltCondition.DoWiltCallback
+patch ONI_Together.Patches.World.Plants.PlantSyncPatches+WiltCondition_Recover_Patch -> WiltCondition.Recover
+patch ONI_Together.Patches.World.Plants.PlantSyncPatches+WiltCondition_SetCondition_Patch -> WiltCondition.SetCondition
+patch ONI_Together.Patches.World.Plants.PlantSyncPatches+WiltCondition_Wilt_Patch -> WiltCondition.Wilt
+patch ONI_Together.Patches.World.PrioritizablePatch -> Prioritizable.SetMasterPriority
+patch ONI_Together.Patches.World.QueueToggleable -> Toggleable.Toggle
+patch ONI_Together.Patches.World.ReactorSpawnPatch -> Reactor.OnSpawn
+patch ONI_Together.Patches.World.ResearchCancelEntryPatch -> ResearchEntry.OnResearchCanceled
+patch ONI_Together.Patches.World.ResearchCompletePatch -> TechInstance.Purchased
+patch ONI_Together.Patches.World.ResearchEntryPatch -> ResearchEntry.OnResearchClicked
+patch ONI_Together.Patches.World.ResearchPatch -> Research.AddResearchPoints
+patch ONI_Together.Patches.World.ResearchPatch -> Research.OnPrefabInit
+patch ONI_Together.Patches.World.ResearchPatch -> Research.SetActiveResearch
+patch ONI_Together.Patches.World.ResearchPoiUnlockPatch -> TechInstance.UnlockPOITech
+patch ONI_Together.Patches.World.RocketConduitReceiverPatch -> RocketConduitReceiver.FindPartner
+patch ONI_Together.Patches.World.RocketConduitSenderPatch -> RocketConduitSender.FindPartner
+patch ONI_Together.Patches.World.RocketPatches+LaunchableRocketCluster_IsNotGroundBound_Patch -> LaunchableRocketCluster+StatesInstance.IsNotGroundBound
+patch ONI_Together.Patches.World.SaveGame_OnPrefabInit_Patch -> SaveGame.OnPrefabInit
+patch ONI_Together.Patches.World.SaveLoaderPatch -> SaveLoader.Load(IReader)
+patch ONI_Together.Patches.World.SaveLoaderPatch -> SaveLoader.LoadFromWorldGen
+patch ONI_Together.Patches.World.SaveLoaderPatch -> SaveLoader.OnSpawn
+patch ONI_Together.Patches.World.ScenarioSpawnPrefabPatch -> Scenario.SpawnPrefab(Int32, Int32, Int32, String, SceneLayer)
+patch ONI_Together.Patches.World.SideScreen.AccessControl_ClearPermission_Patch -> AccessControl.ClearPermission(MinionAssignablesProxy)
+patch ONI_Together.Patches.World.SideScreen.AccessControl_ClearPermission_Robot_Patch -> AccessControl.ClearPermission(Tag, Tag)
+patch ONI_Together.Patches.World.SideScreen.AccessControl_SetDefaultPermission_Patch -> AccessControl.SetDefaultPermission
+patch ONI_Together.Patches.World.SideScreen.AccessControl_SetPermission_Patch -> AccessControl.SetPermission(MinionAssignablesProxy, Permission)
+patch ONI_Together.Patches.World.SideScreen.AccessControl_SetPermission_Robot_Patch -> AccessControl.SetPermission(Tag, Permission)
+patch ONI_Together.Patches.World.SideScreen.ActiveRangeSideScreen_SetTarget_Patch -> ActiveRangeSideScreen.SetTarget
+patch ONI_Together.Patches.World.SideScreen.AlarmSideScreen_OnEndEditName_Patch -> AlarmSideScreen.OnEndEditName
+patch ONI_Together.Patches.World.SideScreen.AlarmSideScreen_OnEndEditTooltip_Patch -> AlarmSideScreen.OnEndEditTooltip
+patch ONI_Together.Patches.World.SideScreen.AlarmSideScreen_SelectType_Patch -> AlarmSideScreen.SelectType
+patch ONI_Together.Patches.World.SideScreen.AlarmSideScreen_SetTarget_Patch -> AlarmSideScreen.SetTarget
+patch ONI_Together.Patches.World.SideScreen.AlarmSideScreen_TogglePause_Patch -> AlarmSideScreen.TogglePause
+patch ONI_Together.Patches.World.SideScreen.AlarmSideScreen_ToggleZoom_Patch -> AlarmSideScreen.ToggleZoom
+patch ONI_Together.Patches.World.SideScreen.Artable_OnSpawn_Patch -> Artable.OnSpawn
+patch ONI_Together.Patches.World.SideScreen.Artable_SetDefault_Patch -> Artable.SetDefault
+patch ONI_Together.Patches.World.SideScreen.Artable_SetUserChosenTargetState_Patch -> Artable.SetUserChosenTargetState
+patch ONI_Together.Patches.World.SideScreen.Assignable_Assign_Patch -> Assignable.Assign(IAssignableIdentity)
+patch ONI_Together.Patches.World.SideScreen.Assignable_OnCleanUp_Patch -> Assignable.OnCleanUp
+patch ONI_Together.Patches.World.SideScreen.Assignable_OnSpawn_Patch -> Assignable.OnSpawn
+patch ONI_Together.Patches.World.SideScreen.Assignable_Unassign_Patch -> Assignable.Unassign
+patch ONI_Together.Patches.World.SideScreen.Automatable_SetAutomationOnly_Patch -> Automatable.SetAutomationOnly
+patch ONI_Together.Patches.World.SideScreen.BatterySmart_ActivateValue_Patch -> BatterySmart.ActivateValue [Setter]
+patch ONI_Together.Patches.World.SideScreen.BatterySmart_DeactivateValue_Patch -> BatterySmart.DeactivateValue [Setter]
+patch ONI_Together.Patches.World.SideScreen.BottleEmptier_ManualPump_Patch -> BottleEmptier.OnChangeAllowManualPumpingStationFetching
+patch ONI_Together.Patches.World.SideScreen.CapacityControlSideScreen_SetTarget_Patch -> CapacityControlSideScreen.SetTarget
+patch ONI_Together.Patches.World.SideScreen.CapacityControlSideScreen_UpdateMaxCapacity_Patch -> CapacityControlSideScreen.UpdateMaxCapacity
+patch ONI_Together.Patches.World.SideScreen.ClusterCometDetector_SetClustercraftTarget_Patch -> ClusterCometDetector+Instance.SetClustercraftTarget
+patch ONI_Together.Patches.World.SideScreen.ClusterCometDetector_SetDetectorState_Patch -> ClusterCometDetector+Instance.SetDetectorState
+patch ONI_Together.Patches.World.SideScreen.CometDetector_SetTargetCraft_Patch -> CometDetector+Instance.SetTargetCraft
+patch ONI_Together.Patches.World.SideScreen.ComplexFabricatorSideScreen_Update_Patch -> ComplexFabricatorSideScreen.Update
+patch ONI_Together.Patches.World.SideScreen.ComplexFabricator_DecrementRecipeQueueCount_Patch -> ComplexFabricator.DecrementRecipeQueueCount
+patch ONI_Together.Patches.World.SideScreen.ComplexFabricator_IncrementRecipeQueueCount_Patch -> ComplexFabricator.IncrementRecipeQueueCount
+patch ONI_Together.Patches.World.SideScreen.ComplexFabricator_SetRecipeQueueCount_Patch -> ComplexFabricator.SetRecipeQueueCount
+patch ONI_Together.Patches.World.SideScreen.ComplexFabricator_SetRecipeQueueCount_Patch2 -> ComplexFabricator.SetRecipeQueueCount
+patch ONI_Together.Patches.World.SideScreen.CounterSideScreen_ResetCounter_Patch -> CounterSideScreen.ResetCounter
+patch ONI_Together.Patches.World.SideScreen.CounterSideScreen_SetMaxCount_Patch -> CounterSideScreen.SetMaxCount
+patch ONI_Together.Patches.World.SideScreen.CounterSideScreen_ToggleAdvanced_Patch -> CounterSideScreen.ToggleAdvanced
+patch ONI_Together.Patches.World.SideScreen.CritterSensorSideScreen_ToggleCritters_Patch -> CritterSensorSideScreen.ToggleCritters
+patch ONI_Together.Patches.World.SideScreen.CritterSensorSideScreen_ToggleEggs_Patch -> CritterSensorSideScreen.ToggleEggs
+patch ONI_Together.Patches.World.SideScreen.DirectionControl_SetAllowedDirection_Patch -> DirectionControl.SetAllowedDirection
+patch ONI_Together.Patches.World.SideScreen.EggIncubator_OnCopySettings_Patch -> EggIncubator.OnCopySettings
+patch ONI_Together.Patches.World.SideScreen.FilterSideScreen_SetFilterTag_Patch -> FilterSideScreen.SetFilterTag
+patch ONI_Together.Patches.World.SideScreen.FlatTagFilterable_ToggleTag_Patch -> FlatTagFilterable.ToggleTag
+patch ONI_Together.Patches.World.SideScreen.FoodStorage_OnCopySettings_Patch -> FoodStorage.OnCopySettings
+patch ONI_Together.Patches.World.SideScreen.FoodStorage_SpicedFoodOnly_Patch -> FoodStorage.SpicedFoodOnly [Setter]
+patch ONI_Together.Patches.World.SideScreen.Gantry_Toggle_Patch -> Gantry.Toggle
+patch ONI_Together.Patches.World.SideScreen.GeoTunerSideScreen_SetTarget_Patch -> GeoTunerSideScreen.SetTarget
+patch ONI_Together.Patches.World.SideScreen.GeoTuner_Instance_AssignFutureGeyser_Patch -> GeoTuner+Instance.AssignFutureGeyser
+patch ONI_Together.Patches.World.SideScreen.IceMachine_OnOptionSelected_Patch -> IceMachine.OnOptionSelected
+patch ONI_Together.Patches.World.SideScreen.IncubatorSideScreen_SetTarget_Patch -> IncubatorSideScreen.SetTarget
+patch ONI_Together.Patches.World.SideScreen.IntSliderSideScreen_SetTarget_Patch -> IntSliderSideScreen.SetTarget
+patch ONI_Together.Patches.World.SideScreen.LimitValveSideScreen_OnReleaseHandle_Patch -> LimitValveSideScreen.OnReleaseHandle
+patch ONI_Together.Patches.World.SideScreen.LimitValveSideScreen_ReceiveValueFromInput_Patch -> LimitValveSideScreen.ReceiveValueFromInput
+patch ONI_Together.Patches.World.SideScreen.LimitValveSideScreen_SetTarget_Patch -> LimitValveSideScreen.SetTarget
+patch ONI_Together.Patches.World.SideScreen.LimitValve_OnCopySettings_Patch -> LimitValve.OnCopySettings
+patch ONI_Together.Patches.World.SideScreen.LogicAlarm_OnCopySettings_Patch -> LogicAlarm.OnCopySettings
+patch ONI_Together.Patches.World.SideScreen.LogicTimeOfDaySensor_OnCopySettings_Patch -> LogicTimeOfDaySensor.OnCopySettings
+patch ONI_Together.Patches.World.SideScreen.LogicTimerSensor_OnCopySettings_Patch -> LogicTimerSensor.OnCopySettings
+patch ONI_Together.Patches.World.SideScreen.MassageTable_ActivateValue_Patch -> MassageTable.ActivateValue [Setter]
+patch ONI_Together.Patches.World.SideScreen.MassageTable_DeactivateValue_Patch -> MassageTable.DeactivateValue [Setter]
+patch ONI_Together.Patches.World.SideScreen.MassageTable_OnCopySettings_Patch -> MassageTable.OnCopySettings
+patch ONI_Together.Patches.World.SideScreen.MissileLauncher_Instance_ChangeAmmunition_Patch -> MissileLauncher+Instance.ChangeAmmunition
+patch ONI_Together.Patches.World.SideScreen.MissileSelectionSideScreen_SetTarget_Patch -> MissileSelectionSideScreen.SetTarget
+patch ONI_Together.Patches.World.SideScreen.PlayerControlledToggleSideScreen_RequestToggle_Patch -> PlayerControlledToggleSideScreen.RequestToggle
+patch ONI_Together.Patches.World.SideScreen.PlayerControlledToggleSideScreen_Toggle_Patch -> PlayerControlledToggleSideScreen.Toggle
+patch ONI_Together.Patches.World.SideScreen.RemoteWorkTerminal_FutureDock_Patch -> RemoteWorkTerminal.FutureDock [Setter]
+patch ONI_Together.Patches.World.SideScreen.SingleCheckboxSideScreen_SetTarget_Patch -> SingleCheckboxSideScreen.SetTarget
+patch ONI_Together.Patches.World.SideScreen.SingleEntityReceptacle_CancelActiveRequest_Patch -> SingleEntityReceptacle.CancelActiveRequest
+patch ONI_Together.Patches.World.SideScreen.SingleEntityReceptacle_CreateOrder_Patch -> SingleEntityReceptacle.CreateOrder
+patch ONI_Together.Patches.World.SideScreen.SingleEntityReceptacle_OnSpawn_Patch -> SingleEntityReceptacle.OnSpawn
+patch ONI_Together.Patches.World.SideScreen.SingleSliderSideScreen_SetTarget_Patch -> SingleSliderSideScreen.SetTarget
+patch ONI_Together.Patches.World.SideScreen.SmartReservoir_ActivateValue_Patch -> SmartReservoir.ActivateValue [Setter]
+patch ONI_Together.Patches.World.SideScreen.SmartReservoir_DeactivateValue_Patch -> SmartReservoir.DeactivateValue [Setter]
+patch ONI_Together.Patches.World.SideScreen.SmartReservoir_OnCopySettings_Patch -> SmartReservoir.OnCopySettings
+patch ONI_Together.Patches.World.SideScreen.Storage_SetOnlyFetchMarkedItems_Patch -> Storage.SetOnlyFetchMarkedItems
+patch ONI_Together.Patches.World.SideScreen.SuitLocker_ConfigNoSuit_Patch -> SuitLocker.ConfigNoSuit
+patch ONI_Together.Patches.World.SideScreen.SuitLocker_ConfigRequestSuit_Patch -> SuitLocker.ConfigRequestSuit
+patch ONI_Together.Patches.World.SideScreen.SuitLocker_DropSuit_Patch -> SuitLocker.DropSuit
+patch ONI_Together.Patches.World.SideScreen.SuitLocker_EquipTo_Patch -> SuitLocker.EquipTo
+patch ONI_Together.Patches.World.SideScreen.SuitLocker_UnequipFrom_Patch -> SuitLocker.UnequipFrom
+patch ONI_Together.Patches.World.SideScreen.SuitMarker_OnDisableTraverse_Patch -> SuitMarker.OnDisableTraverseIfUnequipAvailable
+patch ONI_Together.Patches.World.SideScreen.SuitMarker_OnEnableTraverse_Patch -> SuitMarker.OnEnableTraverseIfUnequipAvailable
+patch ONI_Together.Patches.World.SideScreen.ThresholdSwitchSideScreen_OnConditionButtonClicked_Patch -> ThresholdSwitchSideScreen.OnConditionButtonClicked
+patch ONI_Together.Patches.World.SideScreen.ThresholdSwitchSideScreen_SetTarget_Patch -> ThresholdSwitchSideScreen.SetTarget
+patch ONI_Together.Patches.World.SideScreen.ThresholdSwitchSideScreen_UpdateThresholdValue_Patch -> ThresholdSwitchSideScreen.UpdateThresholdValue
+patch ONI_Together.Patches.World.SideScreen.TimeRangeSideScreen_ChangeSetting_Patch -> TimeRangeSideScreen.ChangeSetting
+patch ONI_Together.Patches.World.SideScreen.TimeRangeSideScreen_SetTarget_Patch -> TimeRangeSideScreen.SetTarget
+patch ONI_Together.Patches.World.SideScreen.TimerSideScreen_ChangeSetting_Patch -> TimerSideScreen.ChangeSetting
+patch ONI_Together.Patches.World.SideScreen.TreeFilterable_AddTagToFilter_Patch -> TreeFilterable.AddTagToFilter
+patch ONI_Together.Patches.World.SideScreen.TreeFilterable_RemoveTagFromFilter_Patch -> TreeFilterable.RemoveTagFromFilter
+patch ONI_Together.Patches.World.SideScreen.Uprootable_ForceCancelUproot_Patch -> Uprootable.ForceCancelUproot
+patch ONI_Together.Patches.World.SideScreen.Uprootable_MarkForUproot_Patch -> Uprootable.MarkForUproot
+patch ONI_Together.Patches.World.SideScreen.Uprootable_OnClickCancelUproot_Patch -> Uprootable.OnClickCancelUproot
+patch ONI_Together.Patches.World.SimMessagesDigPatch -> SimMessages.Dig
+patch ONI_Together.Patches.World.SimMessagesPatch -> SimMessages.ModifyCell
+patch ONI_Together.Patches.World.StoragePatches+EdibleStopConsumingPatch -> Edible.StartConsuming
+patch ONI_Together.Patches.World.StoragePatches+StorageDropAllPatch -> Storage.DropAll(Vector3, Boolean, Boolean, Vector3, Boolean, List<GameObject>)
+patch ONI_Together.Patches.World.StoragePatches+StorageDropPatch -> Storage.Drop(GameObject, Boolean)
+patch ONI_Together.Patches.World.StoragePatches+StorageRemovePatch -> Storage.Remove
+patch ONI_Together.Patches.World.StoragePatches+StorageSpawnStorePopFXPatch -> Storage.SpawnStorePopFX
+patch ONI_Together.Patches.World.StoragePatches+StorageStorePatch -> Storage.Store(GameObject, Boolean, Boolean, Boolean, Boolean)
+patch ONI_Together.Patches.World.Substance_SpawnResource_Patch -> Substance.SpawnResource
+patch ONI_Together.Patches.World.SuitTank_ConsumeGas_Patch -> SuitTank.ConsumeGas
+patch ONI_Together.Patches.World.SuitTank_GetTankAmount_Patch -> SuitTank.GetTankAmount
+patch ONI_Together.Patches.World.TelepadSyncPatch -> Telepad.OnSpawn
+patch ONI_Together.Patches.World.ToggleableCompleteWorkPatch -> Toggleable.OnCompleteWork
+patch ONI_Together.Patches.World.ToiletSpawnPatch -> Toilet.OnSpawn
+patch ONI_Together.Patches.World.WarpPortalPatches+WarpPortalPatch -> WarpPortal+WarpPortalSM+Instance.CreateDupeWaitingNotification
+patch ONI_Together.Patches.World.WorkablePatch+ComplexFabricator_OrderProgress_Patch -> ComplexFabricator.get_OrderProgress
+patch ONI_Together.Patches.World.WorkablePatch+Workable_GetPercentComplete_Patch -> Workable.GetPercentComplete
+patch ONI_Together.Patches.World.WorkablePatch+Workable_OnPrefabInit_Patch -> Workable.OnPrefabInit
+patch ONI_Together.Patches.World.WorldDamagePatch -> WorldDamage.OnDigComplete
+patch ONI_Together.UI.UI_Patches+KScreen_OnKeyDowne_Patch -> KScreen.OnKeyDown
+patch ONI_Together.UI.UI_Patches+NewGameFlow_Previous_Patch -> NewGameFlow.Previous
+patch PrioritizeToolPatch -> PrioritizeTool.OnDragTool
+patch SaveHelper+Manager_Install_Patch -> KMod.Manager.Install
+patch WorkProgressPatch -> Workable.WorkTick
+syncvar ONI_Together.DebugTools.UnitTests.AdapterTestBehaviour._ratio Single
+syncvar ONI_Together.DebugTools.UnitTests.AdapterTestBehaviour._value Int32
+syncvar ONI_Together.DebugTools.UnitTests.FewSyncVarBehaviour._field0 Int32
+syncvar ONI_Together.DebugTools.UnitTests.FewSyncVarBehaviour._field1 Int32
+syncvar ONI_Together.DebugTools.UnitTests.FewSyncVarBehaviour._field2 Int32
+syncvar ONI_Together.DebugTools.UnitTests.FewSyncVarBehaviour._field3 Int32
+syncvar ONI_Together.DebugTools.UnitTests.FewSyncVarBehaviour._field4 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field0 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field1 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field10 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field11 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field12 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field13 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field14 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field15 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field16 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field17 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field18 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field19 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field2 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field20 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field21 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field22 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field23 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field24 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field25 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field26 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field27 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field28 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field29 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field3 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field30 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field31 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field32 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field33 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field34 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field35 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field36 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field37 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field38 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field39 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field4 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field40 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field41 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field42 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field43 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field44 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field45 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field46 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field47 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field48 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field49 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field5 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field50 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field51 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field52 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field53 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field54 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field55 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field56 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field57 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field58 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field59 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field6 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field60 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field61 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field62 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field63 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field64 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field7 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field8 Int32
+syncvar ONI_Together.DebugTools.UnitTests.OverflowSyncVarBehaviour._field9 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field0 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field1 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field10 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field11 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field12 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field13 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field14 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field15 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field16 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field17 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field18 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field19 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field2 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field20 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field21 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field22 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field23 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field24 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field25 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field26 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field27 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field28 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field29 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field3 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field30 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field31 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field32 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field33 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field34 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field35 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field36 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field37 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field38 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field39 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field4 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field40 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field41 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field42 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field43 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field44 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field45 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field46 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field47 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field48 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field49 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field5 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field50 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field51 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field52 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field53 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field54 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field55 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field56 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field57 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field58 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field59 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field6 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field60 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field61 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field62 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field63 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field7 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field8 Int32
+syncvar ONI_Together.DebugTools.UnitTests.WideSyncVarBehaviour._field9 Int32
+syncvar ONI_Together.Networking.OxySync.Building.BuildingLifecycleSyncer._worldManifestBlob Byte[]
+syncvar ONI_Together.Networking.OxySync.Components.BatterySyncer._joulesAvailable Single
+syncvar ONI_Together.Networking.OxySync.Components.BottleEmptierStateSyncer._storageBlob Byte[]
+syncvar ONI_Together.Networking.OxySync.Components.ColonyDiagnosticSyncer._snapshotBlob Byte[]
+syncvar ONI_Together.Networking.OxySync.Components.EnergyGeneratorSyncer._inputMassPercent Single
+syncvar ONI_Together.Networking.OxySync.Components.EnergyGeneratorSyncer._joulesAvailable Single
+syncvar ONI_Together.Networking.OxySync.Components.EntityLifecycleSyncer._worldManifestBlob Byte[]
+syncvar ONI_Together.Networking.OxySync.Components.GameTimeSyncer._cycle Int32
+syncvar ONI_Together.Networking.OxySync.Components.GameTimeSyncer._cycleTime Single
+syncvar ONI_Together.Networking.OxySync.Components.GenericGeneratorSyncer._joulesAvailable Single
+syncvar ONI_Together.Networking.OxySync.Components.GroundItemLifecycleSyncer._worldManifestBlob Byte[]
+syncvar ONI_Together.Networking.OxySync.Components.MinionSkillSyncer._skillsBlob Byte[]
+syncvar ONI_Together.Networking.OxySync.Components.MinionSkillSyncer._totalExperienceGained Single
+syncvar ONI_Together.Networking.OxySync.Components.NotificationSyncer._notificationsBlob Byte[]
+syncvar ONI_Together.Networking.OxySync.Components.NuclearReactorSyncer._canVent Boolean
+syncvar ONI_Together.Networking.OxySync.Components.NuclearReactorSyncer._emitRads Single
+syncvar ONI_Together.Networking.OxySync.Components.NuclearReactorSyncer._fuelDeliveryEnabled Boolean
+syncvar ONI_Together.Networking.OxySync.Components.NuclearReactorSyncer._fuelTemp Single
+syncvar ONI_Together.Networking.OxySync.Components.NuclearReactorSyncer._meltdownMassRemaining Single
+syncvar ONI_Together.Networking.OxySync.Components.NuclearReactorSyncer._melted Boolean
+syncvar ONI_Together.Networking.OxySync.Components.NuclearReactorSyncer._meltingDown Boolean
+syncvar ONI_Together.Networking.OxySync.Components.NuclearReactorSyncer._numCyclesRunning Int32
+syncvar ONI_Together.Networking.OxySync.Components.NuclearReactorSyncer._reactionStorageBlob Byte[]
+syncvar ONI_Together.Networking.OxySync.Components.NuclearReactorSyncer._reactionUnderway Boolean
+syncvar ONI_Together.Networking.OxySync.Components.NuclearReactorSyncer._spentFuel Single
+syncvar ONI_Together.Networking.OxySync.Components.NuclearReactorSyncer._supplyStorageBlob Byte[]
+syncvar ONI_Together.Networking.OxySync.Components.NuclearReactorSyncer._temperaturePercent Single
+syncvar ONI_Together.Networking.OxySync.Components.NuclearReactorSyncer._timeSinceMeltdown Single
+syncvar ONI_Together.Networking.OxySync.Components.NuclearReactorSyncer._timeSinceMeltdownEmit Single
+syncvar ONI_Together.Networking.OxySync.Components.NuclearReactorSyncer._wasteStorageBlob Byte[]
+syncvar ONI_Together.Networking.OxySync.Components.NuclearReactorSyncer._waterMeterPercent Single
+syncvar ONI_Together.Networking.OxySync.Components.OxySyncEntityPositionHandler._netFlipX Boolean
+syncvar ONI_Together.Networking.OxySync.Components.OxySyncEntityPositionHandler._netFlipY Boolean
+syncvar ONI_Together.Networking.OxySync.Components.OxySyncEntityPositionHandler._netNavType NavType
+syncvar ONI_Together.Networking.OxySync.Components.PlantLifecycleSyncer._worldManifestBlob Byte[]
+syncvar ONI_Together.Networking.OxySync.Components.PlantPlotSyncer._orderBlob Byte[]
+syncvar ONI_Together.Networking.OxySync.Components.PlantSyncer._stateBlob Byte[]
+syncvar ONI_Together.Networking.OxySync.Components.PrintingPodSyncer._timeBeforeSpawn Single
+syncvar ONI_Together.Networking.OxySync.Components.ResearchSyncer._progressBlob Byte[]
+syncvar ONI_Together.Networking.OxySync.Components.ResearchSyncer._stateBlob Byte[]
+syncvar ONI_Together.Networking.OxySync.Components.StatusItemsSyncer._statusBlob Byte[]
+syncvar ONI_Together.Networking.OxySync.Components.StorageSyncer._storageBlob Byte[]
+syncvar ONI_Together.Networking.OxySync.Components.ToiletStructureSyncer._flushesUsed Int32
+syncvar ONI_Together.Networking.OxySync.Components.ToiletStructureSyncer._gunkPct Single
+syncvar ONI_Together.Networking.OxySync.Components.ToiletStructureSyncer._isOperational Boolean
+syncvar ONI_Together.Networking.OxySync.Components.ToiletStructureSyncer._storageBlob Byte[]
+syncvar ONI_Together.Networking.OxySync.Components.ToiletStructureSyncer._wastePct Single
+syncvar ONI_Together.Networking.OxySync.Components.ToiletStructureSyncer._waterPct Single
+syncvar ONI_Together.Networking.OxySync.Components.VitalStatsSyncer._syncedVitalState Byte[]
+syncvar ONI_Together.Networking.OxySync.Components.VitalStatsSyncer._syncedVitals Byte[]
+syncvar ONI_Together.Networking.OxySync.Components.WorkerToolEffectSyncer._effectBlob Byte[]
+syncvar ONI_Together.Networking.OxySync.Components.WorldTileLifecycleSyncer._worldManifestBlob Byte[]
+syncvar ONI_Together.Networking.OxySync.OxySyncTestComponent._counter Int32
+syncvar ONI_Together.Networking.OxySync.OxySyncTestComponent._isActive Boolean
+syncvar ONI_Together.Networking.OxySync.OxySyncTestComponent._label String
+syncvar ONI_Together.Networking.OxySync.OxySyncTestComponent._temperature Single
+syncvar ONI_Together.Networking.OxySync.OxySyncTestComponent._unreliablePosition Single
+syncvar ONI_Together.Networking.OxySync.StateMachines.AlgaeHabitatStateSyncer._lightBonusMultiplier Single
+syncvar ONI_Together.Networking.OxySync.StateMachines.AlgaeHabitatStateSyncer._pollutedWaterStorageBlob Byte[]
+syncvar ONI_Together.Networking.OxySync.StateMachines.AlgaeHabitatStateSyncer._storageBlob Byte[]
+syncvar ONI_Together.Networking.OxySync.StateMachines.EdibleConsumptionSyncer._isBeingConsumed Boolean
+syncvar ONI_Together.Networking.OxySync.StateMachines.EdibleConsumptionSyncer._units Single
+syncvar ONI_Together.Networking.OxySync.StateMachines.ElectrolyzerStateSyncer._maxMass Single
+syncvar ONI_Together.Networking.OxySync.StateMachines.ElectrolyzerStateSyncer._storageBlob Byte[]
+syncvar ONI_Together.Networking.OxySync.StateMachines.GraveStateSyncer._burialTime Single
+syncvar ONI_Together.Networking.OxySync.StateMachines.GraveStateSyncer._epitaphIdx Int32
+syncvar ONI_Together.Networking.OxySync.StateMachines.GraveStateSyncer._graveAnim String
+syncvar ONI_Together.Networking.OxySync.StateMachines.GraveStateSyncer._graveName String
+syncvar ONI_Together.Networking.OxySync.StateMachines.RustDeoxidizerStateSyncer._maxMass Single
+syncvar ONI_Together.Networking.OxySync.StateMachines.RustDeoxidizerStateSyncer._storageBlob Byte[]
+syncvar Shared.OxySync.NetworkTransform._netPosition Vector3
+syncvar Shared.OxySync.NetworkTransform._netRotation Quaternion
+syncvar Shared.OxySync.NetworkTransform._netScale Vector3
+syncvar Shared.OxySync.StateMachineSyncer._currentStateId Int32
+targetrpc ONI_Together.Networking.OxySync.Building.BuildingLifecycleSyncer.TargetRpcChunkManifests(Byte[])
+targetrpc ONI_Together.Networking.OxySync.Building.BuildingLifecycleSyncer.TargetRpcChunkSnapshotPart(Int64, Int32, Int32, Boolean, Byte[])
+targetrpc ONI_Together.Networking.OxySync.Building.BuildingLifecycleSyncer.TargetRpcRegionManifests(Byte[])
+targetrpc ONI_Together.Networking.OxySync.Components.EntityLifecycleSyncer.TargetRpcChunkManifests(Byte[])
+targetrpc ONI_Together.Networking.OxySync.Components.EntityLifecycleSyncer.TargetRpcChunkSnapshotPart(Int64, Int32, Int32, Boolean, Byte[])
+targetrpc ONI_Together.Networking.OxySync.Components.EntityLifecycleSyncer.TargetRpcRegionManifests(Byte[])
+targetrpc ONI_Together.Networking.OxySync.Components.GroundItemLifecycleSyncer.TargetRpcChunkManifests(Byte[])
+targetrpc ONI_Together.Networking.OxySync.Components.GroundItemLifecycleSyncer.TargetRpcChunkSnapshotPart(Int64, Int32, Int32, Boolean, Byte[])
+targetrpc ONI_Together.Networking.OxySync.Components.GroundItemLifecycleSyncer.TargetRpcRegionManifests(Byte[])
+targetrpc ONI_Together.Networking.OxySync.Components.OxySyncChat.TargetRpcReceiveHistory(Byte[])
+targetrpc ONI_Together.Networking.OxySync.Components.OxySyncEntityPositionHandler.TargetRpcReceiveFullState(Vector3, Boolean, Boolean, NavType)
+targetrpc ONI_Together.Networking.OxySync.Components.PlantLifecycleSyncer.TargetRpcChunkManifests(Byte[])
+targetrpc ONI_Together.Networking.OxySync.Components.PlantLifecycleSyncer.TargetRpcChunkSnapshotPart(Int64, Int32, Int32, Boolean, Byte[])
+targetrpc ONI_Together.Networking.OxySync.Components.PlantLifecycleSyncer.TargetRpcRegionManifests(Byte[])
+targetrpc ONI_Together.Networking.OxySync.Components.WorldTileLifecycleSyncer.TargetRpcChunkManifests(Byte[])
+targetrpc ONI_Together.Networking.OxySync.Components.WorldTileLifecycleSyncer.TargetRpcChunkSnapshotPart(Int64, Int32, Int32, Boolean, Byte[])
+targetrpc ONI_Together.Networking.OxySync.Components.WorldTileLifecycleSyncer.TargetRpcRegionManifests(Byte[])
+targetrpc ONI_Together.Networking.OxySync.OxySyncTestComponent.TargetSendDirectMessage(String)
+targetrpc Shared.OxySync.NetworkTransform.TargetReceivePosition(Vector3, Quaternion, Vector3)
