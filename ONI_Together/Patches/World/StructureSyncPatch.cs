@@ -48,7 +48,11 @@ namespace ONI_Together.Patches.World
         public static void Postfix(object __instance)
         {
             using var _ = Profiler.Scope();
-            ((KMonoBehaviour)__instance).gameObject.AddOrGet<StorageSyncer>();
+            var go = ((KMonoBehaviour)__instance).gameObject;
+            // the orbital cargo module is a storage locker too: RocketModuleStorageSyncer, as every rocket module's storage
+            if (go.TryGetComponent<RocketModuleCluster>(out var _))
+                return;
+            go.AddOrGet<StorageSyncer>();
         }
 
         [HarmonyTargetMethods]
@@ -59,9 +63,19 @@ namespace ONI_Together.Patches.World
             yield return AccessTools.Method(typeof(RationBox), name);
 			yield return AccessTools.Method(typeof(Refrigerator), name);
             yield return AccessTools.Method(typeof(CargoBay), name);
-            yield return AccessTools.Method(typeof(CargoBayCluster), name);
+            yield return AccessTools.Method(typeof(RailGun), name);
             //yield return AccessTools.Method(typeof(LiquidReservoir), name); // LiquidReservoir needs its actual class setting here
         }
+    }
+
+    /// <summary>
+    /// A rocket pad port's buffer, which the host's pad fills from a landed rocket or from pipes: the host's, as other
+    /// storage buildings. The ports have no component of their own, so the syncer goes on their building template.
+    /// </summary>
+    [HarmonyPatch(typeof(BaseModularLaunchpadPortConfig), nameof(BaseModularLaunchpadPortConfig.ConfigureBuildingTemplate))]
+    public static class LaunchpadPortStoragePatch
+    {
+        public static void Postfix(UnityEngine.GameObject go) => go.AddOrGet<StorageSyncer>();
     }
 
     /* Not scalable, patch buildings that we want storage syncing on
