@@ -27,6 +27,16 @@ namespace ONI_Together.Patches.Critters
 			}
 		}
 
+		[HarmonyPatch(typeof(SweepBotStation), nameof(SweepBotStation.OnSpawn))]
+		public static class SweepBotStation_OnSpawn_Patch
+		{
+			public static void Postfix(SweepBotStation __instance)
+			{
+				using var _ = Profiler.Scope();
+				__instance.gameObject.AddOrGet<SweepBotStationSyncer>();
+			}
+		}
+
 		[HarmonyPatch(typeof(SweepBotStation), nameof(SweepBotStation.RequestNewSweepBot))]
 		public static class SweepBotStation_RequestNewSweepBot_Patch
 		{
