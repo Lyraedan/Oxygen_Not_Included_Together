@@ -2,8 +2,9 @@
 Runs the unit tests without the game. Build first.
   pwsh Tools/run-sync-tests.ps1
   pwsh Tools/run-sync-tests.ps1 -UpdateBaseline    after changing sync on purpose, rebuild afterwards
+  pwsh Tools/run-sync-tests.ps1 -ShowOther         list the tests that are not in the baseline and why they fail here
 #>
-param([string]$Dll, [string]$GameLibs, [switch]$UpdateBaseline)
+param([string]$Dll, [string]$GameLibs, [switch]$UpdateBaseline, [switch]$ShowOther)
 
 $root = Split-Path $PSScriptRoot
 $userProps = Join-Path $root 'Directory.Build.props.user'
@@ -69,6 +70,10 @@ foreach ($name in $required) {
 	Write-Host "FAIL  $name" -ForegroundColor Red
 	Write-Host "      $(if ($result) { $result.Message } else { 'test no longer exists' })"
 }
-$skipped = @($results | Where-Object { -not $_.Passed -and $_.Name -notin $required })
-Write-Host "$($required.Count - $failed) passed, $failed failed, $($skipped.Count) need the running game."
+$other = @($results | Where-Object { $_.Name -notin $required })
+$new = @($other | Where-Object Passed)
+$rest = @($other | Where-Object { -not $_.Passed })
+if ($ShowOther) { $rest | Sort-Object Name | ForEach-Object { Write-Host "OTHER $($_.Name)`n      $($_.Message)" } }
+Write-Host "$($required.Count - $failed) passed, $failed failed. $($rest.Count) others fail here, most need the running game (-ShowOther lists them)."
+if ($new.Count) { Write-Host "$($new.Count) new tests pass, -UpdateBaseline makes them required: $(($new.Name | Sort-Object) -join '; ')" }
 exit [int]($failed -gt 0)
