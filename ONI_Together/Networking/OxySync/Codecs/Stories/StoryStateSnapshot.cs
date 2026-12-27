@@ -19,9 +19,7 @@ namespace ONI_Together.Networking.OxySync.Codecs.Stories
 		// EventInfoDataHelper.PopupType of the pending popup, or -1 (NONE).
 		public int PendingType = -1;
 
-		public bool DisplayImmediate;
-
-		// Network identities of the pending popup's minion portraits; -1 entries are empty slots.
+		// Network identities of the pending popup's minion portraits; 0 entries are empty slots.
 		public List<int> PendingMinionNetIds = new List<int>();
 	}
 

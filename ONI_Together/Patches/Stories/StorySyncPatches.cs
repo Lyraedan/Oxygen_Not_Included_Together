@@ -1,4 +1,4 @@
-using System;
+using System.Collections;
 using Database;
 using HarmonyLib;
 using ONI_Together.Networking;
@@ -64,7 +64,6 @@ namespace ONI_Together.Patches.Stories
 				if (!MultiplayerSession.IsHost || story == null)
 					return;
 
-				StorySyncer.RecordDisplayImmediate(story.Id, info.DisplayImmediate);
 				if (__result != null && __result.Notification != null)
 					__result.Notification.customNotificationID = StorySyncer.MakeStoryTag(story.Id, (int)info.PopupType);
 				StorySyncer.MarkDirty();
@@ -143,19 +142,33 @@ namespace ONI_Together.Patches.Stories
 		[HarmonyPatch(typeof(FocusTargetSequence), nameof(FocusTargetSequence.Start))]
 		internal static class FocusTargetSequence_Start_Patch
 		{
-			public static bool Prefix(FocusTargetSequence.Data sequenceData)
+			public static bool Prefix(MonoBehaviour coroutineRunner, FocusTargetSequence.Data sequenceData)
 			{
 				using var _ = Profiler.Scope();
 
-				if (StorySyncer.IsBridgeActive)
-				{
-					// The requesting client already shows the popup replica; run
-					// the completion callback (keepsake spawn / COMPLETE) now.
-					sequenceData.CompleteCB?.Invoke();
-					return false;
-				}
+				if (!StorySyncer.IsBridgeActive)
+					return !IsClientInSession;
 
-				return !IsClientInSession;
+				// The requesting client already shows the popup. The host still has to
+				// mark it as displayed, or the closing lore never unlocks.
+				sequenceData.PopupData?.showCallback?.Invoke();
+				if (sequenceData.CanCompleteCB == null)
+					sequenceData.CompleteCB?.Invoke();
+				else
+					FocusTargetSequence.sequenceCoroutine = coroutineRunner.StartCoroutine(CompleteWhenReady(sequenceData));
+				return false;
+			}
+
+			// CanCompleteCB also drives the door answer in LonelyMinionHouse, so it has
+			// to be polled like in FocusTargetSequence.RunSequence.
+			private static IEnumerator CompleteWhenReady(FocusTargetSequence.Data sequenceData)
+			{
+				do
+					yield return null;
+				while (!sequenceData.CanCompleteCB());
+
+				FocusTargetSequence.sequenceCoroutine = null;
+				sequenceData.CompleteCB?.Invoke();
 			}
 		}
 
@@ -201,14 +214,15 @@ namespace ONI_Together.Patches.Stories
 		[HarmonyPatch(typeof(FossilHuntInitializer.Instance), nameof(FossilHuntInitializer.Instance.OnObjectSelect))]
 		internal static class FossilHunt_OnObjectSelect_Patch
 		{
-			public static bool Prefix(FossilHuntInitializer.Instance __instance)
+			public static bool Prefix(FossilHuntInitializer.Instance __instance, object clicked)
 			{
 				using var _ = Profiler.Scope();
 
 				if (!IsClientInSession)
 					return true;
 
-				StorySyncer.HandleFossilSelect(__instance);
+				if (((Boxed<bool>)clicked).value)
+					StorySyncer.HandleStorySelect("FossilHunt", __instance.def.IsMainDigsite);
 				return false;
 			}
 		}
@@ -216,14 +230,15 @@ namespace ONI_Together.Patches.Stories
 		[HarmonyPatch(typeof(LonelyMinionHouse.Instance), nameof(LonelyMinionHouse.Instance.OnObjectSelect))]
 		internal static class LonelyMinionHouse_OnObjectSelect_Patch
 		{
-			public static bool Prefix(LonelyMinionHouse.Instance __instance)
+			public static bool Prefix(LonelyMinionHouse.Instance __instance, object clicked)
 			{
 				using var _ = Profiler.Scope();
 
 				if (!IsClientInSession)
 					return true;
 
-				StorySyncer.HandleLonelySelect(__instance);
+				if (((Boxed<bool>)clicked).value)
+					StorySyncer.HandleStorySelect("LonelyMinion");
 				return false;
 			}
 		}
@@ -231,14 +246,15 @@ namespace ONI_Together.Patches.Stories
 		[HarmonyPatch(typeof(MegaBrainTank), nameof(MegaBrainTank.OnBuildingSelect))]
 		internal static class MegaBrainTank_OnBuildingSelect_Patch
 		{
-			public static bool Prefix(MegaBrainTank __instance)
+			public static bool Prefix(MegaBrainTank __instance, object obj)
 			{
 				using var _ = Profiler.Scope();
 
 				if (!IsClientInSession)
 					return true;
 
-				StorySyncer.HandleMegaBrainSelect(__instance);
+				if (((Boxed<bool>)obj).value)
+					StorySyncer.HandleMegaBrainSelect(__instance);
 				return false;
 			}
 		}
@@ -246,14 +262,15 @@ namespace ONI_Together.Patches.Stories
 		[HarmonyPatch(typeof(GravitasCreatureManipulator.Instance), nameof(GravitasCreatureManipulator.Instance.OnBuildingSelect))]
 		internal static class Gravitas_OnBuildingSelect_Patch
 		{
-			public static bool Prefix(GravitasCreatureManipulator.Instance __instance)
+			public static bool Prefix(GravitasCreatureManipulator.Instance __instance, object obj)
 			{
 				using var _ = Profiler.Scope();
 
 				if (!IsClientInSession)
 					return true;
 
-				StorySyncer.HandleGravitasSelect(__instance);
+				if (((Boxed<bool>)obj).value)
+					StorySyncer.HandleGravitasSelect(__instance);
 				return false;
 			}
 		}
@@ -261,14 +278,15 @@ namespace ONI_Together.Patches.Stories
 		[HarmonyPatch(typeof(HijackedHeadquarters.Instance), nameof(HijackedHeadquarters.Instance.OnBuildingSelect))]
 		internal static class Hijacked_OnBuildingSelect_Patch
 		{
-			public static bool Prefix(HijackedHeadquarters.Instance __instance)
+			public static bool Prefix(HijackedHeadquarters.Instance __instance, object obj)
 			{
 				using var _ = Profiler.Scope();
 
 				if (!IsClientInSession)
 					return true;
 
-				StorySyncer.HandleHijackedSelect(__instance);
+				if (((Boxed<bool>)obj).value)
+					StorySyncer.HandleHijackedSelect(__instance);
 				return false;
 			}
 		}
@@ -393,6 +411,17 @@ namespace ONI_Together.Patches.Stories
 			}
 		}
 
+		[HarmonyPatch(typeof(GravitasCreatureManipulator.Instance), nameof(GravitasCreatureManipulator.Instance.ShowLoreUnlockedPopup))]
+		internal static class Gravitas_ShowLoreUnlockedPopup_Patch
+		{
+			public static bool Prefix()
+			{
+				using var _ = Profiler.Scope();
+
+				return !StorySyncer.IsBridgeActive;
+			}
+		}
+
 		// --- HijackedHeadquarters client actions are forwarded to the host ---
 
 		[HarmonyPatch(typeof(HijackedHeadquarters.Instance), nameof(HijackedHeadquarters.Instance.Intercept))]
@@ -443,6 +472,8 @@ namespace ONI_Together.Patches.Stories
 		[HarmonyPatch(typeof(HijackedHeadquarters.Instance), nameof(HijackedHeadquarters.Instance.ShowCompletedNotification))]
 		internal static class Hijacked_ShowCompletedNotification_Patch
 		{
+			public static bool Prefix() => !IsClientInSession;
+
 			public static void Postfix(HijackedHeadquarters.Instance __instance)
 			{
 				using var _ = Profiler.Scope();
@@ -454,23 +485,61 @@ namespace ONI_Together.Patches.Stories
 			}
 		}
 
-		[HarmonyPatch(typeof(StateMachine.Instance), nameof(StateMachine.Instance.Trigger), new[] { typeof(int), typeof(object) })]
-		internal static class Hijacked_PrintTrigger_Patch
+		[HarmonyPatch(typeof(PrinterceptorScreen), nameof(PrinterceptorScreen.SetTarget))]
+		internal static class PrinterceptorScreen_SetTarget_Patch
 		{
-			public static bool Prefix(StateMachine.Instance __instance, int hash)
+			public static void Postfix(PrinterceptorScreen __instance, HijackedHeadquarters.Instance target)
 			{
 				using var _ = Profiler.Scope();
 
-				if (!IsClientInSession || __instance == null)
-					return true;
-				if (hash != (int)GameHashes.PrinterceptorPrint || !(__instance is HijackedHeadquarters.Instance hijacked))
+				if (!IsClientInSession)
+					return;
+
+				__instance.printButton.ClearOnClick();
+				__instance.printButton.onClick += () =>
+				{
+					HijackedHeadquartersStateSyncer.SendPrintRequest(target.gameObject, __instance.selectedEntityTag.Name);
+					__instance.Show(false);
+				};
+			}
+		}
+
+		// The print state also runs on clients, where the selection belongs to
+		// whoever used the screen last. Let the animation finish and nothing else.
+		[HarmonyPatch(typeof(HijackedHeadquarters.Instance), nameof(HijackedHeadquarters.Instance.CanAffordSelectedEntity))]
+		internal static class Hijacked_CanAffordSelectedEntity_Patch
+		{
+			public static bool Prefix(ref bool __result)
+			{
+				using var _ = Profiler.Scope();
+
+				if (!IsClientInSession)
 					return true;
 
-				string selectedTag = PrinterceptorScreen.Instance != null
-					? PrinterceptorScreen.Instance.selectedEntityTag.ToString()
-					: string.Empty;
-				HijackedHeadquartersStateSyncer.SendPrintRequest(hijacked.gameObject, selectedTag);
+				__result = true;
 				return false;
+			}
+		}
+
+		[HarmonyPatch(typeof(HijackedHeadquarters.Instance), nameof(HijackedHeadquarters.Instance.ConsumeDatabanksForSelectedEntity))]
+		internal static class Hijacked_ConsumeDatabanks_Patch
+		{
+			public static bool Prefix()
+			{
+				using var _ = Profiler.Scope();
+
+				return !IsClientInSession;
+			}
+		}
+
+		[HarmonyPatch(typeof(HijackedHeadquarters.Instance), nameof(HijackedHeadquarters.Instance.PrintSelectedEntity))]
+		internal static class Hijacked_PrintSelectedEntity_Patch
+		{
+			public static bool Prefix()
+			{
+				using var _ = Profiler.Scope();
+
+				return !IsClientInSession;
 			}
 		}
 
@@ -521,16 +590,63 @@ namespace ONI_Together.Patches.Stories
 			}
 		}
 
-		[HarmonyPatch(typeof(LonelyMinionHouse.Instance), nameof(LonelyMinionHouse.Instance.OnCompleteStorySequence))]
-		internal static class LonelyMinionHouse_OnCompleteStorySequence_Patch
+		[HarmonyPatch(typeof(LonelyMinionHouse.Instance), nameof(LonelyMinionHouse.Instance.CompleteEvent))]
+		internal static class LonelyMinionHouse_CompleteEvent_Patch
 		{
-			public static bool Prefix()
+			public static bool Prefix(LonelyMinionHouse.Instance __instance)
 			{
 				using var _ = Profiler.Scope();
 
-				// Miniature-to-duplicant conversion is host-only; StorySyncer
-				// replicates the storage conversion from the COMPLETE snapshot.
-				return !IsClientInSession;
+				// A synced state can enter StoryComplete again after the house already
+				// became storage. Converting it twice adds a second FilteredStorage.
+				return !IsClientInSession || __instance.lonelyMinion != null || __instance.storageFilter == null;
+			}
+		}
+
+		// --- Buttons on story buildings ---
+
+		[HarmonyPatch(typeof(MorbRoverMaker.Instance), nameof(MorbRoverMaker.Instance.OnSidescreenButtonPressed))]
+		internal static class MorbRoverMaker_OnSidescreenButtonPressed_Patch
+		{
+			public static bool Prefix(MorbRoverMaker.Instance __instance)
+			{
+				using var _ = Profiler.Scope();
+
+				if (!IsClientInSession || !__instance.gameObject.TryGetComponent<MorbRoverMakerStateSyncer>(out var syncer))
+					return true;
+
+				syncer.RequestButtonPress();
+				return false;
+			}
+		}
+
+		[HarmonyPatch(typeof(MajorFossilDigSite.Instance), nameof(MajorFossilDigSite.Instance.OnExcavateButtonPressed))]
+		internal static class MajorFossilDigSite_OnExcavateButtonPressed_Patch
+		{
+			public static bool Prefix(MajorFossilDigSite.Instance __instance) => !FossilDigSiteSyncer.TryRequestToggle(__instance.gameObject);
+		}
+
+		[HarmonyPatch(typeof(MinorFossilDigSite.Instance), nameof(MinorFossilDigSite.Instance.OnExcavateButtonPressed))]
+		internal static class MinorFossilDigSite_OnExcavateButtonPressed_Patch
+		{
+			public static bool Prefix(MinorFossilDigSite.Instance __instance) => !FossilDigSiteSyncer.TryRequestToggle(__instance.gameObject);
+		}
+
+		[HarmonyPatch(typeof(Activatable), nameof(Activatable.OnSidescreenButtonPressed))]
+		internal static class Activatable_OnSidescreenButtonPressed_Patch
+		{
+			public static bool Prefix(Activatable __instance) => !ActivatableSyncer.TryRequestToggle(__instance);
+		}
+
+		[HarmonyPatch(typeof(Activatable), nameof(Activatable.OnSpawn))]
+		internal static class Activatable_OnSpawn_Patch
+		{
+			public static void Postfix(Activatable __instance)
+			{
+				using var _ = Profiler.Scope();
+
+				__instance.gameObject.AddOrGet<NetworkIdentity>().RegisterIdentity();
+				__instance.gameObject.AddOrGet<ActivatableSyncer>();
 			}
 		}
 

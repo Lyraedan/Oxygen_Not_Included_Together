@@ -27,6 +27,10 @@ namespace ONI_Together.Patches.StateMachines
 						case FossilHuntInitializer.Instance:
 							Attach<FossilHuntStateSyncer>(__instance);
 							break;
+						case MajorFossilDigSite.Instance:
+						case MinorFossilDigSite.Instance:
+							Attach<FossilDigSiteSyncer>(__instance);
+							break;
 						case LonelyMinionHouse.Instance:
 							Attach<LonelyMinionHouseStateSyncer>(__instance);
 							break;

@@ -27,7 +27,7 @@ namespace ONI_Together.Networking.OxySync.Components
     /// Popups: the host keeps vanilla behaviour. On clients, StoryManager popups
     /// and focus sequences are suppressed (StorySyncPatches) and instead rebuilt
     /// locally ("replicas") from the client trait definitions when the mirrored
-    /// notification is clicked or a DisplayImmediate popup arrives. Replica option
+    /// notification is clicked or the building is selected. Replica option
     /// clicks are forwarded as commands so lore unlocks and story progression
     /// still happen exactly once, on the host. While a command runs on the host,
     /// the "remote bridge" suppresses host-side screens (focus sequence, popup
@@ -43,7 +43,6 @@ namespace ONI_Together.Networking.OxySync.Components
         private const string LogPrefix = "[StorySyncer] ";
 
         private static readonly int StoryBlobHash = nameof(_storyBlob).GetHashCode();
-        private static readonly Dictionary<string, bool> DisplayImmediateByStory = new Dictionary<string, bool>(StringComparer.Ordinal);
 
         private static int _bridgeDepth;
 
@@ -65,8 +64,7 @@ namespace ONI_Together.Networking.OxySync.Components
         private float _requestRetryTimer;
         private byte[] _pendingClientBlob;
 
-        private readonly HashSet<string> _autoShownPending = new HashSet<string>(StringComparer.Ordinal);
-        private readonly HashSet<string> _openReplicaStories = new HashSet<string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, List<int>> _pendingPortraits = new Dictionary<string, List<int>>(StringComparer.Ordinal);
         private bool _fossilRevealed;
 
         public override void OnSpawn()
@@ -89,8 +87,7 @@ namespace ONI_Together.Networking.OxySync.Components
 
             _pendingClientBlob = null;
             _hasReceivedSnapshot = false;
-            _autoShownPending.Clear();
-            _openReplicaStories.Clear();
+            _pendingPortraits.Clear();
             _fossilRevealed = false;
             _joinReconciler.Reset();
 
@@ -112,13 +109,6 @@ namespace ONI_Together.Networking.OxySync.Components
         {
             if (Instance != null)
                 Instance._dirty = true;
-        }
-
-        /// <summary>Called from the StoryManager.DisplayPopup postfix on the host.</summary>
-        public static void RecordDisplayImmediate(string storyId, bool displayImmediate)
-        {
-            if (!string.IsNullOrEmpty(storyId))
-                DisplayImmediateByStory[storyId] = displayImmediate;
         }
 
         /// <summary>
@@ -168,7 +158,7 @@ namespace ONI_Together.Networking.OxySync.Components
                     return;
 
                 string storyId = parts[1];
-                instance.ShowClientStoryPopupInternal(storyId, (EventInfoDataHelper.PopupType)popupType, null);
+                instance.ShowClientStoryPopupInternal(storyId, (EventInfoDataHelper.PopupType)popupType);
                 instance.CallCommand(nameof(CmdStoryNotificationClicked), storyId, popupType);
                 return;
             }
@@ -189,32 +179,25 @@ namespace ONI_Together.Networking.OxySync.Components
                 Instance.ShowTraitIntroReplicaInternal(traitKey);
         }
 
-        public static void HandleFossilSelect(FossilHuntInitializer.Instance smi)
+        /// <summary>
+        /// A client selected a story building. Shows the pending popup, or the intro
+        /// if nobody has opened it yet, and lets the host run its own select handler.
+        /// </summary>
+        public static void HandleStorySelect(string storyId, bool isMainSite = true)
         {
             var instance = Instance;
-            if (instance == null || smi == null || StoryManager.Instance == null)
+            var storyInstance = instance != null ? FindStory(storyId) : null;
+            if (storyInstance == null)
                 return;
 
-            var storyInstance = StoryManager.Instance.GetStoryInstance(Db.Get().Stories.FossilHunt.HashId);
-            if (storyInstance != null && storyInstance.PendingType != EventInfoDataHelper.PopupType.NONE)
-            {
-                instance.ShowClientStoryPopupInternal("FossilHunt", storyInstance.PendingType, null);
-                instance.CallCommand(nameof(CmdStoryNotificationClicked), "FossilHunt", (int)storyInstance.PendingType);
-            }
-        }
-
-        public static void HandleLonelySelect(LonelyMinionHouse.Instance smi)
-        {
-            var instance = Instance;
-            if (instance == null || smi == null || StoryManager.Instance == null)
+            var popupType = storyInstance.PendingType;
+            if (popupType == EventInfoDataHelper.PopupType.NONE)
+                popupType = EventInfoDataHelper.PopupType.BEGIN;
+            if (popupType == EventInfoDataHelper.PopupType.COMPLETE && !isMainSite)
                 return;
 
-            var storyInstance = StoryManager.Instance.GetStoryInstance(Db.Get().Stories.LonelyMinion.HashId);
-            if (storyInstance != null && storyInstance.PendingType != EventInfoDataHelper.PopupType.NONE)
-            {
-                instance.ShowClientStoryPopupInternal("LonelyMinion", storyInstance.PendingType, null);
-                instance.CallCommand(nameof(CmdStoryNotificationClicked), "LonelyMinion", (int)storyInstance.PendingType);
-            }
+            if (instance.ShowClientStoryPopupInternal(storyId, popupType))
+                instance.CallCommand(nameof(CmdStorySelected), storyId);
         }
 
         public static void HandleMegaBrainSelect(MegaBrainTank tank)
@@ -223,7 +206,7 @@ namespace ONI_Together.Networking.OxySync.Components
             if (instance == null || tank == null)
                 return;
 
-            var syncer = UnityEngine.Object.FindFirstObjectByType<MegaBrainTankStateSyncer>();
+            var syncer = tank.gameObject.GetComponent<MegaBrainTankStateSyncer>();
             if (syncer != null && syncer.IsEndNotificationPending)
             {
                 instance.ShowTraitEndReplicaInternal("MegaBrain");
@@ -241,7 +224,7 @@ namespace ONI_Together.Networking.OxySync.Components
             if (instance == null || smi == null)
                 return;
 
-            var syncer = UnityEngine.Object.FindFirstObjectByType<GravitasCreatureManipulatorStateSyncer>();
+            var syncer = smi.gameObject.GetComponent<GravitasCreatureManipulatorStateSyncer>();
             if (syncer != null && syncer.IsEndNotificationPending)
             {
                 instance.ShowTraitEndReplicaInternal("Gravitas");
@@ -259,7 +242,7 @@ namespace ONI_Together.Networking.OxySync.Components
             if (instance == null || smi == null)
                 return;
 
-            var syncer = UnityEngine.Object.FindFirstObjectByType<HijackedHeadquartersStateSyncer>();
+            var syncer = smi.gameObject.GetComponent<HijackedHeadquartersStateSyncer>();
             if (syncer != null && syncer.IsEndNotificationPending)
             {
                 instance.ShowTraitEndReplicaInternal("Hijacked");
@@ -367,7 +350,6 @@ namespace ONI_Together.Networking.OxySync.Components
                     WorldId = storyInstance.worldId,
                     State = (int)storyInstance.CurrentState,
                     PendingType = (int)storyInstance.PendingType,
-                    DisplayImmediate = DisplayImmediateByStory.TryGetValue(storyInstance.storyId, out bool immediate) && immediate,
                 };
 
                 var telemetry = storyInstance.Telemetry;
@@ -392,7 +374,7 @@ namespace ONI_Together.Networking.OxySync.Components
                     for (int i = 0; i < storyInstance.EventInfo.minions.Length; i++)
                     {
                         var minion = storyInstance.EventInfo.minions[i];
-                        record.PendingMinionNetIds.Add(minion != null ? ResolveNetId(minion) : -1);
+                        record.PendingMinionNetIds.Add(ResolveNetId(minion));
                     }
                 }
 
@@ -406,7 +388,7 @@ namespace ONI_Together.Networking.OxySync.Components
             {
                 foreach (string id in unlocks.GetAllUnlockedIds())
                 {
-                    if (IsStoryUnlockId(id))
+                    if (IsStoryUnlockId(id) && !IsCompletedElsewhere(id, snapshot))
                         snapshot.UnlockIds.Add(id);
                 }
             }
@@ -414,9 +396,25 @@ namespace ONI_Together.Networking.OxySync.Components
             return snapshot;
         }
 
+        // Unlocks belong to the player profile, so the host may have finished a story
+        // in another colony. That must not mark it as finished for the clients.
+        private static bool IsCompletedElsewhere(string unlockId, StoryStateSnapshot snapshot)
+        {
+            if (!unlockId.EndsWith("_STORY_COMPLETE", StringComparison.Ordinal))
+                return false;
+
+            for (int i = 0; i < snapshot.Stories.Count; i++)
+            {
+                var story = snapshot.Stories[i];
+                if (story.State == (int)StoryInstance.State.COMPLETE && unlockId == story.StoryId + "_STORY_COMPLETE")
+                    return false;
+            }
+            return true;
+        }
+
         private void CaptureQuests(StoryStateSnapshot snapshot)
         {
-            var questManager = UnityEngine.Object.FindFirstObjectByType<QuestManager>();
+            var questManager = QuestManager.instance;
             if (questManager == null)
                 return;
 
@@ -528,16 +526,7 @@ namespace ONI_Together.Networking.OxySync.Components
             if (record == null || string.IsNullOrEmpty(record.StoryId))
                 return;
 
-            Story story = null;
-            var stories = Db.Get().Stories.resources;
-            for (int i = 0; i < stories.Count; i++)
-            {
-                if (stories[i] != null && stories[i].Id == record.StoryId)
-                {
-                    story = stories[i];
-                    break;
-                }
-            }
+            var story = Db.Get().Stories.TryGet(record.StoryId);
             if (story == null)
                 return;
 
@@ -562,30 +551,14 @@ namespace ONI_Together.Networking.OxySync.Components
             // publicised assemblies expose it directly (see AGENTS.md).
             storyInstance.popupDisplayedStates = BuildDisplayedSet(record.PopupDisplayedMask);
 
-            if (!_openReplicaStories.Contains(record.StoryId))
-            {
-                storyInstance.PendingType = (EventInfoDataHelper.PopupType)record.PendingType;
-                storyInstance.EventInfo = null;
-                storyInstance.Notification = null;
-            }
+            storyInstance.PendingType = (EventInfoDataHelper.PopupType)record.PendingType;
+            storyInstance.EventInfo = null;
+            storyInstance.Notification = null;
+            _pendingPortraits[record.StoryId] = record.PendingMinionNetIds;
 
             var desiredState = (StoryInstance.State)record.State;
             if (storyInstance.CurrentState != desiredState)
                 storyInstance.CurrentState = desiredState;
-
-            string pendingKey = record.StoryId + ":" + record.PendingType;
-            if (record.PendingType == (int)EventInfoDataHelper.PopupType.NONE)
-            {
-                _autoShownPending.RemoveWhere(key => key.StartsWith(record.StoryId + ":", StringComparison.Ordinal));
-            }
-            else if (record.DisplayImmediate
-                && !storyInstance.HasDisplayedPopup((EventInfoDataHelper.PopupType)record.PendingType)
-                && !_autoShownPending.Contains(pendingKey)
-                && !_openReplicaStories.Contains(record.StoryId))
-            {
-                _autoShownPending.Add(pendingKey);
-                ShowClientStoryPopupInternal(record.StoryId, (EventInfoDataHelper.PopupType)record.PendingType, record);
-            }
 
             if (record.StoryId == "FossilHunt"
                 && record.State >= (int)StoryInstance.State.IN_PROGRESS
@@ -690,100 +663,59 @@ namespace ONI_Together.Networking.OxySync.Components
         private void ApplyLonelyCompletion()
         {
             var smi = FindTraitInstance<LonelyMinionHouse.Instance>();
-            if (smi == null)
+            if (smi == null || smi.lonelyMinion == null)
                 return;
 
-            var go = smi.gameObject;
-            if (go == null || go.GetComponent<TreeFilterable>() != null)
-                return;
-
-            // Storage-conversion tail of LonelyMinionHouse.OnCompleteStorySequence /
-            // CompleteEvent (the miniature-to-duplicant conversion itself is
-            // host-only; the real duplicant arrives via entity reconciliation).
-            go.AddOrGet<TreeFilterable>();
-            go.AddOrGet<BuildingEnabledButton>();
-
-            var deconstructable = go.GetComponent<Deconstructable>();
-            if (deconstructable != null)
-                deconstructable.allowDeconstruction = true;
-
-            var requireInputs = go.GetComponent<RequireInputs>();
-            if (requireInputs != null)
-                requireInputs.visualizeRequirements = RequireInputs.Requirements.None;
-
-            var prioritizable = go.GetComponent<Prioritizable>();
-            if (prioritizable != null)
-                prioritizable.SetMasterPriority(new PrioritySetting(PriorityScreen.PriorityClass.basic, 5));
-
-            var storage = go.GetComponent<Storage>();
-            if (storage != null)
-            {
-                storage.allowItemRemoval = true;
-                storage.showInUI = true;
-                storage.showDescriptor = true;
-                storage.OnWorkableEventCB = (Action<Workable, Workable.WorkableEvent>)Delegate.Combine(
-                    storage.OnWorkableEventCB,
-                    new Action<Workable, Workable.WorkableEvent>(smi.OnWorkStateChanged));
-            }
-
-            var filter = new FilteredStorage(go.GetComponent<KPrefabID>(), null, null, use_logic_meter: false, Db.Get().ChoreTypes.StorageFetch);
-            filter.SetMeter(smi.meter);
-            smi.storageFilter = filter;
-            smi.meter = null;
-
-            if (RootMenu.Instance != null)
-                RootMenu.Instance.Refresh();
+            // LonelyMinionHouse.SpawnMinion would replace the resident with a new
+            // duplicant. The real one comes from the host, so only remove it here.
+            Destroy(smi.lonelyMinion.gameObject);
+            smi.lonelyMinion = null;
+            smi.OnCompleteStorySequence();
         }
 
-        private void ShowClientStoryPopupInternal(string storyId, EventInfoDataHelper.PopupType popupType, StoryRecord record)
+        private static StoryInstance FindStory(string storyId)
+        {
+            var story = Db.Get().Stories.TryGet(storyId);
+            return story != null && StoryManager.Instance != null ? StoryManager.Instance.GetStoryInstance(story.HashId) : null;
+        }
+
+        private bool ShowClientStoryPopupInternal(string storyId, EventInfoDataHelper.PopupType popupType)
         {
             using var _ = Profiler.Scope();
 
-            if (string.IsNullOrEmpty(storyId) || popupType == EventInfoDataHelper.PopupType.NONE)
-                return;
+            if (popupType == EventInfoDataHelper.PopupType.NONE)
+                return false;
 
-            var manager = StoryManager.Instance;
-            if (manager == null)
-                return;
-
-            Story story = null;
-            var stories = Db.Get().Stories.resources;
-            for (int i = 0; i < stories.Count; i++)
-            {
-                if (stories[i] != null && stories[i].Id == storyId)
-                {
-                    story = stories[i];
-                    break;
-                }
-            }
-            if (story == null)
-                return;
-
-            var storyInstance = manager.GetStoryInstance(story.HashId);
+            var storyInstance = FindStory(storyId);
             if (storyInstance == null || storyInstance.HasDisplayedPopup(popupType))
-                return;
+                return false;
 
+            GameObject[] minions = ResolvePortraits(storyId);
             StoryManager.PopupInfo info;
             switch (storyId)
             {
                 case "FossilHunt":
                 {
                     var smi = FindTraitInstance<FossilHuntInitializer.Instance>(preferMainDigsite: true);
-                    if (smi == null) return;
+                    if (smi == null) return false;
                     info = popupType == EventInfoDataHelper.PopupType.BEGIN ? smi.def.EventIntroInfo : smi.def.EventCompleteInfo;
                     break;
                 }
                 case "LonelyMinion":
                 {
                     var smi = FindTraitInstance<LonelyMinionHouse.Instance>();
-                    if (smi == null) return;
+                    if (smi == null) return false;
+                    // The resident has no network identity of its own.
+                    minions ??= new GameObject[1];
+                    if (minions[0] == null && smi.lonelyMinion != null)
+                        minions[0] = smi.lonelyMinion.gameObject;
                     info = popupType == EventInfoDataHelper.PopupType.BEGIN ? smi.def.EventIntroInfo : smi.def.EventCompleteInfo;
                     break;
                 }
                 case "MorbRoverMaker":
                 {
                     var smi = FindTraitInstance<MorbRoverMakerStorytrait.Instance>();
-                    if (smi == null) return;
+                    if (smi == null) return false;
                     if (popupType == EventInfoDataHelper.PopupType.NORMAL)
                         info = smi.def.EventMachineRevealedInfo;
                     else if (popupType == EventInfoDataHelper.PopupType.BEGIN)
@@ -793,27 +725,11 @@ namespace ONI_Together.Networking.OxySync.Components
                     break;
                 }
                 default:
-                    return;
+                    return false;
             }
 
             if (info.PopupType == EventInfoDataHelper.PopupType.NONE)
-                return;
-
-            GameObject[] minions = null;
-            if (record != null && record.PendingMinionNetIds.Count > 0)
-            {
-                minions = new GameObject[record.PendingMinionNetIds.Count];
-                for (int i = 0; i < record.PendingMinionNetIds.Count; i++)
-                {
-                    int netId = record.PendingMinionNetIds[i];
-                    if (netId > 0
-                        && NetworkIdentityRegistry.TryGet(netId, out var identity)
-                        && identity != null)
-                    {
-                        minions[i] = identity.gameObject;
-                    }
-                }
-            }
+                return false;
 
             var data = EventInfoDataHelper.GenerateStoryTraitData(
                 info.Title, info.Description, info.CloseButtonText, info.TextureName,
@@ -829,7 +745,11 @@ namespace ONI_Together.Networking.OxySync.Components
                 {
                     int optionIndex = i + 1;
                     var extra = info.extraButtons[i];
-                    var option = data.SimpleOption(extra.ButtonText, () => SendPopupOption(storyId, popupTypeValue, optionIndex));
+                    var option = data.SimpleOption(extra.ButtonText, () =>
+                    {
+                        SendPopupOption(storyId, popupTypeValue, optionIndex);
+                        extra.OnButtonClick?.Invoke();
+                    });
                     option.tooltip = extra.ButtonToolTip;
                 }
             }
@@ -839,13 +759,27 @@ namespace ONI_Together.Networking.OxySync.Components
             storyInstance.EventInfo = data;
             storyInstance.PendingType = popupType;
             storyInstance.Notification = null;
-            data.showCallback = (System.Action)Delegate.Combine(data.showCallback, new System.Action(() => MarkPopupDisplayed(storyId, storyInstance, popupType)));
+            data.showCallback = (System.Action)Delegate.Combine(data.showCallback, new System.Action(() => MarkPopupDisplayed(storyInstance, popupType)));
 
-            _openReplicaStories.Add(storyId);
             ShowReplicaPopup(data);
+            return true;
         }
 
-        private void MarkPopupDisplayed(string storyId, StoryInstance storyInstance, EventInfoDataHelper.PopupType popupType)
+        private GameObject[] ResolvePortraits(string storyId)
+        {
+            if (!_pendingPortraits.TryGetValue(storyId, out var netIds) || netIds.Count == 0)
+                return null;
+
+            var minions = new GameObject[netIds.Count];
+            for (int i = 0; i < netIds.Count; i++)
+            {
+                if (netIds[i] != 0 && NetworkIdentityRegistry.TryGet(netIds[i], out var identity) && identity != null)
+                    minions[i] = identity.gameObject;
+            }
+            return minions;
+        }
+
+        private void MarkPopupDisplayed(StoryInstance storyInstance, EventInfoDataHelper.PopupType popupType)
         {
             if (storyInstance.popupDisplayedStates == null)
                 storyInstance.popupDisplayedStates = new HashSet<EventInfoDataHelper.PopupType>();
@@ -854,7 +788,6 @@ namespace ONI_Together.Networking.OxySync.Components
             storyInstance.EventInfo = null;
             storyInstance.Notification = null;
             storyInstance.PendingType = EventInfoDataHelper.PopupType.NONE;
-            _openReplicaStories.Remove(storyId);
         }
 
         private void SendPopupOption(string storyId, int popupType, int optionIndex)
@@ -1001,6 +934,38 @@ namespace ONI_Together.Networking.OxySync.Components
         }
 
         [Command(SendMode = (int)PacketSendMode.ReliableImmediatePriority)]
+        private void CmdStorySelected(string storyId)
+        {
+            using var _ = Profiler.Scope();
+
+            if (!isServer)
+                return;
+
+            PushBridge();
+            try
+            {
+                switch (storyId)
+                {
+                    case "FossilHunt":
+                        FindTraitInstance<FossilHuntInitializer.Instance>(preferMainDigsite: true)?.OnObjectSelect(BoxedBools.True);
+                        break;
+                    case "LonelyMinion":
+                        FindTraitInstance<LonelyMinionHouse.Instance>()?.OnObjectSelect(BoxedBools.True);
+                        break;
+                    case "MorbRoverMaker":
+                        FindTraitInstance<MorbRoverMakerStorytrait.Instance>()?.OnObjectSelect(BoxedBools.True);
+                        break;
+                }
+            }
+            finally
+            {
+                PopBridge();
+            }
+
+            _dirty = true;
+        }
+
+        [Command(SendMode = (int)PacketSendMode.ReliableImmediatePriority)]
         private void CmdStoryPopupOption(string storyId, int popupType, int optionIndex)
         {
             using var _ = Profiler.Scope();
@@ -1030,7 +995,7 @@ namespace ONI_Together.Networking.OxySync.Components
                 {
                     // MorbRoverMakerStorytrait.Def.EventMachineRevealedInfo extra
                     // buttons (Read Lore). The bridge suppresses the host-side
-                    // codex opening; the client opens its own codex from the replica.
+                    // codex opening; the client opens its own.
                     var smi = FindTraitInstance<MorbRoverMakerStorytrait.Instance>();
                     var extraButtons = smi != null ? smi.def.EventMachineRevealedInfo.extraButtons : null;
                     int extraIndex = optionIndex - 1;

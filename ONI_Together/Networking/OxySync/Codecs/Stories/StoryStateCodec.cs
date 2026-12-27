@@ -35,7 +35,6 @@ namespace ONI_Together.Networking.OxySync.Codecs.Stories
 				writer.Write(story?.Completed ?? -1f);
 				writer.Write(story?.PopupDisplayedMask ?? 0);
 				writer.Write(story?.PendingType ?? -1);
-				writer.Write(story?.DisplayImmediate ?? false);
 
 				var minions = story?.PendingMinionNetIds ?? new List<int>();
 				writer.Write(minions.Count);
@@ -125,7 +124,6 @@ namespace ONI_Together.Networking.OxySync.Codecs.Stories
 						Completed = reader.ReadSingle(),
 						PopupDisplayedMask = reader.ReadInt32(),
 						PendingType = reader.ReadInt32(),
-						DisplayImmediate = reader.ReadBoolean(),
 					};
 
 					int minionCount = ReadCount(reader);

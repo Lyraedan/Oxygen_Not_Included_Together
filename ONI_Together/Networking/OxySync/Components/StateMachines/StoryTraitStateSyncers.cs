@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using KSerialization;
 using ONI_Together.Networking.Components;
+using ONI_Together.Networking.OxySync.Components;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using UnityEngine;
@@ -120,7 +121,7 @@ namespace ONI_Together.Networking.OxySync.StateMachines
             _smi.sm.QuestProgress.Set(_questProgress, _smi, silenceEvents: true);
 
             // Mirrors the blinds animation advance in LonelyMinionHouse.OnQuestProgressChanged.
-            int count = Mathf.RoundToInt(_questProgress * 3f);
+            int count = FinishedQuestCount(_questProgress);
             if (count != _lastBlindsCount)
             {
                 _lastBlindsCount = count;
@@ -129,6 +130,9 @@ namespace ONI_Together.Networking.OxySync.StateMachines
                     blinds.meterController.Queue($"meter_blinds_{count - 1}");
             }
         }
+
+        // Three quests share the progress; a half-finished quest opens nothing.
+        internal static int FinishedQuestCount(float questProgress) => Mathf.FloorToInt(questProgress * 3f + 0.001f);
 
         protected override int SampleCurrentStateId()
         {
@@ -181,6 +185,15 @@ namespace ONI_Together.Networking.OxySync.StateMachines
             base.OnSpawn();
             _smi = gameObject.GetSMI<MorbRoverMakerStorytrait.Instance>();
             SyncInterval = 0.1f;
+            // This trait inherits OnObjectSelect from the generic StoryTraitStateMachine,
+            // which cannot be patched for one trait only.
+            Subscribe((int)GameHashes.SelectObject, OnSelected);
+        }
+
+        private void OnSelected(object selected)
+        {
+            if (isClient && ((Boxed<bool>)selected).value)
+                StorySyncer.HandleStorySelect("MorbRoverMaker");
         }
 
         protected override void OnServerSampleExtra()
@@ -234,6 +247,15 @@ namespace ONI_Together.Networking.OxySync.StateMachines
             SyncInterval = 0.1f;
         }
 
+        public void RequestButtonPress() => CallCommand(nameof(CmdPressButton));
+
+        [Command(SendMode = (int)PacketSendMode.ReliableImmediate)]
+        private void CmdPressButton()
+        {
+            if (isServer)
+                _smi?.OnSidescreenButtonPressed();
+        }
+
         protected override void OnServerSampleExtra()
         {
             if (_smi == null) return;
@@ -284,6 +306,7 @@ namespace ONI_Together.Networking.OxySync.StateMachines
             StateMachine.BaseState target;
             switch (stateId)
             {
+                case 12: target = op.finish; break;
                 case 11: target = op.doctor.working; break;
                 case 10: target = op.doctor.needed; break;
                 case 9: target = op.waitingForMorb; break;
@@ -389,6 +412,8 @@ namespace ONI_Together.Networking.OxySync.StateMachines
     {
         private GravitasCreatureManipulator.Instance _smi;
         private int _lastTargetNetId = -1;
+        private int _sampledSpeciesCount;
+        private string _appliedSpeciesBlob = string.Empty;
 
         [SyncVar(SendMode = (int)PacketSendMode.ReliableImmediate)]
         private float _cooldownTimer;
@@ -435,7 +460,9 @@ namespace ONI_Together.Networking.OxySync.StateMachines
             _morphModeUnlocked = _smi.m_morphModeUnlocked;
             _endNotificationPending = _smi.m_endNotification != null;
 
-            var species = new List<string>(_smi.ScannedSpecies.Count);
+            if (_smi.ScannedSpecies.Count == _sampledSpeciesCount) return;
+            _sampledSpeciesCount = _smi.ScannedSpecies.Count;
+            var species = new List<string>(_sampledSpeciesCount);
             foreach (var tag in _smi.ScannedSpecies)
                 species.Add(tag.ToString());
             species.Sort();
@@ -449,17 +476,19 @@ namespace ONI_Together.Networking.OxySync.StateMachines
             _smi.sm.cooldownTimer.Set(_cooldownTimer, _smi);
             _smi.sm.workingTimer.Set(_workingTimer, _smi);
             _smi.m_introPopupSeen = _introPopupSeen;
-            _smi.m_morphModeUnlocked = _morphModeUnlocked;
-
-            _smi.ScannedSpecies.Clear();
-            if (!string.IsNullOrEmpty(_scannedSpeciesBlob))
+            if (_smi.m_morphModeUnlocked != _morphModeUnlocked)
             {
-                var lines = _scannedSpeciesBlob.Split('\n');
-                for (int i = 0; i < lines.Length; i++)
-                {
-                    if (!string.IsNullOrEmpty(lines[i]))
-                        _smi.ScannedSpecies.Add(new Tag(lines[i]));
-                }
+                _smi.m_morphModeUnlocked = _morphModeUnlocked;
+                _smi.UpdateStatusItems();
+            }
+
+            if (_scannedSpeciesBlob != _appliedSpeciesBlob)
+            {
+                _appliedSpeciesBlob = _scannedSpeciesBlob;
+                _smi.ScannedSpecies.Clear();
+                foreach (string species in _scannedSpeciesBlob.Split('\n'))
+                    _smi.ScannedSpecies.Add(new Tag(species));
+                _smi.UpdateMeter();
             }
 
             if (_creatureTargetNetId != _lastTargetNetId)
@@ -473,17 +502,6 @@ namespace ONI_Together.Networking.OxySync.StateMachines
                     target = identity.gameObject;
                 }
                 _smi.sm.creatureTarget.Set(target, _smi);
-            }
-
-            _smi.UpdateMeter();
-
-            // Mirrors GravitasCreatureManipulator.UpdateStatusItems.
-            var selectable = gameObject.GetComponent<KSelectable>();
-            if (selectable != null)
-            {
-                selectable.ToggleStatusItem(Db.Get().BuildingStatusItems.CreatureManipulatorProgress, !_morphModeUnlocked, _smi);
-                selectable.ToggleStatusItem(Db.Get().BuildingStatusItems.CreatureManipulatorMorphMode, _morphModeUnlocked, _smi);
-                selectable.ToggleStatusItem(Db.Get().BuildingStatusItems.CreatureManipulatorMorphModeLocked, !_morphModeUnlocked, _smi);
             }
         }
 
@@ -543,6 +561,8 @@ namespace ONI_Together.Networking.OxySync.StateMachines
     {
         private HijackedHeadquarters.Instance _smi;
         private bool _lastPasscodeUnlocked;
+        private int _sampledPrintTotal;
+        private string _appliedPrintCountsBlob = string.Empty;
 
         [SyncVar(SendMode = (int)PacketSendMode.ReliableImmediate)]
         private int _interceptCharges;
@@ -584,7 +604,8 @@ namespace ONI_Together.Networking.OxySync.StateMachines
         [Command(SendMode = (int)PacketSendMode.ReliableImmediate)]
         private void CmdHijackedIntercept()
         {
-            if (!isServer || _smi == null) return;
+            // Two clients can click before either sees the result; one shipment is one charge.
+            if (!isServer || _smi == null || !Immigration.Instance.ImmigrantsAvailable || _smi.sm.interceptCharges.Get(_smi) >= HijackedHeadquarters.MAX_INTERCEPT_CHARGES) return;
             _smi.Intercept();
         }
 
@@ -616,6 +637,12 @@ namespace ONI_Together.Networking.OxySync.StateMachines
             _endNotificationPending = _smi.m_endNotification != null;
             _userMaxCapacity = _smi.userMaxCapacity;
 
+            int total = 0;
+            foreach (int count in _smi.printCounts.Values)
+                total += count;
+            if (total == _sampledPrintTotal) return;
+            _sampledPrintTotal = total;
+
             var lines = new List<string>(_smi.printCounts.Count);
             foreach (var kvp in _smi.printCounts)
                 lines.Add(kvp.Key.ToString() + "=" + kvp.Value);
@@ -642,17 +669,15 @@ namespace ONI_Together.Networking.OxySync.StateMachines
                 _smi.ApplyMaxCapacity();
             }
 
-            _smi.printCounts.Clear();
-            if (!string.IsNullOrEmpty(_printCountsBlob))
+            if (_printCountsBlob != _appliedPrintCountsBlob)
             {
-                var lines = _printCountsBlob.Split('\n');
-                for (int i = 0; i < lines.Length; i++)
+                _appliedPrintCountsBlob = _printCountsBlob;
+                _smi.printCounts.Clear();
+                foreach (string line in _printCountsBlob.Split('\n'))
                 {
-                    int eq = lines[i].IndexOf('=');
-                    if (eq <= 0) continue;
-                    string tagName = lines[i].Substring(0, eq);
-                    if (int.TryParse(lines[i].Substring(eq + 1), out int count))
-                        _smi.printCounts[new Tag(tagName)] = count;
+                    int eq = line.IndexOf('=');
+                    if (eq > 0 && int.TryParse(line.Substring(eq + 1), out int count))
+                        _smi.printCounts[new Tag(line.Substring(0, eq))] = count;
                 }
             }
 

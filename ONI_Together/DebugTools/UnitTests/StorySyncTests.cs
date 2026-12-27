@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using ONI_Together.Networking.OxySync.Codecs.Stories;
 using ONI_Together.Networking.OxySync.Components;
+using ONI_Together.Networking.OxySync.StateMachines;
 
 namespace ONI_Together.DebugTools.UnitTests
 {
@@ -22,9 +23,8 @@ namespace ONI_Together.DebugTools.UnitTests
 				Completed = -1f,
 				PopupDisplayedMask = 1,
 				PendingType = 2,
-				DisplayImmediate = false,
 			});
-			input.Stories[0].PendingMinionNetIds.AddRange(new[] { 42, -1, 7 });
+			input.Stories[0].PendingMinionNetIds.AddRange(new[] { 42, 0, -798371371 });
 
 			var quest = new QuestRecord
 			{
@@ -69,9 +69,9 @@ namespace ONI_Together.DebugTools.UnitTests
 				return UnitTestResult.Fail("Story identity/state mismatch");
 			if (story.Retrofitted != 1.5f || story.Discovered != 2.5f || story.InProgress != 3.5f || story.Completed != -1f)
 				return UnitTestResult.Fail("Telemetry mismatch");
-			if (story.PopupDisplayedMask != 1 || story.PendingType != 2 || story.DisplayImmediate)
+			if (story.PopupDisplayedMask != 1 || story.PendingType != 2)
 				return UnitTestResult.Fail("Popup fields mismatch");
-			if (story.PendingMinionNetIds.Count != 3 || story.PendingMinionNetIds[0] != 42 || story.PendingMinionNetIds[1] != -1 || story.PendingMinionNetIds[2] != 7)
+			if (story.PendingMinionNetIds.Count != 3 || story.PendingMinionNetIds[0] != 42 || story.PendingMinionNetIds[1] != 0 || story.PendingMinionNetIds[2] != -798371371)
 				return UnitTestResult.Fail("Pending minion net ids mismatch");
 
 			if (output.Quests.Count != 1)
@@ -181,6 +181,20 @@ namespace ONI_Together.DebugTools.UnitTests
 				return UnitTestResult.Fail("Null tag recognised");
 
 			return UnitTestResult.Pass("Story notification tags behave");
+		}
+
+		[UnitTest(name: "Lonely minion blinds follow finished quests", category: "OxySync")]
+		public static UnitTestResult BlindsFollowFinishedQuests()
+		{
+			var cases = new[] { (0f, 0), (0.3f, 0), (1f / 3f, 1), (0.55f, 1), (2f / 3f, 2), (0.95f, 2), (1f, 3) };
+			foreach (var (progress, expected) in cases)
+			{
+				int actual = LonelyMinionHouseStateSyncer.FinishedQuestCount(progress);
+				if (actual != expected)
+					return UnitTestResult.Fail($"Progress {progress} opened {actual} blinds, expected {expected}");
+			}
+
+			return UnitTestResult.Pass("Blinds open once per finished quest");
 		}
 
 		private static bool BytesEqual(byte[] left, byte[] right)
