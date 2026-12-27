@@ -1,0 +1,1737 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: ONI_Together\n"
+"POT-Creation-Date: \n"
+"PO-Revision-Date: \n"
+"Last-Translator: \n"
+"Language-Team: Russian\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Application: Oxygen Not IncludedPOT Version: 2.0\n"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.HEADERS.A_HOST_SETTINGS
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.HEADERS.A_HOST_SETTINGS"
+msgid "Host Settings"
+msgstr "Настройки хоста"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.HEADERS.B_CLIENT_SETTINGS
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.HEADERS.B_CLIENT_SETTINGS"
+msgid "Client Settings"
+msgstr "Настройки клиента"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.HEADERS.C_NETWORK_SETTINGS
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.HEADERS.C_NETWORK_SETTINGS"
+msgid "General Network Settings"
+msgstr "Общие сетевые настройки"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.HEADERS.D_CURSOR_SETTINGS
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.HEADERS.D_CURSOR_SETTINGS"
+msgid "Cursor Settings"
+msgstr "Настройки курсора"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.HEADERS.E_MISC_SETTINGS
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.HEADERS.E_MISC_SETTINGS"
+msgid "Misc Settings"
+msgstr "Прочие настройки"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.HEADERS.SERVER_SETTINGS
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.HEADERS.SERVER_SETTINGS"
+msgid "Server Settings"
+msgstr "Настройки сервера"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.HOST_SETTINGS.MAX_MESSAGES_PER_POLL
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.HOST_SETTINGS.MAX_MESSAGES_PER_POLL"
+msgid "Max Messages Per Poll"
+msgstr "Макс. сообщений за тик"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.HOST_SETTINGS.SAVE_FILE_TRANSFER_CHUNK
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.HOST_SETTINGS.SAVE_FILE_TRANSFER_CHUNK"
+msgid "Save Chunk Size (KB)"
+msgstr "Размер чанка сохранения (КБ)"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.HOST_SETTINGS.SERVER_SETTINGS.HARD_SYNC_CYCLE_INTERVAL
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.HOST_SETTINGS.SERVER_SETTINGS.HARD_SYNC_CYCLE_INTERVAL"
+msgid "Hard Sync Interval (Cycles)"
+msgstr "Интервал принудительной синхронизации (циклы)"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.HOST_SETTINGS.SERVER_SETTINGS.TIMEOUT_SECONDS
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.HOST_SETTINGS.SERVER_SETTINGS.TIMEOUT_SECONDS"
+msgid "Connection Timeout (seconds)"
+msgstr "Время ожидания подключения (сек.)"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.HOST_SETTINGS.SERVER_SETTINGS.PAUSE_SIM_ON_PLAYER_DISCONNECT
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.HOST_SETTINGS.SERVER_SETTINGS.PAUSE_SIM_ON_PLAYER_DISCONNECT"
+msgid "Pause Simulation On Player Disconnect"
+msgstr "Ставить паузу при выходе игрока"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.HOST_SETTINGS.SERVER_SETTINGS.SERVER_TICK_RATE
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.HOST_SETTINGS.SERVER_SETTINGS.SERVER_TICK_RATE"
+msgid "Server Tick Rate"
+msgstr "Частота обновления сервера (TPS)"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.CLIENT_SETTINGS.MAX_MESSAGES_PER_POLL
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.CLIENT_SETTINGS.MAX_MESSAGES_PER_POLL"
+msgid "Max Messages Per Poll"
+msgstr "Макс. сообщений за тик"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.CLIENT_SETTINGS.TIMEOUT_SECONDS
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.CLIENT_SETTINGS.TIMEOUT_SECONDS"
+msgid "Connection Timeout (seconds)"
+msgstr "Время ожидания подключения (сек.)"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.NETWORK_SETTINGS.ENABLE_PACKET_QUEUE
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.NETWORK_SETTINGS.ENABLE_PACKET_QUEUE"
+msgid "Enable Packet Queue"
+msgstr "Включить очередь пакетов"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.NETWORK_SETTINGS.MAX_PACKETS_PER_SECOND
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.NETWORK_SETTINGS.MAX_PACKETS_PER_SECOND"
+msgid "Max Packets Per Second"
+msgstr "Макс. пакетов в секунду"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.NETWORK_SETTINGS.BYPASS_PROTOCOL_CHECKS
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.NETWORK_SETTINGS.BYPASS_PROTOCOL_CHECKS"
+msgid "Bypass Protocol Checks"
+msgstr "Игнорировать проверки протокола"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.CURSOR_SETTINGS.RANDOM_COLOR
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.CURSOR_SETTINGS.RANDOM_COLOR"
+msgid "Use Random Color"
+msgstr "Случайный цвет"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.CURSOR_SETTINGS.CURSOR_COLOR
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.CURSOR_SETTINGS.CURSOR_COLOR"
+msgid "Cursor Color"
+msgstr "Цвет курсора"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.MISC_SETTINGS.PUFT_LOADINGSCREEN
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.MISC_SETTINGS.PUFT_LOADINGSCREEN"
+msgid "Use Puft Loading Icon"
+msgstr "Пуфт на экране загрузки"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.MISC_SETTINGS.LOADINGSCREEN_COLOR
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.MISC_SETTINGS.LOADINGSCREEN_COLOR"
+msgid "Use Custom Loading Screen Color"
+msgstr "Свой цвет экрана загрузки"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.MISC_SETTINGS.USE_DISCORD_RICH_PRESENCE
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.MISC_SETTINGS.USE_DISCORD_RICH_PRESENCE"
+msgid "Use Discord Rich Presence"
+msgstr "Статус в Discord (Rich Presence)"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.MISC_SETTINGS.USE_STEAM_RICH_PRESENCE
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.MISC_SETTINGS.USE_STEAM_RICH_PRESENCE"
+msgid "Use Steam Rich Presence"
+msgstr "Статус в Steam (Rich Presence)"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.LAN_SETTINGS.LAN_TRANSPORT
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.LAN_SETTINGS.LAN_TRANSPORT"
+msgid "Lan Transport"
+msgstr "Транспорт для LAN"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.LAN_SETTINGS.LAN_DISPLAY_NAME
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TITLES.LAN_SETTINGS.LAN_DISPLAY_NAME"
+msgid "Display Name"
+msgstr "Имя игрока"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.HOST_SETTINGS.MAX_MESSAGES_PER_POLL
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.HOST_SETTINGS.MAX_MESSAGES_PER_POLL"
+msgid "STEAMWORKS ONLY:\nMaximum number of incoming Steam networking messages processed per poll tick on the server.\nHigher values reduce latency spikes under heavy traffic but may increase CPU usage per frame.\nLower values improve frame stability but can increase message backlog and delay processing during bursts.\n\nRecommended range: 32–128 (default: 128)"
+msgstr "ТОЛЬКО ДЛЯ STEAMWORKS:\nСколько входящих сетевых сообщений Steam сервер обрабатывает за один тик.\nБолее высокое значение уменьшает задержки при большой нагрузке, но сильнее нагружает процессор.\nБолее низкое значение делает FPS стабильнее, но при всплесках трафика сообщения могут накапливаться в очереди.\n\nРекомендуется: 32–128 (по умолчанию: 128)"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.HOST_SETTINGS.SAVE_FILE_TRANSFER_CHUNK
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.HOST_SETTINGS.SAVE_FILE_TRANSFER_CHUNK"
+msgid "Size (in kilobytes) of each data chunk used when transferring save files over the network.\nSmaller values reduce bandwidth spikes and improve reliability on unstable connections but increase transfer time due to more packets.\nLarger values speed up transfers but may cause higher bandwidth bursts or fragmentation.\n\nRecommended range: 16–256 KB (default: 256 KB)."
+msgstr "Размер одного чанка (в килобайтах) при отправке сохранения по сети.\nМеньший размер снижает нагрузку на канал и помогает при нестабильном соединении, но передача идёт дольше из-за большего числа пакетов.\nБольший размер ускоряет загрузку, но может вызывать скачки трафика и фрагментацию.\n\nРекомендуется: 16–256 КБ (по умолчанию: 256 КБ)."
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.HOST_SETTINGS.SERVER_SETTINGS.HARD_SYNC_CYCLE_INTERVAL
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.HOST_SETTINGS.SERVER_SETTINGS.HARD_SYNC_CYCLE_INTERVAL"
+msgid "How often the host automatically performs a hard sync, measured in cycles.\n0 disables automatic hard syncs, 1 means every cycle, and 3 means every third cycle.\n\nAny hard sync, including a manual one, resets the countdown.\nAutomatic hard syncs do not use up your one manual hard sync per cycle."
+msgstr "Как часто хост автоматически запускает принудительную синхронизацию (в циклах).\n0 — отключить, 1 — каждый цикл, 3 — каждый третий цикл.\n\nЛюбая принудительная синхронизация (в том числе ручная) сбрасывает таймер.\nАвтоматическая синхронизация не тратит вашу ручную попытку за цикл."
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.HOST_SETTINGS.SERVER_SETTINGS.TIMEOUT_SECONDS
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.HOST_SETTINGS.SERVER_SETTINGS.TIMEOUT_SECONDS"
+msgid "How long the server waits (in seconds) for a response from a connecting or loading client before timing out.\nIncrease this if your friends take a long time to load into the game.\n\nMinimum: 30. (default: 30)"
+msgstr "Сколько секунд сервер ждёт ответа от подключающегося или загружающегося игрока, прежде чем разорвать соединение.\nУвеличьте значение, если друзья долго загружаются в мир.\n\nМинимум: 30 (по умолчанию: 30)"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.HOST_SETTINGS.SERVER_SETTINGS.PAUSE_SIM_ON_PLAYER_DISCONNECT
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.HOST_SETTINGS.SERVER_SETTINGS.PAUSE_SIM_ON_PLAYER_DISCONNECT"
+msgid "Automatically pauses the simulation when a player disconnects from the server."
+msgstr "Автоматически ставит игру на паузу, когда кто-то отключается от сервера."
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.HOST_SETTINGS.SERVER_SETTINGS.SERVER_TICK_RATE
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.HOST_SETTINGS.SERVER_SETTINGS.SERVER_TICK_RATE"
+msgid "How many times per second the server processes incoming network messages.\nHigher values reduce latency but increase CPU and bandwidth usage.\n\nRange: 20–128 TPS (default: 60)"
+msgstr "Сколько раз в секунду сервер обрабатывает входящие сетевые сообщения.\nВыше значение — меньше задержка, но выше нагрузка на процессор и сеть.\n\nДиапазон: 20–128 TPS (по умолчанию: 60)"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.CLIENT_SETTINGS.MAX_MESSAGES_PER_POLL
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.CLIENT_SETTINGS.MAX_MESSAGES_PER_POLL"
+msgid "STEAMWORKS ONLY:\nMaximum number of incoming Steam networking messages processed per poll tick on the client.\nHigher values reduce input and state update latency under heavy network load but may increase per-frame CPU usage.\nLower values improve frame stability but can cause message backlog and delayed processing during traffic spikes.\n\nRecommended range: 8–64 (default: 16)"
+msgstr "ТОЛЬКО ДЛЯ STEAMWORKS:\nСколько входящих сетевых сообщений Steam клиент обрабатывает за один тик.\nБолее высокое значение уменьшает задержку управления и обновлений при большой нагрузке, но сильнее нагружает процессор.\nБолее низкое значение делает FPS стабильнее, но при всплесках трафика возможны задержки обработки.\n\nРекомендуется: 8–64 (по умолчанию: 16)"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.CLIENT_SETTINGS.TIMEOUT_SECONDS
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.CLIENT_SETTINGS.TIMEOUT_SECONDS"
+msgid "How long the client waits (in seconds) for a response from the server before timing out.\nIncrease this if you are timing out while trying to connect.\n\nMinimum: 30. (default: 30)"
+msgstr "Сколько секунд клиент ждёт ответа от сервера, прежде чем разорвать соединение.\nУвеличьте значение, если при входе срабатывает таймаут.\n\nМинимум: 30 (по умолчанию: 30)"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.NETWORK_SETTINGS.ENABLE_PACKET_QUEUE
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.NETWORK_SETTINGS.ENABLE_PACKET_QUEUE"
+msgid "When enabled, outgoing packets are queued and sent at a limited rate per frame to prevent network saturation.\nWhen disabled, all packets are sent immediately without throttling."
+msgstr "Если включено, исходящие пакеты выстраиваются в очередь и отправляются равномерно, не перегружая сеть.\nЕсли выключено, все пакеты уходят сразу без ограничений."
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.NETWORK_SETTINGS.MAX_PACKETS_PER_SECOND
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.NETWORK_SETTINGS.MAX_PACKETS_PER_SECOND"
+msgid "Maximum number of packets to send per second per connection when the packet queue is enabled.\nExcess packets are buffered and sent in subsequent frames.\n\nRanges: (500 - 1000)"
+msgstr "Максимум пакетов в секунду на одно соединение при включённой очереди.\nЛишние пакеты откладываются и отправляются в следующих кадрах.\n\nДиапазон: 500–1000"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.NETWORK_SETTINGS.BYPASS_PROTOCOL_CHECKS
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.NETWORK_SETTINGS.BYPASS_PROTOCOL_CHECKS"
+msgid "Ignores protocol version, packet registry fingerprint, and mod version mismatches during connection handshake.\n\nUse this only for cross-platform testing between Debug and Release builds."
+msgstr "Пропускает проверку версии протокола, отпечатка пакетов и версии мода при подключении.\n\nИспользуйте только для тестирования между Debug- и Release-сборками."
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.CURSOR_SETTINGS.RANDOM_COLOR
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.CURSOR_SETTINGS.RANDOM_COLOR"
+msgid "Select a random color for your cursor during online sessions."
+msgstr "Выбирать случайный цвет для вашего курсора в сетевой игре."
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.CURSOR_SETTINGS.CURSOR_COLOR
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.CURSOR_SETTINGS.CURSOR_COLOR"
+msgid "The color of your player cursor for yourself during an online session\n(visible to other players in the session)"
+msgstr "Цвет вашего курсора в сетевой сессии\n(его видят остальные игроки)"
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.MISC_SETTINGS.PUFT_LOADINGSCREEN
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.MISC_SETTINGS.PUFT_LOADINGSCREEN"
+msgid "Override the loading icon with a Puft."
+msgstr "Показывает пуфта вместо стандартной иконки загрузки."
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.MISC_SETTINGS.LOADINGSCREEN_COLOR
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.MISC_SETTINGS.LOADINGSCREEN_COLOR"
+msgid "Override the purple background of the loading screen with turquoise."
+msgstr "Меняет фиолетовый фон экрана загрузки на бирюзовый."
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.MISC_SETTINGS.USE_DISCORD_RICH_PRESENCE
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.MISC_SETTINGS.USE_DISCORD_RICH_PRESENCE"
+msgid "Enables Discord Rich Presence integration, showing your current game state (colony name, cycle, asteroid) on your Discord profile."
+msgstr "Отображает в профиле Discord ваш текущий статус игры: название колонии, цикл и астероид."
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.MISC_SETTINGS.USE_STEAM_RICH_PRESENCE
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.MISC_SETTINGS.USE_STEAM_RICH_PRESENCE"
+msgid "Shows your colony name, cycle, Duplicant count, role and asteroid as your Steam status, and lets friends join from the Steam friends list."
+msgstr "Показывает в статусе Steam название колонии, цикл, число дубликантов, роль и астероид, а также позволяет друзьям подключаться через список друзей."
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.LAN_SETTINGS.LAN_TRANSPORT
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.LAN_SETTINGS.LAN_TRANSPORT"
+msgid "Which network library is used for LAN games.\n\nLiteNetLib is the modern default transport. Other transports can be installed as separate custom transport mods."
+msgstr "Сетевая библиотека, используемая для игры по LAN.\n\nLiteNetLib — современный вариант по умолчанию. Другие транспорты можно поставить отдельными модами."
+
+#. ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.LAN_SETTINGS.LAN_DISPLAY_NAME
+msgctxt "ONI_Together.STRINGS.UI.CONFIGURATION.TOOLTIPS.LAN_SETTINGS.LAN_DISPLAY_NAME"
+msgid "The name shown to other players in chat, on your cursor, and in lobby listings.\nUsed by every transport. Leave empty to default to 'Player <id>'."
+msgstr "Ваше имя в чате, на курсоре и в списке лобби.\nРаботает для всех транспортов. Если оставить пустым, будет использоваться 'Player <id>'."
+
+#. ONI_Together.STRINGS.UI.PROTOCOL.NO_METADATA
+msgctxt "ONI_Together.STRINGS.UI.PROTOCOL.NO_METADATA"
+msgid "Peer is running a build without protocol metadata."
+msgstr "У игрока запущена сборка без данных протокола."
+
+#. ONI_Together.STRINGS.UI.PROTOCOL.PROTOCOL_MISMATCH
+msgctxt "ONI_Together.STRINGS.UI.PROTOCOL.PROTOCOL_MISMATCH"
+msgid "Protocol mismatch. Host={0}, Peer={1}."
+msgstr "Несовпадение протокола: хост — {0}, игрок — {1}."
+
+#. ONI_Together.STRINGS.UI.PROTOCOL.PACKET_REGISTRY_MISMATCH
+msgctxt "ONI_Together.STRINGS.UI.PROTOCOL.PACKET_REGISTRY_MISMATCH"
+msgid "Packet registry mismatch. Host={0}, Peer={1}."
+msgstr "Несовпадение списка пакетов: хост — {0}, игрок — {1}."
+
+#. ONI_Together.STRINGS.UI.PROTOCOL.MOD_VERSION_MISMATCH
+msgctxt "ONI_Together.STRINGS.UI.PROTOCOL.MOD_VERSION_MISMATCH"
+msgid "Mod version mismatch. Host={0}, Peer={1}."
+msgstr "Разные версии мода: хост — {0}, игрок — {1}."
+
+#. ONI_Together.STRINGS.UI.PROTOCOL.INCOMPATIBLE
+msgctxt "ONI_Together.STRINGS.UI.PROTOCOL.INCOMPATIBLE"
+msgid "Peer is running an incompatible build."
+msgstr "У игрока запущена несовместимая версия мода."
+
+#. ONI_Together.STRINGS.UI.PROTOCOL.VALIDATION.TITLE
+msgctxt "ONI_Together.STRINGS.UI.PROTOCOL.VALIDATION.TITLE"
+msgid "Protocol mismatch"
+msgstr "Несовпадение протокола"
+
+#. ONI_Together.STRINGS.UI.PROTOCOL.VALIDATION.NO_METADATA
+msgctxt "ONI_Together.STRINGS.UI.PROTOCOL.VALIDATION.NO_METADATA"
+msgid "The host is running a build without protocol metadata. Update both peers to the same build."
+msgstr "На хосте запущена сборка без данных протокола. Обновите мод до одной версии у всех игроков."
+
+#. ONI_Together.STRINGS.UI.PROTOCOL.VALIDATION.REJECTED
+msgctxt "ONI_Together.STRINGS.UI.PROTOCOL.VALIDATION.REJECTED"
+msgid "The host rejected this client due to an incompatible network protocol."
+msgstr "Хост отклонил подключение из-за несовместимого сетевого протокола."
+
+#. ONI_Together.STRINGS.UI.PROTOCOL.VALIDATION.PROTOCOL_MISMATCH
+msgctxt "ONI_Together.STRINGS.UI.PROTOCOL.VALIDATION.PROTOCOL_MISMATCH"
+msgid "Host protocol={0}, client protocol={1}."
+msgstr "Протокол хоста: {0}, протокол клиента: {1}."
+
+#. ONI_Together.STRINGS.UI.PROTOCOL.VALIDATION.FINGERPRINT_MISMATCH
+msgctxt "ONI_Together.STRINGS.UI.PROTOCOL.VALIDATION.FINGERPRINT_MISMATCH"
+msgid "Host packet fingerprint={0}, client fingerprint={1}."
+msgstr "Отпечаток пакетов хоста: {0}, клиента: {1}."
+
+#. ONI_Together.STRINGS.UI.SERVERBROWSER.MULTIPLAYER_SESSION_TITLE
+msgctxt "ONI_Together.STRINGS.UI.SERVERBROWSER.MULTIPLAYER_SESSION_TITLE"
+msgid "Multiplayer Session"
+msgstr "Сетевая сессия"
+
+#. ONI_Together.STRINGS.UI.SERVERBROWSER.LOBBY_CODE
+msgctxt "ONI_Together.STRINGS.UI.SERVERBROWSER.LOBBY_CODE"
+msgid "Lobby Code:"
+msgstr "Код лобби:"
+
+#. ONI_Together.STRINGS.UI.SERVERBROWSER.COPY
+msgctxt "ONI_Together.STRINGS.UI.SERVERBROWSER.COPY"
+msgid "Copy"
+msgstr "Копировать"
+
+#. ONI_Together.STRINGS.UI.SERVERBROWSER.COPIED
+msgctxt "ONI_Together.STRINGS.UI.SERVERBROWSER.COPIED"
+msgid "Copied!"
+msgstr "Скопировано!"
+
+#. ONI_Together.STRINGS.UI.SERVERBROWSER.CONNECTED_PLAYERS
+msgctxt "ONI_Together.STRINGS.UI.SERVERBROWSER.CONNECTED_PLAYERS"
+msgid "Connected Players: {0}"
+msgstr "Игроки в сессии: {0}"
+
+#. ONI_Together.STRINGS.UI.SERVERBROWSER.TITLE
+msgctxt "ONI_Together.STRINGS.UI.SERVERBROWSER.TITLE"
+msgid "Public Lobby Browser"
+msgstr "Публичные лобби"
+
+#. ONI_Together.STRINGS.UI.SERVERBROWSER.HEADERS.COLONY
+msgctxt "ONI_Together.STRINGS.UI.SERVERBROWSER.HEADERS.COLONY"
+msgid "Colony"
+msgstr "Колония"
+
+#. ONI_Together.STRINGS.UI.SERVERBROWSER.HEADERS.HOST
+msgctxt "ONI_Together.STRINGS.UI.SERVERBROWSER.HEADERS.HOST"
+msgid "Host"
+msgstr "Хост"
+
+#. ONI_Together.STRINGS.UI.SERVERBROWSER.HEADERS.PLAYERS
+msgctxt "ONI_Together.STRINGS.UI.SERVERBROWSER.HEADERS.PLAYERS"
+msgid "Players"
+msgstr "Игроки"
+
+#. ONI_Together.STRINGS.UI.SERVERBROWSER.HEADERS.CYCLE
+msgctxt "ONI_Together.STRINGS.UI.SERVERBROWSER.HEADERS.CYCLE"
+msgid "Cycle"
+msgstr "Цикл"
+
+#. ONI_Together.STRINGS.UI.SERVERBROWSER.HEADERS.DUPES
+msgctxt "ONI_Together.STRINGS.UI.SERVERBROWSER.HEADERS.DUPES"
+msgid "Dupes"
+msgstr "Дубли"
+
+#. ONI_Together.STRINGS.UI.SERVERBROWSER.HEADERS.PING
+msgctxt "ONI_Together.STRINGS.UI.SERVERBROWSER.HEADERS.PING"
+msgid "Ping"
+msgstr "Пинг"
+
+#. ONI_Together.STRINGS.UI.SERVERBROWSER.JOIN_BY_CODE
+msgctxt "ONI_Together.STRINGS.UI.SERVERBROWSER.JOIN_BY_CODE"
+msgid "Join by Code"
+msgstr "Войти по коду"
+
+#. ONI_Together.STRINGS.UI.SERVERBROWSER.BACK
+msgctxt "ONI_Together.STRINGS.UI.SERVERBROWSER.BACK"
+msgid "Back"
+msgstr "Назад"
+
+#. ONI_Together.STRINGS.UI.SERVERBROWSER.LOADING_LOBBIES
+msgctxt "ONI_Together.STRINGS.UI.SERVERBROWSER.LOADING_LOBBIES"
+msgid "Loading Lobbies..."
+msgstr "Загружаем список лобби..."
+
+#. ONI_Together.STRINGS.UI.SERVERBROWSER.NO_PUBLIC_LOBBIES_FOUND
+msgctxt "ONI_Together.STRINGS.UI.SERVERBROWSER.NO_PUBLIC_LOBBIES_FOUND"
+msgid "No public lobbies found. Try hosting your own!"
+msgstr "Публичных лобби пока нет. Попробуйте создать своё!"
+
+#. ONI_Together.STRINGS.UI.SERVERBROWSER.FOUND_X_LOBBIES
+msgctxt "ONI_Together.STRINGS.UI.SERVERBROWSER.FOUND_X_LOBBIES"
+msgid "Found {0} joinable lobby(s)"
+msgstr "Найдено лобби: {0}"
+
+#. ONI_Together.STRINGS.UI.SERVERBROWSER.JOIN_BUTTON
+msgctxt "ONI_Together.STRINGS.UI.SERVERBROWSER.JOIN_BUTTON"
+msgid "Join"
+msgstr "Войти"
+
+#. ONI_Together.STRINGS.UI.SERVERBROWSER.FRIEND_ONLY
+msgctxt "ONI_Together.STRINGS.UI.SERVERBROWSER.FRIEND_ONLY"
+msgid "Friends Only"
+msgstr "Только друзья"
+
+#. ONI_Together.STRINGS.UI.SERVERBROWSER.PASSWORD_REQUIRED
+msgctxt "ONI_Together.STRINGS.UI.SERVERBROWSER.PASSWORD_REQUIRED"
+msgid "Password Required"
+msgstr "Нужен пароль"
+
+#. ONI_Together.STRINGS.UI.SERVERBROWSER.PASSWORD_INCORRECT
+msgctxt "ONI_Together.STRINGS.UI.SERVERBROWSER.PASSWORD_INCORRECT"
+msgid "Incorrect password"
+msgstr "Неверный пароль"
+
+#. ONI_Together.STRINGS.UI.SERVERBROWSER.CANCEL
+msgctxt "ONI_Together.STRINGS.UI.SERVERBROWSER.CANCEL"
+msgid "Cancel"
+msgstr "Отмена"
+
+#. ONI_Together.STRINGS.UI.SERVERBROWSER.REFRESH
+msgctxt "ONI_Together.STRINGS.UI.SERVERBROWSER.REFRESH"
+msgid "Refresh"
+msgstr "Обновить"
+
+#. ONI_Together.STRINGS.UI.SERVERBROWSER.SEARCH
+msgctxt "ONI_Together.STRINGS.UI.SERVERBROWSER.SEARCH"
+msgid "{0} Search..."
+msgstr "{0} Поиск..."
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.MANAGER.WARNING_MOD_HASH_MISMATCH
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.MANAGER.WARNING_MOD_HASH_MISMATCH"
+msgid "Mod hash mismatch - possible mod order difference"
+msgstr "Хэш модов не совпал — возможно, отличается порядок загрузки"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.MANAGER.MISSING_MODS
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.MANAGER.MISSING_MODS"
+msgid "{0} missing mods"
+msgstr "Не хватает модов: {0}"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.MANAGER.EXTRA_MODS
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.MANAGER.EXTRA_MODS"
+msgid "{0} extra mods"
+msgstr "Лишних модов: {0}"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.MANAGER.VERSION_MISMATCHES
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.MANAGER.VERSION_MISMATCHES"
+msgid "{0} version mismatches"
+msgstr "Несовпадений версий: {0}"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.MANAGER.MOD_INCOMPATIBILITY
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.MANAGER.MOD_INCOMPATIBILITY"
+msgid "Mod incompatibility: {0}"
+msgstr "Несовместимость модов: {0}"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.HEADER_TITLE
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.HEADER_TITLE"
+msgid "Mod Compatibility Error"
+msgstr "Ошибка совместимости модов"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.HEADER_TITLE_ERROR
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.HEADER_TITLE_ERROR"
+msgid "Mod Compatibility Error: {0}"
+msgstr "Ошибка совместимости модов: {0}"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.DISABLE_MODS
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.DISABLE_MODS"
+msgid "DISABLED MODS (enable these):"
+msgstr "ОТКЛЮЧЁННЫЕ МОДЫ (нужно включить):"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.MISSING_MODS
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.MISSING_MODS"
+msgid "MISSING MODS (install these):"
+msgstr "НЕДОСТАЮЩИЕ МОДЫ (нужно установить):"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.EXTRA_MODS
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.EXTRA_MODS"
+msgid "EXTRA MODS (disable these):"
+msgstr "ЛИШНИЕ МОДЫ (нужно отключить):"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.VERSION_MISMATCHES
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.VERSION_MISMATCHES"
+msgid "VERSION MISMATCHES (update these):"
+msgstr "РАЗНЫЕ ВЕРСИИ (нужно обновить):"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.YOU_HAVE_EXTRA_MODS_ALLOWED
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.YOU_HAVE_EXTRA_MODS_ALLOWED"
+msgid "You have extra mods (this is allowed):"
+msgstr "У вас есть дополнительные моды (это допустимо):"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.EXTRA_MODS_YOU_HAVE
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.EXTRA_MODS_YOU_HAVE"
+msgid "EXTRA MODS (you have these):"
+msgstr "ДОПОЛНИТЕЛЬНЫЕ МОДЫ (установлены у вас):"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.ENSURE_HOST_CONFIG
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.ENSURE_HOST_CONFIG"
+msgid "Please ensure your mods match the host's configuration."
+msgstr "Убедитесь, что ваши моды совпадают с набором хоста."
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.BUTTON_INSTALL
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.BUTTON_INSTALL"
+msgid "Install"
+msgstr "Установить"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.BUTTON_INSTALL_ALL
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.BUTTON_INSTALL_ALL"
+msgid "Install All"
+msgstr "Установить все"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.BUTTON_VIEW
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.BUTTON_VIEW"
+msgid "View"
+msgstr "Открыть"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.BUTTON_UPDATE
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.BUTTON_UPDATE"
+msgid "Update"
+msgstr "Обновить"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.BUTTON_OK
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.BUTTON_OK"
+msgid "Ok"
+msgstr "ОК"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.BUTTON_ENABLE
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.BUTTON_ENABLE"
+msgid "Enable"
+msgstr "Включить"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.BUTTON_ENABLE_ALL
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.BUTTON_ENABLE_ALL"
+msgid "Enable All"
+msgstr "Включить все"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.BUTTON_CLOSE
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.BUTTON_CLOSE"
+msgid "Close"
+msgstr "Закрыть"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.INSTRUCTIONS
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.INSTRUCTIONS"
+msgid "Install/disable the required mods, then try connecting again."
+msgstr "Установите или отключите нужные моды, затем попробуйте подключиться снова."
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.CONNECTION_ALLOWED
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.CONNECTION_ALLOWED"
+msgid "Connection allowed. Your extra mods shouldn't cause issues."
+msgstr "Подключение разрешено. Ваши дополнительные моды не должны мешать игре."
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.CONNECTION_ALLOWED_HEADER
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.CONNECTION_ALLOWED_HEADER"
+msgid "Connection Allowed"
+msgstr "Подключение разрешено"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.YOU_HAVE_EXTRA_MODS
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.YOU_HAVE_EXTRA_MODS"
+msgid "You have {0} extra mod(s) that the host doesn't have."
+msgstr "У вас активно дополнительных модов, которых нет у хоста: {0}."
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.ALLOWED_SHOULDNT_CAUSE_ISSUES
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.ALLOWED_SHOULDNT_CAUSE_ISSUES"
+msgid "This is allowed and shouldn't cause issues."
+msgstr "Это разрешено и не должно вызывать проблем."
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.YOUR_EXTRA_MODS
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.YOUR_EXTRA_MODS"
+msgid "Your extra mods:"
+msgstr "Ваши дополнительные моды:"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.MOD_ENTRY
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.MOD_ENTRY"
+msgid "• {0}"
+msgstr "• {0}"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.MODS_ENABLED_SUCCESSFULLY
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.MODS_ENABLED_SUCCESSFULLY"
+msgid "Mods enabled successfully!\nPlease restart the game for changes to take effect."
+msgstr "Моды включены!\nПерезапустите игру, чтобы изменения вступили в силу."
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.ALL_MODS_ENABLED
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.ALL_MODS_ENABLED"
+msgid "All mods have been enabled!"
+msgstr "Все нужные моды включены!"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.RESTART
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.RESTART"
+msgid "Close this window to restart the game and apply changes."
+msgstr "Закройте это окно, чтобы перезапустить игру и применить изменения."
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.MODS_CHANGED
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.MODS_CHANGED"
+msgid "Mods have been enabled. Close this window to restart the game."
+msgstr "Моды включены. Закройте окно для перезапуска игры."
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.INSTALL_DISABLE_RECONNECT
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYDIALOG.INSTALL_DISABLE_RECONNECT"
+msgid "Install/disable mods, then reconnect.\nPress ESC to close."
+msgstr "Установите или отключите моды и подключитесь заново.\nНажмите ESC, чтобы закрыть."
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYRESULT.APPROVED
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYRESULT.APPROVED"
+msgid "Approved"
+msgstr "Одобрено"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYRESULT.APPROVED_EXTRA
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYRESULT.APPROVED_EXTRA"
+msgid "Compatible (client has {0} extra mod(s))"
+msgstr "Совместимо (доп. модов у клиента: {0})"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYRESULT.APPROVED_COMPATIBLE
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYRESULT.APPROVED_COMPATIBLE"
+msgid "Compatible"
+msgstr "Совместимо"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYRESULT.REJECT_NOT_A_HOST
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYRESULT.REJECT_NOT_A_HOST"
+msgid "Internal error: not a host"
+msgstr "Внутренняя ошибка: игрок не является хостом"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYRESULT.REJECT_GAME_VERSION_MISMATCH
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYRESULT.REJECT_GAME_VERSION_MISMATCH"
+msgid "Game version mismatch: Host={0}, Client={1}"
+msgstr "Разные версии игры: хост — {0}, клиент — {1}"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYRESULT.COMPATIBILITY_ISCOMPATIBLE
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYRESULT.COMPATIBILITY_ISCOMPATIBLE"
+msgid "Compatible: {0}"
+msgstr "Совместимо: {0}"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYRESULT.COMPATIBILITY_INCOMPATIBLE
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYRESULT.COMPATIBILITY_INCOMPATIBLE"
+msgid "Incompatible: {0} ({1})"
+msgstr "Несовместимо: {0} ({1})"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYRESULT.COMPATIBILITY_MISSING
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYRESULT.COMPATIBILITY_MISSING"
+msgid "{0} missing"
+msgstr "не хватает: {0}"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYRESULT.COMPATIBILITY_EXTRA
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYRESULT.COMPATIBILITY_EXTRA"
+msgid "{0} extra"
+msgstr "лишних: {0}"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYRESULT.COMPATIBILITY_MISMATCH
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYRESULT.COMPATIBILITY_MISMATCH"
+msgid "{0} version mismatches"
+msgstr "разных версий: {0}"
+
+#. ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYRESULT.REJECT_VERIFICATION_ERROR
+msgctxt "ONI_Together.STRINGS.UI.MODCOMPATIBILITY.COMPATIBILITYRESULT.REJECT_VERIFICATION_ERROR"
+msgid "Verification error: {0}"
+msgstr "Ошибка проверки: {0}"
+
+#. ONI_Together.STRINGS.UI.HOSTLOBBYCONFIGSCREEN.HOST_LOBBY_SETTINGS
+msgctxt "ONI_Together.STRINGS.UI.HOSTLOBBYCONFIGSCREEN.HOST_LOBBY_SETTINGS"
+msgid "Host Lobby Settings"
+msgstr "Настройки лобби"
+
+#. ONI_Together.STRINGS.UI.HOSTLOBBYCONFIGSCREEN.LOBBY_VISIBILITY
+msgctxt "ONI_Together.STRINGS.UI.HOSTLOBBYCONFIGSCREEN.LOBBY_VISIBILITY"
+msgid "Lobby Visibility:"
+msgstr "Доступ к лобби:"
+
+#. ONI_Together.STRINGS.UI.HOSTLOBBYCONFIGSCREEN.LOBBY_VISIBILITY_PUBLIC
+msgctxt "ONI_Together.STRINGS.UI.HOSTLOBBYCONFIGSCREEN.LOBBY_VISIBILITY_PUBLIC"
+msgid "Public"
+msgstr "Публичное"
+
+#. ONI_Together.STRINGS.UI.HOSTLOBBYCONFIGSCREEN.LOBBY_VISIBILITY_FRIENDSONLY
+msgctxt "ONI_Together.STRINGS.UI.HOSTLOBBYCONFIGSCREEN.LOBBY_VISIBILITY_FRIENDSONLY"
+msgid "Friends Only"
+msgstr "Только для друзей"
+
+#. ONI_Together.STRINGS.UI.HOSTLOBBYCONFIGSCREEN.PASSWORD_TITLE
+msgctxt "ONI_Together.STRINGS.UI.HOSTLOBBYCONFIGSCREEN.PASSWORD_TITLE"
+msgid "Password (optional):"
+msgstr "Пароль (необязательно):"
+
+#. ONI_Together.STRINGS.UI.HOSTLOBBYCONFIGSCREEN.PASSWORD_NOTE
+msgctxt "ONI_Together.STRINGS.UI.HOSTLOBBYCONFIGSCREEN.PASSWORD_NOTE"
+msgid "Leave empty for no password"
+msgstr "Оставьте пустым, чтобы играть без пароля"
+
+#. ONI_Together.STRINGS.UI.HOSTLOBBYCONFIGSCREEN.CONTINUE
+msgctxt "ONI_Together.STRINGS.UI.HOSTLOBBYCONFIGSCREEN.CONTINUE"
+msgid "Continue"
+msgstr "Продолжить"
+
+#. ONI_Together.STRINGS.UI.HOSTLOBBYCONFIGSCREEN.CANCEL
+msgctxt "ONI_Together.STRINGS.UI.HOSTLOBBYCONFIGSCREEN.CANCEL"
+msgid "Cancel"
+msgstr "Отмена"
+
+#. ONI_Together.STRINGS.UI.HOSTLOBBYCONFIGSCREEN.LOBBY_SIZE
+msgctxt "ONI_Together.STRINGS.UI.HOSTLOBBYCONFIGSCREEN.LOBBY_SIZE"
+msgid "Lobby Size:"
+msgstr "Максимум игроков:"
+
+#. ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.JOIN_BY_CODE
+msgctxt "ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.JOIN_BY_CODE"
+msgid "Join By Code"
+msgstr "Войти по коду"
+
+#. ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.ENTER_LOBBY_CODE
+msgctxt "ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.ENTER_LOBBY_CODE"
+msgid "Enter Lobby Code:"
+msgstr "Введите код лобби:"
+
+#. ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.DEFAULT_CODE
+msgctxt "ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.DEFAULT_CODE"
+msgid "XXXX-XXXX"
+msgstr "XXXX-XXXX"
+
+#. ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.PASSWORD_REQUIRED
+msgctxt "ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.PASSWORD_REQUIRED"
+msgid "Password Required:"
+msgstr "Требуется пароль:"
+
+#. ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.ENTER_PASSWORD
+msgctxt "ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.ENTER_PASSWORD"
+msgid "Enter password"
+msgstr "Введите пароль"
+
+#. ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.JOIN
+msgctxt "ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.JOIN"
+msgid "Join"
+msgstr "Войти"
+
+#. ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.CANCEL
+msgctxt "ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.CANCEL"
+msgid "Cancel"
+msgstr "Отмена"
+
+#. ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.ERR_ENTER_CODE
+msgctxt "ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.ERR_ENTER_CODE"
+msgid "Please enter a lobby code"
+msgstr "Введите код лобби"
+
+#. ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.ERR_INVALID_CODE
+msgctxt "ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.ERR_INVALID_CODE"
+msgid "Invalid lobby code format"
+msgstr "Неверный формат кода лобби"
+
+#. ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.ERR_PARSE_CODE_FAILED
+msgctxt "ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.ERR_PARSE_CODE_FAILED"
+msgid "Could not parse lobby code"
+msgstr "Не удалось распознать код лобби"
+
+#. ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.CHECKING_LOBBY
+msgctxt "ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.CHECKING_LOBBY"
+msgid "Checking lobby..."
+msgstr "Проверяем лобби..."
+
+#. ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.LOBBY_REQUIRES_PASSWORD
+msgctxt "ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.LOBBY_REQUIRES_PASSWORD"
+msgid "This lobby requires a password"
+msgstr "Для входа в это лобби нужен пароль"
+
+#. ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.VALIDATE_ENTER_PASSWORD
+msgctxt "ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.VALIDATE_ENTER_PASSWORD"
+msgid "Please enter the password"
+msgstr "Введите пароль"
+
+#. ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.VALIDATE_ERR_INCORRECT_PASSWORD
+msgctxt "ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.VALIDATE_ERR_INCORRECT_PASSWORD"
+msgid "Incorrect password"
+msgstr "Неверный пароль"
+
+#. ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.JOINING
+msgctxt "ONI_Together.STRINGS.UI.JOINBYDIALOGMENU.JOINING"
+msgid "Joining..."
+msgstr "Подключаемся..."
+
+#. ONI_Together.STRINGS.UI.MULTIPLAYERMENU.TITLE
+msgctxt "ONI_Together.STRINGS.UI.MULTIPLAYERMENU.TITLE"
+msgid "Multiplayer"
+msgstr "Мультиплеер"
+
+#. ONI_Together.STRINGS.UI.MULTIPLAYERMENU.HOST_WORLD
+msgctxt "ONI_Together.STRINGS.UI.MULTIPLAYERMENU.HOST_WORLD"
+msgid "Host World"
+msgstr "Создать игру"
+
+#. ONI_Together.STRINGS.UI.MULTIPLAYERMENU.HOST_WORLD_FLAVOR
+msgctxt "ONI_Together.STRINGS.UI.MULTIPLAYERMENU.HOST_WORLD_FLAVOR"
+msgid "Select a save to host"
+msgstr "Выберите сохранение для сервера"
+
+#. ONI_Together.STRINGS.UI.MULTIPLAYERMENU.BROWSE_LOBBIES
+msgctxt "ONI_Together.STRINGS.UI.MULTIPLAYERMENU.BROWSE_LOBBIES"
+msgid "Browse Lobbies"
+msgstr "Список лобби"
+
+#. ONI_Together.STRINGS.UI.MULTIPLAYERMENU.BROWSE_LOBBIES_FLAVOR
+msgctxt "ONI_Together.STRINGS.UI.MULTIPLAYERMENU.BROWSE_LOBBIES_FLAVOR"
+msgid "Find public games to join"
+msgstr "Найти открытую игру"
+
+#. ONI_Together.STRINGS.UI.MULTIPLAYERMENU.JOIN_BY_CODE
+msgctxt "ONI_Together.STRINGS.UI.MULTIPLAYERMENU.JOIN_BY_CODE"
+msgid "Join by code"
+msgstr "Войти по коду"
+
+#. ONI_Together.STRINGS.UI.MULTIPLAYERMENU.JOIN_BY_CODE_FLAVOR
+msgctxt "ONI_Together.STRINGS.UI.MULTIPLAYERMENU.JOIN_BY_CODE_FLAVOR"
+msgid "Enter a lobby code"
+msgstr "Ввести код приглашения"
+
+#. ONI_Together.STRINGS.UI.MULTIPLAYERMENU.JOIN_BY_STEAM
+msgctxt "ONI_Together.STRINGS.UI.MULTIPLAYERMENU.JOIN_BY_STEAM"
+msgid "Join via Steam"
+msgstr "Войти через Steam"
+
+#. ONI_Together.STRINGS.UI.MULTIPLAYERMENU.JOIN_BY_STEAM_FLAVOR
+msgctxt "ONI_Together.STRINGS.UI.MULTIPLAYERMENU.JOIN_BY_STEAM_FLAVOR"
+msgid "Find friends playing"
+msgstr "Присоединиться к друзьям"
+
+#. ONI_Together.STRINGS.UI.MULTIPLAYERMENU.BACK
+msgctxt "ONI_Together.STRINGS.UI.MULTIPLAYERMENU.BACK"
+msgid "Back"
+msgstr "Назад"
+
+#. ONI_Together.STRINGS.UI.MAINMENU.JOINGAME
+msgctxt "ONI_Together.STRINGS.UI.MAINMENU.JOINGAME"
+msgid "JOIN GAME"
+msgstr "ВОЙТИ В ИГРУ"
+
+#. ONI_Together.STRINGS.UI.MAINMENU.DISCORD_INFO
+msgctxt "ONI_Together.STRINGS.UI.MAINMENU.DISCORD_INFO"
+msgid "Join ONI Together\non Discord"
+msgstr "Присоединяйтесь к ONI Together\nв Discord"
+
+#. ONI_Together.STRINGS.UI.MAINMENU.MULTIPLAYER.LABEL
+msgctxt "ONI_Together.STRINGS.UI.MAINMENU.MULTIPLAYER.LABEL"
+msgid "MULTIPLAYER"
+msgstr "МУЛЬТИПЛЕЕР"
+
+#. ONI_Together.STRINGS.UI.PAUSESCREEN.MULTIPLAYER.LABEL
+msgctxt "ONI_Together.STRINGS.UI.PAUSESCREEN.MULTIPLAYER.LABEL"
+msgid "Multiplayer"
+msgstr "Мультиплеер"
+
+#. ONI_Together.STRINGS.UI.PAUSESCREEN.HOSTGAME.LABEL
+msgctxt "ONI_Together.STRINGS.UI.PAUSESCREEN.HOSTGAME.LABEL"
+msgid "Host Game"
+msgstr "Создать сервер"
+
+#. ONI_Together.STRINGS.UI.PAUSESCREEN.INVITE.LABEL
+msgctxt "ONI_Together.STRINGS.UI.PAUSESCREEN.INVITE.LABEL"
+msgid "Invite Friends"
+msgstr "Пригласить друзей"
+
+#. ONI_Together.STRINGS.UI.PAUSESCREEN.DOHARDSYNC.LABEL
+msgctxt "ONI_Together.STRINGS.UI.PAUSESCREEN.DOHARDSYNC.LABEL"
+msgid "Perform Hard Sync"
+msgstr "Принудительная синхронизация"
+
+#. ONI_Together.STRINGS.UI.PAUSESCREEN.HARDSYNCNOTAVAILABLE.LABEL
+msgctxt "ONI_Together.STRINGS.UI.PAUSESCREEN.HARDSYNCNOTAVAILABLE.LABEL"
+msgid "Already hard synced this cycle!"
+msgstr "Принудительная синхронизация уже была в этом цикле!"
+
+#. ONI_Together.STRINGS.UI.PAUSESCREEN.ENDSESSION.LABEL
+msgctxt "ONI_Together.STRINGS.UI.PAUSESCREEN.ENDSESSION.LABEL"
+msgid "End Session"
+msgstr "Завершить сессию"
+
+#. ONI_Together.STRINGS.UI.PAUSESCREEN.LEAVESESSION.LABEL
+msgctxt "ONI_Together.STRINGS.UI.PAUSESCREEN.LEAVESESSION.LABEL"
+msgid "Leave Session"
+msgstr "Выйти из сессии"
+
+#. ONI_Together.STRINGS.UI.MP_CHATWINDOW.CHAT_INITIALIZED
+msgctxt "ONI_Together.STRINGS.UI.MP_CHATWINDOW.CHAT_INITIALIZED"
+msgid "Chat initialized."
+msgstr "Чат готов."
+
+#. ONI_Together.STRINGS.UI.MP_CHATWINDOW.CHAT_CLIENT_REJECTED
+msgctxt "ONI_Together.STRINGS.UI.MP_CHATWINDOW.CHAT_CLIENT_REJECTED"
+msgid "<color=red>{0} was rejected due to mod incompatibility: {1}</color>"
+msgstr "<color=red>{0} не смог войти из-за несовместимости модов: {1}</color>"
+
+#. ONI_Together.STRINGS.UI.MP_CHATWINDOW.CHAT_CLIENT_JOINED
+msgctxt "ONI_Together.STRINGS.UI.MP_CHATWINDOW.CHAT_CLIENT_JOINED"
+msgid "<b>{0}</b> joined the game."
+msgstr "<b>{0}</b> зашёл в игру."
+
+#. ONI_Together.STRINGS.UI.MP_CHATWINDOW.CHAT_CLIENT_LEFT
+msgctxt "ONI_Together.STRINGS.UI.MP_CHATWINDOW.CHAT_CLIENT_LEFT"
+msgid "<b>{0}</b> left the game."
+msgstr "<b>{0}</b> вышел из игры."
+
+#. ONI_Together.STRINGS.UI.MP_CHATWINDOW.CHAT_CLIENT_FAILED
+msgctxt "ONI_Together.STRINGS.UI.MP_CHATWINDOW.CHAT_CLIENT_FAILED"
+msgid "<color=red>{0} failed to connect to the server.</color>"
+msgstr "<color=red>{0} не удалось подключиться к серверу.</color>"
+
+#. ONI_Together.STRINGS.UI.MP_CHATWINDOW.CHAT_SERVER_STARTED
+msgctxt "ONI_Together.STRINGS.UI.MP_CHATWINDOW.CHAT_SERVER_STARTED"
+msgid "Started server over <b>{0}</b>"
+msgstr "Сервер запущен через <b>{0}</b>"
+
+#. ONI_Together.STRINGS.UI.MP_CHATWINDOW.CHAT_SERVER_STOPPED
+msgctxt "ONI_Together.STRINGS.UI.MP_CHATWINDOW.CHAT_SERVER_STOPPED"
+msgid "Stopped <b>{0}</b> server"
+msgstr "Сервер <b>{0}</b> остановлен"
+
+#. ONI_Together.STRINGS.UI.MP_CHATWINDOW.RESIZE.EXPAND
+msgctxt "ONI_Together.STRINGS.UI.MP_CHATWINDOW.RESIZE.EXPAND"
+msgid "Chat (+)"
+msgstr "Чат (+)"
+
+#. ONI_Together.STRINGS.UI.MP_CHATWINDOW.RESIZE.RETRACT
+msgctxt "ONI_Together.STRINGS.UI.MP_CHATWINDOW.RESIZE.RETRACT"
+msgid "Chat (-)"
+msgstr "Чат (-)"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.HOST.STARTINGHOSTING
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.HOST.STARTINGHOSTING"
+msgid "Hosting game..."
+msgstr "Запускаем сервер..."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.HOST.SEND_SAVE_FILE
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.HOST.SEND_SAVE_FILE"
+msgid "Sending save file to a client!\nPlease wait..."
+msgstr "Отправляем сохранение игроку!\nПожалуйста, подождите..."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.DOWNLOADING_GAME
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.DOWNLOADING_GAME"
+msgid "Downloading world: {0}%"
+msgstr "Загрузка мира: {0}%"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.DEFAULT_LOST_CONNECTION
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.DEFAULT_LOST_CONNECTION"
+msgid ""
+msgstr ""
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.MENU_LOST_CONNECTION
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.MENU_LOST_CONNECTION"
+msgid "Connection to the host was lost!"
+msgstr "Соединение с хостом потеряно!"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LOST_CONNECTION
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LOST_CONNECTION"
+msgid "Connection to the host was lost: {0}\n{1}"
+msgstr "Соединение с хостом потеряно: {0}\n{1}"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.STEAMWORKS.HOST_DISCONNECTED
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.STEAMWORKS.HOST_DISCONNECTED"
+msgid "Host disconnected"
+msgstr "Хост отключился"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.STEAMWORKS.HOST_DISCONNECTED_DESC
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.STEAMWORKS.HOST_DISCONNECTED_DESC"
+msgid "The host has ended the game or returned to the menu."
+msgstr "Хост завершил игру или вышел в меню."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.STEAMWORKS.LOCAL_PROBLEM
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.STEAMWORKS.LOCAL_PROBLEM"
+msgid "Connection lost"
+msgstr "Соединение потеряно"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.STEAMWORKS.LOCAL_PROBLEM_DESC
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.STEAMWORKS.LOCAL_PROBLEM_DESC"
+msgid "A network error occurred or the connection timed out."
+msgstr "Произошла ошибка сети или сервер перестал отвечать."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.STEAMWORKS.KICKED
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.STEAMWORKS.KICKED"
+msgid "Kicked from server"
+msgstr "Вас исключили с сервера"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.STEAMWORKS.KICKED_DESC
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.STEAMWORKS.KICKED_DESC"
+msgid "You were removed from the session."
+msgstr "Вы были удалены из этой сессии."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.STEAMWORKS.UNKNOWN
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.STEAMWORKS.UNKNOWN"
+msgid "Disconnected"
+msgstr "Отключено"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.STEAMWORKS.UNKNOWN_DESC
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.STEAMWORKS.UNKNOWN_DESC"
+msgid "An unknown network error occurred."
+msgstr "Произошла неизвестная ошибка сети."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.CONNECTION_FAILED
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.CONNECTION_FAILED"
+msgid "Connection failed"
+msgstr "Не удалось подключиться"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.CONNECTION_FAILED_DESC
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.CONNECTION_FAILED_DESC"
+msgid "Could not establish a connection to the host."
+msgstr "Не удалось установить соединение с хостом."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.CONNECTION_REJECTED
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.CONNECTION_REJECTED"
+msgid "Connection rejected"
+msgstr "Подключение отклонено"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.CONNECTION_REJECTED_DESC
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.CONNECTION_REJECTED_DESC"
+msgid "The host refused the connection."
+msgstr "Хост отклонил ваше подключение."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.HOST_DISCONNECTED
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.HOST_DISCONNECTED"
+msgid "Host disconnected"
+msgstr "Хост отключился"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.HOST_DISCONNECTED_DESC
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.HOST_DISCONNECTED_DESC"
+msgid "The host has closed the game or ended the session."
+msgstr "Хост закрыл игру или завершил сессию."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.CONNECTION_TIMED_OUT
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.CONNECTION_TIMED_OUT"
+msgid "Connection timed out"
+msgstr "Превышено время ожидания"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.CONNECTION_TIMED_OUT_DESC
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.CONNECTION_TIMED_OUT_DESC"
+msgid "Lost connection to the host. No response received."
+msgstr "Связь с хостом прервалась — ответ не получен."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.KICKED
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.KICKED"
+msgid "Kicked from server"
+msgstr "Вас исключили с сервера"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.KICKED_DESC
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.KICKED_DESC"
+msgid "You were disconnected by the host."
+msgstr "Хост отключил вас от сервера."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.UNKNOWN
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.UNKNOWN"
+msgid "Disconnected"
+msgstr "Отключено"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.UNKNOWN_DESC
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LITENETLIB.UNKNOWN_DESC"
+msgid "Disconnected from host."
+msgstr "Вы отключены от хоста."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.MISSING_SAVE_FILE
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.MISSING_SAVE_FILE"
+msgid "Downloaded save file not found."
+msgstr "Скачанный файл сохранения не найден."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LOAD_FAILED_TITLE
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.LOAD_FAILED_TITLE"
+msgid "Could not join game"
+msgstr "Не удалось войти в игру"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.SAVE_LOAD_FAILED
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.SAVE_LOAD_FAILED"
+msgid "The host's save could not be loaded. Make sure you and the host are on the same game build."
+msgstr "Не удалось загрузить сохранение хоста. Убедитесь, что у вас и у хоста одинаковая версия игры."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.CONNECTING_TO_HOST
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.CONNECTING_TO_HOST"
+msgid "Connecting to {0}!"
+msgstr "Подключаемся к {0}!"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.WAITING_FOR_PLAYER
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.WAITING_FOR_PLAYER"
+msgid "Waiting for {0}..."
+msgstr "Ждём {0}..."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.DOWNLOADING_SAVE_FILE
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.DOWNLOADING_SAVE_FILE"
+msgid "Downloading Save File\n\n{0} {1}%\n({2}/{3} chunks)"
+msgstr "Скачивание сохранения\n\n{0} {1}%\n({2}/{3} чанков)"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.TCP_DOWNLOADING_SAVE_FILE
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.TCP_DOWNLOADING_SAVE_FILE"
+msgid "Downloading LAN Save File\n\n{0} {1}%\n({2} remaining)"
+msgstr "Скачивание сохранения по LAN\n\n{0} {1}%\n(осталось {2})"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.DOWNLOAD_COMPLETE
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.DOWNLOAD_COMPLETE"
+msgid "Download Complete!\n\n{0} 100%\n({1}/{2} chunks)\n\nLoading world..."
+msgstr "Загрузка завершена!\n\n{0} 100%\n({1}/{2} чанков)\n\nОткрываем мир..."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.CONNECTION_FAILED
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.CONNECTION_FAILED"
+msgid "Failed to connect to host."
+msgstr "Не удалось подключиться к хосту."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.NETWORKINDICATORS.DEGRADED_JITTER
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.NETWORKINDICATORS.DEGRADED_JITTER"
+msgid "Network jitter is elevated"
+msgstr "Нестабильный пинг (джиттер)"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.NETWORKINDICATORS.DEGRADED_LATENCY
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.NETWORKINDICATORS.DEGRADED_LATENCY"
+msgid "Latency is elevated"
+msgstr "Повышенная задержка"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.NETWORKINDICATORS.DEGRADED_PACKETLOSS
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.NETWORKINDICATORS.DEGRADED_PACKETLOSS"
+msgid "Packet loss detected"
+msgstr "Есть потеря пакетов"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.NETWORKINDICATORS.DEGRADED_SERVERPERFORMANCE
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.NETWORKINDICATORS.DEGRADED_SERVERPERFORMANCE"
+msgid "Server performance is reduced"
+msgstr "Производительность сервера снижена"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.NETWORKINDICATORS.BAD_JITTER
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.NETWORKINDICATORS.BAD_JITTER"
+msgid "Network jitter is very high"
+msgstr "Сильные скачки пинга (джиттер)"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.NETWORKINDICATORS.BAD_LATENCY
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.NETWORKINDICATORS.BAD_LATENCY"
+msgid "Latency is very high"
+msgstr "Очень высокая задержка"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.NETWORKINDICATORS.BAD_PACKETLOSS
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.NETWORKINDICATORS.BAD_PACKETLOSS"
+msgid "Severe packet loss detected"
+msgstr "Сильная потеря пакетов"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.NETWORKINDICATORS.BAD_SERVERPERFORMANCE
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.CLIENT.NETWORKINDICATORS.BAD_SERVERPERFORMANCE"
+msgid "Server performance is critically low"
+msgstr "Критически низкая производительность сервера"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.HARDSYNC_INPROGRESS
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.HARDSYNC_INPROGRESS"
+msgid "Hard sync in progress!"
+msgstr "Идёт принудительная синхронизация!"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.FINALIZING_SYNC
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.FINALIZING_SYNC"
+msgid "All players are ready!\nPlease wait..."
+msgstr "Все игроки готовы!\nПожалуйста, подождите..."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.WAITING_FOR_PLAYERS_SYNC
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.WAITING_FOR_PLAYERS_SYNC"
+msgid "Waiting for players ({0}/{1} ready)...\n"
+msgstr "Ждём игроков ({0}/{1} готово)...\n"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.CLIENT_SYNC_PROGRESS
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.CLIENT_SYNC_PROGRESS"
+msgid "Client Sync Progress"
+msgstr "Синхронизация игроков"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.CLIENT_PROGRESS
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.CLIENT_PROGRESS"
+msgid "{0}: {1} {2}%"
+msgstr "{0}: {1} {2}%"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.CLIENT_CHUNK_SYNC_DATA
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.CLIENT_CHUNK_SYNC_DATA"
+msgid "({0}/{1})"
+msgstr "({0}/{1})"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.CLIENT_SYNC_COMPLETE
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.CLIENT_SYNC_COMPLETE"
+msgid "[COMPLETE]"
+msgstr "[ГОТОВО]"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.ALL_CLIENTS_SYNCED
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.ALL_CLIENTS_SYNCED"
+msgid "ALL CLIENTS SYNCHRONIZED!\nWAITING FOR THEM TO LOAD!"
+msgstr "ВСЕ ИГРОКИ СИНХРОНИЗИРОВАНЫ!\nЖДЁМ ИХ ЗАГРУЗКУ..."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.PROGRESS_BAR_FILLED
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.PROGRESS_BAR_FILLED"
+msgid "|"
+msgstr "|"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.PROGRESS_BAR_EMPTY
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.PROGRESS_BAR_EMPTY"
+msgid " "
+msgstr " "
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.PROGRESS_BAR
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.PROGRESS_BAR"
+msgid "[{0}]"
+msgstr "[{0}]"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.READYSTATE.READY
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.READYSTATE.READY"
+msgid "Ready"
+msgstr "Готов"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.READYSTATE.UNREADY
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.READYSTATE.UNREADY"
+msgid "Loading"
+msgstr "Загружается"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.READYSTATE.UNKNOWN
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.READYSTATE.UNKNOWN"
+msgid "Unknown"
+msgstr "Неизвестно"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.DLCSYNC.WRONGDLC_BASEGAME
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.DLCSYNC.WRONGDLC_BASEGAME"
+msgid "Server requires Spaced Out, cannot join without SpacedOut active!"
+msgstr "Для этого сервера требуется дополнение Spaced Out! — без него войти нельзя."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.DLCSYNC.WRONGDLC_SPACEDOUT
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.DLCSYNC.WRONGDLC_SPACEDOUT"
+msgid "Server requires Base Game, cannot join with Spaced Out active!"
+msgstr "Этот сервер запущен в базовой игре — нельзя войти с включённым Spaced Out!."
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.DLCSYNC.WRONGDLC_LISTHEADER
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.DLCSYNC.WRONGDLC_LISTHEADER"
+msgid "Server requires the following DLCs which are not installed or active:"
+msgstr "На сервере активны дополнения, которых у вас нет или они выключены:"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.MODSYNC.TITLE
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.MODSYNC.TITLE"
+msgid "Mod Differences Detected!"
+msgstr "Разные наборы модов!"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.MODSYNC.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.MODSYNC.TEXT"
+msgid "The game you want to join has different mods active than you.\nDo you want to synchronize your mods?"
+msgstr "На сервере используется другой набор модов.\nСинхронизировать ваши моды с хостом?"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.MODSYNC.TODISABLE
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.MODSYNC.TODISABLE"
+msgid "• {0} mods will be disabled"
+msgstr "• Будет отключено модов: {0}"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.MODSYNC.TOENABLE
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.MODSYNC.TOENABLE"
+msgid "• {0} mods will be enabled"
+msgstr "• Будет включено модов: {0}"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.MODSYNC.MISSING
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.MODSYNC.MISSING"
+msgid "• {0} mods are missing and will be subscribed to."
+msgstr "• Будет скачано недостающих модов: {0}"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.MODSYNC.CONFIRM_SYNC
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.MODSYNC.CONFIRM_SYNC"
+msgid "Yes, synchronize my mods and restart"
+msgstr "Да, синхронизировать и перезапустить"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.MODSYNC.DENY_SYNC
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.MODSYNC.DENY_SYNC"
+msgid "No, connect anyway"
+msgstr "Нет, подключиться так"
+
+#. ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.MODSYNC.CANCEL
+msgctxt "ONI_Together.STRINGS.UI.MP_OVERLAY.SYNC.MODSYNC.CANCEL"
+msgid "No, go back to the main menu"
+msgstr "Нет, вернуться в меню"
+
+#. ONI_Together.STRINGS.UI.WORK_IN_PROGRESS
+msgctxt "ONI_Together.STRINGS.UI.WORK_IN_PROGRESS"
+msgid "This feature is currently not finished and will be made usable in a future update."
+msgstr "Эта функция ещё в разработке и появится в будущих обновлениях."
+
+#. ONI_Together.STRINGS.UI.FRIENDSONLYMODE.LOBBY_VISIBILITY_PUBLIC
+msgctxt "ONI_Together.STRINGS.UI.FRIENDSONLYMODE.LOBBY_VISIBILITY_PUBLIC"
+msgid "Public"
+msgstr "Публичное"
+
+#. ONI_Together.STRINGS.UI.FRIENDSONLYMODE.LOBBY_VISIBILITY_FRIENDSONLY
+msgctxt "ONI_Together.STRINGS.UI.FRIENDSONLYMODE.LOBBY_VISIBILITY_FRIENDSONLY"
+msgid "Friends Only"
+msgstr "Только для друзей"
+
+#. ONI_Together.STRINGS.UI.MP_CHATBOX.LINK_IN_CHAT.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_CHATBOX.LINK_IN_CHAT.TEXT"
+msgid "Link in Chat"
+msgstr "Ссылка в чат"
+
+#. ONI_Together.STRINGS.UI.MP_CHATBOX.LINK_IN_CHAT.TOOLTIP
+msgctxt "ONI_Together.STRINGS.UI.MP_CHATBOX.LINK_IN_CHAT.TOOLTIP"
+msgid "Links this object in the multiplayer chat window."
+msgstr "Отправляет ссылку на этот объект в сетевой чат."
+
+#. ONI_Together.STRINGS.UI.MP_CHATBOX.TEXTINPUT.INPUT.TEXTAREA.PLACEHOLDER
+msgctxt "ONI_Together.STRINGS.UI.MP_CHATBOX.TEXTINPUT.INPUT.TEXTAREA.PLACEHOLDER"
+msgid "Enter Text..."
+msgstr "Напишите сообщение..."
+
+#. ONI_Together.STRINGS.UI.MP_CHATBOX.TOPBAR.LABEL
+msgctxt "ONI_Together.STRINGS.UI.MP_CHATBOX.TOPBAR.LABEL"
+msgid "Chat"
+msgstr "Чат"
+
+#. ONI_Together.STRINGS.UI.MP_CHATBOX.TOPBAR.TOOLTIP
+msgctxt "ONI_Together.STRINGS.UI.MP_CHATBOX.TOPBAR.TOOLTIP"
+msgid "Toggle the ONI-Together chat window."
+msgstr "Открыть или скрыть окно чата ONI-Together."
+
+#. ONI_Together.STRINGS.UI.MP_CHATBOX.TOPBAR.FILTERBUTTON.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_CHATBOX.TOPBAR.FILTERBUTTON.TEXT"
+msgid "Settings"
+msgstr "Настройки"
+
+#. ONI_Together.STRINGS.UI.MP_CHATBOX.TOPBAR.FILTERBUTTON.DROPDOWNCONTENT.RESETPOS.LABEL
+msgctxt "ONI_Together.STRINGS.UI.MP_CHATBOX.TOPBAR.FILTERBUTTON.DROPDOWNCONTENT.RESETPOS.LABEL"
+msgid "Reset Position"
+msgstr "Сбросить позицию"
+
+#. ONI_Together.STRINGS.UI.MP_CHATBOX.TOPBAR.FILTERBUTTON.DROPDOWNCONTENT.RESETSIZE.LABEL
+msgctxt "ONI_Together.STRINGS.UI.MP_CHATBOX.TOPBAR.FILTERBUTTON.DROPDOWNCONTENT.RESETSIZE.LABEL"
+msgid "Reset Size"
+msgstr "Сбросить размер"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.HOSTINGTITLE
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.HOSTINGTITLE"
+msgid "Hosting"
+msgstr "Свой сервер"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.HOSTGAMEBUTTON.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.HOSTGAMEBUTTON.TEXT"
+msgid "Host Game"
+msgstr "Создать игру"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.JOININGTITLE
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.JOININGTITLE"
+msgid "Joining"
+msgstr "Присоединиться"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.JOINVIABUTTONS.STEAM.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.JOINVIABUTTONS.STEAM.TEXT"
+msgid "Steam"
+msgstr "Steam"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.JOINVIABUTTONS.CODE.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.JOINVIABUTTONS.CODE.TEXT"
+msgid "Code"
+msgstr "Код"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.JOINVIABUTTONS.LAN.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.JOINVIABUTTONS.LAN.TEXT"
+msgid "LAN"
+msgstr "LAN"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.STEAMJOIN.JOINVIASTEAM.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.STEAMJOIN.JOINVIASTEAM.TEXT"
+msgid "Join via Steam"
+msgstr "Войти через Steam"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.STEAMJOIN.OPENLOBBYLISTBUTTON.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.STEAMJOIN.OPENLOBBYLISTBUTTON.TEXT"
+msgid "Open Lobby Browser"
+msgstr "Список лобби"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.LOBBYCODEJOIN.INPUT.TEXTAREA.PLACEHOLDER
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.LOBBYCODEJOIN.INPUT.TEXTAREA.PLACEHOLDER"
+msgid "Enter Lobby Code..."
+msgstr "Введите код лобби..."
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.LOBBYCODEJOIN.INPUT.TEXTAREA.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.LOBBYCODEJOIN.INPUT.TEXTAREA.TEXT"
+msgid "​"
+msgstr "​"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.LOBBYCODEJOIN.JOINWITHCODEBUTTON.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.LOBBYCODEJOIN.JOINWITHCODEBUTTON.TEXT"
+msgid "Join with Code"
+msgstr "Войти по коду"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.LANJOIN.DISPLAYNAME.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.LANJOIN.DISPLAYNAME.TEXT"
+msgid "Display Name"
+msgstr "Имя игрока"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.LANJOIN.INPUTS.IPINPUT.TEXTAREA.PLACEHOLDER
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.LANJOIN.INPUTS.IPINPUT.TEXTAREA.PLACEHOLDER"
+msgid "Enter IP address..."
+msgstr "Введите IP-адрес..."
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.LANJOIN.INPUTS.IPINPUT.TEXTAREA.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.LANJOIN.INPUTS.IPINPUT.TEXTAREA.TEXT"
+msgid "​"
+msgstr "​"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.LANJOIN.INPUTS.PORT.TEXTAREA.PLACEHOLDER
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.LANJOIN.INPUTS.PORT.TEXTAREA.PLACEHOLDER"
+msgid "Enter Port..."
+msgstr "Введите порт..."
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.LANJOIN.INPUTS.PORT.TEXTAREA.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.LANJOIN.INPUTS.PORT.TEXTAREA.TEXT"
+msgid "​"
+msgstr "​"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.LANJOIN.JOINLANBUTTON.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.LANJOIN.JOINLANBUTTON.TEXT"
+msgid "Join LAN address"
+msgstr "Подключиться по LAN"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.CANCEL.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.MAINMENU.CANCEL.TEXT"
+msgid "Cancel"
+msgstr "Отмена"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.TITLE
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.TITLE"
+msgid "Host Lobby Settings"
+msgstr "Настройки лобби"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.HOSTVIABUTTONS.STEAM.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.HOSTVIABUTTONS.STEAM.TEXT"
+msgid "Steam"
+msgstr "Steam"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.HOSTVIABUTTONS.LAN.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.HOSTVIABUTTONS.LAN.TEXT"
+msgid "LAN"
+msgstr "LAN"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.LOBBYSIZE.LABEL
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.LOBBYSIZE.LABEL"
+msgid "Lobby Size:"
+msgstr "Максимум игроков:"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.LOBBYSIZE.LOBBYSIZEINPUT.TEXTAREA.PLACEHOLDER
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.LOBBYSIZE.LOBBYSIZEINPUT.TEXTAREA.PLACEHOLDER"
+msgid "Enter Lobby Size..."
+msgstr "Введите число игроков..."
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.LOBBYSIZE.LOBBYSIZEINPUT.TEXTAREA.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.LOBBYSIZE.LOBBYSIZEINPUT.TEXTAREA.TEXT"
+msgid "4​"
+msgstr "4​"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.STEAMHOSTING.FRIENDSONLY.LABEL
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.STEAMHOSTING.FRIENDSONLY.LABEL"
+msgid "Private Lobby:"
+msgstr "Приватное лобби:"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.STEAMHOSTING.FRIENDSONLY.STATE
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.STEAMHOSTING.FRIENDSONLY.STATE"
+msgid "Friends Only"
+msgstr "Только друзья"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.STEAMHOSTING.PASSWORD.PASSWORDTITLE
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.STEAMHOSTING.PASSWORD.PASSWORDTITLE"
+msgid "Password (optional):"
+msgstr "Пароль (необязательно):"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.STEAMHOSTING.PASSWORDINPUT.TEXTAREA.PLACEHOLDER
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.STEAMHOSTING.PASSWORDINPUT.TEXTAREA.PLACEHOLDER"
+msgid "Leave empty for no password"
+msgstr "Оставьте пустым, чтобы играть без пароля"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.STEAMHOSTING.PASSWORDINPUT.TEXTAREA.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.STEAMHOSTING.PASSWORDINPUT.TEXTAREA.TEXT"
+msgid "​"
+msgstr "​"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.LANHOSTING.IPTARGET.LABEL
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.LANHOSTING.IPTARGET.LABEL"
+msgid "Host IP:"
+msgstr "IP хоста:"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.LANHOSTING.IPTARGET.INPUT.TEXTAREA.PLACEHOLDER
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.LANHOSTING.IPTARGET.INPUT.TEXTAREA.PLACEHOLDER"
+msgid "Enter IP address..."
+msgstr "Введите IP-адрес..."
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.LANHOSTING.IPTARGET.INPUT.TEXTAREA.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.LANHOSTING.IPTARGET.INPUT.TEXTAREA.TEXT"
+msgid "127.0.0.1​"
+msgstr "127.0.0.1​"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.LANHOSTING.PORT.LABEL
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.LANHOSTING.PORT.LABEL"
+msgid "Port"
+msgstr "Порт"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.LANHOSTING.PORT.INPUT.TEXTAREA.PLACEHOLDER
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.LANHOSTING.PORT.INPUT.TEXTAREA.PLACEHOLDER"
+msgid "Enter Port..."
+msgstr "Введите порт..."
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.LANHOSTING.PORT.INPUT.TEXTAREA.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.LANHOSTING.PORT.INPUT.TEXTAREA.TEXT"
+msgid "8080​"
+msgstr "8080​"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.ADDITIONALSETTINGS.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.ADDITIONALSETTINGS.TEXT"
+msgid "Additional Lobby Settings"
+msgstr "Дополнительные настройки"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.BUTTONS.CANCEL.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.BUTTONS.CANCEL.TEXT"
+msgid "Cancel"
+msgstr "Отмена"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.BUTTONS.STARTHOSTING.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.HOSTMENU.BUTTONS.STARTHOSTING.TEXT"
+msgid "Start Hosting"
+msgstr "Запустить сервер"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.LOBBYLIST.TITLE
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.LOBBYLIST.TITLE"
+msgid "Public Lobby Browser"
+msgstr "Публичные лобби"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.LOBBYLIST.SEARCHBAR.INPUT.TEXTAREA.PLACEHOLDER
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.LOBBYLIST.SEARCHBAR.INPUT.TEXTAREA.PLACEHOLDER"
+msgid "Search Lobbies..."
+msgstr "Поиск лобби..."
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.LOBBYLIST.SEARCHBAR.INPUT.TEXTAREA.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.LOBBYLIST.SEARCHBAR.INPUT.TEXTAREA.TEXT"
+msgid "​"
+msgstr "​"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.LOBBYLIST.INFO.WORLD
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.LOBBYLIST.INFO.WORLD"
+msgid "World Name"
+msgstr "Название мира"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.LOBBYLIST.INFO.HOST
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.LOBBYLIST.INFO.HOST"
+msgid "Host"
+msgstr "Хост"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.LOBBYLIST.INFO.PLAYERS
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.LOBBYLIST.INFO.PLAYERS"
+msgid "Players"
+msgstr "Игроки"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.LOBBYLIST.INFO.CYCLE
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.LOBBYLIST.INFO.CYCLE"
+msgid "Cycle"
+msgstr "Цикл"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.LOBBYLIST.INFO.DUPES
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.LOBBYLIST.INFO.DUPES"
+msgid "Dupes"
+msgstr "Дубли"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.LOBBYLIST.INFO.PING
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.LOBBYLIST.INFO.PING"
+msgid "Ping"
+msgstr "Пинг"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.LOBBYLIST.SCROLLAREA.CONTENT.NOLOBBIES.LABEL
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.LOBBYLIST.SCROLLAREA.CONTENT.NOLOBBIES.LABEL"
+msgid "No public lobbies found. Try hosting your own!"
+msgstr "Публичных лобби пока нет. Попробуйте создать своё!"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.LOBBYLIST.SCROLLAREA.CONTENT.ENTRYPREFAB.JOINLOBBYBUTTON.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.LOBBYLIST.SCROLLAREA.CONTENT.ENTRYPREFAB.JOINLOBBYBUTTON.TEXT"
+msgid "Join"
+msgstr "Войти"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.TOPBAR.LABEL
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.TOPBAR.LABEL"
+msgid "Multiplayer"
+msgstr "Мультиплеер"
+
+#. ONI_Together.STRINGS.UI.MP_SCREEN.ADDITIONALHOSTSETTINGS.TITLE
+msgctxt "ONI_Together.STRINGS.UI.MP_SCREEN.ADDITIONALHOSTSETTINGS.TITLE"
+msgid "Additional Lobby Settings"
+msgstr "Дополнительные настройки"
+
+#. ONI_Together.STRINGS.UI.MP_PASSWORD_DIALOGUE.HOSTMENU.TITLE
+msgctxt "ONI_Together.STRINGS.UI.MP_PASSWORD_DIALOGUE.HOSTMENU.TITLE"
+msgid "Password Required!"
+msgstr "Требуется пароль!"
+
+#. ONI_Together.STRINGS.UI.MP_PASSWORD_DIALOGUE.HOSTMENU.PASSWORDTITLE
+msgctxt "ONI_Together.STRINGS.UI.MP_PASSWORD_DIALOGUE.HOSTMENU.PASSWORDTITLE"
+msgid "Enter password of Lobby:"
+msgstr "Введите пароль лобби:"
+
+#. ONI_Together.STRINGS.UI.MP_PASSWORD_DIALOGUE.HOSTMENU.PASSWORD_INCORRECT
+msgctxt "ONI_Together.STRINGS.UI.MP_PASSWORD_DIALOGUE.HOSTMENU.PASSWORD_INCORRECT"
+msgid "Incorrect password!"
+msgstr "Неверный пароль!"
+
+#. ONI_Together.STRINGS.UI.MP_PASSWORD_DIALOGUE.HOSTMENU.PASSWORDINPUT.TEXTAREA.PLACEHOLDER
+msgctxt "ONI_Together.STRINGS.UI.MP_PASSWORD_DIALOGUE.HOSTMENU.PASSWORDINPUT.TEXTAREA.PLACEHOLDER"
+msgid "Enter lobby password..."
+msgstr "Введите пароль..."
+
+#. ONI_Together.STRINGS.UI.MP_PASSWORD_DIALOGUE.HOSTMENU.PASSWORDINPUT.TEXTAREA.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_PASSWORD_DIALOGUE.HOSTMENU.PASSWORDINPUT.TEXTAREA.TEXT"
+msgid ""
+msgstr ""
+
+#. ONI_Together.STRINGS.UI.MP_PASSWORD_DIALOGUE.HOSTMENU.BUTTONS.CANCEL.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_PASSWORD_DIALOGUE.HOSTMENU.BUTTONS.CANCEL.TEXT"
+msgid "Cancel"
+msgstr "Отмена"
+
+#. ONI_Together.STRINGS.UI.MP_PASSWORD_DIALOGUE.HOSTMENU.BUTTONS.CONFIRM.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_PASSWORD_DIALOGUE.HOSTMENU.BUTTONS.CONFIRM.TEXT"
+msgid "Confirm"
+msgstr "Подтвердить"
+
+#. ONI_Together.STRINGS.UI.MP_PASSWORD_DIALOGUE.TOPBAR.LABEL
+msgctxt "ONI_Together.STRINGS.UI.MP_PASSWORD_DIALOGUE.TOPBAR.LABEL"
+msgid "Joining password protected lobby"
+msgstr "Вход в лобби с паролем"
+
+#. ONI_Together.STRINGS.UI.MP_LOBBY_STATE_DIALOGUE.TOPBAR.LABEL
+msgctxt "ONI_Together.STRINGS.UI.MP_LOBBY_STATE_DIALOGUE.TOPBAR.LABEL"
+msgid "Multiplayer Session"
+msgstr "Сетевая сессия"
+
+#. ONI_Together.STRINGS.UI.MP_LOBBY_STATE_DIALOGUE.LOBBYCODETITLE
+msgctxt "ONI_Together.STRINGS.UI.MP_LOBBY_STATE_DIALOGUE.LOBBYCODETITLE"
+msgid "Lobby Code:"
+msgstr "Код лобби:"
+
+#. ONI_Together.STRINGS.UI.MP_LOBBY_STATE_DIALOGUE.INVITEFRIENDS.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_LOBBY_STATE_DIALOGUE.INVITEFRIENDS.TEXT"
+msgid "Invite Friends"
+msgstr "Пригласить друзей"
+
+#. ONI_Together.STRINGS.UI.MP_LOBBY_STATE_DIALOGUE.ENDSESSION.TEXT
+msgctxt "ONI_Together.STRINGS.UI.MP_LOBBY_STATE_DIALOGUE.ENDSESSION.TEXT"
+msgid "End Session"
+msgstr "Завершить сессию"
+
+#. ONI_Together.STRINGS.UI.TOOLS.FILTERLAYERS.OBJECTS.NAME
+msgctxt "ONI_Together.STRINGS.UI.TOOLS.FILTERLAYERS.OBJECTS.NAME"
+msgid "Objects"
+msgstr "Объекты"
+
+#. ONI_Together.STRINGS.UI.TOOLS.FILTERLAYERS.OBJECTS.TOOLTIP
+msgctxt "ONI_Together.STRINGS.UI.TOOLS.FILTERLAYERS.OBJECTS.TOOLTIP"
+msgid "Show/hide all objects with network activity"
+msgstr "Показать или скрыть все объекты с сетевой активностью"
+
+#. ONI_Together.STRINGS.UI.TOOLS.FILTERLAYERS.GASSYNC.NAME
+msgctxt "ONI_Together.STRINGS.UI.TOOLS.FILTERLAYERS.GASSYNC.NAME"
+msgid "Gas Sync"
+msgstr "Синхр. газов"
+
+#. ONI_Together.STRINGS.UI.TOOLS.FILTERLAYERS.GASSYNC.TOOLTIP
+msgctxt "ONI_Together.STRINGS.UI.TOOLS.FILTERLAYERS.GASSYNC.TOOLTIP"
+msgid "Show/hide gas sync network activity"
+msgstr "Показать или скрыть сетевую активность газов"
+
+#. ONI_Together.STRINGS.UI.TOOLS.FILTERLAYERS.LIQUIDSYNC.NAME
+msgctxt "ONI_Together.STRINGS.UI.TOOLS.FILTERLAYERS.LIQUIDSYNC.NAME"
+msgid "Liquid Sync"
+msgstr "Синхр. жидкостей"
+
+#. ONI_Together.STRINGS.UI.TOOLS.FILTERLAYERS.LIQUIDSYNC.TOOLTIP
+msgctxt "ONI_Together.STRINGS.UI.TOOLS.FILTERLAYERS.LIQUIDSYNC.TOOLTIP"
+msgid "Show/hide liquid sync network activity"
+msgstr "Показать или скрыть сетевую активность жидкостей"
+
+#. ONI_Together.STRINGS.UI.TOOLS.FILTERLAYERS.ANIMSYNC.NAME
+msgctxt "ONI_Together.STRINGS.UI.TOOLS.FILTERLAYERS.ANIMSYNC.NAME"
+msgid "Anim Sync"
+msgstr "Синхр. анимаций"
+
+#. ONI_Together.STRINGS.UI.TOOLS.FILTERLAYERS.ANIMSYNC.TOOLTIP
+msgctxt "ONI_Together.STRINGS.UI.TOOLS.FILTERLAYERS.ANIMSYNC.TOOLTIP"
+msgid "Show/hide animation sync indicators"
+msgstr "Показать или скрыть индикаторы синхронизации анимаций"
+
+#. ONI_Together.STRINGS.UI.TOOLS.FILTERLAYERS.VIEWPORTS.NAME
+msgctxt "ONI_Together.STRINGS.UI.TOOLS.FILTERLAYERS.VIEWPORTS.NAME"
+msgid "Viewports"
+msgstr "Камеры игроков"
+
+#. ONI_Together.STRINGS.UI.TOOLS.FILTERLAYERS.VIEWPORTS.TOOLTIP
+msgctxt "ONI_Together.STRINGS.UI.TOOLS.FILTERLAYERS.VIEWPORTS.TOOLTIP"
+msgid "Show/hide other players' camera viewports"
+msgstr "Показать или скрыть области обзора других игроков"
+
+#. ONI_Together.STRINGS.UI.TOOLS.FILTERLAYERS.GROUPS.NAME
+msgctxt "ONI_Together.STRINGS.UI.TOOLS.FILTERLAYERS.GROUPS.NAME"
+msgid "Interest Groups"
+msgstr "Группы интереса"
+
+#. ONI_Together.STRINGS.UI.TOOLS.FILTERLAYERS.GROUPS.TOOLTIP
+msgctxt "ONI_Together.STRINGS.UI.TOOLS.FILTERLAYERS.GROUPS.TOOLTIP"
+msgid "Show/hide network interest group regions"
+msgstr "Показать или скрыть области сетевых групп интереса"
+
+#. ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.NAME
+msgctxt "ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.NAME"
+msgid "Network Activity"
+msgstr "Сетевая активность"
+
+#. ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.DESCRIPTION
+msgctxt "ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.DESCRIPTION"
+msgid "Shows real-time network sync activity per object"
+msgstr "Показывает сетевую активность синхронизации по каждому объекту в реальном времени"
+
+#. ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.BUTTON
+msgctxt "ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.BUTTON"
+msgid "Network"
+msgstr "Сеть"
+
+#. ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.TOOLTIP
+msgctxt "ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.TOOLTIP"
+msgid "Displays network activity per object"
+msgstr "Отображает сетевую активность по объектам"
+
+#. ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.HOVER_TOOLTIP
+msgctxt "ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.HOVER_TOOLTIP"
+msgid "Usage: {0}\nNet ID: {1}\nSync Mode: {2}\nLast synced: {3}"
+msgstr "Нагрузка: {0}\nNet ID: {1}\nРежим синхр.: {2}\nПосл. синхр.: {3}"
+
+#. ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.HOVER_HIGH
+msgctxt "ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.HOVER_HIGH"
+msgid "High ({0}/s)"
+msgstr "Высокая ({0}/с)"
+
+#. ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.HOVER_MEDIUM
+msgctxt "ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.HOVER_MEDIUM"
+msgid "Medium ({0}/s)"
+msgstr "Средняя ({0}/с)"
+
+#. ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.HOVER_LOW
+msgctxt "ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.HOVER_LOW"
+msgid "Low ({0}/s)"
+msgstr "Низкая ({0}/с)"
+
+#. ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.HOVER_IDLE
+msgctxt "ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.HOVER_IDLE"
+msgid "Idle (No activity)"
+msgstr "Простой (нет активности)"
+
+#. ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.SYNC_MODE_OXYSYNC
+msgctxt "ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.SYNC_MODE_OXYSYNC"
+msgid "OxySync"
+msgstr "OxySync"
+
+#. ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.SYNC_MODE_ADHOC
+msgctxt "ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.SYNC_MODE_ADHOC"
+msgid "Ad-hoc"
+msgstr "Ad-hoc"
+
+#. ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.LAST_SYNCED_NOW
+msgctxt "ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.LAST_SYNCED_NOW"
+msgid "just now"
+msgstr "только что"
+
+#. ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.LAST_SYNCED_SECS
+msgctxt "ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.LAST_SYNCED_SECS"
+msgid "{0}s ago"
+msgstr "{0} с назад"
+
+#. ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.LAST_SYNCED_MINS
+msgctxt "ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.LAST_SYNCED_MINS"
+msgid "{0}m ago"
+msgstr "{0} мин назад"
+
+#. ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.LAST_SYNCED_NEVER
+msgctxt "ONI_Together.STRINGS.UI.OVERLAYS.NETWORKACTIVITY.LAST_SYNCED_NEVER"
+msgid "never"
+msgstr "никогда"

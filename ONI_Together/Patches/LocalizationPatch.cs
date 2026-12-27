@@ -53,14 +53,17 @@ namespace ONI_Together.Patches
 				if (code.IsNullOrWhiteSpace())
 					return;
 
+				string lowerCode = code.ToLowerInvariant();
 				string[] candidateCodes = new[]
 				{
 					code,
-					code.ToLowerInvariant(),
+					lowerCode,
 					code.Split('-')[0],
 					code.Split('_')[0],
-					(code.ToLowerInvariant().Contains("de") || code.ToLowerInvariant().Contains("german")) ? "de" : null,
-					(code.ToLowerInvariant().Contains("pl") || code.ToLowerInvariant().Contains("polish")) ? "pl" : null
+					(lowerCode.Contains("de") || lowerCode.Contains("german")) ? "de" : null,
+					(lowerCode.Contains("pl") || lowerCode.Contains("polish")) ? "pl" : null,
+					(lowerCode.Contains("ru") || lowerCode.Contains("russian")) ? "ru" : null,
+					(lowerCode.Contains("uk") || lowerCode.Contains("ua") || lowerCode.Contains("ukrainian")) ? "uk" : null
 				}.Where(c => !string.IsNullOrEmpty(c)).Distinct().ToArray();
 
 				string[] candidateDirs = new[]
