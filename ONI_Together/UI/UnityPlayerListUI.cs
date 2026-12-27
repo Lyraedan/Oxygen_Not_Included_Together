@@ -23,6 +23,7 @@ namespace ONI_Together.UI
 		private GameObject rowPrefab;
 		private readonly List<GameObject> rows = new();
 		private float nextRefresh;
+		private string shownRows;
 
 		public static void DestroyInstance()
 		{
@@ -151,25 +152,37 @@ namespace ONI_Together.UI
 		{
 			nextRefresh = Time.unscaledTime + RefreshInterval;
 
-			foreach (var row in rows)
-				Destroy(row);
-			rows.Clear();
-
-			AddRow(Utils.GetLocalPlayerName(), string.Empty, MP_PLAYERLIST.YOU, CursorManager.Instance != null ? CursorManager.Instance.color : Color.white, null);
-
 			var ids = new HashSet<ulong>(MultiplayerSession.ConnectedPlayers.Keys);
 			ids.UnionWith(MultiplayerSession.PlayerCursors.Keys);
 			ids.Remove(NetworkConfig.GetLocalID());
 
+			string localName = Utils.GetLocalPlayerName();
+			Color localColor = CursorManager.Instance != null ? CursorManager.Instance.color : Color.white;
+			var entries = new List<(ulong Id, string Name, string Where, Color Color, bool CanJump)>();
 			foreach (ulong id in ids)
 			{
 				MultiplayerSession.PlayerCursors.TryGetValue(id, out var cursor);
 				bool canJump = cursor != null && Grid.IsValidCell(Grid.PosToCell(cursor.transform.position));
 				string name = cursor != null && !string.IsNullOrWhiteSpace(cursor.playerName) ? cursor.playerName : Utils.GetPlayerDisplayName(id);
 				string where = canJump ? WorldName(cursor.transform.position) : string.Empty;
-				Color color = cursor != null ? cursor.PlayerColor : Color.white;
-				Vector3 target = canJump ? cursor.transform.position : default;
-				AddRow(name, where, canJump ? MP_PLAYERLIST.JUMP.ToString() : MP_PLAYERLIST.NO_POSITION.ToString(), color, canJump ? () => JumpTo(target) : null);
+				entries.Add((id, name, where, cursor != null ? cursor.PlayerColor : Color.white, canJump));
+			}
+
+			// Rebuilding a row between mouse down and up would swallow the click
+			string newRows = localName + localColor + string.Join("|", entries);
+			if (newRows == shownRows)
+				return;
+			shownRows = newRows;
+
+			foreach (var row in rows)
+				Destroy(row);
+			rows.Clear();
+
+			AddRow(localName, string.Empty, MP_PLAYERLIST.YOU, localColor, null);
+			foreach (var entry in entries)
+			{
+				ulong id = entry.Id;
+				AddRow(entry.Name, entry.Where, entry.CanJump ? MP_PLAYERLIST.JUMP.ToString() : MP_PLAYERLIST.NO_POSITION.ToString(), entry.Color, entry.CanJump ? () => JumpTo(id) : null);
 			}
 		}
 
@@ -192,9 +205,10 @@ namespace ONI_Together.UI
 			return world != null ? world.GetProperName() : string.Empty;
 		}
 
-		private static void JumpTo(Vector3 position)
+		private static void JumpTo(ulong id)
 		{
-			CameraController.Instance?.SetTargetPos(position, 8f, true);
+			if (MultiplayerSession.PlayerCursors.TryGetValue(id, out var cursor) && cursor != null)
+				CameraController.Instance?.SetTargetPos(cursor.transform.position, 8f, true);
 		}
 	}
 }
