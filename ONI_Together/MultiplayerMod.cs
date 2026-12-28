@@ -92,8 +92,6 @@ namespace ONI_Together
 				UnityEngine.Object.DontDestroyOnLoad(worldTileSyncGo);
 				worldTileSyncGo.AddComponent<WorldTileLifecycleSyncer>();
 				go.AddComponent<ConduitFlowSyncer>();
-				go.AddComponent<AnimSyncCoordinator>();
-				go.AddComponent<AnimResyncRequester>();
 				go.AddComponent<BulkPacketMonitor>();
 				go.AddComponent<LogicStateSyncer>();
 				go.AddComponent<OxySyncManager>();

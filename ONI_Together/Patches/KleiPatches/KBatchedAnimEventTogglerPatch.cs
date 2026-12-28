@@ -1,4 +1,6 @@
+using System;
 using HarmonyLib;
+using ONI_Together.DebugTools;
 using ONI_Together.Misc;
 using ONI_Together.Networking;
 using ONI_Together.Networking.Components;
@@ -35,13 +37,22 @@ public static class KBatchedAnimEventTogglerPatch
 			// Synced workers receive their beam state and target from WorkerToolEffectSyncer.
 			// Block the client's local MultitoolController from independently toggling the beam.
 			if (MultiplayerSession.InActiveSession && MultiplayerSession.IsClient
-				&& !WorkerToolEffectSyncer.IsApplyingSyncedEffect)
+				&& !WorkerToolEffectSyncer.IsApplyingSyncedEffect && !AnimStateSyncer.IsApplyingSnapshot)
 				return false;
 
 			return true;
 		}
 
-		TrySendEffectPacket(toggler, enable);
+		if (MultiplayerSession.InActiveSession && MultiplayerSession.IsClient
+			&& !AnimStateSyncer.IsApplyingSnapshot
+			&& toggler != null)
+		{
+			var syncer = toggler.GetComponentInParent<AnimStateSyncer>();
+			if (syncer != null && syncer.IsReady)
+				return false;
+		}
+
+		NotifyHostEffect(toggler, enable);
 		return true;
 	}
 
@@ -56,18 +67,15 @@ public static class KBatchedAnimEventTogglerPatch
 		return identity != null && identity.TryGetComponent<WorkerToolEffectSyncer>(out _);
 	}
 
-	private static void TrySendEffectPacket(KBatchedAnimEventToggler toggler, bool enable)
+	private static void NotifyHostEffect(KBatchedAnimEventToggler toggler, bool enable)
 	{
 		using var _ = Profiler.Scope();
 
-		if (!toggler.isActiveAndEnabled || toggler.eventSource == null)
-			return;
-
-		if (!MultiplayerSession.IsHost)
+		if (!MultiplayerSession.IsHost || toggler == null || !toggler.isActiveAndEnabled || toggler.eventSource == null)
 			return;
 
 		var identity = toggler.GetComponentInParent<NetworkIdentity>();
-		if (identity == null)
+		if (identity == null || !identity.TryGetComponent<AnimStateSyncer>(out var syncer) || syncer == null)
 			return;
 
 		var handler = toggler.GetComponentInParent<AnimEventHandler>();
@@ -83,10 +91,9 @@ public static class KBatchedAnimEventTogglerPatch
 			// Disable must still be sent after StandardWorker clears the handler context
 			// before stopping the MultitoolController.
 			int contextHash = context.IsValid ? context.HashValue : 0;
-			var eventName = enable ? toggler.enableEvent : toggler.disableEvent;
-			DuplicantPatch.ToggleEffect(identity.gameObject, eventName, contextHash, enable);
+			syncer.NotifyHostEffectToggle(toggler.enableEvent, toggler.disableEvent, contextHash, enable);
 		}
-		catch (System.Exception)
+		catch (Exception)
 		{
 			// Silently ignore - animation context may not be ready yet
 		}

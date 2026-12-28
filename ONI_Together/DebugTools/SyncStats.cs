@@ -33,12 +33,6 @@ namespace ONI_Together.DebugTools
 		public static SyncMetric VitalStats = new SyncMetric { Name = "VitalStats", Interval = 1f };
 		// DragTool: bulk flush observability (count = cells batched in last flush, bytes = payload).
 		public static SyncMetric DragTool = new SyncMetric { Name = "DragTool", Interval = 0.1f };
-		// AnimSync: host-side per-entity visible-path sends (activity-triggered + interval).
-		// LastItemCount = recipients in last send; LastPacketBytes = snapshot bytes.
-		public static SyncMetric AnimSync = new SyncMetric { Name = "AnimSync", Interval = 5f };
-		// AnimResyncRequest: client-side resync-request packets (count = NetIds requested,
-		// bytes = packet size, durationMs = current retry interval in ms for easy log read).
-		public static SyncMetric AnimResyncRequest = new SyncMetric { Name = "AnimResyncReq", Interval = 5f };
 
 		public static SyncMetric OxySync = new SyncMetric() { Name = "OxySync", Interval = 0.5f };
 
@@ -63,7 +57,6 @@ namespace ONI_Together.DebugTools
 			Gas, Digging, Chores,
 			Buildings, Structures, VitalStats,
 			DragTool,
-			AnimSync, AnimResyncRequest,
 			OxySync
 		};
 	}

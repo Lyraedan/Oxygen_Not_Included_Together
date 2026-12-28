@@ -47,7 +47,6 @@ namespace ONI_Together.Networking
 			if (identities.TryGetValue(netId, out var current) && !ReferenceEquals(current, entity))
 				return;
 			identities.Remove(netId);
-			PlayAnimPacket.ForgetNetId(netId);
 			Overlay.NetIdActivityTracker.Instance?.Forget(netId);
 		}
 
@@ -56,7 +55,6 @@ namespace ONI_Together.Networking
 			using var _ = Profiler.Scope();
 
 			identities.Remove(netId);
-			PlayAnimPacket.ForgetNetId(netId);
 			Overlay.NetIdActivityTracker.Instance?.Forget(netId);
 		}
 
@@ -198,8 +196,6 @@ namespace ONI_Together.Networking
 			identities.Clear();
 			_lookupFailCount = 0;
 			StorageItemPacket.ClearPending();
-
-			PlayAnimPacket.ClearState();
 		}
 
 		public static IEnumerable<NetworkIdentity> AllIdentities => identities.Values;

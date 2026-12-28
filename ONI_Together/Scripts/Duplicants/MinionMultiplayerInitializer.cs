@@ -43,6 +43,8 @@ namespace ONI_Together.Scripts.Duplicants
 			var go = gameObject;
 			if (!kpref?.HasTag(GameTags.BaseMinion) ?? false) return;
 
+			go.AddOrGet<AnimStateSyncer>();
+
 			if (MultiplayerSession.IsClient)
 				InitializeClient(go);
 			else
@@ -68,7 +70,6 @@ namespace ONI_Together.Scripts.Duplicants
 
 		void InitializeHost(GameObject go)
 		{
-			go.AddOrGet<DuplicantStateSender>();
 			go.AddOrGet<DuplicantChoreBroadcaster>();
 			go.AddOrGet<StatusItemsSyncer>();
 		}

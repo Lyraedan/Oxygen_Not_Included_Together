@@ -4,6 +4,18 @@ namespace ONI_Together.Networking.Components
 {
 	internal static class AnimSyncEligibility
 	{
+		internal static bool IsAnimatedMinion(GameObject go)
+		{
+			if (go == null)
+				return false;
+			if (go.HasTag(GameTags.MinionSelectPreview))
+				return false;
+			if (go.TryGetComponent<MinionIdentity>(out var identity) && identity != null && !identity.addToIdentityList)
+				return false;
+			return (go.HasTag(GameTags.BaseMinion) || go.GetComponent<MinionIdentity>() != null)
+				&& go.GetComponent<KAnimControllerBase>() != null;
+		}
+
 		internal static bool IsAnimatedCritter(GameObject go)
 		{
 			return go != null
@@ -39,6 +51,11 @@ namespace ONI_Together.Networking.Components
 		internal static bool IsAnimatedNonMinion(GameObject go)
 		{
 			return IsAnimatedCritter(go) || IsAnimatedBuilding(go) || IsAnimatedPlant(go);
+		}
+
+		internal static bool IsAnimatedEntity(GameObject go)
+		{
+			return IsAnimatedMinion(go) || IsAnimatedNonMinion(go);
 		}
 	}
 }

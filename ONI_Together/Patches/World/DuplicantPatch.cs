@@ -31,6 +31,7 @@ public static class DuplicantPatch
 
 		OxySyncEntityPositionHandler positionSyncer = __result.AddOrGet<OxySyncEntityPositionHandler>();
 		positionSyncer.IsDuplicant = true;
+		__result.AddOrGet<AnimStateSyncer>();
 		__result.AddOrGet<VitalStatsSyncer>();
 		__result.AddOrGet<MinionSkillSyncer>();
 		__result.AddOrGet<WorkerToolEffectSyncer>();
@@ -39,30 +40,6 @@ public static class DuplicantPatch
 		{
 			// Bionic specific syncers
 		}
-	}
-
-	public static void ToggleEffect(GameObject minion, string eventName, int contextHash, bool enable)
-	{
-		using var _ = Profiler.Scope();
-
-		if (!MultiplayerSession.InActiveSession || MultiplayerSession.IsClient)
-			return;
-
-		if (!minion.TryGetComponent(out NetworkIdentity net))
-		{
-			DebugConsole.LogWarning("[ToggleEffect] Minion is missing NetworkIdentity");
-			return;
-		}
-
-		var packet = new ToggleMinionKanimEffectPacket
-		{
-			NetId = net.NetId,
-			Enable = enable,
-			ContextHash = contextHash,
-			Event = eventName
-		};
-
-		PacketSender.SendToAllClients(packet);
 	}
 }
 

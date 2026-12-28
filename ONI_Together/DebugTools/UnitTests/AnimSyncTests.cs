@@ -1,174 +1,131 @@
-using System.IO;
+using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using ONI_Together.Networking;
 using ONI_Together.Networking.Components;
-using ONI_Together.Networking.Packets.Animation;
-using ONI_Together.Networking.Packets.Core;
-using Shared.Interfaces.Networking;
+using ONI_Together.Networking.OxySync.Codecs.Animation;
+using Shared.OxySync;
+using Shared.OxySync.Attributes;
+using UnityEngine;
 
 namespace ONI_Together.DebugTools.UnitTests
 {
 	public static class AnimSyncTests
 	{
-		[UnitTest(name: "Anim reconciliation: detects wrong animation", category: "Animation")]
-		public static UnitTestResult DetectsWrongAnimation()
+		[UnitTest(name: "Animation snapshot codec: roundtrip", category: "Animation")]
+		public static UnitTestResult SnapshotCodecRoundtrip()
 		{
-			var identities = NetworkIdentityRegistry.AllIdentities;
-			foreach (var id in identities)
+			var snapshot = new AnimationSnapshotData
 			{
-				if (!id.gameObject.TryGetComponent<KBatchedAnimController>(out var kbac))
-					continue;
-				if (!id.gameObject.GetComponent<KPrefabID>()?.HasTag(GameTags.BaseMinion) ?? true)
-					continue;
-
-				if (kbac.CurrentAnim == null)
-					continue;
-
-				string currentAnim = kbac.CurrentAnim.name;
-				if (string.IsNullOrEmpty(currentAnim))
-					continue;
-
-				var wrongHash = new HashedString("fake_anim_that_doesnt_exist");
-				if (kbac.currentAnim == wrongHash)
-					return UnitTestResult.Fail("Hash collision with fake anim");
-
-				return UnitTestResult.Pass($"Minion '{id.gameObject.name}' anim='{currentAnim}', would detect mismatch");
-			}
-			return UnitTestResult.Fail("No minions with anim controller found");
-		}
-
-		[UnitTest(name: "Anim reconciliation: elapsed time readable", category: "Animation")]
-		public static UnitTestResult ElapsedTimeReadable()
-		{
-			var identities = NetworkIdentityRegistry.AllIdentities;
-			foreach (var id in identities)
-			{
-				if (!id.gameObject.TryGetComponent<KBatchedAnimController>(out var kbac))
-					continue;
-				if (!id.gameObject.GetComponent<KPrefabID>()?.HasTag(GameTags.BaseMinion) ?? true)
-					continue;
-
-				float elapsed = kbac.GetElapsedTime();
-				return UnitTestResult.Pass($"ElapsedTime={elapsed:F3}s on '{id.gameObject.name}'");
-			}
-			return UnitTestResult.Fail("No minions found");
-		}
-
-		[UnitTest(name: "Anim reconciliation: reflection helper resolves", category: "Animation")]
-		public static UnitTestResult ReflectionHelperResolves()
-		{
-			var identities = NetworkIdentityRegistry.AllIdentities;
-			foreach (var id in identities)
-			{
-				if (!id.gameObject.TryGetComponent<KBatchedAnimController>(out var kbac))
-					continue;
-
-				float before = kbac.GetElapsedTime();
-				AnimReconciliationHelper.TrySetElapsedTime(kbac, before);
-				float after = kbac.GetElapsedTime();
-
-				return UnitTestResult.Pass($"SetElapsedTime resolved. Before={before:F3}, After={after:F3}");
-			}
-			return UnitTestResult.Fail("No anim controllers found");
-		}
-
-		[UnitTest(name: "Anim sync packet: roundtrip", category: "Animation")]
-		public static UnitTestResult AnimSyncPacketRoundtrip()
-		{
-			var packet = new AnimSyncPacket
-			{
-				NetId = 42,
-				AnimHash = new HashedString("idle_loop").hash,
-				Mode = (byte)KAnim.PlayMode.Loop,
-				Speed = 1.25f,
-				ElapsedTime = 2.5f
+				Revision = 7,
+				HostTime = 123.5,
+				HasAnim = true,
+				AnimHash = 0x1234,
+				Mode = (byte)KAnim.PlayMode.Once,
+				BaseSpeed = 1.25f,
+				PlaySpeedMultiplier = 2f,
+				Elapsed = 0.75f,
+				Stopped = false,
 			};
+			snapshot.Queue.Add(new AnimationQueueEntry
+			{
+				AnimHash = 0x2345,
+				Mode = (byte)KAnim.PlayMode.Loop,
+				Speed = 0.5f,
+				TimeOffset = 0.1f,
+			});
+			snapshot.HiddenSymbols.Add(0x101);
+			snapshot.HiddenSymbols.Add(0x202);
+			snapshot.OverrideFiles.Add(new AnimationFileOverride
+			{
+				Name = "dupe_kanim",
+				Priority = 3f,
+			});
+			snapshot.SymbolOverrides.Add(new AnimationSymbolOverride
+			{
+				TargetSymbolHash = 0x303,
+				SourceKanim = "tool_kanim",
+				SourceSymbolHash = 0x404,
+				Priority = 2,
+			});
+			snapshot.Effects.Add(new AnimationEffectState
+			{
+				EnableEvent = "LaserOn",
+				DisableEvent = "LaserOff",
+				ContextHash = 0x505,
+				Enabled = true,
+			});
 
-			using var ms = new MemoryStream();
-			using (var writer = new BinaryWriter(ms, System.Text.Encoding.UTF8, true))
-				packet.Serialize(writer);
+			byte[] blob = AnimationSnapshotCodec.Instance.Encode(snapshot);
+			if (!AnimationSnapshotCodec.Instance.TryDecode(blob, out var copy) || copy == null)
+				return UnitTestResult.Fail("Animation snapshot failed to decode");
 
-			ms.Position = 0;
+			if (copy.Revision != snapshot.Revision
+				|| Mathf.Abs((float)(copy.HostTime - snapshot.HostTime)) > 0.0001f
+				|| copy.HasAnim != snapshot.HasAnim
+				|| copy.AnimHash != snapshot.AnimHash
+				|| copy.Mode != snapshot.Mode
+				|| Mathf.Abs(copy.BaseSpeed - snapshot.BaseSpeed) > 0.0001f
+				|| Mathf.Abs(copy.PlaySpeedMultiplier - snapshot.PlaySpeedMultiplier) > 0.0001f
+				|| Mathf.Abs(copy.Elapsed - snapshot.Elapsed) > 0.0001f
+				|| copy.Stopped != snapshot.Stopped
+				|| copy.Queue.Count != 1
+				|| copy.Queue[0].AnimHash != 0x2345
+				|| copy.HiddenSymbols.Count != 2
+				|| copy.HiddenSymbols[0] != 0x101
+				|| copy.OverrideFiles.Count != 1
+				|| copy.OverrideFiles[0].Name != "dupe_kanim"
+				|| copy.SymbolOverrides.Count != 1
+				|| copy.SymbolOverrides[0].SourceKanim != "tool_kanim"
+				|| copy.Effects.Count != 1
+				|| copy.Effects[0].EnableEvent != "LaserOn"
+				|| !copy.Effects[0].Enabled)
+			{
+				return UnitTestResult.Fail("Animation snapshot roundtrip changed data");
+			}
 
-			var copy = new AnimSyncPacket();
-			using (var reader = new BinaryReader(ms, System.Text.Encoding.UTF8, true))
-				copy.Deserialize(reader);
+			if (AnimationSnapshotCodec.Instance.TryDecode(null, out _))
+				return UnitTestResult.Fail("Null animation snapshot should not decode");
+			if (AnimationSnapshotCodec.Instance.TryDecode(new byte[] { 99, 0, 0 }, out _))
+				return UnitTestResult.Fail("Unknown animation snapshot version should not decode");
+			if (AnimationSnapshotCodec.Instance.TryDecode(new byte[] { 1, 0, 0, 0, 0 }, out _))
+				return UnitTestResult.Fail("Truncated animation snapshot should not decode");
 
-			if (copy.NetId != packet.NetId || copy.AnimHash != packet.AnimHash || copy.Mode != packet.Mode)
-				return UnitTestResult.Fail("Packet int fields did not roundtrip");
-			if (copy.Speed != packet.Speed || copy.ElapsedTime != packet.ElapsedTime)
-				return UnitTestResult.Fail("Packet float fields did not roundtrip");
-
-			return UnitTestResult.Pass("AnimSyncPacket serialize/deserialize roundtrip succeeded");
+			return UnitTestResult.Pass("Animation snapshot codec roundtrips and validates input");
 		}
 
-		[UnitTest(name: "Anim packets: bypass bulk queue", category: "Animation")]
-		public static UnitTestResult AnimPacketsBypassBulkQueue()
+		[UnitTest(name: "Animation sync: uses OxySync behaviour and snapshot field", category: "Animation")]
+		public static UnitTestResult UsesOxySyncBehaviour()
 		{
-			bool animSyncBulk = typeof(IBulkablePacket).IsAssignableFrom(typeof(AnimSyncPacket));
-			bool playAnimBulk = typeof(IBulkablePacket).IsAssignableFrom(typeof(PlayAnimPacket));
-			if (animSyncBulk || playAnimBulk)
-				return UnitTestResult.Fail("Animation packets still route through the bulk queue");
+			if (!typeof(AnimStateSyncer).IsSubclassOf(typeof(NetworkBehaviour)))
+				return UnitTestResult.Fail("AnimStateSyncer is not an OxySync NetworkBehaviour");
 
-			return UnitTestResult.Pass("AnimSyncPacket and PlayAnimPacket send directly");
+			var field = typeof(AnimStateSyncer).GetField("_snapshotBlob", BindingFlags.Instance | BindingFlags.NonPublic);
+			if (field == null || field.GetCustomAttribute<SyncVarAttribute>() == null)
+				return UnitTestResult.Fail("AnimStateSyncer has no [SyncVar] snapshot field");
+
+			if (typeof(AnimStateSyncer).GetMethod("CmdRequestSnapshot", BindingFlags.Instance | BindingFlags.NonPublic) == null)
+				return UnitTestResult.Fail("AnimStateSyncer has no snapshot request command");
+
+			return UnitTestResult.Pass("AnimStateSyncer is an OxySync NetworkBehaviour with snapshot sync and pull support");
 		}
 
-		[UnitTest(name: "Anim sync: non-minion snapshots use coordinator", category: "Animation")]
-		public static UnitTestResult NonMinionSnapshotsUseCoordinator()
-		{
-			bool perEntityHeartbeat = typeof(IRender1000ms).IsAssignableFrom(typeof(AnimStateSyncer));
-			if (perEntityHeartbeat)
-				return UnitTestResult.Fail("AnimStateSyncer still runs its own 1000ms heartbeat");
-
-			return UnitTestResult.Pass("AnimStateSyncer relies on the shared coordinator");
-		}
-
-		[UnitTest(name: "Anim sync: non-minion entities discoverable", category: "Animation")]
+		[UnitTest(name: "Animation sync: entities discoverable", category: "Animation")]
 		public static UnitTestResult NonMinionAnimEntitiesDiscoverable()
 		{
-			var identities = NetworkIdentityRegistry.AllIdentities;
-			foreach (var id in identities)
+			foreach (var id in NetworkIdentityRegistry.AllIdentities)
 			{
-				if (id.gameObject.GetComponent<KPrefabID>()?.HasTag(GameTags.BaseMinion) ?? false)
+				if (!id.gameObject.TryGetComponent<KBatchedAnimController>(out _))
 					continue;
-				if (!id.gameObject.TryGetComponent<KBatchedAnimController>(out var _))
+				if (!AnimSyncEligibility.IsAnimatedEntity(id.gameObject))
 					continue;
-				if (!id.gameObject.TryGetComponent<AnimStateSyncer>(out var _))
+				if (!id.gameObject.TryGetComponent<AnimStateSyncer>(out _))
 					return UnitTestResult.Fail($"Entity '{id.gameObject.name}' is missing AnimStateSyncer");
-				if (!AnimSyncEligibility.IsAnimatedNonMinion(id.gameObject))
-					return UnitTestResult.Fail($"Entity '{id.gameObject.name}' should not have AnimStateSyncer");
 
-				return UnitTestResult.Pass($"Entity '{id.gameObject.name}' is sync-eligible");
+				return UnitTestResult.Pass($"Entity '{id.gameObject.name}' is animation-sync-eligible");
 			}
 
-			return UnitTestResult.Fail("No non-minion animated network entities found");
-		}
-
-		[UnitTest(name: "Anim resync request packet: roundtrip", category: "Animation")]
-		public static UnitTestResult AnimResyncRequestPacketRoundtrip()
-		{
-			var packet = new AnimResyncRequestPacket
-			{
-				RequesterId = 99,
-				NetIds = [11, 22, 33]
-			};
-
-			using var ms = new MemoryStream();
-			using (var writer = new BinaryWriter(ms, System.Text.Encoding.UTF8, true))
-				packet.Serialize(writer);
-
-			ms.Position = 0;
-
-			var copy = new AnimResyncRequestPacket();
-			using (var reader = new BinaryReader(ms, System.Text.Encoding.UTF8, true))
-				copy.Deserialize(reader);
-
-			if (copy.RequesterId != packet.RequesterId)
-				return UnitTestResult.Fail("RequesterId did not roundtrip");
-			if (!copy.NetIds.SequenceEqual(packet.NetIds))
-				return UnitTestResult.Fail("NetId list did not roundtrip");
-
-			return UnitTestResult.Pass("AnimResyncRequestPacket serialize/deserialize roundtrip succeeded");
+			return UnitTestResult.Fail("No animated network entities found");
 		}
 	}
 }

@@ -1,93 +1,62 @@
 ﻿using HarmonyLib;
-using Klei.AI;
 using ONI_Together.DebugTools;
-using ONI_Together.Misc;
 using ONI_Together.Networking;
 using ONI_Together.Networking.Components;
-using ONI_Together.Networking.Packets.Animation;
-using ONI_Together.Networking.Packets.Core;
-using ONI_Together.Networking.Packets.DuplicantActions;
 using System;
-using System.Linq;
 using Shared.Profiling;
-using static STRINGS.UI.CLUSTERMAP.ROCKETS;
 
 namespace ONI_Together.Patches.KleiPatches
 {
-	class KAnimControllerBase_Patches
+	// Animation mutation hooks follow KAnimControllerBase.Play/Queue/ClearQueue/Stop/
+	// StartQueuedAnim and KBatchedAnimController.TriggerStop (decomp: KAnimControllerBase.cs,
+	// KBatchedAnimController.cs). Clients block local writes and apply the host snapshot instead.
+	internal class KAnimControllerBase_Patches
 	{
-		/// Playing Overrides
+		private static bool InInternalStop;
 
-		static bool _allowedToPlayAnims = false;
-		public static void AllowAnims() => _allowedToPlayAnims = true;
-		public static void ForbidAnims() => _allowedToPlayAnims = false;
-		public static bool CanPlayAnims => true;
-
-		private static bool CanPlayForInstance(KAnimControllerBase instance)
+		private static bool CanMutateLocally(KAnimControllerBase instance)
 		{
-			if (!MultiplayerSession.InActiveSession || !MultiplayerSession.IsClient)
+			try
+			{
+				if (!MultiplayerSession.InActiveSession || !MultiplayerSession.IsClient)
+					return true;
+				if (AnimStateSyncer.IsApplyingSnapshot || InInternalStop)
+					return true;
+				if (instance == null)
+					return true;
+				return !instance.TryGetComponent<AnimStateSyncer>(out var syncer)
+					|| syncer == null
+					|| !syncer.IsReady;
+			}
+			catch (Exception)
+			{
 				return true;
-			if (_allowedToPlayAnims)
-				return true;
-			if (instance != null && instance.gameObject != null &&
-				instance.gameObject.TryGetComponent<KPrefabID>(out var id) &&
-				id.HasTag(GameTags.BaseMinion))
-				return false;
-			return true;
+			}
 		}
 
-
-
-		///Play() has internal calls to "Queue", prevent duplicate entries
-		static bool LockAnimSending = false;
-		static void Unlock() => LockAnimSending = false;
-		static void SendAnimPacketToClients(KAnimControllerBase __instance, bool queueing, HashedString[] anims, KAnim.PlayMode mode = KAnim.PlayMode.Once, float speed = 1f, float time_offset = 0f)
+		private static void NotifyHost(KAnimControllerBase instance)
 		{
-			using var _ = Profiler.Scope();
-
-			if (!MultiplayerSession.InActiveSession || MultiplayerSession.IsClient)
-				return;
-			if (__instance.gameObject.IsNullOrDestroyed() || !__instance.gameObject.TryGetComponent<KPrefabID>(out var id))
-				return;
-
-			// Doors too: a client's duplicants do not walk through doors, so its doors never open by themselves,
-			// and the building anim sync only checks each building about once a second and sends at most every 2 seconds
-			bool door = __instance.GetComponent<Door>() != null;
-			if (!id.HasTag(GameTags.BaseMinion) && !id.HasTag(GameTags.Creature) && !door) // Allow BaseMinion, Creature and doors
-				return;
-
-			int netId = __instance.GetNetId();
-			if (netId == 0 && door)
-				return;
-			if(netId == 0)
+			try
 			{
-				DebugConsole.LogWarning("no netId found on " + __instance.GetProperName());
-				return;
+				if (AnimStateSyncer.IsApplyingSnapshot)
+					return;
+				AnimStateSyncer.NotifyHostChanged(instance);
 			}
-
-			if (LockAnimSending)
-				return;
-
-			LockAnimSending = true;
-			PacketSender.SendToAllClients(new PlayAnimPacket(netId, anims, queueing,mode,speed,time_offset));
+			catch (Exception ex)
+			{
+				DebugConsole.LogError($"[KAnimControllerBase_Patches.NotifyHost] {ex}");
+			}
 		}
 
 		[HarmonyPatch(typeof(KAnimControllerBase), nameof(KAnimControllerBase.Play), [typeof(HashedString), typeof(KAnim.PlayMode), typeof(float), typeof(float)])]
 		public class KAnimControllerBase_Play_Patch
 		{
-			public static bool Prefix(KAnimControllerBase __instance, HashedString anim_name, KAnim.PlayMode mode, float speed, float time_offset)
+			public static bool Prefix(KAnimControllerBase __instance)
 			{
 				using var _ = Profiler.Scope();
-
 				try
 				{
-					if (!MultiplayerSession.InActiveSession)
-						return true;
-					if (__instance.IsNullOrDestroyed() || !__instance.enabled) return CanPlayAnims;
-
-					if(MultiplayerSession.IsHost)
-						SendAnimPacketToClients(__instance, false, [anim_name],mode,speed,time_offset);
-					return CanPlayForInstance(__instance);
+					return CanMutateLocally(__instance);
 				}
 				catch (Exception ex)
 				{
@@ -96,24 +65,21 @@ namespace ONI_Together.Patches.KleiPatches
 				}
 			}
 
-			public static void Postfix(KAnimControllerBase __instance) => Unlock();
+			public static void Postfix(KAnimControllerBase __instance)
+			{
+				NotifyHost(__instance);
+			}
 		}
 
 		[HarmonyPatch(typeof(KAnimControllerBase), nameof(KAnimControllerBase.Play), [typeof(HashedString[]), typeof(KAnim.PlayMode)])]
 		public class KAnimControllerBase_PlayRange_Patch
 		{
-			public static bool Prefix(KAnimControllerBase __instance, HashedString[] anim_names, KAnim.PlayMode mode)
+			public static bool Prefix(KAnimControllerBase __instance)
 			{
 				using var _ = Profiler.Scope();
-
 				try
 				{
-					if (!MultiplayerSession.InActiveSession)
-						return true;
-					if (__instance.IsNullOrDestroyed() || !__instance.enabled) return CanPlayAnims;
-					if (MultiplayerSession.IsHost)
-						SendAnimPacketToClients(__instance, false, anim_names, mode);
-					return CanPlayForInstance(__instance);
+					return CanMutateLocally(__instance);
 				}
 				catch (Exception ex)
 				{
@@ -122,24 +88,21 @@ namespace ONI_Together.Patches.KleiPatches
 				}
 			}
 
-			public static void Postfix(KAnimControllerBase __instance) => Unlock();
+			public static void Postfix(KAnimControllerBase __instance)
+			{
+				NotifyHost(__instance);
+			}
 		}
 
 		[HarmonyPatch(typeof(KAnimControllerBase), nameof(KAnimControllerBase.Queue))]
 		public class KAnimControllerBase_Queue_Patch
 		{
-			public static bool Prefix(KAnimControllerBase __instance, HashedString anim_name, KAnim.PlayMode mode, float speed, float time_offset)
+			public static bool Prefix(KAnimControllerBase __instance)
 			{
 				using var _ = Profiler.Scope();
-
 				try
 				{
-					if (!MultiplayerSession.InActiveSession)
-						return true;
-					if (__instance.IsNullOrDestroyed() || !__instance.enabled) return CanPlayAnims;
-					if (MultiplayerSession.IsHost)
-						SendAnimPacketToClients(__instance, true, [anim_name], mode, speed, time_offset);
-					return CanPlayForInstance(__instance);
+					return CanMutateLocally(__instance);
 				}
 				catch (Exception ex)
 				{
@@ -148,68 +111,144 @@ namespace ONI_Together.Patches.KleiPatches
 				}
 			}
 
-			public static void Postfix(KAnimControllerBase __instance) => Unlock();
-		}
-
-		/// Kanim Overrides
-
-		private static bool TogglingOverrideFromPacket = false;
-		internal static void AddKanimOverride(KAnimControllerBase kbac, string kanim, float priority)
-		{
-			using var _ = Profiler.Scope();
-
-			TogglingOverrideFromPacket = true;
-			if (Assets.TryGetAnim(kanim, out var anim))
+			public static void Postfix(KAnimControllerBase __instance)
 			{
-				kbac.AddAnimOverrides(anim, priority);
+				NotifyHost(__instance);
 			}
-			else
-				DebugConsole.LogWarning("could not find anim " + kanim);
-
-			TogglingOverrideFromPacket = false;
 		}
 
-		internal static void RemoveKanimOverride(KAnimControllerBase kbac, string kanim)
+		[HarmonyPatch(typeof(KAnimControllerBase), nameof(KAnimControllerBase.ClearQueue))]
+		public class KAnimControllerBase_ClearQueue_Patch
 		{
-			using var _ = Profiler.Scope();
-
-			TogglingOverrideFromPacket = true;
-			if (Assets.TryGetAnim(kanim, out var anim))
+			public static bool Prefix(KAnimControllerBase __instance)
 			{
-				kbac.RemoveAnimOverrides(anim);
+				return CanMutateLocally(__instance);
 			}
-			else
-				DebugConsole.LogWarning("could not find anim " + kanim);
-			TogglingOverrideFromPacket = false;
+
+			public static void Postfix(KAnimControllerBase __instance)
+			{
+				NotifyHost(__instance);
+			}
 		}
 
+		[HarmonyPatch(typeof(KAnimControllerBase), nameof(KAnimControllerBase.Stop))]
+		public class KAnimControllerBase_Stop_Patch
+		{
+			public static bool Prefix(KAnimControllerBase __instance, out bool __state)
+			{
+				__state = InInternalStop;
+				return CanMutateLocally(__instance);
+			}
+
+			public static void Postfix(KAnimControllerBase __instance, bool __state)
+			{
+				InInternalStop = __state;
+				NotifyHost(__instance);
+			}
+		}
+
+		[HarmonyPatch(typeof(KBatchedAnimController), nameof(KBatchedAnimController.TriggerStop))]
+		public class KBatchedAnimController_TriggerStop_Patch
+		{
+			public static bool Prefix()
+			{
+				InInternalStop = true;
+				return true;
+			}
+
+			public static void Finalizer()
+			{
+				InInternalStop = false;
+			}
+		}
+
+		[HarmonyPatch(typeof(KAnimControllerBase), nameof(KAnimControllerBase.StartQueuedAnim))]
+		public class KAnimControllerBase_StartQueuedAnim_Patch
+		{
+			public static void Postfix(KAnimControllerBase __instance)
+			{
+				NotifyHost(__instance);
+			}
+		}
+
+		[HarmonyPatch(typeof(KAnimControllerBase), "set_PlaySpeedMultiplier")]
+		public class KAnimControllerBase_SetPlaySpeedMultiplier_Patch
+		{
+			public static bool Prefix(KAnimControllerBase __instance)
+			{
+				return CanMutateLocally(__instance);
+			}
+
+			public static void Postfix(KAnimControllerBase __instance)
+			{
+				NotifyHost(__instance);
+			}
+		}
+
+		[HarmonyPatch(typeof(KAnimControllerBase), "set_PlayMode")]
+		public class KAnimControllerBase_SetPlayMode_Patch
+		{
+			public static bool Prefix(KAnimControllerBase __instance)
+			{
+				return CanMutateLocally(__instance);
+			}
+
+			public static void Postfix(KAnimControllerBase __instance)
+			{
+				NotifyHost(__instance);
+			}
+		}
+
+		[HarmonyPatch(typeof(KAnimControllerBase), nameof(KAnimControllerBase.SetSymbolVisiblity))]
+		public class KAnimControllerBase_SetSymbolVisiblity_Patch
+		{
+			public static bool Prefix(KAnimControllerBase __instance)
+			{
+				return CanMutateLocally(__instance);
+			}
+
+			public static void Postfix(KAnimControllerBase __instance)
+			{
+				NotifyHost(__instance);
+			}
+		}
+
+		[HarmonyPatch(typeof(KAnimControllerBase), nameof(KAnimControllerBase.BatchSetSymbolsVisiblity))]
+		public class KAnimControllerBase_BatchSetSymbolsVisiblity_Patch
+		{
+			public static bool Prefix(KAnimControllerBase __instance)
+			{
+				return CanMutateLocally(__instance);
+			}
+
+			public static void Postfix(KAnimControllerBase __instance)
+			{
+				NotifyHost(__instance);
+			}
+		}
 
 		[HarmonyPatch(typeof(KAnimControllerBase), nameof(KAnimControllerBase.AddAnimOverrides))]
 		public class KAnimControllerBase_AddAnimOverrides_Patch
 		{
-			public static bool Prefix(KAnimControllerBase __instance, KAnimFile kanim_file, float priority = 0f)
+			public static bool Prefix(KAnimControllerBase __instance, KAnimFile kanim_file)
 			{
 				using var _ = Profiler.Scope();
-
 				try
 				{
-					if (!MultiplayerSession.InActiveSession) return kanim_file != null;
-
-					//leave to minions for now, potentially remove later
-					if (!__instance.HasTag(GameTags.BaseMinion))
-						return kanim_file != null;
-
-					if (MultiplayerSession.IsClient)
-						return TogglingOverrideFromPacket;
-
-					PacketSender.SendToAllClients(new ToggleAnimOverridePacket(__instance.gameObject, kanim_file, priority));
+					if (!CanMutateLocally(__instance))
+						return false;
 					return kanim_file != null;
 				}
 				catch (Exception ex)
 				{
 					DebugConsole.LogError($"[KAnimControllerBase_AddAnimOverrides_Patch.Prefix] {ex}");
-					return kanim_file != null;
+					return true;
 				}
+			}
+
+			public static void Postfix(KAnimControllerBase __instance)
+			{
+				NotifyHost(__instance);
 			}
 		}
 
@@ -219,49 +258,22 @@ namespace ONI_Together.Patches.KleiPatches
 			public static bool Prefix(KAnimControllerBase __instance, KAnimFile kanim_file)
 			{
 				using var _ = Profiler.Scope();
-
 				try
 				{
-					if (!MultiplayerSession.InActiveSession) return kanim_file != null;
-
-					//leave to minions for now, potentially remove later
-					if (!__instance.HasTag(GameTags.BaseMinion))
-						return kanim_file != null;
-
-					if (MultiplayerSession.IsClient)
-						return TogglingOverrideFromPacket;
-
-					PacketSender.SendToAllClients(new ToggleAnimOverridePacket(__instance.gameObject, kanim_file));
+					if (!CanMutateLocally(__instance))
+						return false;
 					return kanim_file != null;
 				}
 				catch (Exception ex)
 				{
 					DebugConsole.LogError($"[KAnimControllerBase_RemoveAnimOverrides_Patch.Prefix] {ex}");
-					return kanim_file != null;
+					return true;
 				}
 			}
-		}
 
-		/// Symbol Visibility
-
-		[HarmonyPatch(typeof(KAnimControllerBase), nameof(KAnimControllerBase.SetSymbolVisiblity))]
-		public class KAnimControllerBase_SetSymbolVisiblity_Patch
-		{
-			public static void Prefix(KAnimControllerBase __instance, KAnimHashedString symbol, bool is_visible)
+			public static void Postfix(KAnimControllerBase __instance)
 			{
-				using var _ = Profiler.Scope();
-
-				try
-				{
-					if (!Utils.IsHostMinion(__instance))
-						return;
-
-					PacketSender.SendToAllClients(new SymbolVisibilityTogglePacket(__instance, symbol, is_visible));
-				}
-				catch (Exception ex)
-				{
-					DebugConsole.LogError($"[KAnimControllerBase_SetSymbolVisiblity_Patch.Prefix] {ex}");
-				}
+				NotifyHost(__instance);
 			}
 		}
 	}
