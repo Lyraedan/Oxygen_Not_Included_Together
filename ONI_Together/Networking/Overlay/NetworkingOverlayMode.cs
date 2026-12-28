@@ -777,7 +777,12 @@ namespace ONI_Together.Networking.Overlay
 			{
 				byte worldId = Grid.WorldIdx[cell];
 				if (worldId != byte.MaxValue)
-					result = GetChunkColor(WorldChunkHelper.GetGroupId(worldId, cell));
+				{
+					int groupId = WorldChunkHelper.GetGroupId(worldId, cell);
+					result = OxyAuditSyncer.Instance?.Findings.ConfirmedGroups.Contains(groupId) == true
+						? new Color(0.9f, 0.1f, 0.1f, 0.5f)
+						: GetChunkColor(groupId);
+				}
 			}
 
 			if (inViewport)

@@ -543,6 +543,11 @@ namespace ONI_Together.Networking.OxySync.Components
             set.Add(behaviour);
         }
 
+        internal IReadOnlyCollection<ISyncBehaviour> GetBehavioursInGroup(int groupId)
+        {
+            return _behavioursByGroup.TryGetValue(groupId, out var set) ? set : Array.Empty<ISyncBehaviour>();
+        }
+
         private void RemoveBehaviourFromGroupIndex(ISyncBehaviour behaviour, int groupId)
         {
             if (_behavioursByGroup.TryGetValue(groupId, out var set))

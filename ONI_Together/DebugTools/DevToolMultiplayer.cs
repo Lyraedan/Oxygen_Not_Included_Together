@@ -218,6 +218,12 @@ namespace ONI_Together.DebugTools
                     ImGui.EndTabItem();
                 }
 
+                if (ImGui.BeginTabItem("OxyAudit"))
+                {
+                    DrawOxyAuditTab();
+                    ImGui.EndTabItem();
+                }
+
                 ImGui.EndTabBar();
             }
 
@@ -913,6 +919,29 @@ namespace ONI_Together.DebugTools
         private void DrawOxyReconTab()
         {
             _oxyReconPanel.Draw();
+        }
+
+        private void DrawOxyAuditTab()
+        {
+            var audit = OxyAuditSyncer.Instance;
+            if (audit == null || !MultiplayerSession.IsClient)
+            {
+                ImGui.TextDisabled("Run this on a client. It compares the storages in view with the host.");
+                return;
+            }
+
+            bool enabled = audit.Enabled;
+            if (ImGui.Checkbox("Check storages in view", ref enabled))
+                audit.SetEnabled(enabled);
+            ImGui.Text($"Chunks checked: {audit.ChunksChecked}, with differences: {audit.ChunksDifferent}");
+            ImGui.TextDisabled("Confirmed chunks are red in the network overlay.");
+            ImGui.Separator();
+
+            foreach (var finding in audit.Findings.All)
+            {
+                if (finding.Confirmed)
+                    ImGui.TextWrapped(OxyAuditSyncer.Describe(finding));
+            }
         }
 
         private void DrawOxySyncTab()

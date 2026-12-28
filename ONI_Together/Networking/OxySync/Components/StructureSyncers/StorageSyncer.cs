@@ -10,6 +10,7 @@ namespace ONI_Together.Networking.OxySync.Components
     public class StorageSyncer : NetworkBehaviour
     {
         private Storage _storage;
+        internal Storage Storage => _storage;
         private bool _storageDirty;
         private float _syncTimer;
         private byte[] _lastAppliedStorageBlob;
