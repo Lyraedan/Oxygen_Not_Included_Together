@@ -98,14 +98,20 @@ namespace ONI_Together.Patches.World
         }
     }
 
-    // The only fabricator with a product visual (ComplexRecipe.SetFabricationAnim)
-    [HarmonyPatch(typeof(MicrobeMusher), nameof(MicrobeMusher.OnSpawn))]
-    public static class MicrobeMusherSpawnPatch
+    // Only the Microbe Musher shows its product in the base game, but modded buildings can do it too.
+    [HarmonyPatch(typeof(ComplexFabricator), nameof(ComplexFabricator.OnSpawn))]
+    public static class FabricationVisualSpawnPatch
     {
-        public static void Postfix(MicrobeMusher __instance)
+        public static void Postfix(ComplexFabricator __instance)
         {
             using var _ = Profiler.Scope();
-            __instance.gameObject.AddOrGet<FabricationVisualSyncer>();
+            foreach (var recipe in __instance.GetRecipes())
+            {
+                if (recipe.FabricationVisualizer == null)
+                    continue;
+                __instance.gameObject.AddOrGet<FabricationVisualSyncer>();
+                return;
+            }
         }
     }
 
