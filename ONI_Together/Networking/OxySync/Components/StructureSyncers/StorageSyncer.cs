@@ -12,6 +12,7 @@ namespace ONI_Together.Networking.OxySync.Components
         private Storage _storage;
         private bool _storageDirty;
         private float _syncTimer;
+        private int _storageChangeHandle;
         private byte[] _lastAppliedStorageBlob;
         private const float STORAGE_SYNC_DELAY = 0.2f;
 
@@ -25,7 +26,8 @@ namespace ONI_Together.Networking.OxySync.Components
 
             if (_storage != null)
 			{
-                _storage.OnStorageChange += OnLocalStorageChanged;
+                // Storage.OnStorageChange is not raised when only part of a stack is taken.
+                _storageChangeHandle = _storage.Subscribe((int)GameHashes.OnStorageChange, OnLocalStorageChanged);
 				// Populate the first authoritative snapshot even when the storage was
 				// already filled before the multiplayer session became active.
 				_storageDirty = true;
@@ -35,12 +37,12 @@ namespace ONI_Together.Networking.OxySync.Components
         public override void OnCleanUp()
         {
             if (_storage != null)
-                _storage.OnStorageChange -= OnLocalStorageChanged;
+                _storage.Unsubscribe(ref _storageChangeHandle);
 
             base.OnCleanUp();
         }
 
-        private void OnLocalStorageChanged(GameObject _)
+        private void OnLocalStorageChanged(object _)
         {
             _storageDirty = true;
         }
