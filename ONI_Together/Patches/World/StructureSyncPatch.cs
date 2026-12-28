@@ -145,4 +145,41 @@ namespace ONI_Together.Patches.World
             __instance.gameObject.AddOrGet<PrintingPodSyncer>();
         }
     }
+
+    [HarmonyPatch(typeof(ClusterTelescope.ClusterTelescopeWorkable), nameof(ClusterTelescope.ClusterTelescopeWorkable.OnSpawn))]
+    public static class ClusterTelescopeSyncPatch
+    {
+        public static void Postfix(ClusterTelescope.ClusterTelescopeWorkable __instance)
+        {
+            using var _ = Profiler.Scope();
+            __instance.gameObject.AddOrGet<ClusterTelescopeSyncer>();
+        }
+    }
+
+    [HarmonyPatch(typeof(ClusterTelescope.ClusterTelescopeWorkable), nameof(ClusterTelescope.ClusterTelescopeWorkable.OnWorkTick))]
+    public static class ClusterTelescopeWorkTickPatch
+    {
+        // Keep this tick's hex: the ClusterFogOfWarRevealed transition can switch the telescope to its next target.
+        public static void Prefix(ClusterTelescope.ClusterTelescopeWorkable __instance, out AxialI? __state)
+        {
+            using var _ = Profiler.Scope();
+            __state = null;
+            if (!MultiplayerSession.IsHostInSession)
+                return;
+
+            AxialI target = __instance.m_telescope.GetAnalyzeTarget();
+            if (!__instance.m_fowManager.IsLocationRevealed(target))
+                __state = target;
+        }
+
+        public static void Postfix(ClusterTelescope.ClusterTelescopeWorkable __instance, AxialI? __state)
+        {
+            using var _ = Profiler.Scope();
+            if (!__state.HasValue || !__instance.m_fowManager.IsLocationRevealed(__state.Value))
+                return;
+
+            if (__instance.TryGetComponent(out ClusterTelescopeSyncer syncer))
+                syncer.SendRevealed(__state.Value);
+        }
+    }
 }
