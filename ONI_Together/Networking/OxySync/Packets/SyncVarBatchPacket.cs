@@ -15,12 +15,14 @@ namespace ONI_Together.Networking.OxySync.Packets
         public int Count;
         public int[] FieldHashes;
         public Variant[] Values;
+        public uint[] Revisions;
         public long Timestamp;
 
         public SyncVarBatchPacket()
         {
             FieldHashes = System.Array.Empty<int>();
             Values = System.Array.Empty<Variant>();
+            Revisions = System.Array.Empty<uint>();
         }
 
         public SyncVarBatchPacket(int netId, int behaviourId, List<(int Hash, Variant Value)> updates)
@@ -30,6 +32,7 @@ namespace ONI_Together.Networking.OxySync.Packets
             Count = updates.Count;
             FieldHashes = new int[updates.Count];
             Values = new Variant[updates.Count];
+            Revisions = new uint[updates.Count];
             for (int i = 0; i < updates.Count; i++)
             {
                 FieldHashes[i] = updates[i].Hash;
@@ -47,6 +50,7 @@ namespace ONI_Together.Networking.OxySync.Packets
             {
                 writer.Write(FieldHashes[i]);
                 Values[i].Write(writer);
+                writer.Write(Revisions[i]);
             }
         }
 
@@ -58,10 +62,12 @@ namespace ONI_Together.Networking.OxySync.Packets
             Count = reader.ReadInt32();
             FieldHashes = new int[Count];
             Values = new Variant[Count];
+            Revisions = new uint[Count];
             for (int i = 0; i < Count; i++)
             {
                 FieldHashes[i] = reader.ReadInt32();
                 Values[i] = Variant.Read(reader);
+                Revisions[i] = reader.ReadUInt32();
             }
         }
 
@@ -79,6 +85,9 @@ namespace ONI_Together.Networking.OxySync.Packets
             for (int i = 0; i < Count; i++)
             {
                 int hash = FieldHashes[i];
+                if (!OxySyncManager.TryAcceptSyncVar(NetId, BehaviourId, hash, Revisions[i]))
+                    continue;
+
                 var val = Values[i];
 
                 for (int j = 0; j < fieldCount; j++)

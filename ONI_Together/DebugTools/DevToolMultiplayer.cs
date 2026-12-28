@@ -60,6 +60,7 @@ namespace ONI_Together.DebugTools
 
         // Unit testing
         private string unitTestSelectedCategory = "All";
+        private string unitTestSearch = string.Empty;
         private bool unitTestAutoRun = false;
         private float unitTestAutoRunInterval = 2.0f;
         private float unitTestAutoRunTimer = 0f;
@@ -483,6 +484,12 @@ namespace ONI_Together.DebugTools
             }
 
             ImGui.SameLine();
+            ImGui.SetNextItemWidth(220);
+            ImGui.InputTextWithHint("##UnitTestSearch", "Search tests...", ref unitTestSearch, 128);
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("Filter tests by name or category. Applies together with the selected category.");
+
+            ImGui.SameLine();
             var tests = UnitTestRegistry.Tests;
             int passed = tests.Count(t => t.IsPassed);
             int failed = tests.Count(t => t.IsFailed);
@@ -527,6 +534,10 @@ namespace ONI_Together.DebugTools
                 foreach (var test in UnitTestRegistry.Tests)
                 {
                     if (unitTestSelectedCategory != "All" && test.Category != unitTestSelectedCategory)
+                        continue;
+                    if (!string.IsNullOrEmpty(unitTestSearch)
+                        && test.Name.IndexOf(unitTestSearch, StringComparison.OrdinalIgnoreCase) < 0
+                        && test.Category.IndexOf(unitTestSearch, StringComparison.OrdinalIgnoreCase) < 0)
                         continue;
 
                     ImGui.PushID(test.Name);
@@ -922,6 +933,8 @@ namespace ONI_Together.DebugTools
                 ImGui.TextColored(new Vector4(1f, 0.3f, 0.3f, 1f), "OxySyncManager not initialized");
                 return;
             }
+
+            ImGui.Text($"Stale updates rejected: {OxySyncManager.StaleUpdatesRejected}   Repairs sent: {OxySyncManager.RepairsSent}   Out-of-group repairs skipped: {OxySyncManager.RepairsSkippedOutOfGroup}");
 
             if (ImGui.CollapsingHeader("Interest Groups", ImGuiTreeNodeFlags.DefaultOpen))
             {

@@ -17,6 +17,7 @@ namespace ONI_Together.Networking.OxySync.Packets
         public int FieldHash;
         public Variant Value;
         public long Timestamp;
+        public uint Revision;
 
         public void Serialize(BinaryWriter writer)
         {
@@ -25,6 +26,7 @@ namespace ONI_Together.Networking.OxySync.Packets
             writer.Write(FieldHash);
             Value.Write(writer);
             writer.Write(Timestamp);
+            writer.Write(Revision);
         }
 
         public void Deserialize(BinaryReader reader)
@@ -34,6 +36,7 @@ namespace ONI_Together.Networking.OxySync.Packets
             FieldHash = reader.ReadInt32();
             Value = Variant.Read(reader);
             Timestamp = reader.ReadInt64();
+            Revision = reader.ReadUInt32();
         }
 
         public void OnDispatched()
@@ -43,6 +46,9 @@ namespace ONI_Together.Networking.OxySync.Packets
             if (MultiplayerSession.IsHost) return;
 
             if (!SyncBehaviourResolver.TryResolve(NetId, BehaviourId, out var behaviour))
+                return;
+
+            if (!OxySyncManager.TryAcceptSyncVar(NetId, BehaviourId, FieldHash, Revision))
                 return;
 
             behaviour.RefreshSyncVars();
