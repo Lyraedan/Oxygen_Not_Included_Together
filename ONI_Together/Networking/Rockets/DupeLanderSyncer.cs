@@ -8,12 +8,11 @@ using UnityEngine;
 namespace ONI_Together.Networking.Rockets
 {
 	/// <summary>
-	/// The OxySync behaviour of a lander that brings a dupe down (CargoDropperMinion): an escape pod (EscapePodConfig) or
-	/// the Pioneer module's lander (PioneerLanderConfig). A client's dupe comes out when the host's does and gets the
-	/// host's NetId before the host's packets about it come; until then a client's lander waits just above the ground.
-	/// A habitat destroyed in space puts its dupes in pods, and a client makes the host's (see <see cref="RocketSyncer"/>,
-	/// RpcPods); each peer picks a random landing cell for a pod, so the host's is a SyncVar. A Pioneer lander lands where
-	/// its player put it (see <see cref="LanderDeploySyncer"/>).
+	/// The OxySync behaviour of a lander that brings a dupe down (CargoDropperMinion): an escape pod (EscapePodConfig).
+	/// A client's dupe comes out when the host's does and gets the host's NetId before the host's packets about it come;
+	/// until then a client's lander waits just above the ground. A habitat destroyed in space puts its dupes in pods, and
+	/// a client makes the host's (see <see cref="RocketSyncer"/>, RpcPods); each peer picks a random landing cell for a
+	/// pod, so the host's is a SyncVar.
 	/// </summary>
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
@@ -51,10 +50,7 @@ namespace ONI_Together.Networking.Rockets
 
 		public void Sim200ms(float dt)
 		{
-			if (!inSession || isServer)
-				return;
-			// a Pioneer lander in its module waits for its deploy (LanderDeploySyncer)
-			if (GameClient.State != ClientState.InGame || gameObject.HasTag(GameTags.Stored))
+			if (!inSession || isServer || GameClient.State != ClientState.InGame)
 				return;
 			// SyncVars go out when they change: a lander that appears here later (a join, a hard sync) asks for them once
 			if (!askedHost)
@@ -63,8 +59,7 @@ namespace ONI_Together.Networking.Rockets
 				CallCommand(nameof(CmdResend));
 				return;
 			}
-			// the host's dupe is out and this lander still holds its copy: it missed the RPC, or got its dupe only later
-			// (a client that came in while the host's dupe walked to its Pioneer lander)
+			// the host's dupe is out and this lander still holds its copy: it missed the RPC
 			if (_released != 0 && _landCell >= 0 && HoldsDupe)
 				Release(_released);
 		}
@@ -89,18 +84,6 @@ namespace ONI_Together.Networking.Rockets
 				pod.flightAnimOffset = HoldOffset;
 				pod.ResetAnimPosition();
 			}
-		}
-
-		/// <summary>
-		/// Every tick of a Pioneer lander's landing (CargoLander.StatesInstance.LandingUpdate), on the cell its player
-		/// chose. A client's lander that still holds its dupe does not touch down.
-		/// </summary>
-		public void OnLandingTick(CargoLander.StatesInstance lander)
-		{
-			if (isServer || lander.flightAnimOffset >= HoldOffset || !HoldsDupe)
-				return;
-			lander.flightAnimOffset = HoldOffset;
-			lander.ResetAnimPosition();
 		}
 
 		private void FollowLanding(TravellingCargoLander.StatesInstance pod)
@@ -179,9 +162,6 @@ namespace ONI_Together.Networking.Rockets
 					pod.flightAnimOffset = 0f; // touches down on its next tick
 				}
 			}
-			var lander = gameObject.GetSMI<CargoLander.StatesInstance>();
-			if (lander != null && lander.IsInsideState(lander.sm.landing))
-				lander.flightAnimOffset = 0f; // touches down on its next tick
 		}
 	}
 }

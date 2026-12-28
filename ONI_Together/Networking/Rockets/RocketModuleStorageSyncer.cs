@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using ONI_Together.Misc;
 using ONI_Together.Networking.Components;
@@ -82,6 +83,15 @@ namespace ONI_Together.Networking.Rockets
 			changed = true;
 			MarkAllDirty();
 		}
+
+		/// <summary>The cargo bay's Empty Storage button. On the host CallCommand runs CmdEmpty right here.</summary>
+		public void Empty() => CallCommand(nameof(CmdEmpty));
+
+		[Command]
+		private void CmdEmpty() => CallClientRpc(nameof(RpcDropped), BuildingUtils.EmptyStorage(storage));
+
+		[ClientRpc]
+		private void RpcDropped(int[] ids) => BuildingUtils.DropMirrored(storage, ids);
 
 		/// <summary>
 		/// The host's storage. A resend (another client joined) brings the same bytes in a new array, and a hook runs for
