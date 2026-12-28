@@ -5,11 +5,9 @@ namespace ONI_Together.Networking
 {
 	internal static class ProtocolCompatibility
 	{
-		// Version 4 adds per-field revisions to OxySync updates so out-of-order or replayed
-		// values cannot overwrite newer authoritative state, plus SyncAckPacket for repair.
 		// Version 3 repacks the cursor packet flags ushort so CursorState uses 6 bits
 		// (DragMode uses 2) to make room for management-menu cursor states.
-		public const int CurrentProtocolVersion = 4;
+		public const int CurrentProtocolVersion = 3;
 
 		private static int? _packetFingerprint;
 		private static string _modVersion;

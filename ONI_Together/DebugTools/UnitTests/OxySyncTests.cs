@@ -139,7 +139,6 @@ namespace ONI_Together.DebugTools.UnitTests
                 FieldHash = "health".GetHashCode(),
                 Value = (Variant)100f,
                 Timestamp = 987654321098L,
-                Revision = 42,
             };
 
             using var ms = new MemoryStream();
@@ -161,8 +160,6 @@ namespace ONI_Together.DebugTools.UnitTests
                 return UnitTestResult.Fail($"Float value mismatch: {output.Value.Float}");
             if (output.Timestamp != 987654321098L)
                 return UnitTestResult.Fail($"Timestamp mismatch: {output.Timestamp}");
-            if (output.Revision != 42)
-                return UnitTestResult.Fail($"Revision mismatch: {output.Revision}");
 
             return UnitTestResult.Pass("SyncVarPacket round-trips correctly");
         }
@@ -182,7 +179,6 @@ namespace ONI_Together.DebugTools.UnitTests
             {
                 Timestamp = 1234567890123L,
             };
-            input.Revisions = new uint[] { 7, 8, 9, 10 };
 
             using var ms = new MemoryStream();
             using (var w = new BinaryWriter(ms, Encoding.UTF8, true))
@@ -209,167 +205,8 @@ namespace ONI_Together.DebugTools.UnitTests
                 return UnitTestResult.Fail("String value 2 mismatch");
             if (output.Values[3].Int != 42)
                 return UnitTestResult.Fail("Int value 3 mismatch");
-            if (output.Revisions.Length != 4 || output.Revisions[0] != 7 || output.Revisions[3] != 10)
-                return UnitTestResult.Fail("Revisions mismatch");
 
             return UnitTestResult.Pass("SyncVarBatchPacket round-trips correctly");
-        }
-
-        [UnitTest(name: "Sync revisions reject stale and duplicate updates", category: "OxySync")]
-        public static UnitTestResult SyncRevisionsRejectStaleUpdates()
-        {
-            var host = new SyncRevisionTracker();
-            int field = "temperature".GetHashCode();
-
-            if (host.Allocate(field) != 1 || host.Allocate(field) != 2 || host.Allocate(field) != 3)
-                return UnitTestResult.Fail("Host revisions must increase monotonically per field");
-
-            var client = new SyncRevisionTracker();
-            if (!client.TryAccept(field, 3))
-                return UnitTestResult.Fail("Newest revision was rejected");
-            if (client.TryAccept(field, 2))
-                return UnitTestResult.Fail("Older revision was accepted after a newer one");
-            if (client.TryAccept(field, 3))
-                return UnitTestResult.Fail("Duplicate revision was accepted");
-            if (!client.TryAccept(field, 4))
-                return UnitTestResult.Fail("Newer revision was rejected");
-
-            int otherField = "mass".GetHashCode();
-            if (!client.TryAccept(otherField, 1))
-                return UnitTestResult.Fail("Revision watermark leaked between fields");
-
-            return UnitTestResult.Pass("Per-field revision watermarks reject stale and duplicate updates");
-        }
-
-        [UnitTest(name: "Sync outbox coalesces latest value per field", category: "OxySync")]
-        public static UnitTestResult SyncOutboxCoalescesLatestValue()
-        {
-            var outbox = new SyncOutbox();
-            var drained = new List<SyncOutbox.Entry>();
-
-            outbox.Enqueue(1, 10, 20, 30, (Variant)1f, 0, 100f, 128f);
-            outbox.Enqueue(1, 10, 20, 30, (Variant)2f, 0, 100f, 128f);
-            outbox.Enqueue(2, 10, 20, 30, (Variant)9f, 0, 100f, 128f);
-
-            if (outbox.PendingCount(1) != 1 || outbox.PendingCount(2) != 1)
-                return UnitTestResult.Fail("Outbox did not coalesce repeated fields");
-
-            int first = outbox.Drain(1, 100f, 256f, 128f, 64, drained);
-            if (first != 1 || drained.Count != 1 || Mathf.Abs(drained[0].Value.Float - 2f) > 0.001f)
-                return UnitTestResult.Fail("Outbox did not keep the newest queued value");
-
-            drained.Clear();
-            int second = outbox.Drain(2, 100f, 256f, 128f, 64, drained);
-            if (second != 1 || drained[0].Value.Float != 9f)
-                return UnitTestResult.Fail("Second client did not receive its own queued value");
-
-            return UnitTestResult.Pass("Outbox coalesces to the newest value per client and field");
-        }
-
-        [UnitTest(name: "Sync outbox defers when client budget is exhausted", category: "OxySync")]
-        public static UnitTestResult SyncOutboxBudgetDefers()
-        {
-            var outbox = new SyncOutbox();
-            var drained = new List<SyncOutbox.Entry>();
-            outbox.Enqueue(1, 10, 20, 30, (Variant)1f, 0, 100f, 1f);
-            outbox.Enqueue(1, 10, 20, 31, (Variant)2f, 0, 100f, 1f);
-
-            if (outbox.Drain(1, 100f, 1f, 1f, 64, drained) != 1)
-                return UnitTestResult.Fail("Budget should allow one update");
-            drained.Clear();
-            if (outbox.Drain(1, 100f, 1f, 1f, 64, drained) != 0)
-                return UnitTestResult.Fail("Budget should defer the second update");
-            if (outbox.PendingCount(1) != 1)
-                return UnitTestResult.Fail("Deferred update was not kept queued");
-            if (outbox.Drain(1, 102f, 1f, 1f, 64, drained) != 1)
-                return UnitTestResult.Fail("Deferred update was not sent after refill");
-
-            return UnitTestResult.Pass("Outbox defers updates until the client budget refills");
-        }
-
-        [UnitTest(name: "SyncAckPacket round-trip", category: "OxySync")]
-        public static UnitTestResult SyncAckPacketRoundTrip()
-        {
-            var input = new SyncAckPacket
-            {
-                SenderId = 123456789UL,
-                Count = 2,
-                NetIds = new[] { 10, 20 },
-                BehaviourIds = new[] { 1, 2 },
-                FieldHashes = new[] { 100, 200 },
-                Revisions = new uint[] { 3, 4 },
-            };
-
-            using var ms = new MemoryStream();
-            using (var w = new BinaryWriter(ms, Encoding.UTF8, true))
-                input.Serialize(w);
-
-            ms.Position = 0;
-            var output = new SyncAckPacket();
-            using (var r = new BinaryReader(ms, Encoding.UTF8, true))
-                output.Deserialize(r);
-
-            if (output.SenderId != input.SenderId || output.Count != 2)
-                return UnitTestResult.Fail("SyncAckPacket header mismatch");
-            if (output.NetIds[0] != 10 || output.BehaviourIds[1] != 2 || output.FieldHashes[1] != 200)
-                return UnitTestResult.Fail("SyncAckPacket field keys mismatch");
-            if (output.Revisions[0] != 3 || output.Revisions[1] != 4)
-                return UnitTestResult.Fail("SyncAckPacket revisions mismatch");
-
-            return UnitTestResult.Pass("SyncAckPacket round-trips correctly");
-        }
-
-        [UnitTest(name: "Sync repair backoff doubles and caps", category: "OxySync")]
-        public static UnitTestResult SyncRepairBackoffDoublesAndCaps()
-        {
-            var tracker = new SyncDeliveryTracker();
-            var repairs = new List<SyncDeliveryTracker.PendingRepair>();
-            tracker.RecordSent(1, 10, 20, 30, 1, 100f);
-
-            if (tracker.CollectDueRepairs(101f, 1.5f, 12f, repairs) != 0)
-                return UnitTestResult.Fail("Repair fired before the base timeout");
-            if (tracker.CollectDueRepairs(102f, 1.5f, 12f, repairs) != 1)
-                return UnitTestResult.Fail("Repair did not fire after the base timeout");
-
-            tracker.RecordRepairSent(1, 10, 20, 30, 2, 102f);
-            if (tracker.CollectDueRepairs(104.9f, 1.5f, 12f, repairs) != 0)
-                return UnitTestResult.Fail("Second repair did not back off to double the timeout");
-            if (tracker.CollectDueRepairs(105f, 1.5f, 12f, repairs) != 1)
-                return UnitTestResult.Fail("Second repair did not fire after the doubled timeout");
-
-            tracker.RecordRepairSent(1, 10, 20, 30, 3, 105f);
-            if (tracker.CollectDueRepairs(110.9f, 1.5f, 12f, repairs) != 0)
-                return UnitTestResult.Fail("Third repair did not back off to four times the timeout");
-            if (tracker.CollectDueRepairs(111f, 1.5f, 12f, repairs) != 1)
-                return UnitTestResult.Fail("Third repair did not fire after the backed-off timeout");
-
-            tracker.RecordRepairSent(1, 10, 20, 30, 4, 111f);
-            if (tracker.CollectDueRepairs(122.9f, 1.5f, 12f, repairs) != 0)
-                return UnitTestResult.Fail("Repair fired before the capped timeout");
-            if (tracker.CollectDueRepairs(123f, 1.5f, 12f, repairs) != 1)
-                return UnitTestResult.Fail("Repair did not fire at the capped timeout");
-            tracker.RecordRepairSent(1, 10, 20, 30, 5, 123f);
-            if (tracker.CollectDueRepairs(134.9f, 1.5f, 12f, repairs) != 0)
-                return UnitTestResult.Fail("Repair backoff exceeded its cap");
-
-            return UnitTestResult.Pass("Repair backoff doubles and caps per field");
-        }
-
-        [UnitTest(name: "Sync repairs respect per-player cap", category: "OxySync")]
-        public static UnitTestResult SyncRepairsRespectPerPlayerCap()
-        {
-            var tracker = new SyncDeliveryTracker();
-            tracker.RecordSent(1, 10, 20, 30, 1, 100f);
-            tracker.RecordSent(1, 10, 20, 31, 1, 100f);
-            tracker.RecordSent(2, 10, 20, 30, 1, 100f);
-            tracker.RecordSent(2, 10, 20, 31, 1, 100f);
-
-            var repairs = new List<SyncDeliveryTracker.PendingRepair>();
-            int collected = tracker.CollectDueRepairs(200f, 1.5f, 12f, repairs, 10, 1);
-            if (collected != 2)
-                return UnitTestResult.Fail($"Expected one repair per player, got {collected}");
-
-            return UnitTestResult.Pass("Repair collection caps work per player");
         }
 
         [UnitTest(name: "CommandPacket round-trip", category: "OxySync")]

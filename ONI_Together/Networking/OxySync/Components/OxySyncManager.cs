@@ -25,38 +25,6 @@ namespace ONI_Together.Networking.OxySync.Components
 
         private readonly Dictionary<(int, int), ISyncBehaviour> _behaviourLookup = new();
         private readonly Dictionary<(int NetId, int TypeHash), int> _typeOrdinals = new();
-        private readonly Dictionary<(int NetId, int BehaviourId), SyncRevisionTracker> _hostRevisions = new();
-        private readonly Dictionary<(int NetId, int BehaviourId), SyncRevisionTracker> _clientRevisions = new();
-        private readonly SyncDeliveryTracker _delivery = new SyncDeliveryTracker();
-        private readonly SyncOutbox _outbox = new SyncOutbox();
-        private readonly List<SyncOutbox.Entry> _drained = new List<SyncOutbox.Entry>();
-        private readonly List<ulong> _outboxPlayers = new List<ulong>();
-        private readonly Dictionary<(int NetId, int BehaviourId, int SendMode), List<(int Hash, Variant Value)>> _outboxBatches =
-            new Dictionary<(int, int, int), List<(int Hash, Variant Value)>>();
-        private readonly List<(int NetId, int BehaviourId, int SendMode)> _outboxBatchKeys =
-            new List<(int, int, int)>();
-        private readonly Dictionary<(int NetId, int BehaviourId, int FieldHash), uint> _pendingAcks = new();
-        private readonly List<SyncDeliveryTracker.PendingRepair> _repairs = new List<SyncDeliveryTracker.PendingRepair>();
-        private readonly List<(int NetId, int BehaviourId, int FieldHash)> _ackKeys = new List<(int, int, int)>();
-        private readonly HashSet<ulong> _activePlayers = new HashSet<ulong>();
-        private const float AckIntervalSeconds = 0.5f;
-        private const float RepairBaseTimeoutSeconds = 1.5f;
-        private const float RepairMaxTimeoutSeconds = 12f;
-        private const float RepairIntervalSeconds = 0.25f;
-        private const float PruneIntervalSeconds = 5f;
-        private const int MaxRepairsPerTick = 64;
-        private const int MaxRepairsPerPlayerPerTick = 8;
-        private const int MaxAcksPerPacket = 256;
-        private const float OutboxUpdatesPerSecond = 256f;
-        private const float OutboxMaxBurst = 128f;
-        private const int MaxOutboxDrainPerFrame = 64;
-        private float _nextAckTime;
-        private float _nextRepairTime;
-        private float _nextPruneTime;
-
-        public static long StaleUpdatesRejected { get; private set; }
-        public static long RepairsSent { get; private set; }
-        public static long RepairsSkippedOutOfGroup { get; private set; }
 
         private float _tickAccumulator;
         private int _nonTransformCursor;
@@ -331,23 +299,7 @@ namespace ONI_Together.Networking.OxySync.Components
 
             _behaviours.Remove(behaviour);
 
-            var revisionKey = (behaviour.NetId, behaviour.BehaviourId);
-            _hostRevisions.Remove(revisionKey);
-            _clientRevisions.Remove(revisionKey);
-            _delivery.RemoveBehaviour(behaviour.NetId, behaviour.BehaviourId);
-            _outbox.RemoveBehaviour(behaviour.NetId, behaviour.BehaviourId);
-            if (_pendingAcks.Count > 0)
-            {
-                _ackKeys.Clear();
-                foreach (var key in _pendingAcks.Keys)
-                {
-                    if (key.NetId == behaviour.NetId && key.BehaviourId == behaviour.BehaviourId)
-                        _ackKeys.Add(key);
-                }
-                for (int i = 0; i < _ackKeys.Count; i++)
-                    _pendingAcks.Remove(_ackKeys[i]);
-            }
-            _behaviourLookup.Remove(revisionKey);
+            _behaviourLookup.Remove((behaviour.NetId, behaviour.BehaviourId));
 
             RemoveBehaviourFromGroupIndex(behaviour, behaviour.InterestGroup);
             behaviour.RefreshSyncVars();
@@ -362,24 +314,7 @@ namespace ONI_Together.Networking.OxySync.Components
 
         private void Update()
         {
-            if (!MultiplayerSession.InActiveSession)
-            {
-                if (_pendingAcks.Count > 0)
-                    _pendingAcks.Clear();
-                return;
-            }
-
-            if (MultiplayerSession.IsClient)
-            {
-                UpdateClientAcks();
-                return;
-            }
-
             if (!MultiplayerSession.IsHost) return;
-
-            UpdateRepairs();
-            FlushOutboxes();
-
             if (_behaviours.Count == 0) return;
 
             _tickAccumulator += Time.unscaledDeltaTime;
@@ -475,40 +410,25 @@ namespace ONI_Together.Networking.OxySync.Components
                 var updates = kvp.Value;
                 changesCount += updates.Count;
 
-                if (BypassesOutbox(sendMode))
+                if (updates.Count == 1)
                 {
-                    if (updates.Count == 1)
+                    var update = updates[0];
+                    PacketSender.SendToGroup(groupId, new SyncVarPacket
                     {
-                        var update = updates[0];
-                        uint revision = AllocateRevision(netId, behaviourId, update.Hash);
-                        PacketSender.SendToGroup(groupId, new SyncVarPacket
-                        {
-                            NetId = netId,
-                            BehaviourId = behaviourId,
-                            FieldHash = update.Hash,
-                            Value = update.Value,
-                            Timestamp = timestamp,
-                            Revision = revision,
-                        }, sendMode);
-                        RecordSentToGroup(groupId, netId, behaviourId, update.Hash, revision, now);
-                        RemoveQueuedForGroup(groupId, netId, behaviourId, update.Hash);
-                    }
-                    else
-                    {
-                        var batch = new SyncVarBatchPacket(netId, behaviourId, updates)
-                        {
-                            Timestamp = timestamp,
-                        };
-                        StampRevisions(batch);
-                        PacketSender.SendToGroup(groupId, batch, sendMode);
-                        RecordSentToGroup(groupId, batch, now);
-                        for (int i = 0; i < updates.Count; i++)
-                            RemoveQueuedForGroup(groupId, netId, behaviourId, updates[i].Hash);
-                    }
+                        NetId = netId,
+                        BehaviourId = behaviourId,
+                        FieldHash = update.Hash,
+                        Value = update.Value,
+                        Timestamp = timestamp,
+                    }, sendMode);
                 }
                 else
                 {
-                    EnqueueToGroup(groupId, netId, behaviourId, updates, (int)sendMode, now);
+                    var batch = new SyncVarBatchPacket(netId, behaviourId, updates)
+                    {
+                        Timestamp = timestamp,
+                    };
+                    PacketSender.SendToGroup(groupId, batch, sendMode);
                 }
             }
 
@@ -666,10 +586,7 @@ namespace ONI_Together.Networking.OxySync.Components
                 {
                     Timestamp = timestamp,
                 };
-                Instance.StampRevisions(batch);
-                if (PacketSender.SendToPlayer(playerId, batch, PacketSendMode.Reliable))
-                    Instance.RecordSentToPlayer(playerId, batch, Time.unscaledTime);
-                Instance._outbox.RemoveBehaviour(playerId, behaviour.NetId, behaviour.BehaviourId);
+                PacketSender.SendToPlayer(playerId, batch, PacketSendMode.Reliable);
             }
         }
 
@@ -711,338 +628,23 @@ namespace ONI_Together.Networking.OxySync.Components
                 if (updates.Count == 1)
                 {
                     var update = updates[0];
-                    uint revision = Instance.AllocateRevision(netId, behaviourId, update.Hash);
-                    if (PacketSender.SendToPlayer(playerId, new SyncVarPacket
+                    PacketSender.SendToPlayer(playerId, new SyncVarPacket
                     {
                         NetId = netId,
                         BehaviourId = behaviourId,
                         FieldHash = update.Hash,
                         Value = update.Value,
                         Timestamp = timestamp,
-                        Revision = revision,
-                    }, PacketSendMode.Reliable))
-                    {
-                        Instance._delivery.RecordSent(playerId, netId, behaviourId, update.Hash, revision, Time.unscaledTime);
-                        Instance._outbox.Remove(playerId, netId, behaviourId, update.Hash);
-                    }
+                    }, PacketSendMode.Reliable);
                 }
                 else
                 {
-                    var batch = new SyncVarBatchPacket(netId, behaviourId, updates)
+					PacketSender.SendToPlayer(playerId, new SyncVarBatchPacket(netId, behaviourId, updates)
                     {
                         Timestamp = timestamp,
-                    };
-                    Instance.StampRevisions(batch);
-                    if (PacketSender.SendToPlayer(playerId, batch, PacketSendMode.Reliable))
-                    {
-                        Instance.RecordSentToPlayer(playerId, batch, Time.unscaledTime);
-                        Instance._outbox.RemoveBehaviour(playerId, netId, behaviourId);
-                    }
+                    }, PacketSendMode.Reliable);
                 }
             }
-        }
-
-        private void RecordSentToGroup(int groupId, int netId, int behaviourId, int fieldHash, uint revision, float now)
-        {
-            foreach (var playerId in InterestGroupManager.GetGroupMemberIds(groupId))
-            {
-                if (playerId == MultiplayerSession.HostUserID) continue;
-                if (!MultiplayerSession.ConnectedPlayers.ContainsKey(playerId)) continue;
-                _delivery.RecordSent(playerId, netId, behaviourId, fieldHash, revision, now);
-            }
-        }
-
-        private void RecordSentToGroup(int groupId, SyncVarBatchPacket batch, float now)
-        {
-            foreach (var playerId in InterestGroupManager.GetGroupMemberIds(groupId))
-            {
-                if (playerId == MultiplayerSession.HostUserID) continue;
-                if (!MultiplayerSession.ConnectedPlayers.ContainsKey(playerId)) continue;
-                for (int i = 0; i < batch.Count; i++)
-                    _delivery.RecordSent(playerId, batch.NetId, batch.BehaviourId, batch.FieldHashes[i], batch.Revisions[i], now);
-            }
-        }
-
-        private void RecordSentToPlayer(ulong playerId, SyncVarBatchPacket batch, float now)
-        {
-            for (int i = 0; i < batch.Count; i++)
-                _delivery.RecordSent(playerId, batch.NetId, batch.BehaviourId, batch.FieldHashes[i], batch.Revisions[i], now);
-        }
-
-        private static bool BypassesOutbox(PacketSendMode mode)
-        {
-            int flags = (int)mode;
-            return (flags & ((int)PacketSendMode.Immediate | (int)PacketSendMode.Priority | (int)PacketSendMode.NoDelay)) != 0;
-        }
-
-        private void EnqueueToGroup(int groupId, int netId, int behaviourId, List<(int Hash, Variant Value)> updates, int sendMode, float now)
-        {
-            foreach (var playerId in InterestGroupManager.GetGroupMemberIds(groupId))
-            {
-                if (playerId == MultiplayerSession.HostUserID) continue;
-                if (!MultiplayerSession.ConnectedPlayers.ContainsKey(playerId)) continue;
-                for (int i = 0; i < updates.Count; i++)
-                    _outbox.Enqueue(playerId, netId, behaviourId, updates[i].Hash, updates[i].Value, sendMode, now, OutboxMaxBurst);
-            }
-        }
-
-        private void RemoveQueuedForGroup(int groupId, int netId, int behaviourId, int fieldHash)
-        {
-            foreach (var playerId in InterestGroupManager.GetGroupMemberIds(groupId))
-            {
-                if (playerId == MultiplayerSession.HostUserID) continue;
-                _outbox.Remove(playerId, netId, behaviourId, fieldHash);
-            }
-        }
-
-        private void FlushOutboxes()
-        {
-            _outboxPlayers.Clear();
-            foreach (var playerId in _outbox.PlayerIds)
-                _outboxPlayers.Add(playerId);
-            if (_outboxPlayers.Count == 0)
-                return;
-
-            float now = Time.unscaledTime;
-            long timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-
-            for (int p = 0; p < _outboxPlayers.Count; p++)
-            {
-                ulong playerId = _outboxPlayers[p];
-                if (playerId == MultiplayerSession.HostUserID) continue;
-                if (!MultiplayerSession.ConnectedPlayers.ContainsKey(playerId)) continue;
-
-                _drained.Clear();
-                int drained = _outbox.Drain(playerId, now, OutboxUpdatesPerSecond, OutboxMaxBurst, MaxOutboxDrainPerFrame, _drained);
-                if (drained == 0)
-                    continue;
-
-                for (int i = 0; i < _outboxBatchKeys.Count; i++)
-                    _outboxBatches[_outboxBatchKeys[i]].Clear();
-                _outboxBatchKeys.Clear();
-
-                for (int i = 0; i < _drained.Count; i++)
-                {
-                    var entry = _drained[i];
-                    var key = (entry.NetId, entry.BehaviourId, entry.SendMode);
-                    if (!_outboxBatches.TryGetValue(key, out var list))
-                    {
-                        list = new List<(int Hash, Variant Value)>();
-                        _outboxBatches[key] = list;
-                        _outboxBatchKeys.Add(key);
-                    }
-                    list.Add((entry.FieldHash, entry.Value));
-                }
-
-                for (int k = 0; k < _outboxBatchKeys.Count; k++)
-                {
-                    var key = _outboxBatchKeys[k];
-                    var updates = _outboxBatches[key];
-                    if (updates.Count == 0)
-                        continue;
-
-                    if (updates.Count == 1)
-                    {
-                        var update = updates[0];
-                        uint revision = AllocateRevision(key.NetId, key.BehaviourId, update.Hash);
-                        if (PacketSender.SendToPlayer(playerId, new SyncVarPacket
-                        {
-                            NetId = key.NetId,
-                            BehaviourId = key.BehaviourId,
-                            FieldHash = update.Hash,
-                            Value = update.Value,
-                            Timestamp = timestamp,
-                            Revision = revision,
-                        }, (PacketSendMode)key.SendMode))
-                            _delivery.RecordSent(playerId, key.NetId, key.BehaviourId, update.Hash, revision, now);
-                    }
-                    else
-                    {
-                        var batch = new SyncVarBatchPacket(key.NetId, key.BehaviourId, updates)
-                        {
-                            Timestamp = timestamp,
-                        };
-                        StampRevisions(batch);
-                        if (PacketSender.SendToPlayer(playerId, batch, (PacketSendMode)key.SendMode))
-                            RecordSentToPlayer(playerId, batch, now);
-                    }
-                }
-            }
-        }
-
-        private void UpdateRepairs()
-        {
-            float now = Time.unscaledTime;
-            if (now >= _nextPruneTime)
-            {
-                _nextPruneTime = now + PruneIntervalSeconds;
-                _activePlayers.Clear();
-                foreach (var playerId in MultiplayerSession.ConnectedPlayers.Keys)
-                    _activePlayers.Add(playerId);
-                _delivery.RetainPlayers(_activePlayers);
-                _outbox.RetainPlayers(_activePlayers);
-            }
-
-            if (now < _nextRepairTime)
-                return;
-
-            _nextRepairTime = now + RepairIntervalSeconds;
-            _repairs.Clear();
-            _delivery.CollectDueRepairs(now, RepairBaseTimeoutSeconds, RepairMaxTimeoutSeconds, _repairs, MaxRepairsPerTick, MaxRepairsPerPlayerPerTick);
-            if (_repairs.Count == 0)
-                return;
-
-            long timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            for (int i = 0; i < _repairs.Count; i++)
-            {
-                var repair = _repairs[i];
-                if (repair.PlayerId == MultiplayerSession.HostUserID || !MultiplayerSession.ConnectedPlayers.ContainsKey(repair.PlayerId))
-                    continue;
-                if (!SyncBehaviourResolver.TryResolve(repair.NetId, repair.BehaviourId, out var behaviour) || behaviour == null || behaviour.IsDestroyed)
-                    continue;
-
-                behaviour.RefreshSyncVars();
-                int fieldCount = behaviour.SyncVarCount;
-                for (int j = 0; j < fieldCount; j++)
-                {
-                    var field = behaviour.GetSyncVar(j);
-                    if (field.Hash != repair.FieldHash)
-                        continue;
-
-                    int groupId = field.InterestGroup;
-                    if (groupId == -1) groupId = behaviour.InterestGroup;
-                    if (groupId != -1 && !InterestGroupManager.IsPlayerInGroup(repair.PlayerId, groupId))
-                    {
-                        _delivery.ClearPending(repair.PlayerId, repair.NetId, repair.BehaviourId, repair.FieldHash);
-                        RepairsSkippedOutOfGroup++;
-                        break;
-                    }
-
-                    uint revision = AllocateRevision(repair.NetId, repair.BehaviourId, repair.FieldHash);
-                    var packet = new SyncVarPacket
-                    {
-                        NetId = repair.NetId,
-                        BehaviourId = repair.BehaviourId,
-                        FieldHash = repair.FieldHash,
-                        Value = VariantHelper.ObjectToVariant(field.GetValue()),
-                        Timestamp = timestamp,
-                        Revision = revision,
-                    };
-
-                    if (PacketSender.SendToPlayer(repair.PlayerId, packet, PacketSendMode.Reliable))
-                    {
-                        _delivery.RecordRepairSent(repair.PlayerId, repair.NetId, repair.BehaviourId, repair.FieldHash, revision, now);
-                        _outbox.Remove(repair.PlayerId, repair.NetId, repair.BehaviourId, repair.FieldHash);
-                        RepairsSent++;
-                    }
-                    break;
-                }
-            }
-        }
-
-        private void UpdateClientAcks()
-        {
-            if (_pendingAcks.Count == 0)
-                return;
-
-            float now = Time.unscaledTime;
-            if (now < _nextAckTime)
-                return;
-            _nextAckTime = now + AckIntervalSeconds;
-
-            _ackKeys.Clear();
-            foreach (var key in _pendingAcks.Keys)
-            {
-                _ackKeys.Add(key);
-                if (_ackKeys.Count >= MaxAcksPerPacket)
-                    break;
-            }
-
-            if (_ackKeys.Count == 0)
-                return;
-
-            int count = _ackKeys.Count;
-            var packet = new SyncAckPacket
-            {
-                SenderId = MultiplayerSession.LocalUserID,
-                Count = count,
-                NetIds = new int[count],
-                BehaviourIds = new int[count],
-                FieldHashes = new int[count],
-                Revisions = new uint[count],
-            };
-
-            for (int i = 0; i < count; i++)
-            {
-                var key = _ackKeys[i];
-                _pendingAcks.TryGetValue(key, out uint revision);
-                packet.NetIds[i] = key.NetId;
-                packet.BehaviourIds[i] = key.BehaviourId;
-                packet.FieldHashes[i] = key.FieldHash;
-                packet.Revisions[i] = revision;
-                _pendingAcks.Remove(key);
-            }
-
-            PacketSender.SendToHost(packet, PacketSendMode.Reliable);
-        }
-
-        public static void RecordAcks(ulong senderId, SyncAckPacket packet)
-        {
-            if (Instance == null || packet == null)
-                return;
-
-            int count = packet.Count;
-            if (packet.NetIds == null || packet.BehaviourIds == null || packet.FieldHashes == null || packet.Revisions == null)
-                return;
-
-            count = Math.Min(count, Math.Min(packet.NetIds.Length,
-                Math.Min(packet.BehaviourIds.Length, Math.Min(packet.FieldHashes.Length, packet.Revisions.Length))));
-
-            for (int i = 0; i < count; i++)
-                Instance._delivery.RecordAck(senderId, packet.NetIds[i], packet.BehaviourIds[i], packet.FieldHashes[i], packet.Revisions[i]);
-        }
-
-        private uint AllocateRevision(int netId, int behaviourId, int fieldHash)
-        {
-            var key = (netId, behaviourId);
-            if (!_hostRevisions.TryGetValue(key, out var tracker))
-            {
-                tracker = new SyncRevisionTracker();
-                _hostRevisions[key] = tracker;
-            }
-
-            return tracker.Allocate(fieldHash);
-        }
-
-        private void StampRevisions(SyncVarBatchPacket batch)
-        {
-            for (int i = 0; i < batch.Count; i++)
-                batch.Revisions[i] = AllocateRevision(batch.NetId, batch.BehaviourId, batch.FieldHashes[i]);
-        }
-
-        private bool TryAcceptRevision(int netId, int behaviourId, int fieldHash, uint revision)
-        {
-            var key = (netId, behaviourId);
-            if (!_clientRevisions.TryGetValue(key, out var tracker))
-            {
-                tracker = new SyncRevisionTracker();
-                _clientRevisions[key] = tracker;
-            }
-
-            if (tracker.TryAccept(fieldHash, revision))
-            {
-                if (revision != 0 && MultiplayerSession.IsClient)
-                    _pendingAcks[(netId, behaviourId, fieldHash)] = revision;
-                return true;
-            }
-
-            StaleUpdatesRejected++;
-            return false;
-        }
-
-        public static bool TryAcceptSyncVar(int netId, int behaviourId, int fieldHash, uint revision)
-        {
-            return Instance == null || Instance.TryAcceptRevision(netId, behaviourId, fieldHash, revision);
         }
 
         private static void EnsureIdentityRegistered(ISyncBehaviour behaviour)
