@@ -129,9 +129,9 @@ namespace ONI_Together.Patches.World
 		}
 
 		/// <summary>
-		/// The cargo, fuel, oxidizer, radbolts, drill diamonds and data banks of a rocket module are the host's.
-		/// Not here: modules whose storage holds a lander, a rover or a dupe, critters, an artifact (a receptacle) and
-		/// habitats (their conduit buffers).
+		/// The cargo, fuel, oxidizer, radbolts, drill diamonds and data banks of a rocket module are the host's, and so
+		/// are the artifact in an artifact bay (<see cref="ArtifactModuleSyncer"/>) and the lander and rover of a Pioneer or
+		/// Scout module (<see cref="LanderDeploySyncer"/>). Not here: critters and habitats (their conduit buffers).
 		/// </summary>
 		[HarmonyPatch(typeof(RocketModuleCluster), nameof(RocketModuleCluster.OnSpawn))]
 		public static class RocketModuleCluster_OnSpawn_Patch
@@ -139,6 +139,15 @@ namespace ONI_Together.Patches.World
 			public static void Postfix(RocketModuleCluster __instance)
 			{
 				var go = __instance.gameObject;
+				if (go.TryGetComponent<ArtifactModule>(out _))
+				{
+					go.AddOrGet<ArtifactModuleSyncer>();
+					return;
+				}
+				if (go.GetDef<OrbitalDeployCargoModule.Def>() != null)
+					go.AddOrGet<OrbitalDeploySyncer>();
+				if (go.GetDef<JettisonableCargoModule.Def>() != null)
+					go.AddOrGet<LanderDeploySyncer>();
 				if (go.GetComponents<Storage>().Length > 1)
 					return;
 				// fuel, oxidizer and radbolt tanks, cargo bays, the robo pilot's data banks, the drill's diamonds,
@@ -244,6 +253,29 @@ namespace ONI_Together.Patches.World
 			{
 				if (MultiplayerSession.IsHostInSession)
 					RocketSyncer.Of(door)?.HostInteriorDestroyed();
+			}
+		}
+
+		/// <summary>
+		/// A lander module's lander and rover on a client are copies (LanderDeploySyncer): when the module goes, they go
+		/// without leaving material here (the module spawns it from them); the host's material reaches the client as a spawn.
+		/// </summary>
+		[HarmonyPatch(typeof(BuildingInternalConstructor.Instance), nameof(BuildingInternalConstructor.Instance.OnCleanUp))]
+		public static class BuildingInternalConstructor_OnCleanUp_Patch
+		{
+			public static void Prefix(BuildingInternalConstructor.Instance __instance)
+			{
+				if (!MultiplayerSession.IsClient)
+					return;
+				foreach (string outputID in __instance.def.outputIDs)
+				{
+					var copy = __instance.storage.FindFirst(outputID);
+					if (copy == null)
+						continue;
+					// out of the storage now: a deleted object stays in it until the frame ends, and OnCleanUp looks there next
+					__instance.storage.Remove(copy);
+					copy.DeleteObject();
+				}
 			}
 		}
 	}
