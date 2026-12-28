@@ -2,6 +2,7 @@ using HarmonyLib;
 using ONI_Together.DebugTools;
 using ONI_Together.Networking;
 using ONI_Together.Networking.Components;
+using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.Packets.World;
 using Shared.Profiling;
 using UnityEngine;
@@ -11,6 +12,29 @@ namespace ONI_Together.Patches.World.SideScreen
 	/// <summary>
 	/// Patches for EggIncubator and IncubatorSideScreen synchronization
 	/// </summary>
+
+	[HarmonyPatch(typeof(EggIncubator), nameof(EggIncubator.OnSpawn))]
+	public static class EggIncubator_OnSpawn_Patch
+	{
+		public static void Postfix(EggIncubator __instance)
+		{
+			using var _ = Profiler.Scope();
+			__instance.gameObject.AddOrGet<IncubatorSyncer>();
+		}
+	}
+
+	[HarmonyPatch(typeof(EggIncubator), nameof(EggIncubator.OrderRemoveOccupant))]
+	public static class EggIncubator_OrderRemoveOccupant_Patch
+	{
+		public static bool Prefix(EggIncubator __instance)
+		{
+			using var _ = Profiler.Scope();
+			if (!MultiplayerSession.InActiveSession || !MultiplayerSession.IsClient || !__instance.TryGetComponent<IncubatorSyncer>(out var syncer))
+				return true;
+			syncer.RequestRemove();
+			return false;
+		}
+	}
 
 	[HarmonyPatch(typeof(EggIncubator), nameof(EggIncubator.OnCopySettings))]
 	public static class EggIncubator_OnCopySettings_Patch
