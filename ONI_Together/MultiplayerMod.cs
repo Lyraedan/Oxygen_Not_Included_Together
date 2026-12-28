@@ -99,6 +99,9 @@ namespace ONI_Together
 				go.AddComponent<OxySyncManager>();
 				go.AddComponent<ONI_Together.Networking.Synchronization.ResourceSyncer>();
 				go.AddComponent<NetIdActivityTracker>();
+				var reportGo = new GameObject("ReportSyncer");
+				UnityEngine.Object.DontDestroyOnLoad(reportGo);
+				reportGo.AddComponent<ReportSyncer>();
 				go.AddComponent<DiscordRichPresence>();
 				go.AddComponent<SteamPresenceUpdater>();
 				TestHarness.Init(go);
