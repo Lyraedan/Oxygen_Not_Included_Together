@@ -91,6 +91,9 @@ namespace ONI_Together
 				var worldTileSyncGo = new GameObject("WorldTileLifecycleSyncer");
 				UnityEngine.Object.DontDestroyOnLoad(worldTileSyncGo);
 				worldTileSyncGo.AddComponent<WorldTileLifecycleSyncer>();
+				var menuButtonGo = new GameObject("MenuButtonSyncer");
+				UnityEngine.Object.DontDestroyOnLoad(menuButtonGo);
+				menuButtonGo.AddComponent<MenuButtonSyncer>();
 				go.AddComponent<ConduitFlowSyncer>();
 				go.AddComponent<AnimSyncCoordinator>();
 				go.AddComponent<AnimResyncRequester>();
