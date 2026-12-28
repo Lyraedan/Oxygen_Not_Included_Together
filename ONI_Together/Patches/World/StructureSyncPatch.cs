@@ -98,6 +98,17 @@ namespace ONI_Together.Patches.World
         }
     }
 
+    // The only fabricator with a product visual (ComplexRecipe.SetFabricationAnim)
+    [HarmonyPatch(typeof(MicrobeMusher), nameof(MicrobeMusher.OnSpawn))]
+    public static class MicrobeMusherSpawnPatch
+    {
+        public static void Postfix(MicrobeMusher __instance)
+        {
+            using var _ = Profiler.Scope();
+            __instance.gameObject.AddOrGet<FabricationVisualSyncer>();
+        }
+    }
+
     [HarmonyPatch(typeof(Reactor), nameof(Reactor.OnSpawn))]
     public static class ReactorSpawnPatch
     {
