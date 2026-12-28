@@ -624,7 +624,7 @@ namespace ONI_Together.Networking.OxySync.Components
 					if (go == null)
 						continue;
 
-					if (!_domain.TryGetEntityKey(go, out int key, out bool hasIdentity) || !hasIdentity || key <= 0
+					if (!_domain.TryGetEntityKey(go, out int key, out bool hasIdentity) || !hasIdentity || key == 0
 						|| !authoritative.ContainsKey(key))
 					{
 						extras.Add(go);
@@ -702,6 +702,9 @@ namespace ONI_Together.Networking.OxySync.Components
 						continue;
 					}
 
+					if (record.Kind == EntityReconKind.Duplicant && Rockets.StoredDupes.IsStoredHere(record.Name))
+						continue;
+
 					missing.Add(record);
 				}
 
@@ -713,7 +716,7 @@ namespace ONI_Together.Networking.OxySync.Components
 
 					if (_domain.TryGetEntityKey(go, out int key, out bool hasIdentity) && hasIdentity && key != 0)
 					{
-						if (IsRecentlySpawned(key))
+						if (IsRecentlySpawned(key) || Rockets.StoredDupes.MayBeTakenIn(go, key))
 							continue;
 						DestroyLocalEntity(go, key);
 						removed++;
