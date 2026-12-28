@@ -170,6 +170,13 @@ namespace ONI_Together.Misc
                         scrapObject.Trigger((int)GameHashes.OnStore, storage);
                 }
             }
+
+            // A store packet that came before this snapshot left the NetId for removal from the ground: it is stored.
+            foreach (var go in storage.items)
+            {
+                if (go != null && go.TryGetComponent<NetworkIdentity>(out var id))
+                    Networking.Packets.World.StorageItemPacket.TryConsumePending(id.NetId);
+            }
         }
         
         private static void ClearStorage(Storage storage)

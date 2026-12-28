@@ -8,8 +8,9 @@ namespace ONI_Together.Networking.Rockets
 	/// <summary>
 	/// Rocket flight. The host flies the rocket as the game does and keeps its state in the SyncVars below.
 	/// A client decides nothing about a flight (those game methods are blocked there, see RocketFlightPatches):
-	/// it takes the host's fields, makes the same launch and landing steps, then burns fuel as many times as
-	/// the host did. Its clicks (launch, destination, pad, round trip) go to the host as Commands.
+	/// it takes the host's fields and makes the same launch and landing steps. It burns no fuel: the modules'
+	/// storages are the host's (RocketModuleStorageSyncer). Its clicks (launch, destination, pad, round trip) go to
+	/// the host as Commands.
 	/// </summary>
 	public partial class RocketSyncer
 	{
@@ -19,14 +20,13 @@ namespace ONI_Together.Networking.Rockets
 		private const float RetryInterval = 1f;
 		private const float RetryWarnAfter = 30f;
 		private const float RetryGiveUpAfter = 120f;
-		private const int MaxBurnsAtOnce = 20;
 
 		// Reliable: these change rarely, and a lost value would not be sent again.
 		// _padNetId: CurrentPad on the ground and while landing. _crewRequest: PassengerRocketModule.RequestCrewState.
-		// _phaseSeq, _burnCount: RocketCounters.
+		// _phaseSeq: RocketCounters.
 		[SyncVar(Hook = nameof(OnHostState), SendMode = Reliable)]
 		private int _status, _locationQ, _locationR, _padNetId, _destinationQ, _destinationR, _prevDestinationQ, _prevDestinationR,
-			_prevPadNetId, _crewRequest = NoCrew, _phaseSeq, _burnCount;
+			_prevPadNetId, _crewRequest = NoCrew, _phaseSeq;
 
 		[SyncVar(Hook = nameof(OnHostState), SendMode = Reliable)]
 		private bool _launchRequested, _repeat, _harvesting;
@@ -98,10 +98,7 @@ namespace ONI_Together.Networking.Rockets
 			var passengers = cmi.GetPassengerModule();
 			_crewRequest = passengers != null ? (int)passengers.PassengersRequested : NoCrew;
 			if (TryGetComponent<RocketCounters>(out var counters))
-			{
 				_phaseSeq = counters.PhaseSeq;
-				_burnCount = counters.BurnCount;
-			}
 			var sel = cmi.GetClusterDestinationSelector();
 			if (sel != null)
 			{
@@ -197,10 +194,7 @@ namespace ONI_Together.Networking.Rockets
 				ApplyFields();
 				string interior = FollowInterior();
 				if (Steps(ref why))
-				{
 					FollowLocation();
-					CatchUpBurns();
-				}
 				why ??= interior;
 			}
 			catch (System.Exception e)
@@ -401,28 +395,6 @@ namespace ONI_Together.Networking.Rockets
 			t.m_movePotential = movePotential;
 		}
 
-		private void CatchUpBurns()
-		{
-			if (!TryGetComponent<RocketCounters>(out var counters))
-				return;
-			int behind = _burnCount - counters.BurnCount;
-			if (behind <= 0)
-			{
-				if (behind < 0)
-					WarnOnce($"burn:{_burnCount}", $"client: rocket #{NetId} burned fuel {-behind} times more than the host");
-				return;
-			}
-			if (behind > MaxBurnsAtOnce)
-			{
-				RocketLog.Warn($"client: rocket #{NetId} is {behind} fuel burns behind the host; it burns {MaxBurnsAtOnce} and takes the host's count");
-				behind = MaxBurnsAtOnce;
-			}
-			for (int i = 0; i < behind; i++)
-				craft.BurnFuelForTravel();
-			counters.BurnCount = _burnCount;
-			RocketLog.Detail($"client: rocket #{NetId} burned fuel {behind} time(s), count {_burnCount}");
-		}
-
 		private bool StateMachines(out List<LaunchableRocketCluster.StatesInstance> sms, ref string why)
 		{
 			sms = new List<LaunchableRocketCluster.StatesInstance>();
@@ -471,6 +443,15 @@ namespace ONI_Together.Networking.Rockets
 			}
 		}
 
+		/// <summary>The host's pad is free for a new rocket: one that still takes off from it here goes to space now.</summary>
+		public static void LeavePad(LaunchPad pad)
+		{
+			var rocket = Of(pad.LandedRocket);
+			string why = null;
+			if (rocket != null && rocket.craft.Status == Clustercraft.CraftStatus.Launching && rocket.StateMachines(out var sms, ref why))
+				GoToSpace(sms);
+		}
+
 		private static void Touchdown(List<LaunchableRocketCluster.StatesInstance> sms)
 		{
 			foreach (var smi in sms)
@@ -506,6 +487,11 @@ namespace ONI_Together.Networking.Rockets
 		private void RpcSelfDestructed()
 		{
 			RocketLog.Info($"client: rocket #{NetId} '{craft.Name}' self-destructed on the host, removed here");
+			RemoveRocketHere();
+		}
+
+		private void RemoveRocketHere()
+		{
 			// a rocket that has not left the ground here yet: its modules must not drop their materials
 			foreach (var module in craft.ModuleInterface.ClusterModules)
 			{
@@ -513,6 +499,28 @@ namespace ONI_Together.Networking.Rockets
 					deconstructable.destroyed = true;
 			}
 			craft.DestroyCraftAndModules();
+		}
+
+		/// <summary>The host's rocket flew into the open Temporal Tear.</summary>
+		public void SendEnteredTear() => CallClientRpc(nameof(RpcEnteredTear));
+
+		/// <summary>What TemporalTear.ConsumeCraft did on the host: the crew goes with the rocket.</summary>
+		[ClientRpc]
+		private void RpcEnteredTear()
+		{
+			RocketLog.Info($"client: rocket #{NetId} '{craft.Name}' went into the Temporal Tear on the host, removed here");
+			var interior = craft.ModuleInterface.GetInteriorWorld();
+			if (interior != null)
+			{
+				// before the rocket: a crew still here when its interior goes would get escape pods
+				foreach (var dupe in global::Components.MinionIdentities.GetWorldItems(interior.id))
+					Util.KDestroyGameObject(dupe.gameObject);
+			}
+			RemoveRocketHere();
+
+			var tear = ClusterManager.Instance.GetClusterPOIManager().GetTemporalTear();
+			tear.m_hasConsumedCraft = true;
+			tear.Open(); // it is open on the host, or it would not have taken the rocket
 		}
 
 		/// <summary>A change of this rocket's crew group on the host.</summary>

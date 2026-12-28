@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ONI_Together.DebugTools;
 using UnityEngine;
 
 namespace ONI_Together.Networking.OxySync.OxyRecon
@@ -27,6 +28,10 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 		private readonly float[] _snapshotApplyHistory = new float[HistorySize];
 		private readonly float[] _reconcileHistory = new float[HistorySize];
 		private readonly float[] _localRefreshHistory = new float[HistorySize];
+		private ReconChunkKey _lastChurnChunk;
+		private float _lastChurnTime = -10f;
+		private int _churnStreak;
+		private float _lastChurnLogTime = -10f;
 
 		public float[] SnapshotApplyHistory => _snapshotApplyHistory;
 		public float[] ReconcileHistory => _reconcileHistory;
@@ -198,6 +203,10 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 			ReconcileMaxMs = 0f;
 			MalformedCount = 0;
 			ErrorCount = 0;
+			_lastChurnChunk = default;
+			_lastChurnTime = -10f;
+			_churnStreak = 0;
+			_lastChurnLogTime = -10f;
 			_events.Clear();
 			Array.Clear(_snapshotApplyHistory, 0, _snapshotApplyHistory.Length);
 			Array.Clear(_reconcileHistory, 0, _reconcileHistory.Length);
@@ -438,6 +447,25 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 			AddEvent(isHost: false, category: "Reconcile",
 				detail: $"exp={expected} rem={removed} spawn={spawned} upd={updated}",
 				hasChunk: true, chunk: chunk, records: expected, durationMs: ms);
+			if (removed > 0 || spawned > 0)
+				TrackChurn(chunk, removed, spawned);
+		}
+
+		private void TrackChurn(ReconChunkKey chunk, int removed, int spawned)
+		{
+			float now = Time.unscaledTime;
+			if (_churnStreak > 0 && chunk == _lastChurnChunk && now - _lastChurnTime < 5f)
+				_churnStreak++;
+			else
+			{
+				_lastChurnChunk = chunk;
+				_churnStreak = 1;
+			}
+			_lastChurnTime = now;
+			if (_churnStreak < 3 || now - _lastChurnLogTime < 30f)
+				return;
+			_lastChurnLogTime = now;
+			DebugConsole.LogWarning($"[OxyRecon] {DomainName} repeatedly reconciling chunk {chunk.WorldId}:{chunk.ChunkX},{chunk.ChunkY} (removed={removed}, spawned={spawned}, streak={_churnStreak})");
 		}
 
 		public void RecordWorldManifestRequest()

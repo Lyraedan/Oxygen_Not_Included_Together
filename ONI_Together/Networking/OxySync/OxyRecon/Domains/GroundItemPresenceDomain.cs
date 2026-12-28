@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using ONI_Together.Misc;
 using ONI_Together.Networking.Components;
 using ONI_Together.Networking.OxySync.Codecs.GroundItems;
@@ -53,13 +54,21 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 			return false;
 		}
 
+		internal static bool IsFalling(GameObject go)
+		{
+			if (go == null)
+				return false;
+			var gravities = GameComps.Gravities;
+			return gravities != null && gravities.Has(go);
+		}
+
 		internal static bool IsGroundItemCandidate(GameObject go)
 		{
 			if (go == null)
 				return false;
 			if (!go.TryGetComponent<Pickupable>(out var pickupable) || pickupable == null)
 				return false;
-			if (IsStoredOrEquipped(go, pickupable))
+			if (pickupable.wasAbsorbed || IsStoredOrEquipped(go, pickupable) || IsFalling(go))
 				return false;
 
 			if (go.TryGetComponent<CreatureBrain>(out _)
@@ -85,6 +94,31 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 			if (!IsGroundItemCandidate(go))
 				return false;
 			return go.TryGetComponent<Pickupable>(out var pickupable) && pickupable != null && pickupable.isSpawned;
+		}
+
+		internal static string DescribeGroundItemState(GameObject go)
+		{
+			if (go == null)
+				return "null";
+			if (!go.TryGetComponent<Pickupable>(out var pickupable) || pickupable == null)
+				return "no Pickupable";
+
+			var sb = new StringBuilder();
+			sb.Append("isSpawned=").Append(pickupable.isSpawned);
+			sb.Append(", falling=").Append(IsFalling(go));
+			sb.Append(", storage=").Append(pickupable.storage != null ? pickupable.storage.name : "null");
+			sb.Append(", active=").Append(go.activeInHierarchy);
+			sb.Append(", world=").Append(go.GetMyWorldId());
+			sb.Append(", cell=").Append(Grid.PosToCell(go));
+			if (go.TryGetComponent<KPrefabID>(out var kpid) && kpid != null)
+			{
+				sb.Append(", stored=").Append(kpid.HasTag(GameTags.Stored));
+				sb.Append(", storedPrivate=").Append(kpid.HasTag(GameTags.StoredPrivate));
+				sb.Append(", equipped=").Append(kpid.HasTag(GameTags.Equipped));
+			}
+			sb.Append(", candidate=").Append(IsGroundItemCandidate(go));
+			sb.Append(", groundItem=").Append(IsGroundItem(go));
+			return sb.ToString();
 		}
 
 		internal bool Register(GameObject go)
@@ -158,7 +192,7 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 			return go != null && _entries.TryGetValue(go.GetInstanceID(), out var entry) && entry.GameObject == go;
 		}
 
-		internal bool TryFindItemByNetId(int netId, out GameObject go)
+		internal bool TryFindItemByNetId(int netId, out GameObject go, bool allowPending = false)
 		{
 			go = null;
 			if (netId == 0)
@@ -166,7 +200,8 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 			EnsureRegistryWorld();
 			foreach (var entry in _entries.Values)
 			{
-				if (entry.HasIdentity && entry.Key == netId && entry.GameObject != null && IsGroundItem(entry.GameObject))
+				if (entry.HasIdentity && entry.Key == netId && entry.GameObject != null
+					&& (IsGroundItem(entry.GameObject) || (allowPending && IsGroundItemCandidate(entry.GameObject))))
 				{
 					go = entry.GameObject;
 					return true;
