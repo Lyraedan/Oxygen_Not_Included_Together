@@ -113,5 +113,49 @@ namespace ONI_Together.Patches.World
 				EmptyConduitWorkable_MarkForEmptying_Patch.Send(__instance, false);
 			}
 		}
+
+		[HarmonyPatch(typeof(EmptySolidConduitWorkable), nameof(EmptySolidConduitWorkable.MarkForEmptying))]
+		public static class EmptySolidConduitWorkable_MarkForEmptying_Patch
+		{
+			public static void Postfix(EmptySolidConduitWorkable __instance)
+			{
+				// Without a chore there was nothing to empty.
+				Send(__instance, __instance.chore != null);
+			}
+
+			internal static void Send(EmptySolidConduitWorkable rail, bool marked)
+			{
+				using var _ = Profiler.Scope();
+
+				// Only the host knows what is really on the rail.
+				if (!MultiplayerSession.IsHostInSession)
+					return;
+
+				var identity = rail.gameObject.AddOrGet<NetworkIdentity>();
+				identity.RegisterIdentity();
+				if (identity.NetId == 0)
+					return;
+
+				PacketSender.SendToAllClients(new BuildingConfigPacket
+				{
+					NetId = identity.NetId,
+					Cell = Grid.PosToCell(rail.gameObject),
+					ConfigHash = AuthoritativeStateHandler.EmptyConduitKey.GetHashCode(),
+					Value = marked ? 1f : 0f,
+					ConfigType = BuildingConfigType.Boolean
+				});
+			}
+		}
+
+		// Runs when it's cancelled and when it's done. CancelEmptying only covers the first one, because of course it does.
+		[HarmonyPatch(typeof(EmptySolidConduitWorkable), nameof(EmptySolidConduitWorkable.CleanUpVisualization))]
+		public static class EmptySolidConduitWorkable_CleanUpVisualization_Patch
+		{
+			public static void Prefix(EmptySolidConduitWorkable __instance)
+			{
+				if (__instance.chore != null)
+					EmptySolidConduitWorkable_MarkForEmptying_Patch.Send(__instance, false);
+			}
+		}
 	}
 }
