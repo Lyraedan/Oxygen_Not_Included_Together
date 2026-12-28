@@ -21,6 +21,8 @@ namespace ONI_Together.Networking.OxySync.Components
 		private const float CheckInterval = 0.25f;
 		// A hatchling that grew up is removed a moment before the new state arrives.
 		private const float SpawnDelay = 1f;
+		// Not longer: a dupe that carries the hatchling away hides it too.
+		private const float ShowTime = 2f;
 
 		internal struct State
 		{
@@ -39,6 +41,7 @@ namespace ONI_Together.Networking.OxySync.Components
 		private float _timer;
 		private int _missingNetId;
 		private float _missingSince;
+		private float _storedAt = float.NegativeInfinity;
 
 		public override void OnSpawn()
 		{
@@ -113,6 +116,9 @@ namespace ONI_Together.Networking.OxySync.Components
 			if (local.OccupantNetId == state.OccupantNetId && local.RequestedTag == state.RequestedTag && local.Ordered == state.Ordered)
 			{
 				_missingNetId = 0;
+				// Clients hide critters that the host stores, and that packet may arrive after the state.
+				if (_incubator.Occupant != null && !_incubator.Occupant.activeSelf && Time.unscaledTime - _storedAt < ShowTime)
+					Show(_incubator.Occupant);
 				return;
 			}
 
@@ -166,15 +172,23 @@ namespace ONI_Together.Networking.OxySync.Components
 			if (occupant == null)
 				return;
 
-			occupant.SetActive(true);
+			Show(occupant);
 			// Drops the old egg, puts the new occupant in and tells the building about it.
 			_incubator.StoreBaby(occupant);
+			_storedAt = Time.unscaledTime;
 			_incubator.storage.allowItemRemoval = !occupant.HasTag(GameTags.Egg);
 			_incubator.PositionOccupyingObject();
 			_incubator.UpdateActive();
 			// Hatched
 			if (old != null && old != occupant)
 				Util.KDestroyGameObject(old);
+		}
+
+		private static void Show(GameObject occupant)
+		{
+			occupant.SetActive(true);
+			if (occupant.TryGetComponent<Baggable>(out var baggable))
+				baggable.SetVisible(true);
 		}
 
 		private GameObject SpawnOccupant(State state)
