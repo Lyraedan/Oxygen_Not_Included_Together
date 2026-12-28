@@ -30,6 +30,8 @@ namespace ONI_Together.DebugTools
             public int size;
             public int TrackId;
             public float Timestamp;
+            public PacketSendMode SendMode;
+            public bool HasSendMode;
         }
 
         private const int BUFFER_CAPACITY = 50000;
@@ -79,12 +81,33 @@ namespace ONI_Together.DebugTools
         private float[] _combInHistory = new float[BW_HISTORY_SECONDS];
         private float[] _combOutHistory = new float[BW_HISTORY_SECONDS];
         private int _combHistoryIdx;
-        private bool _showBw = false;
         private int _bwView = 0; // 0 = combined, 1 = incoming, 2 = outgoing
 
         private int _pageSize = 100;
         private int _inPage;
         private int _outPage;
+
+        private readonly PacketTrafficTracker _traffic = new PacketTrafficTracker();
+        private string _rateFilter = string.Empty;
+        private string _rateModeFilter = string.Empty;
+        private string _modesTextFilter = string.Empty;
+        private string _modesModeFilter = string.Empty;
+        private int _modesDirection = 0; // 0 = both, 1 = incoming, 2 = outgoing
+        private string _outgoingModeFilter = string.Empty;
+        private readonly List<string> _outgoingModesCache = new();
+        private float _outgoingModesCacheTime;
+        private readonly Dictionary<string, ModeSummary> _modeSummaryScratch = new();
+        private readonly List<ModeSummary> _modeSummaryRows = new();
+
+        private sealed class ModeSummary
+        {
+            public string Label;
+            public bool Inferred;
+            public int InPerSecond;
+            public int OutPerSecond;
+            public int InTotal;
+            public int OutTotal;
+        }
 
         private float _bwSnapshotTimer;
         private const float BW_SNAPSHOT_INTERVAL = 10f;
@@ -171,6 +194,20 @@ namespace ONI_Together.DebugTools
             RecordBw(_instance._inBw, data.packet.GetType().Name, data.size);
         }
 
+        public static void TrackLogicalOutgoing(IPacket packet, PacketSendMode sendMode)
+        {
+            var instance = _instance;
+            if (instance == null || instance._paused) return;
+            instance._traffic.RecordOutgoing(packet, sendMode);
+        }
+
+        public static void TrackLogicalIncoming(IPacket packet)
+        {
+            var instance = _instance;
+            if (instance == null || instance._paused) return;
+            instance._traffic.RecordIncoming(packet);
+        }
+
         public void Clear()
         {
             using var _ = Profiler.Scope();
@@ -190,12 +227,16 @@ namespace ONI_Together.DebugTools
             Array.Clear(_instance._combInHistory, 0, BW_HISTORY_SECONDS);
             Array.Clear(_instance._combOutHistory, 0, BW_HISTORY_SECONDS);
             _instance._combHistoryIdx = 0;
+            _instance._traffic.Clear();
+            _instance._outgoingModesCache.Clear();
+            _instance._outgoingModesCacheTime = 0f;
             _paused = false;
         }
 
         public void CalculatePps()
         {
             float now = Time.realtimeSinceStartup;
+            _traffic.Tick(now);
             float elapsed = now - _lastPpsTime;
             if (elapsed >= 1f)
             {
@@ -259,7 +300,7 @@ namespace ONI_Together.DebugTools
         {
             if (!MultiplayerSession.InActiveSession)
             {
-                if (_incomingCount > 0 || _outgoingCount > 0)
+                if (_incomingCount > 0 || _outgoingCount > 0 || _traffic.EntryCount > 0)
                     Clear();
                 ImGui.TextDisabled("Not in a session!");
                 return;
@@ -278,11 +319,9 @@ namespace ONI_Together.DebugTools
             float totalBwSec = IncomingBandwidth + OutgoingBandwidth;
             ImGui.Text($"  {Utils.FormatBytes((long)totalBwSec)}/s");
             ImGui.SameLine();
-            float textW = ImGui.CalcTextSize("Tracked: 50000/50000").x + 30;
             ImGui.Text($"  Tracked: {_incomingCount + _outgoingCount}");
-            ImGui.SameLine(lw - textW - 100);
-            ImGui.Checkbox("BW", ref _showBw);
-            ImGui.SameLine();
+            float buttonsW = ImGui.CalcTextSize("Resume").x + ImGui.CalcTextSize("Clear").x + 40;
+            ImGui.SameLine(lw - buttonsW);
             if (ImGui.Button(_paused ? "Resume" : "Pause"))
                 _paused = !_paused;
             ImGui.SameLine();
@@ -290,28 +329,42 @@ namespace ONI_Together.DebugTools
                 Clear();
             ImGui.Separator();
 
-            if (ImGui.CollapsingHeader($"Incoming Packets##in_hdr", ImGuiTreeNodeFlags.DefaultOpen))
+            if (ImGui.BeginTabBar("PacketTrackerTabs"))
             {
-                ImGui.InputText("Filter##InFilter", ref incoming_filter, 64);
-                ImGui.Separator();
-                DrawTable("in_table", _incomingBuf, _incomingHead, _incomingCount, incoming_filter, ref _inPage);
+                if (ImGui.BeginTabItem("Rates"))
+                {
+                    DrawRatesTab();
+                    ImGui.EndTabItem();
+                }
+
+                if (ImGui.BeginTabItem("Modes"))
+                {
+                    DrawModesTab();
+                    ImGui.EndTabItem();
+                }
+
+                if (ImGui.BeginTabItem("Incoming"))
+                {
+                    DrawIncomingTab();
+                    ImGui.EndTabItem();
+                }
+
+                if (ImGui.BeginTabItem("Outgoing"))
+                {
+                    DrawOutgoingTab();
+                    ImGui.EndTabItem();
+                }
+
+                if (ImGui.BeginTabItem("Bandwidth"))
+                {
+                    DrawBandwidth();
+                    ImGui.EndTabItem();
+                }
+
+                ImGui.EndTabBar();
             }
 
             ImGui.Separator();
-
-            if (ImGui.CollapsingHeader($"Outgoing Packets##out_hdr", ImGuiTreeNodeFlags.DefaultOpen))
-            {
-                ImGui.InputText("Filter##OutFilter", ref outgoing_filter, 64);
-                ImGui.Separator();
-                DrawTable("out_table", _outgoingBuf, _outgoingHead, _outgoingCount, outgoing_filter, ref _outPage);
-            }
-
-            if (_showBw)
-            {
-                ImGui.Separator();
-                DrawBandwidth();
-            }
-
             DrawInspectWindows();
         }
 
@@ -324,6 +377,375 @@ namespace ONI_Together.DebugTools
                 sum += v;
             }
             return sum / BW_HISTORY_SECONDS;
+        }
+
+        private void DrawRatesTab()
+        {
+            var rows = _traffic.Snapshot(Time.realtimeSinceStartup);
+            var modes = CollectModeLabels(rows);
+
+            ImGui.InputText("Filter##RateFilter", ref _rateFilter, 128);
+            ImGui.SameLine();
+            DrawModeFilterCombo("RateModeFilter", ref _rateModeFilter, modes);
+            ImGui.Separator();
+
+            int shown = 0;
+            if (ImGui.BeginTable("packet_rate_table", 7,
+                ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.Resizable,
+                new Vector2(0, 280)))
+            {
+                SetupTrafficColumns();
+
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    var entry = rows[i];
+                    if (!MatchesTrafficFilter(entry, _rateFilter, _rateModeFilter))
+                        continue;
+
+                    shown++;
+                    DrawTrafficRow(entry);
+                }
+
+                if (shown == 0)
+                {
+                    ImGui.TableNextRow();
+                    ImGui.TableNextColumn();
+                    ImGui.TextDisabled(rows.Count == 0 ? "No packets tracked yet." : "No rows match filter.");
+                }
+
+                ImGui.EndTable();
+            }
+        }
+
+        private void DrawModesTab()
+        {
+            var rows = _traffic.Snapshot(Time.realtimeSinceStartup);
+            var modes = CollectModeLabels(rows);
+
+            ImGui.SetNextItemWidth(110);
+            string[] directions = { "Both", "Incoming", "Outgoing" };
+            ImGui.Combo("Direction##ModesDirection", ref _modesDirection, directions, directions.Length);
+            ImGui.SameLine();
+            DrawModeFilterCombo("ModesModeFilter", ref _modesModeFilter, modes);
+            ImGui.SameLine();
+            ImGui.InputText("Filter##ModesFilter", ref _modesTextFilter, 128);
+            ImGui.Separator();
+
+            BuildModeSummaries(rows);
+            ImGui.Text("By Send Mode");
+            ImGui.Separator();
+
+            int totalCounts = 0;
+            for (int i = 0; i < _modeSummaryRows.Count; i++)
+                totalCounts += _modeSummaryRows[i].InTotal + _modeSummaryRows[i].OutTotal;
+
+            if (ImGui.BeginTable("mode_summary_table", 5,
+                ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.Resizable,
+                new Vector2(0, 180)))
+            {
+                ImGui.TableSetupColumn("Mode", ImGuiTableColumnFlags.WidthStretch);
+                ImGui.TableSetupColumn("In/s", ImGuiTableColumnFlags.WidthFixed, 60);
+                ImGui.TableSetupColumn("Out/s", ImGuiTableColumnFlags.WidthFixed, 60);
+                ImGui.TableSetupColumn("Total", ImGuiTableColumnFlags.WidthFixed, 75);
+                ImGui.TableSetupColumn("Share", ImGuiTableColumnFlags.WidthFixed, 65);
+                ImGui.TableHeadersRow();
+
+                for (int i = 0; i < _modeSummaryRows.Count; i++)
+                {
+                    var summary = _modeSummaryRows[i];
+                    ImGui.TableNextRow();
+
+                    ImGui.TableNextColumn();
+                    ImGui.PushID(summary.Label);
+                    Vector4 color = summary.Inferred
+                        ? new Vector4(0.85f, 0.75f, 0.35f, 1f)
+                        : new Vector4(0.85f, 0.85f, 1f, 1f);
+                    ImGui.PushStyleColor(ImGuiCol.Text, color);
+                    if (ImGui.Selectable(summary.Label, _modesModeFilter == summary.Label, ImGuiSelectableFlags.SpanAllColumns))
+                        _modesModeFilter = _modesModeFilter == summary.Label ? string.Empty : summary.Label;
+                    ImGui.PopStyleColor();
+                    if (summary.Inferred && ImGui.IsItemHovered())
+                        ImGui.SetTooltip("Declared OxySync send mode (inferred; send mode is not serialized on the wire).");
+                    ImGui.PopID();
+
+                    ImGui.TableNextColumn();
+                    DrawCountCell(summary.InPerSecond, new Vector4(0.3f, 1f, 0.3f, 1f));
+
+                    ImGui.TableNextColumn();
+                    DrawCountCell(summary.OutPerSecond, new Vector4(1f, 0.6f, 0.2f, 1f));
+
+                    ImGui.TableNextColumn();
+                    ImGui.Text((summary.InTotal + summary.OutTotal).ToString());
+
+                    ImGui.TableNextColumn();
+                    int modeTotal = summary.InTotal + summary.OutTotal;
+                    float share = totalCounts > 0 ? (float)modeTotal / totalCounts : 0f;
+                    ImGui.TextUnformatted($"{share * 100f:F1}%");
+                }
+
+                if (_modeSummaryRows.Count == 0)
+                {
+                    ImGui.TableNextRow();
+                    ImGui.TableNextColumn();
+                    ImGui.TextDisabled("No send mode data yet.");
+                }
+
+                ImGui.EndTable();
+            }
+
+            ImGui.Text("Packets using selected mode");
+            ImGui.Separator();
+
+            int shown = 0;
+            if (ImGui.BeginTable("mode_detail_table", 7,
+                ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.Resizable,
+                new Vector2(0, 280)))
+            {
+                SetupTrafficColumns();
+
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    var entry = rows[i];
+                    if (!MatchesTrafficFilter(entry, _modesTextFilter, _modesModeFilter))
+                        continue;
+                    if (!MatchesDirection(entry, _modesDirection))
+                        continue;
+
+                    shown++;
+                    DrawTrafficRow(entry);
+                }
+
+                if (shown == 0)
+                {
+                    ImGui.TableNextRow();
+                    ImGui.TableNextColumn();
+                    ImGui.TextDisabled(rows.Count == 0 ? "No packets tracked yet." : "No rows match filter.");
+                }
+
+                ImGui.EndTable();
+            }
+        }
+
+        private void DrawIncomingTab()
+        {
+            ImGui.InputText("Filter##InFilter", ref incoming_filter, 64);
+            ImGui.Separator();
+            DrawTable("in_table", _incomingBuf, _incomingHead, _incomingCount, incoming_filter, ref _inPage);
+        }
+
+        private void DrawOutgoingTab()
+        {
+            ImGui.InputText("Filter##OutFilter", ref outgoing_filter, 64);
+            ImGui.SameLine();
+            DrawModeFilterCombo("OutgoingModeFilter", ref _outgoingModeFilter, GetOutgoingModes());
+            ImGui.Separator();
+            DrawTable("out_table", _outgoingBuf, _outgoingHead, _outgoingCount,
+                outgoing_filter, ref _outPage, showMode: true, modeFilter: _outgoingModeFilter);
+        }
+
+        private static void SetupTrafficColumns()
+        {
+            ImGui.TableSetupColumn("Source", ImGuiTableColumnFlags.WidthFixed, 140);
+            ImGui.TableSetupColumn("Behaviour / Origin", ImGuiTableColumnFlags.WidthFixed, 190);
+            ImGui.TableSetupColumn("Packet / RPC", ImGuiTableColumnFlags.WidthStretch);
+            ImGui.TableSetupColumn("Mode", ImGuiTableColumnFlags.WidthFixed, 130);
+            ImGui.TableSetupColumn("In/s", ImGuiTableColumnFlags.WidthFixed, 50);
+            ImGui.TableSetupColumn("Out/s", ImGuiTableColumnFlags.WidthFixed, 50);
+            ImGui.TableSetupColumn("Total", ImGuiTableColumnFlags.WidthFixed, 65);
+            ImGui.TableHeadersRow();
+        }
+
+        private static void DrawTrafficRow(PacketTrafficTracker.TrafficEntry entry)
+        {
+            ImGui.TableNextRow();
+
+            ImGui.TableNextColumn();
+            Vector4 sourceColor = entry.Category == PacketTrafficTracker.SourceCategory.OxyRecon
+                ? new Vector4(0.35f, 0.9f, 1f, 1f)
+                : entry.Category == PacketTrafficTracker.SourceCategory.OxySync
+                    ? new Vector4(0.5f, 1f, 0.55f, 1f)
+                    : new Vector4(0.85f, 0.85f, 0.85f, 1f);
+            ImGui.TextColored(sourceColor, entry.SourceLabel);
+
+            ImGui.TableNextColumn();
+            ImGui.Text(entry.BehaviourLabel);
+
+            ImGui.TableNextColumn();
+            ImGui.Text(entry.PacketLabel);
+
+            ImGui.TableNextColumn();
+            DrawModeCell(entry.ModeLabel, entry.ModeIsInferred);
+
+            ImGui.TableNextColumn();
+            DrawCountCell(entry.InPerSecond, new Vector4(0.3f, 1f, 0.3f, 1f));
+
+            ImGui.TableNextColumn();
+            DrawCountCell(entry.OutPerSecond, new Vector4(1f, 0.6f, 0.2f, 1f));
+
+            ImGui.TableNextColumn();
+            ImGui.Text((entry.InTotal + entry.OutTotal).ToString());
+        }
+
+        private static void DrawCountCell(int count, Vector4 color)
+        {
+            if (count > 0)
+                ImGui.TextColored(color, count.ToString());
+            else
+                ImGui.TextDisabled("0");
+        }
+
+        private static void DrawModeCell(string label, bool inferred)
+        {
+            Vector4 color = inferred
+                ? new Vector4(0.85f, 0.75f, 0.35f, 1f)
+                : new Vector4(0.8f, 0.8f, 1f, 1f);
+            ImGui.TextColored(color, label);
+            if (inferred && ImGui.IsItemHovered())
+                ImGui.SetTooltip("Declared OxySync send mode (inferred; send mode is not serialized on the wire).");
+        }
+
+        private void BuildModeSummaries(IReadOnlyList<PacketTrafficTracker.TrafficEntry> rows)
+        {
+            _modeSummaryScratch.Clear();
+            _modeSummaryRows.Clear();
+
+            bool includeIn = _modesDirection != 2;
+            bool includeOut = _modesDirection != 1;
+
+            for (int i = 0; i < rows.Count; i++)
+            {
+                var entry = rows[i];
+                if (!MatchesTrafficText(entry, _modesTextFilter))
+                    continue;
+                if (!includeIn && entry.OutTotal == 0)
+                    continue;
+                if (!includeOut && entry.InTotal == 0)
+                    continue;
+
+                if (!_modeSummaryScratch.TryGetValue(entry.ModeLabel, out var summary))
+                {
+                    summary = new ModeSummary
+                    {
+                        Label = entry.ModeLabel,
+                        Inferred = entry.ModeIsInferred,
+                    };
+                    _modeSummaryScratch[entry.ModeLabel] = summary;
+                    _modeSummaryRows.Add(summary);
+                }
+
+                if (includeIn)
+                {
+                    summary.InPerSecond += entry.InPerSecond;
+                    summary.InTotal += entry.InTotal;
+                }
+                if (includeOut)
+                {
+                    summary.OutPerSecond += entry.OutPerSecond;
+                    summary.OutTotal += entry.OutTotal;
+                }
+            }
+
+            _modeSummaryRows.Sort((a, b) =>
+            {
+                int result = (b.InPerSecond + b.OutPerSecond).CompareTo(a.InPerSecond + a.OutPerSecond);
+                if (result != 0) return result;
+                result = (b.InTotal + b.OutTotal).CompareTo(a.InTotal + a.OutTotal);
+                if (result != 0) return result;
+                return string.CompareOrdinal(a.Label, b.Label);
+            });
+        }
+
+        private static List<string> CollectModeLabels(IReadOnlyList<PacketTrafficTracker.TrafficEntry> rows)
+        {
+            var modes = new List<string>();
+            for (int i = 0; i < rows.Count; i++)
+            {
+                string label = rows[i].ModeLabel;
+                if (!modes.Contains(label))
+                    modes.Add(label);
+            }
+            modes.Sort(StringComparer.Ordinal);
+            return modes;
+        }
+
+        private static void DrawModeFilterCombo(string id, ref string filter, List<string> modes)
+        {
+            if (!string.IsNullOrEmpty(filter) && !modes.Contains(filter))
+                filter = string.Empty;
+
+            string preview = string.IsNullOrEmpty(filter) ? "All modes" : filter;
+            ImGui.SetNextItemWidth(180);
+            if (ImGui.BeginCombo("Mode##" + id, preview))
+            {
+                if (ImGui.Selectable("All modes", string.IsNullOrEmpty(filter)))
+                    filter = string.Empty;
+
+                for (int i = 0; i < modes.Count; i++)
+                {
+                    if (ImGui.Selectable(modes[i], filter == modes[i]))
+                        filter = modes[i];
+                }
+
+                ImGui.EndCombo();
+            }
+        }
+
+        private List<string> GetOutgoingModes()
+        {
+            float now = Time.realtimeSinceStartup;
+            if (now - _outgoingModesCacheTime >= 1f)
+            {
+                _outgoingModesCacheTime = now;
+                _outgoingModesCache.Clear();
+                for (int i = 0; i < _outgoingCount; i++)
+                {
+                    var entry = BufferGet(_outgoingBuf, _outgoingHead, _outgoingCount, i);
+                    string label = GetRawModeLabel(entry);
+                    if (!_outgoingModesCache.Contains(label))
+                        _outgoingModesCache.Add(label);
+                }
+                _outgoingModesCache.Sort(StringComparer.Ordinal);
+            }
+            return _outgoingModesCache;
+        }
+
+        private static string GetRawModeLabel(PacketTrackData entry)
+        {
+            return entry.HasSendMode
+                ? PacketTrafficTracker.FormatSendMode(entry.SendMode)
+                : "Unknown";
+        }
+
+        private static bool MatchesTrafficFilter(PacketTrafficTracker.TrafficEntry entry, string textFilter, string modeFilter)
+        {
+            if (!string.IsNullOrEmpty(modeFilter) && entry.ModeLabel != modeFilter)
+                return false;
+            return MatchesTrafficText(entry, textFilter);
+        }
+
+        private static bool MatchesTrafficText(PacketTrafficTracker.TrafficEntry entry, string filter)
+        {
+            if (string.IsNullOrEmpty(filter))
+                return true;
+            return ContainsIgnoreCase(entry.SourceLabel, filter)
+                || ContainsIgnoreCase(entry.BehaviourLabel, filter)
+                || ContainsIgnoreCase(entry.PacketLabel, filter)
+                || ContainsIgnoreCase(entry.ModeLabel, filter);
+        }
+
+        private static bool MatchesDirection(PacketTrafficTracker.TrafficEntry entry, int direction)
+        {
+            if (direction == 1)
+                return entry.InTotal > 0 || entry.InPerSecond > 0;
+            if (direction == 2)
+                return entry.OutTotal > 0 || entry.OutPerSecond > 0;
+            return true;
+        }
+
+        private static bool ContainsIgnoreCase(string value, string filter)
+        {
+            return !string.IsNullOrEmpty(value)
+                && value.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         public void DrawBandwidth()
@@ -407,7 +829,7 @@ namespace ONI_Together.DebugTools
 
                     ImGui.TableNextColumn();
                     float sharePercent = share * 100;
-                    ImGui.Text($"{sharePercent:F1}%"); // Why tf are you displaying gibberish
+                    ImGui.TextUnformatted($"{sharePercent:F1}%");
 
                     ImGui.TableNextColumn();
                     ImGui.Text(Utils.FormatBytes((long)curBw) + "/s");
@@ -513,6 +935,8 @@ namespace ONI_Together.DebugTools
                 if (ImGui.Begin(title, ref win.Open))
                 {
                     string header = $"Track ID: {data.TrackId}  |  Size: {Utils.FormatBytes(data.size)}";
+                    if (data.HasSendMode)
+                        header += $"  |  Mode: {GetRawModeLabel(data)}";
                     var netIdField = type.GetFields(BindingFlags.Public | BindingFlags.Instance)
                         .FirstOrDefault(f => f.Name.Equals("NetID", StringComparison.OrdinalIgnoreCase));
                     if (netIdField != null)
@@ -528,6 +952,9 @@ namespace ONI_Together.DebugTools
                         catch { header += "  |  Network Object: ~"; }
                     }
                     ImGui.TextDisabled(header);
+                    string sourceDescription = _traffic.Describe(data.packet);
+                    if (!string.IsNullOrEmpty(sourceDescription))
+                        ImGui.TextDisabled($"Source: {sourceDescription}");
                     ImGui.Separator();
 
                     var ifaces = type.GetInterfaces()
@@ -699,25 +1126,38 @@ namespace ONI_Together.DebugTools
             }
         }
 
-        private void DrawTable(string id, PacketTrackData[] buf, int head, int count, string filter, ref int page)
+        private void DrawTable(string id, PacketTrackData[] buf, int head, int count, string filter, ref int page,
+            bool showMode = false, string modeFilter = null)
         {
             bool hasFilter = !string.IsNullOrEmpty(filter);
+            bool hasModeFilter = !string.IsNullOrEmpty(modeFilter);
             List<int> matchedIndices = null;
+            bool filtered = hasFilter || hasModeFilter;
             int visibleCount;
 
-            if (hasFilter)
+            if (filtered)
             {
                 matchedIndices = new List<int>(Math.Min(count, 256));
                 for (int i = 0; i < count; i++)
                 {
                     var entry = BufferGet(buf, head, count, i);
-                    string typeName = entry.packet.GetType().Name;
-                    string idStr = entry.packet.GetType().GetHashCode().ToString();
-                    if (typeName.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0
-                        || idStr.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0)
+                    string modeLabel = GetRawModeLabel(entry);
+                    if (hasModeFilter && modeLabel != modeFilter)
+                        continue;
+
+                    if (hasFilter)
                     {
-                        matchedIndices.Add(i);
+                        string typeName = entry.packet.GetType().Name;
+                        string idStr = entry.packet.GetType().GetHashCode().ToString();
+                        if (typeName.IndexOf(filter, StringComparison.OrdinalIgnoreCase) < 0
+                            && idStr.IndexOf(filter, StringComparison.OrdinalIgnoreCase) < 0
+                            && modeLabel.IndexOf(filter, StringComparison.OrdinalIgnoreCase) < 0)
+                        {
+                            continue;
+                        }
                     }
+
+                    matchedIndices.Add(i);
                 }
                 visibleCount = matchedIndices.Count;
             }
@@ -729,12 +1169,15 @@ namespace ONI_Together.DebugTools
             int totalPages = Math.Max(1, (visibleCount + _pageSize - 1) / _pageSize);
             page = Math.Clamp(page, 0, totalPages - 1);
 
-            if (ImGui.BeginTable(id, 4,
+            int columnCount = showMode ? 5 : 4;
+            if (ImGui.BeginTable(id, columnCount,
                 ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY,
                 new Vector2(0, 350)))
             {
                 ImGui.TableSetupColumn("#", ImGuiTableColumnFlags.WidthFixed, 32);
                 ImGui.TableSetupColumn("Packet Type", ImGuiTableColumnFlags.WidthStretch);
+                if (showMode)
+                    ImGui.TableSetupColumn("Mode", ImGuiTableColumnFlags.WidthFixed, 140);
                 ImGui.TableSetupColumn("Size", ImGuiTableColumnFlags.WidthFixed, 60);
                 ImGui.TableSetupColumn("Age", ImGuiTableColumnFlags.WidthFixed, 50);
                 ImGui.TableHeadersRow();
@@ -744,9 +1187,9 @@ namespace ONI_Together.DebugTools
 
                 for (int idx = startIdx; idx < endIdx; idx++)
                 {
-                    int i = hasFilter ? matchedIndices[idx] : idx;
+                    int i = filtered ? matchedIndices[idx] : idx;
                     var entry = BufferGet(buf, head, count, i);
-                    DrawRow(entry, count - i);
+                    DrawRow(entry, count - i, showMode);
                 }
 
                 ImGui.EndTable();
@@ -772,7 +1215,7 @@ namespace ONI_Together.DebugTools
             }
         }
 
-        private void DrawRow(PacketTrackData entry, int index)
+        private void DrawRow(PacketTrackData entry, int index, bool showMode = false)
         {
             ImGui.TableNextRow();
 
@@ -784,6 +1227,12 @@ namespace ONI_Together.DebugTools
             if (ImGui.Selectable(entry.packet.GetType().Name, false, ImGuiSelectableFlags.SpanAllColumns))
                 OpenInspectWindow(entry);
             ImGui.PopID();
+
+            if (showMode)
+            {
+                ImGui.TableNextColumn();
+                ImGui.Text(GetRawModeLabel(entry));
+            }
 
             ImGui.TableNextColumn();
             ImGui.Text(Utils.FormatBytes(entry.size));
