@@ -283,7 +283,7 @@ namespace ONI_Together.Patches.World
 		{
 			public static bool Prefix() => !IsClient;
 
-			public static void Postfix(CraftModuleInterface __instance) => __instance.GetComponent<RocketSyncer>()?.SendSelfDestructed();
+			public static void Postfix(CraftModuleInterface __instance) => __instance.GetComponent<RocketSyncer>()?.HostSelfDestructed();
 		}
 
 		/// <summary>The self-destruct button after its warning: a request to the host.</summary>
@@ -308,7 +308,7 @@ namespace ONI_Together.Patches.World
 
 		/// <summary>
 		/// A rocket flies into the open Temporal Tear (its side screen): the host runs it, a client's click is a request.
-		/// The tear removes the rocket and its crew in space, which no packet carries, so the host then starts a hard sync.
+		/// The tear removes the rocket and its crew in space, so the clients are told to remove theirs.
 		/// </summary>
 		[HarmonyPatch(typeof(TemporalTear), nameof(TemporalTear.ConsumeCraft))]
 		public static class TemporalTear_ConsumeCraft_Patch
@@ -327,10 +327,10 @@ namespace ONI_Together.Patches.World
 				return true;
 			}
 
-			public static void Postfix(bool __state)
+			public static void Postfix(Clustercraft craft, bool __state)
 			{
 				if (__state)
-					RocketFlight.HardSyncSoon("a rocket went into the Temporal Tear");
+					craft.GetComponent<RocketSyncer>()?.SendEnteredTear();
 			}
 		}
 

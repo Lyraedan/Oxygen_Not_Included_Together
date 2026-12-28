@@ -452,7 +452,11 @@ namespace ONI_Together.Networking.Rockets
 				switch (op.Kind)
 				{
 					case RocketModuleOpKind.NewRocket:
-						result = target.GetComponent<LaunchPad>()?.AddBaseModule(def, mats);
+						if (target.TryGetComponent<LaunchPad>(out var pad))
+						{
+							RocketSyncer.LeavePad(pad);
+							result = pad.AddBaseModule(def, mats);
+						}
 						break;
 					case RocketModuleOpKind.AddModule:
 						result = target.GetComponent<ReorderableBuilding>()?.AddModule(def, mats);

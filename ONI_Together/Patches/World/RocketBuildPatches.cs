@@ -129,9 +129,9 @@ namespace ONI_Together.Patches.World
 		}
 
 		/// <summary>
-		/// The cargo, fuel, oxidizer, radbolts, drill diamonds and data banks of a rocket module are the host's, and so
-		/// is the artifact in an artifact bay (<see cref="ArtifactModuleSyncer"/>). Not here: modules whose storage
-		/// holds a lander, a rover or a dupe, critters and habitats (their conduit buffers).
+		/// The cargo, fuel, oxidizer, radbolts, drill diamonds and data banks of a rocket module are the host's.
+		/// Not here: modules whose storage holds a lander, a rover or a dupe, critters, an artifact (a receptacle) and
+		/// habitats (their conduit buffers).
 		/// </summary>
 		[HarmonyPatch(typeof(RocketModuleCluster), nameof(RocketModuleCluster.OnSpawn))]
 		public static class RocketModuleCluster_OnSpawn_Patch
@@ -139,13 +139,6 @@ namespace ONI_Together.Patches.World
 			public static void Postfix(RocketModuleCluster __instance)
 			{
 				var go = __instance.gameObject;
-				if (go.TryGetComponent<ArtifactModule>(out _))
-				{
-					go.AddOrGet<ArtifactModuleSyncer>();
-					return;
-				}
-				if (go.GetDef<OrbitalDeployCargoModule.Def>() != null)
-					go.AddOrGet<OrbitalDeploySyncer>();
 				if (go.GetComponents<Storage>().Length > 1)
 					return;
 				// fuel, oxidizer and radbolt tanks, cargo bays, the robo pilot's data banks, the drill's diamonds,
@@ -155,6 +148,21 @@ namespace ONI_Together.Patches.World
 					|| go.GetDef<ResourceHarvestModule.Def>() != null || go.GetDef<RocketModuleHexCellCollector.Def>() != null
 					|| go.GetDef<OrbitalDeployCargoModule.Def>() != null)
 					go.AddOrGet<RocketModuleStorageSyncer>();
+			}
+		}
+
+		/// <summary>The game's Empty Storage button of a cargo bay, but the host empties it: a client's own drop would spill only its copy.</summary>
+		[HarmonyPatch(typeof(CargoBayCluster), nameof(CargoBayCluster.OnRefreshUserMenu))]
+		public static class CargoBayCluster_OnRefreshUserMenu_Patch
+		{
+			public static bool Prefix(CargoBayCluster __instance)
+			{
+				if (!MultiplayerSession.InActiveSession || !__instance.TryGetComponent<RocketModuleStorageSyncer>(out var syncer))
+					return true;
+				var button = new KIconButtonMenu.ButtonInfo("action_empty_contents", global::STRINGS.UI.USERMENUACTIONS.EMPTYSTORAGE.NAME,
+					syncer.Empty, Action.NumActions, null, null, null, global::STRINGS.UI.USERMENUACTIONS.EMPTYSTORAGE.TOOLTIP);
+				Game.Instance.userMenu.AddButton(__instance.gameObject, button);
+				return false;
 			}
 		}
 
@@ -223,11 +231,20 @@ namespace ONI_Together.Patches.World
 			}
 		}
 
-		/// <summary>A door that is removed before its interior came (a client, see above) has none to take down.</summary>
+		/// <summary>
+		/// A door that is removed before its interior came (a client, see above) has none to take down. On the host,
+		/// the escape pods the interior's dupes went into go to the clients now, then a self-destruct that waits for them.
+		/// </summary>
 		[HarmonyPatch(typeof(ClusterManager), nameof(ClusterManager.DestoryRocketInteriorWorld))]
 		public static class ClusterManager_DestoryRocketInteriorWorld_Patch
 		{
 			public static bool Prefix(int world_id) => world_id >= 0;
+
+			public static void Postfix(ClustercraftExteriorDoor door)
+			{
+				if (MultiplayerSession.IsHostInSession)
+					RocketSyncer.Of(door)?.HostInteriorDestroyed();
+			}
 		}
 	}
 }

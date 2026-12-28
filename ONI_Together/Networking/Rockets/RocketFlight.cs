@@ -115,22 +115,6 @@ namespace ONI_Together.Networking.Rockets
 			RocketLog.Info($"host: ran a client's request to {what} {rocket}");
 		}
 
-		/// <summary>
-		/// Host: a rare event removed a rocket and its crew in a way that is not sent (the Temporal Tear); a hard
-		/// sync brings it to the clients.
-		/// </summary>
-		public static void HardSyncSoon(string why)
-		{
-			RocketLog.Info($"host: {why}; a hard sync brings that to the clients");
-			CoroutineRunner.RunOne(HardSyncAfter(1f));
-		}
-
-		private static System.Collections.IEnumerator HardSyncAfter(float seconds)
-		{
-			yield return new WaitForSecondsRealtime(seconds); // the rocket and its crew go at the end of the frame
-			GameServerHardSync.PerformHardSync(false);
-		}
-
 		// ------------------------------------------------------------------ control station restriction
 
 		/// <summary>True while this client applies the host's restriction setting.</summary>
