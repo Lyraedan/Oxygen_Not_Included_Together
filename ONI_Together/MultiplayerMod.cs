@@ -94,6 +94,9 @@ namespace ONI_Together
 				go.AddComponent<ConduitFlowSyncer>();
 				go.AddComponent<AnimSyncCoordinator>();
 				go.AddComponent<AnimResyncRequester>();
+				var skinGo = new GameObject("SkinSyncer");
+				UnityEngine.Object.DontDestroyOnLoad(skinGo);
+				skinGo.AddComponent<SkinSyncer>();
 				go.AddComponent<BulkPacketMonitor>();
 				go.AddComponent<LogicStateSyncer>();
 				go.AddComponent<OxySyncManager>();
