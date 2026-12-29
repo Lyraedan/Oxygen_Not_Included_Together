@@ -2,17 +2,17 @@ using System.Collections.Generic;
 using KSerialization;
 using ONI_Together.DebugTools;
 using ONI_Together.Networking.OxySync.Codecs.Rails;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
-using UnityEngine;
 
 namespace ONI_Together.Networking.OxySync.Components
 {
 	// Syncs items on conveyor rails. Only the host runs the flow, clients just show it.
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
-	public class RailSyncer : NetworkBehaviour
+	public class RailSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		public static RailSyncer Instance { get; private set; }
 
@@ -29,13 +29,10 @@ namespace ONI_Together.Networking.OxySync.Components
 		private readonly List<(int Group, RailCell Cell)> _hostCells = new List<(int, RailCell)>();
 		private readonly List<ulong> _gonePlayers = new List<ulong>();
 		private bool _flowTicked;
-		private float _idleTimer;
 
 		private readonly ClientRailItems _client = new ClientRailItems();
 		private RailBatch _incoming;
 		private bool _subscribed;
-		private float _subscribeTimer;
-		private float _repairTimer;
 
 		public override void OnSpawn()
 		{
@@ -74,8 +71,6 @@ namespace ONI_Together.Networking.OxySync.Components
 
 			if (isServer)
 				UpdateHost();
-			else if (isClient)
-				UpdateClient();
 		}
 
 		private void ResetWorld(int signature)
@@ -83,25 +78,28 @@ namespace ONI_Together.Networking.OxySync.Components
 			_worldSignature = signature;
 			_views.Clear();
 			_flowTicked = false;
-			_idleTimer = 0f;
 			_client.Clear();
 			_incoming = null;
 			_subscribed = false;
-			_subscribeTimer = SubscribeRetryInterval;
-			_repairTimer = 0f;
 		}
 
 		// --- Host side ---
+
+		// The rails stand still while the game is paused, but someone may still have changed them.
+		[Every(IdleInterval)]
+		private void SendWhileIdleOnInterval()
+		{
+			if (isServer && inSession)
+				_flowTicked = true;
+		}
 
 		private void UpdateHost()
 		{
 			if (_views.Count == 0)
 				return;
-			_idleTimer += Time.unscaledDeltaTime;
-			if (!_flowTicked && _idleTimer < IdleInterval)
+			if (!_flowTicked)
 				return;
 			_flowTicked = false;
-			_idleTimer = 0f;
 
 			_gonePlayers.Clear();
 			foreach (ulong player in _views.Keys)
@@ -191,26 +189,23 @@ namespace ONI_Together.Networking.OxySync.Components
 
 		// --- Client side ---
 
-		private void UpdateClient()
+		[Every(SubscribeRetryInterval)]
+		private void SubscribeOnInterval()
 		{
-			if (!_subscribed)
-			{
-				_subscribeTimer += Time.unscaledDeltaTime;
-				if (_subscribeTimer >= SubscribeRetryInterval)
-				{
-					_subscribeTimer = 0f;
-					CallCommand(nameof(CmdSubscribe), MultiplayerSession.LocalUserID);
-				}
-				return;
-			}
-
-			_repairTimer += Time.unscaledDeltaTime;
-			if (_repairTimer >= RepairInterval)
-			{
-				_repairTimer = 0f;
-				_client.Repair();
-			}
+			if (IsClientReady && !_subscribed)
+				CallCommand(nameof(CmdSubscribe), MultiplayerSession.LocalUserID);
 		}
+
+		[Every(RepairInterval)]
+		private void RepairOnInterval()
+		{
+			if (IsClientReady && _subscribed)
+				_client.Repair();
+		}
+
+		// Update clears the signature when the colony is gone.
+		private bool IsClientReady => !isServer && isClient && inSession && _worldSignature != 0
+			&& Game.Instance != null && Game.Instance.solidConduitFlow != null;
 
 		[TargetRpc(SendMode = (int)PacketSendMode.Reliable)]
 		private void TargetRpcRailBatch(byte[] blob)
@@ -246,7 +241,6 @@ namespace ONI_Together.Networking.OxySync.Components
 
 			var complete = _incoming;
 			_incoming = null;
-			_repairTimer = 0f;
 			_client.Apply(complete.Items, complete.Cells);
 		}
 	}
