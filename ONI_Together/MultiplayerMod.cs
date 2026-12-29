@@ -95,6 +95,7 @@ namespace ONI_Together
 				go.AddComponent<AnimSyncCoordinator>();
 				go.AddComponent<AnimResyncRequester>();
 				go.AddComponent<BulkPacketMonitor>();
+				go.AddComponent<IntervalTickScheduler>();
 				var meteorGo = new GameObject("MeteorSyncer");
 				UnityEngine.Object.DontDestroyOnLoad(meteorGo);
 				meteorGo.AddComponent<MeteorSyncer>();

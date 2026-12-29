@@ -98,6 +98,23 @@ namespace ONI_Together.Patches.World
         }
     }
 
+    // Only the Microbe Musher shows its product in the base game, but modded buildings can do it too.
+    [HarmonyPatch(typeof(ComplexFabricator), nameof(ComplexFabricator.OnSpawn))]
+    public static class FabricationVisualSpawnPatch
+    {
+        public static void Postfix(ComplexFabricator __instance)
+        {
+            using var _ = Profiler.Scope();
+            foreach (var recipe in __instance.GetRecipes())
+            {
+                if (recipe.FabricationVisualizer == null)
+                    continue;
+                __instance.gameObject.AddOrGet<FabricationVisualSyncer>();
+                return;
+            }
+        }
+    }
+
     [HarmonyPatch(typeof(Reactor), nameof(Reactor.OnSpawn))]
     public static class ReactorSpawnPatch
     {
