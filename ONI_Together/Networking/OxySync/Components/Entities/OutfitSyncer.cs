@@ -32,6 +32,8 @@ namespace ONI_Together.Networking.OxySync.Components
 		private readonly string[] _shared = new string[Types.Length];
 		private bool _applying;
 
+		internal bool IsApplyingSyncedOutfit => _applying;
+
 		public override void OnSpawn()
 		{
 			base.OnSpawn();
@@ -60,7 +62,24 @@ namespace ONI_Together.Networking.OxySync.Components
 
 		private bool IsShown(int type, string ids)
 		{
-			return Read(type) == string.Join(ItemSeparator.ToString(), FindItems(ids).ConvertAll(item => item.Id));
+			string[] shown = _accessorizer.GetClothingItemsIds(Types[type]);
+			var available = FindItems(ids);
+			if (shown.Length != available.Count)
+				return false;
+			if (shown.Length == 0)
+				return true;
+
+			var expected = new string[available.Count];
+			for (int i = 0; i < available.Count; i++)
+				expected[i] = available[i].Id;
+			Array.Sort(shown, StringComparer.Ordinal);
+			Array.Sort(expected, StringComparer.Ordinal);
+			for (int i = 0; i < shown.Length; i++)
+			{
+				if (!string.Equals(shown[i], expected[i], StringComparison.Ordinal))
+					return false;
+			}
+			return true;
 		}
 
 		// Called after the outfit changed here. Only sends the type that changed, because we used to send the
@@ -72,6 +91,8 @@ namespace ONI_Together.Networking.OxySync.Components
 				return;
 			for (int i = 0; i < Types.Length; i++)
 			{
+				// Missing items are omitted from the local display, so compare against the
+				// locally available subset and retain the full authoritative IDs.
 				if (IsShown(i, _shared[i]))
 					continue;
 				_shared[i] = Read(i);

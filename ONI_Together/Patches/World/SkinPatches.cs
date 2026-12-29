@@ -2,15 +2,13 @@ using HarmonyLib;
 using ONI_Together.Networking;
 using ONI_Together.Networking.OxySync.Building;
 using ONI_Together.Networking.OxySync.Components;
-using UnityEngine;
+using ONI_Together.Patches.InterfacePatches;
 
 namespace ONI_Together.Patches.World
 {
 	// The game only animates the change when a player picks or copies a skin, not when it builds or loads.
 	internal static class SkinPatches
 	{
-		private const string DefaultFacade = "DEFAULT_FACADE";
-
 		private static void OnFacadeChanged(BuildingFacade facade, bool shouldTryAnimate)
 		{
 			if (!BuildingLifecycleSyncer.IsApplyingLifecycle)
@@ -23,36 +21,7 @@ namespace ONI_Together.Patches.World
 			}
 
 			if (!shouldTryAnimate)
-				RefreshFacadeUi(facade);
-		}
-
-		private static void RefreshFacadeUi(BuildingFacade facade)
-		{
-			if (facade == null || DetailsScreen.Instance == null || DetailsScreen.Instance.target != facade.gameObject)
-				return;
-			var tab = DetailsScreen.Instance.GetTabOfType(DetailsScreen.SidescreenTabTypes.Blueprints);
-			if (tab?.bodyInstance == null || !tab.bodyInstance.activeInHierarchy)
-				return;
-
-			var selectionPanel = tab.bodyInstance.GetComponentInChildren<FacadeSelectionPanel>(true);
-			var cosmeticsPanel = tab.bodyInstance.GetComponentInChildren<CosmeticsPanel>(true);
-			if (selectionPanel == null || cosmeticsPanel == null)
-				return;
-
-			string facadeId = facade.IsOriginal || string.IsNullOrEmpty(facade.CurrentFacade)
-				? DefaultFacade
-				: facade.CurrentFacade;
-			var callback = selectionPanel.OnFacadeSelectionChanged;
-			selectionPanel.OnFacadeSelectionChanged = null;
-			try
-			{
-				selectionPanel.SelectedFacade = facadeId;
-			}
-			finally
-			{
-				selectionPanel.OnFacadeSelectionChanged = callback;
-			}
-			cosmeticsPanel.Refresh();
+				CosmeticSelectionUiRefresh.RefreshForTarget(facade.gameObject);
 		}
 
 		[HarmonyPatch(typeof(BuildingFacade), nameof(BuildingFacade.ApplyBuildingFacade))]

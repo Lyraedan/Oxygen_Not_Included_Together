@@ -1,5 +1,6 @@
 using HarmonyLib;
 using ONI_Together.Networking.OxySync.Components;
+using ONI_Together.Patches.InterfacePatches;
 
 namespace ONI_Together.Patches.Duplicant
 {
@@ -10,8 +11,11 @@ namespace ONI_Together.Patches.Duplicant
 		{
 			public static void Postfix(WearableAccessorizer __instance)
 			{
-				if (__instance.TryGetComponent<OutfitSyncer>(out var syncer))
-					syncer.OnApplied();
+				if (!__instance.TryGetComponent<OutfitSyncer>(out var syncer))
+					return;
+				syncer.OnApplied();
+				if (syncer.IsApplyingSyncedOutfit)
+					CosmeticSelectionUiRefresh.RefreshForTarget(__instance.gameObject);
 			}
 		}
 	}
