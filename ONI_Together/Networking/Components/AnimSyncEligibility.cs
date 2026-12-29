@@ -4,8 +4,13 @@ namespace ONI_Together.Networking.Components
 {
 	internal static class AnimSyncEligibility
 	{
+		// Walks like a duplicant and is built like a robot, but has the tags of neither.
+		internal static bool IsRemoteWorker(KPrefabID id) => id != null && id.PrefabTag == RemoteWorkerConfig.ID;
+
 		internal static bool IsAnimatedCritter(GameObject go)
 		{
+			if (go != null && go.TryGetComponent<KPrefabID>(out var id) && IsRemoteWorker(id))
+				return true;
 			return go != null
 				&& (go.HasTag(GameTags.Creature) || go.GetComponent<CreatureBrain>() != null)
 				&& !go.HasTag(GameTags.BaseMinion)
