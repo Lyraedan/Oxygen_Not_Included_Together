@@ -5,6 +5,7 @@ using System.Text;
 using KSerialization;
 using ONI_Together.DebugTools;
 using ONI_Together.Misc;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -14,13 +15,10 @@ namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
     [FixedInterestGroup]
-    public class MinionSkillSyncer : NetworkBehaviour
+    public class MinionSkillSyncer : NetworkBehaviour, IIntervalTickable
     {
         private const byte BlobVersion = 1;
         private const int MaxBlobEntries = 4096;
-        private const float DiscretePollInterval = 0.5f;
-        private const float ExperienceSyncInterval = 1f;
-        private const float HeartbeatInterval = 2f;
 
         private static readonly int SkillsBlobHash = nameof(_skillsBlob).GetHashCode();
         private static readonly int ExperienceHash = nameof(_totalExperienceGained).GetHashCode();
@@ -43,9 +41,6 @@ namespace ONI_Together.Networking.OxySync.Components
         [SyncVar(Hook = nameof(OnExperienceSynced))]
         private float _totalExperienceGained;
 
-        private float _discretePollTimer;
-        private float _experienceSyncTimer;
-        private float _heartbeatTimer;
         private int _lastPublishedSkillPoints = -1;
         private byte[] _lastDiscreteBlob = Array.Empty<byte>();
         private bool _applying;
@@ -81,36 +76,34 @@ namespace ONI_Together.Networking.OxySync.Components
             }
         }
 
-        private void Update()
+        [Every(0.5f)]
+        private void PollDiscreteStateOnInterval()
         {
             if (!isServer || !inSession)
                 return;
 
-            float dt = Time.unscaledDeltaTime;
+            RefreshDiscreteBlob();
+        }
 
-            _discretePollTimer += dt;
-            if (_discretePollTimer >= DiscretePollInterval)
-            {
-                _discretePollTimer = 0f;
-                RefreshDiscreteBlob();
-            }
+        [Every(1f)]
+        private void SyncExperienceOnInterval()
+        {
+            if (!isServer || !inSession)
+                return;
 
-            _experienceSyncTimer += dt;
-            if (_experienceSyncTimer >= ExperienceSyncInterval)
-            {
-                _experienceSyncTimer = 0f;
-                RefreshExperience();
-            }
+            RefreshExperience();
+        }
 
-            _heartbeatTimer += dt;
-            if (_heartbeatTimer >= HeartbeatInterval)
-            {
-                _heartbeatTimer = 0f;
-                // Resend full state periodically so late-spawned entities and clients that
-                // missed the initial value recover even when nothing else changes.
-                MarkSyncVarAsDirty(SkillsBlobHash);
-                MarkSyncVarAsDirty(ExperienceHash);
-            }
+        [Every(2f)]
+        private void HeartbeatOnInterval()
+        {
+            if (!isServer || !inSession)
+                return;
+
+            // Resend full state periodically so late-spawned entities and clients that
+            // missed the initial value recover even when nothing else changes.
+            MarkSyncVarAsDirty(SkillsBlobHash);
+            MarkSyncVarAsDirty(ExperienceHash);
         }
 
         public void NotifyDiscreteStateChanged()
