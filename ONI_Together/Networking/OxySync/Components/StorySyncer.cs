@@ -7,6 +7,7 @@ using ONI_Together.Misc;
 using ONI_Together.Networking.Components;
 using ONI_Together.Networking.OxySync.Codecs.Stories;
 using ONI_Together.Networking.OxySync.StateMachines;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -35,7 +36,7 @@ namespace ONI_Together.Networking.OxySync.Components
     /// </summary>
     [SkipSaveFileSerialization]
     [FixedInterestGroup]
-    public class StorySyncer : NetworkBehaviour
+    public class StorySyncer : NetworkBehaviour, IIntervalTickable
     {
         private const float CaptureInterval = 0.5f;
         private const float FullResyncInterval = 15f;
@@ -56,12 +57,10 @@ namespace ONI_Together.Networking.OxySync.Components
         private byte[] _storyBlob = Array.Empty<byte>();
 
         private bool _dirty = true;
-        private float _captureTimer;
-        private float _nextFullResyncTime;
+        private bool _fullResync;
         private PlayerJoinReconciler _joinReconciler;
 
         private bool _hasReceivedSnapshot;
-        private float _requestRetryTimer;
         private byte[] _pendingClientBlob;
 
         private readonly Dictionary<string, List<int>> _pendingPortraits = new Dictionary<string, List<int>>(StringComparer.Ordinal);
@@ -76,8 +75,6 @@ namespace ONI_Together.Networking.OxySync.Components
             Instance = this;
             SyncInterval = 0.1f;
             _dirty = true;
-            _captureTimer = CaptureInterval;
-            _nextFullResyncTime = Time.unscaledTime + FullResyncInterval;
         }
 
         public override void OnCleanUp()
@@ -273,37 +270,38 @@ namespace ONI_Together.Networking.OxySync.Components
             if (!inSession || StoryManager.Instance == null)
                 return;
 
-            float dt = Time.unscaledDeltaTime;
-            _captureTimer += dt;
-
-            bool joined = _joinReconciler.Poll();
-            bool fullResync = joined || Time.unscaledTime >= _nextFullResyncTime;
-            if (fullResync)
-                _nextFullResyncTime = Time.unscaledTime + FullResyncInterval;
-
-            if (!_dirty && !fullResync && _captureTimer < CaptureInterval)
+            bool fullResync = _joinReconciler.Poll() || _fullResync;
+            if (!_dirty && !fullResync)
                 return;
 
-            _captureTimer = 0f;
+            _fullResync = false;
             _dirty = false;
             CaptureAndPublish(fullResync);
         }
 
+        [Every(CaptureInterval)]
+        private void MarkCaptureDirtyOnInterval()
+        {
+            if (isServer)
+                _dirty = true;
+        }
+
+        [Every(FullResyncInterval)]
+        private void MarkFullResyncOnInterval()
+        {
+            if (isServer)
+                _fullResync = true;
+        }
+
+        [Every(ClientRequestRetryInterval)]
+        private void RequestSnapshotOnInterval()
+        {
+            if (!isServer && isClient && inSession && !_hasReceivedSnapshot)
+                CallCommand(nameof(CmdRequestSnapshot));
+        }
+
         private void UpdateClient()
         {
-            float dt = Time.unscaledDeltaTime;
-
-            if (!_hasReceivedSnapshot)
-            {
-                _requestRetryTimer += dt;
-                if (_requestRetryTimer >= ClientRequestRetryInterval)
-                {
-                    _requestRetryTimer = 0f;
-                    if (inSession)
-                        CallCommand(nameof(CmdRequestSnapshot));
-                }
-            }
-
             if (_pendingClientBlob != null && IsClientReady())
             {
                 byte[] blob = _pendingClientBlob;
