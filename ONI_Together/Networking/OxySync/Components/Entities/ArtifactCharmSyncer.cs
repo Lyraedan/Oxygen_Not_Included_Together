@@ -1,15 +1,15 @@
 using KSerialization;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
-using UnityEngine;
 
 namespace ONI_Together.Networking.OxySync.Components
 {
 	// Every new copy of an artifact starts as not analyzed, so clients got theirs back wrapped up again.
 	// Somebody really thought "looks done, ship it". It was us.
 	[SkipSaveFileSerialization]
-	public class ArtifactCharmSyncer : NetworkBehaviour
+	public class ArtifactCharmSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float CheckInterval = 1f;
 
@@ -19,16 +19,11 @@ namespace ONI_Together.Networking.OxySync.Components
 		[SyncVar(Hook = nameof(OnAnalyzedChanged), SendMode = (int)PacketSendMode.Reliable)]
 		private bool _analyzed;
 
-		private float _timer;
-
-		private void Update()
+		[Every(CheckInterval)]
+		private void CheckOnInterval()
 		{
 			if (!inSession)
 				return;
-			_timer += Time.unscaledDeltaTime;
-			if (_timer < CheckInterval)
-				return;
-			_timer = 0f;
 			if (isServer)
 				_analyzed = !gameObject.HasTag(GameTags.CharmedArtifact);
 			else

@@ -1,25 +1,23 @@
 using System;
 using System.Collections.Generic;
 using KSerialization;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
-using UnityEngine;
 
 namespace ONI_Together.Networking.OxySync.Components
 {
 	// Which artifacts the colony has analyzed.
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
-	public class ArtifactSyncer : NetworkBehaviour
+	public class ArtifactSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float CheckInterval = 1f;
 		private const char Separator = '\n';
 
 		[SyncVar(Hook = nameof(OnAnalyzedChanged), SendMode = (int)PacketSendMode.Reliable)]
 		private string _analyzed = "";
-
-		private float _timer;
 
 		public override void OnSpawn()
 		{
@@ -28,14 +26,11 @@ namespace ONI_Together.Networking.OxySync.Components
 			InterestGroup = -1;
 		}
 
-		private void Update()
+		[Every(CheckInterval)]
+		private void CheckOnInterval()
 		{
 			if (!inSession || !isServer || ArtifactSelector.Instance == null)
 				return;
-			_timer += Time.unscaledDeltaTime;
-			if (_timer < CheckInterval)
-				return;
-			_timer = 0f;
 			var selector = ArtifactSelector.Instance;
 			_analyzed = Encode(selector.AnalyzedArtifactCount, selector.AnalyzedSpaceArtifactCount, selector.analyzedArtifatIDs);
 		}
