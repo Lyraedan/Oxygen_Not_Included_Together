@@ -42,8 +42,16 @@ namespace ONI_Together.Networking.OxySync.Building
 		private readonly Dictionary<BuildingLifecycleKey, BuildingLifecycleOp> _pendingOps =
 			new Dictionary<BuildingLifecycleKey, BuildingLifecycleOp>();
 
+		private sealed class HostFacadeOverride
+		{
+			public GameObject Object;
+			public string FacadeId;
+		}
+
 		private readonly HashSet<GameObject> _dirtyObjects = new HashSet<GameObject>();
 		private readonly HashSet<BuildingLifecycleKey> _removedKeys = new HashSet<BuildingLifecycleKey>();
+		private readonly Dictionary<BuildingLifecycleKey, HostFacadeOverride> _logicalFacades =
+			new Dictionary<BuildingLifecycleKey, HostFacadeOverride>();
 
 		private BuildingPresenceDomain _domain;
 		private ChunkReconciliationEngine<BuildingLifecycleKey, BuildingLifecycleRecord> _engine;
@@ -89,6 +97,7 @@ namespace ONI_Together.Networking.OxySync.Building
 			_pendingOps.Clear();
 			_dirtyObjects.Clear();
 			_removedKeys.Clear();
+			_logicalFacades.Clear();
 			BuildingLifecycleApplier.PrepareWorldTracking();
 			_domain = new BuildingPresenceDomain();
 			_engine = new ChunkReconciliationEngine<BuildingLifecycleKey, BuildingLifecycleRecord>(_domain);
@@ -106,6 +115,7 @@ namespace ONI_Together.Networking.OxySync.Building
 			_pendingOps.Clear();
 			_dirtyObjects.Clear();
 			_removedKeys.Clear();
+			_logicalFacades.Clear();
 			_pendingWorldManifestBlob = null;
 			_revealedChunkKeys.Clear();
 			_engine?.ResetClientState();
@@ -164,7 +174,12 @@ namespace ONI_Together.Networking.OxySync.Building
 				instance._dirtyObjects.Add(go);
 		}
 
-		internal static void NotifyFacadeChanged(GameObject go)
+		internal static string ResolveLogicalFacade(string capturedFacade, string requestedFacade)
+		{
+			return BuildingLifecycleReconciler.NormalizeFacade(requestedFacade ?? capturedFacade);
+		}
+
+		internal static void NotifyFacadeChanged(GameObject go, string facadeId = null)
 		{
 			var instance = Instance;
 			if (instance == null || go == null || IsApplyingLifecycle)
@@ -173,7 +188,40 @@ namespace ONI_Together.Networking.OxySync.Building
 				return;
 			if (!BuildingLifecycleApplier.TryCaptureRecord(go, out var record))
 				return;
+
+			string logicalFacade = ResolveLogicalFacade(record.FacadeId, facadeId);
+			instance._logicalFacades[record.Key] = new HostFacadeOverride
+			{
+				Object = go,
+				FacadeId = logicalFacade,
+			};
+			record.FacadeId = logicalFacade;
 			instance.ApplyHostRecordChange(record);
+		}
+
+		private void ApplyLogicalFacade(BuildingLifecycleRecord record, GameObject go)
+		{
+			if (record == null || go == null)
+				return;
+			if (!_logicalFacades.TryGetValue(record.Key, out var entry))
+				return;
+			if (entry == null || entry.Object != go)
+			{
+				_logicalFacades.Remove(record.Key);
+				return;
+			}
+			record.FacadeId = entry.FacadeId;
+		}
+
+		private void RemoveLogicalFacadeIfUnused(BuildingLifecycleKey key)
+		{
+			if (!_logicalFacades.TryGetValue(key, out var entry))
+				return;
+			if (entry != null && entry.Object != null
+				&& BuildingLifecycleApplier.TryFindLocalObject(key, out var current)
+				&& current == entry.Object)
+				return;
+			_logicalFacades.Remove(key);
 		}
 
 		internal void RefreshClientPresenceForKeys(IEnumerable<BuildingLifecycleKey> keys)
@@ -261,12 +309,13 @@ namespace ONI_Together.Networking.OxySync.Building
 			using var _ = Profiler.Scope();
 
 			var next = new Dictionary<BuildingLifecycleKey, BuildingLifecycleRecord>();
-			var currentRecords = BuildingLifecycleApplier.CaptureAllRecords();
-			for (int i = 0; i < currentRecords.Count; i++)
+			var localObjects = BuildingLifecycleApplier.CaptureLocalMap();
+			foreach (var kvp in localObjects)
 			{
-				var record = currentRecords[i];
-				if (record != null)
-					next[record.Key] = record;
+				if (!BuildingLifecycleApplier.TryCaptureRecord(kvp.Value, out var record) || record == null)
+					continue;
+				ApplyLogicalFacade(record, kvp.Value);
+				next[record.Key] = record;
 			}
 
 			var removed = new List<BuildingLifecycleKey>();
@@ -280,6 +329,7 @@ namespace ONI_Together.Networking.OxySync.Building
 				var key = removed[i];
 				_authoritative.Remove(key);
 				_engine.RemoveHostRecord(key);
+				RemoveLogicalFacadeIfUnused(key);
 				QueueOp(BuildingLifecycleOp.Remove(key));
 			}
 
@@ -316,6 +366,7 @@ namespace ONI_Together.Networking.OxySync.Building
 					if (_authoritative.Remove(key))
 					{
 						_engine.RemoveHostRecord(key);
+						RemoveLogicalFacadeIfUnused(key);
 						QueueOp(BuildingLifecycleOp.Remove(key));
 					}
 				}
@@ -330,6 +381,7 @@ namespace ONI_Together.Networking.OxySync.Building
 						continue;
 					if (!BuildingLifecycleApplier.TryCaptureRecord(go, out var record))
 						continue;
+					ApplyLogicalFacade(record, go);
 					ApplyHostRecordChange(record);
 				}
 				_dirtyObjects.Clear();

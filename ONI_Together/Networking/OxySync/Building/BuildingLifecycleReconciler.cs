@@ -137,7 +137,7 @@ namespace ONI_Together.Networking.OxySync.Building
 			return string.Equals(NormalizeFacade(left), NormalizeFacade(right));
 		}
 
-		private static string NormalizeFacade(string facade)
+		internal static string NormalizeFacade(string facade)
 		{
 			return string.IsNullOrEmpty(facade) ? "DEFAULT_FACADE" : facade;
 		}

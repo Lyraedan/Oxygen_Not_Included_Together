@@ -14,8 +14,10 @@ namespace ONI_Together.Networking.OxySync.Components
 	public class SkinSyncer : NetworkBehaviour
 	{
 		private const string DefaultSkin = "DEFAULT_FACADE";
+		private static bool _applyingSyncedSkin;
 
 		public static SkinSyncer Instance { get; private set; }
+		internal static bool IsApplyingSyncedSkin => _applyingSyncedSkin;
 
 		public override void OnSpawn()
 		{
@@ -49,8 +51,11 @@ namespace ONI_Together.Networking.OxySync.Components
 		[Command(SendMode = (int)PacketSendMode.Reliable)]
 		private void CmdSetSkin(int netId, string skin)
 		{
-			if (isServer && Apply(netId, skin))
-				CallClientRpc(nameof(RpcSetSkin), netId, skin);
+			if (!isServer || !Apply(netId, skin))
+				return;
+			if (NetworkIdentityRegistry.TryGet(netId, out var identity) && identity != null)
+				BuildingLifecycleSyncer.NotifyFacadeChanged(identity.gameObject, skin);
+			CallClientRpc(nameof(RpcSetSkin), netId, skin);
 		}
 
 		[ClientRpc(InterestGroup = -1, SendMode = (int)PacketSendMode.Reliable)]
@@ -70,7 +75,16 @@ namespace ONI_Together.Networking.OxySync.Components
 			if (GetSkin(building) == skin)
 				return true;
 			// Skins can come from a DLC or a mod that this player doesn't have.
-			BuildingLifecycleApplier.ApplyFacade(identity.gameObject, skin);
+			bool previous = _applyingSyncedSkin;
+			_applyingSyncedSkin = true;
+			try
+			{
+				BuildingLifecycleApplier.ApplyFacade(identity.gameObject, skin);
+			}
+			finally
+			{
+				_applyingSyncedSkin = previous;
+			}
 			return true;
 		}
 	}

@@ -227,6 +227,10 @@ namespace ONI_Together.DebugTools.UnitTests
 			var implicitDefault = new BuildingLifecycleRecord { WorldId = 0, Cell = 10, Layer = 1, PrefabId = "Tile", FacadeId = "" };
 			if (BuildingLifecycleReconciler.NeedsMetadataUpdate(implicitDefault, defaultFacade))
 				return UnitTestResult.Fail("Empty and DEFAULT_FACADE should be equivalent");
+			if (BuildingLifecycleSyncer.ResolveLogicalFacade("DEFAULT_FACADE", "BlueprintFacade") != "BlueprintFacade")
+				return UnitTestResult.Fail("Requested logical facade should override host fallback");
+			if (BuildingLifecycleSyncer.ResolveLogicalFacade("", null) != "DEFAULT_FACADE")
+				return UnitTestResult.Fail("Missing captured facade should normalize to default");
 
 			return UnitTestResult.Pass("Building lifecycle plan classifies all diff types");
 		}
