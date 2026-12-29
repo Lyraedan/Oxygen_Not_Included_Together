@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using KSerialization;
 using ONI_Together.Misc;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -12,7 +13,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	// Fertilizer and water in farm plots. Plants use them up all the time, and clients
 	// calculate that too, so StorageSyncer would send far too much here.
 	[SkipSaveFileSerialization]
-	public class FarmStorageSyncer : NetworkBehaviour
+	public class FarmStorageSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float CheckInterval = 4f;
 		private const float Tolerance = 0.1f;
@@ -24,23 +25,12 @@ namespace ONI_Together.Networking.OxySync.Components
 		private byte[] _contents;
 
 		private readonly Dictionary<Tag, float> _sent = new Dictionary<Tag, float>();
-		private float _timer;
 
-		public override void OnSpawn()
-		{
-			base.OnSpawn();
-			// Not all plots in the same frame.
-			_timer = UnityEngine.Random.Range(0f, CheckInterval);
-		}
-
-		private void Update()
+		[Every(CheckInterval)]
+		private void CheckOnInterval()
 		{
 			if (!isServer || !inSession || _storage == null)
 				return;
-			_timer += Time.unscaledDeltaTime;
-			if (_timer < CheckInterval)
-				return;
-			_timer = 0f;
 			if (_contents != null && !HasChanged())
 				return;
 
