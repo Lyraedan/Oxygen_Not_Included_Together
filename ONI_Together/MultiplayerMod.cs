@@ -96,6 +96,9 @@ namespace ONI_Together
 				go.AddComponent<AnimResyncRequester>();
 				go.AddComponent<BulkPacketMonitor>();
 				go.AddComponent<LogicStateSyncer>();
+				var colonySettingGo = new GameObject("ColonySettingSyncer");
+				UnityEngine.Object.DontDestroyOnLoad(colonySettingGo);
+				colonySettingGo.AddComponent<ColonySettingSyncer>();
 				go.AddComponent<OxySyncManager>();
 				go.AddComponent<ONI_Together.Networking.Synchronization.ResourceSyncer>();
 				go.AddComponent<NetIdActivityTracker>();
