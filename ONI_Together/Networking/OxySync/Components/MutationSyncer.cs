@@ -3,17 +3,17 @@ using System.Collections.Generic;
 using System.IO;
 using KSerialization;
 using ONI_Together.DebugTools;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
-using UnityEngine;
 
 namespace ONI_Together.Networking.OxySync.Components
 {
 	// Which plant mutations the colony has found and which of them are identified.
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
-	public class MutationSyncer : NetworkBehaviour
+	public class MutationSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float CheckInterval = 1f;
 
@@ -29,7 +29,6 @@ namespace ONI_Together.Networking.OxySync.Components
 		[SyncVar(SendMode = (int)PacketSendMode.Reliable)]
 		private byte[] _catalog = Array.Empty<byte>();
 
-		private float _timer;
 		private int _sentCount;
 		private byte[] _applied;
 		private PlantSubSpeciesCatalog _current;
@@ -41,7 +40,8 @@ namespace ONI_Together.Networking.OxySync.Components
 			SyncInterval = 0.1f;
 		}
 
-		private void Update()
+		[Every(CheckInterval)]
+		private void CheckOnInterval()
 		{
 			if (!inSession)
 			{
@@ -50,10 +50,6 @@ namespace ONI_Together.Networking.OxySync.Components
 				_current = null;
 				return;
 			}
-			_timer += Time.unscaledDeltaTime;
-			if (_timer < CheckInterval)
-				return;
-			_timer = 0f;
 
 			var catalog = PlantSubSpeciesCatalog.Instance;
 			if (catalog == null || !catalog.isSpawned || !DlcManager.FeaturePlantMutationsEnabled())
