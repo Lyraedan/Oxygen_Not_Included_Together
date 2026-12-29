@@ -1,5 +1,6 @@
 using KSerialization;
 using ONI_Together.Networking.Components;
+using ONI_Together.Networking.OxySync.Building;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -64,16 +65,12 @@ namespace ONI_Together.Networking.OxySync.Components
 		{
 			using var _ = Profiler.Scope();
 			if (!NetworkIdentityRegistry.TryGet(netId, out var identity) || identity == null
-				|| !identity.TryGetComponent<BuildingFacade>(out var building) || !identity.TryGetComponent<global::Building>(out var complete))
+				|| !identity.TryGetComponent<BuildingFacade>(out var building))
 				return false;
 			if (GetSkin(building) == skin)
 				return true;
-			var resource = skin == DefaultSkin ? null : Db.GetBuildingFacades().TryGet(skin);
 			// Skins can come from a DLC or a mod that this player doesn't have.
-			if (resource == null || !complete.Def.AvailableFacades.Contains(skin))
-				building.ApplyDefaultFacade();
-			else
-				building.ApplyBuildingFacade(resource);
+			BuildingLifecycleApplier.ApplyFacade(identity.gameObject, skin);
 			return true;
 		}
 	}

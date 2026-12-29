@@ -76,8 +76,6 @@ namespace ONI_Together.Networking.OxySync.Building
 				return true;
 			if (local.Orientation != remote.Orientation)
 				return true;
-			if (!string.Equals(local.FacadeId ?? string.Empty, remote.FacadeId ?? string.Empty))
-				return true;
 			if (local.IsReplacement != remote.IsReplacement)
 				return true;
 			return !MaterialsEqual(local.MaterialTags, remote.MaterialTags);
@@ -90,6 +88,8 @@ namespace ONI_Together.Networking.OxySync.Building
 			if (local.IsMarkedForDeconstruction != remote.IsMarkedForDeconstruction)
 				return true;
 			if (local.AllowDeconstruction != remote.AllowDeconstruction)
+				return true;
+			if (!FacadesEqual(local.FacadeId, remote.FacadeId))
 				return true;
 			if (local.HasPriority != remote.HasPriority)
 				return true;
@@ -123,11 +123,23 @@ namespace ONI_Together.Networking.OxySync.Building
 				return true;
 			if (previous.AllowDeconstruction != current.AllowDeconstruction)
 				return true;
+			if (!FacadesEqual(previous.FacadeId, current.FacadeId))
+				return true;
 			if (previous.HasPriority != current.HasPriority)
 				return true;
 			if (previous.HasPriority && (previous.PriorityClass != current.PriorityClass || previous.PriorityValue != current.PriorityValue))
 				return true;
 			return false;
+		}
+
+		private static bool FacadesEqual(string left, string right)
+		{
+			return string.Equals(NormalizeFacade(left), NormalizeFacade(right));
+		}
+
+		private static string NormalizeFacade(string facade)
+		{
+			return string.IsNullOrEmpty(facade) ? "DEFAULT_FACADE" : facade;
 		}
 
 		private static bool MaterialsEqual(List<string> left, List<string> right)

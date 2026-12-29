@@ -164,6 +164,18 @@ namespace ONI_Together.Networking.OxySync.Building
 				instance._dirtyObjects.Add(go);
 		}
 
+		internal static void NotifyFacadeChanged(GameObject go)
+		{
+			var instance = Instance;
+			if (instance == null || go == null || IsApplyingLifecycle)
+				return;
+			if (!instance.isServer || !instance.inSession || !instance._hostInitialized)
+				return;
+			if (!BuildingLifecycleApplier.TryCaptureRecord(go, out var record))
+				return;
+			instance.ApplyHostRecordChange(record);
+		}
+
 		internal void RefreshClientPresenceForKeys(IEnumerable<BuildingLifecycleKey> keys)
 		{
 			// Local presence is captured by BuildingPresenceDomain from the applier's tracked registry.
