@@ -6,6 +6,7 @@ using ONI_Together.Misc;
 using ONI_Together.Networking.Components;
 using ONI_Together.Networking.OxySync.Codecs.Entities;
 using ONI_Together.Networking.Packets.World;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -16,7 +17,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	// What sits in an incubator (egg or hatchling) and what was ordered.
 	// Clients delete an egg when the host stores it, so they get their own copy in the incubator here.
 	[SkipSaveFileSerialization]
-	public class IncubatorSyncer : NetworkBehaviour
+	public class IncubatorSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float CheckInterval = 0.25f;
 		// A hatchling that grew up is removed a moment before the new state arrives.
@@ -38,7 +39,6 @@ namespace ONI_Together.Networking.OxySync.Components
 		[SyncVar(Hook = nameof(OnStateChanged), SendMode = (int)PacketSendMode.Reliable)]
 		private byte[] _blob = Array.Empty<byte>();
 
-		private float _timer;
 		private int _missingNetId;
 		private float _missingSince;
 		private float _storedAt = float.NegativeInfinity;
@@ -49,14 +49,11 @@ namespace ONI_Together.Networking.OxySync.Components
 			SyncInterval = 0.1f;
 		}
 
-		private void Update()
+		[Every(CheckInterval)]
+		private void CheckOnInterval()
 		{
 			if (!inSession || _incubator == null)
 				return;
-			_timer += Time.unscaledDeltaTime;
-			if (_timer < CheckInterval)
-				return;
-			_timer = 0f;
 
 			if (isServer)
 			{
