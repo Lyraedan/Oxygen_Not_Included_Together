@@ -5,6 +5,7 @@ using Klei.AI;
 using KSerialization;
 using ONI_Together.DebugTools;
 using ONI_Together.Misc;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -16,7 +17,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	// Sent to everyone, because the skills screen shows duplicants that are out of view.
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
-	public class AttributeLevelSyncer : NetworkBehaviour
+	public class AttributeLevelSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float PollInterval = 1f;
 		private const int EntrySize = 6;
@@ -35,8 +36,6 @@ namespace ONI_Together.Networking.OxySync.Components
 		[SyncVar(Hook = nameof(OnLevelsChanged), SendMode = (int)PacketSendMode.Reliable)]
 		private byte[] _blob = Array.Empty<byte>();
 
-		private float _pollTimer;
-
 		public override void OnSpawn()
 		{
 			using var _ = Profiler.Scope();
@@ -45,14 +44,11 @@ namespace ONI_Together.Networking.OxySync.Components
 				CallCommand(nameof(CmdRequestState), MultiplayerSession.LocalUserID);
 		}
 
-		private void Update()
+		[Every(PollInterval)]
+		private void CheckOnInterval()
 		{
 			if (!isServer || !inSession)
 				return;
-			_pollTimer += Time.unscaledDeltaTime;
-			if (_pollTimer < PollInterval)
-				return;
-			_pollTimer = 0f;
 			Refresh();
 		}
 
