@@ -36,6 +36,7 @@ namespace ONI_Together.Networking.Packets.World.Handlers
 				if (recipe.id.GetHashCode() == targetRecipeHash)
 				{
 					fabricator.SetRecipeQueueCount(recipe, count);
+					RefreshOpenRecipeScreen(fabricator);
 					//DebugConsole.Log($"[CraftingHandler] Set recipe '{recipe.id}' count={count} on {go.name}");
 					return true;
 				}
@@ -43,6 +44,19 @@ namespace ONI_Together.Networking.Packets.World.Handlers
 
 			DebugConsole.LogWarning($"[CraftingHandler] Recipe not found for hash {targetRecipeHash} on {go.name}");
 			return false;
+		}
+
+		// The recipe window next to the list only redraws after its own buttons (SelectedRecipeQueueScreen.OnSpawn).
+		// So the count arrived just fine and we proudly showed the old one anyway. Great fucking job, us.
+		private static void RefreshOpenRecipeScreen(ComplexFabricator fabricator)
+		{
+			if (DetailsScreen.Instance == null
+				|| DetailsScreen.Instance.activeSideScreen2 is not SelectedRecipeQueueScreen screen
+				|| screen.target != fabricator || screen.isEditing || screen.selectedRecipe == null)
+				return;
+
+			screen.RefreshIngredientDescriptors();
+			screen.RefreshQueueCountDisplay();
 		}
 	}
 }
