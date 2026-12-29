@@ -6,6 +6,7 @@ using ONI_Together.Misc;
 using ONI_Together.Networking.Components;
 using ONI_Together.Networking.OxySync.Codecs.Notifications;
 using ONI_Together.Patches.Events;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -16,10 +17,8 @@ namespace ONI_Together.Networking.OxySync.Components
 {
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
-	public class NotificationSyncer : NetworkBehaviour
+	public class NotificationSyncer : NetworkBehaviour, IIntervalTickable
 	{
-		private const float TooltipRefreshInterval = 1f;
-		private const float HeartbeatInterval = 2f;
 		private const float ClientRequestRetryInterval = 2f;
 		private const string LogPrefix = "[NotificationSyncer] ";
 
@@ -39,8 +38,6 @@ namespace ONI_Together.Networking.OxySync.Components
 		private byte[] _notificationsBlob = Array.Empty<byte>();
 
 		private bool _dirty = true;
-		private float _tooltipTimer;
-		private float _heartbeatTimer;
 		private PlayerJoinReconciler _joinReconciler;
 
 		private uint _nextId = unchecked((uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds());
@@ -186,8 +183,6 @@ namespace ONI_Together.Networking.OxySync.Components
 			Instance = this;
 			SyncInterval = 0.05f;
 			_dirty = true;
-			_tooltipTimer = 0f;
-			_heartbeatTimer = 0f;
 		}
 
 		public override void OnCleanUp()
@@ -234,27 +229,26 @@ namespace ONI_Together.Networking.OxySync.Components
 
 		private void UpdateHost()
 		{
-			float dt = Time.unscaledDeltaTime;
-			_tooltipTimer += dt;
-			_heartbeatTimer += dt;
-
-			if (_tooltipTimer >= TooltipRefreshInterval)
-			{
-				_tooltipTimer = 0f;
-				_dirty = true;
-			}
-
 			if (_dirty && NotificationScreen.Instance != null)
 			{
 				_dirty = false;
 				ScanAndPublish();
 			}
+		}
 
-			if (_heartbeatTimer < HeartbeatInterval)
+		[Every(1f)]
+		private void MarkTooltipDirtyOnInterval()
+		{
+			if (!isServer)
 				return;
 
-			_heartbeatTimer = 0f;
-			if (!inSession)
+			_dirty = true;
+		}
+
+		[Every(2f)]
+		private void HeartbeatOnInterval()
+		{
+			if (!isServer || !inSession)
 				return;
 
 			bool joined = _joinReconciler.Poll();

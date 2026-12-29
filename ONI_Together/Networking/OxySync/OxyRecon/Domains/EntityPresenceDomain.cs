@@ -53,6 +53,22 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 			return false;
 		}
 
+		// MinionSelectPreviewConfig.CreatePrefab marks UI preview duplicants with
+		// addToIdentityList = false; CharacterContainer.SetAnimator creates them for
+		// the printing pod selection screen. They are UI-only, not world entities.
+		internal static bool IsPrintingPodPreview(GameObject go)
+		{
+			if (go == null)
+				return false;
+			if (go.TryGetComponent<KPrefabID>(out var kpid) && kpid != null
+				&& kpid.HasTag(GameTags.MinionSelectPreview))
+				return true;
+			if (go.TryGetComponent<MinionIdentity>(out var identity) && identity != null
+				&& !identity.addToIdentityList)
+				return true;
+			return false;
+		}
+
 		internal static bool TryGetEntityKind(GameObject go, out byte kind)
 		{
 			kind = 0;
@@ -62,7 +78,7 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 				return false;
 			if (go.TryGetComponent<StoredMinionIdentity>(out _))
 				return false;
-			if (IsStoredEntity(go))
+			if (IsStoredEntity(go) || IsPrintingPodPreview(go))
 				return false;
 
 			if (go.TryGetComponent<MinionIdentity>(out _))
@@ -89,10 +105,14 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 		internal bool Register(GameObject go)
 		{
 			EnsureRegistryWorld();
+			int instanceId = go != null ? go.GetInstanceID() : 0;
 			if (!TryGetEntityKind(go, out byte kind))
+			{
+				if (go != null && _entries.TryGetValue(instanceId, out var stale) && stale.GameObject == go)
+					_entries.Remove(instanceId);
 				return false;
+			}
 
-			int instanceId = go.GetInstanceID();
 			if (_entries.TryGetValue(instanceId, out var entry) && entry.GameObject == go)
 			{
 				RefreshEntry(entry, go, kind, ensureIdentity: false);

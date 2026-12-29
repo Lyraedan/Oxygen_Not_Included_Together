@@ -68,6 +68,11 @@ namespace ONI_Together.Networking.Packets.World.Buildings
 			client.IsFunctional = IsFunctional;
 			client.IsOperational = IsOperational;
 			client.IsActive = IsActive;
+
+			// OperationalChanged doesn't fire here, so the lamp has to be switched directly.
+			if (entity.TryGetComponent<Light2D>(out var light) && light.autoRespondToOperational
+				&& entity.GetSMI<LightController.Instance>() != null)
+				light.enabled = IsOperational;
 		}
 	}
 }

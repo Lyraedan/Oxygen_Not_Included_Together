@@ -21,11 +21,18 @@ namespace ONI_Together.Patches.ToolPatches.Build
 
 		private static bool _inTryBuild;
 		private static int _instantiated;
+		private static bool _instantReplacementStarted;
 
 		public static void NoteInstantiated()
 		{
 			if (_inTryBuild)
 				_instantiated++;
+		}
+
+		public static void NoteInstantReplacement()
+		{
+			if (_inTryBuild)
+				_instantReplacementStarted = true;
 		}
 
 		private static void Prefix(BuildTool __instance, int cell, out Snapshot __state)
@@ -35,6 +42,7 @@ namespace ONI_Together.Patches.ToolPatches.Build
 			__state = default;
 			_inTryBuild = true;
 			_instantiated = 0;
+			_instantReplacementStarted = false;
 			try
 			{
 				var def = __instance != null ? __instance.def : null;
@@ -70,11 +78,10 @@ namespace ONI_Together.Patches.ToolPatches.Build
 					return;
 
 				var after = Capture(def, cell);
-				bool gridChanged =
-					(after.OnLayer != null && after.OnLayer != __state.OnLayer) ||
-					(after.OnReplacementLayer != null && after.OnReplacementLayer != __state.OnReplacementLayer);
+				bool gridChanged = IsNewPlacementObject(after.OnLayer, __state.OnLayer)
+					|| IsNewPlacementObject(after.OnReplacementLayer, __state.OnReplacementLayer);
 
-				if (_instantiated == 0 && !gridChanged)
+				if (_instantiated == 0 && !_instantReplacementStarted && !gridChanged)
 					return;
 
 				bool instantBuild = DebugHandler.InstantBuildMode
@@ -105,12 +112,32 @@ namespace ONI_Together.Patches.ToolPatches.Build
 			}
 		}
 
+		private static bool IsNewPlacementObject(GameObject after, GameObject before)
+		{
+			if (after == null || after == before)
+				return false;
+			return after.GetComponent<BuildingPreview>() == null;
+		}
+
 		private static Snapshot Capture(BuildingDef def, int cell)
 		{
 			var snapshot = new Snapshot { OnLayer = Grid.Objects[cell, (int)def.ObjectLayer] };
 			if (def.ReplacementLayer != ObjectLayer.NumLayers)
 				snapshot.OnReplacementLayer = Grid.Objects[cell, (int)def.ReplacementLayer];
 			return snapshot;
+		}
+	}
+
+	// InstantBuildReplace is private in BuildTool; nameof cannot reference it from outside.
+	// Its SimCellOccupier path builds asynchronously, so TryBuild itself returns before any
+	// Grid.Objects change is visible. Record the entry so the postfix still sends the request.
+	[HarmonyPatch(typeof(BuildTool), "InstantBuildReplace")]
+	public static class BuildToolInstantBuildReplacePatch
+	{
+		public static void Postfix()
+		{
+			using var _ = Profiler.Scope();
+			BuildToolPatch.NoteInstantReplacement();
 		}
 	}
 }

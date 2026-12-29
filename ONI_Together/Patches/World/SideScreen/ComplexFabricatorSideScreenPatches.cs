@@ -88,6 +88,27 @@ namespace ONI_Together.Patches.World.SideScreen
 		}
 	}
 
+	// A finished order lowers the count without going through any of the methods above (CompleteWorkingOrder).
+	// So clients had 5 mush bars queued until the end of time, because nobody here bothered to fucking count.
+	[HarmonyPatch(typeof(ComplexFabricator), nameof(ComplexFabricator.CompleteWorkingOrder))]
+	public static class ComplexFabricator_CompleteWorkingOrder_Patch
+	{
+		public static void Prefix(ComplexFabricator __instance, out ComplexRecipe __state)
+		{
+			__state = __instance.CurrentWorkingOrder;
+		}
+
+		public static void Postfix(ComplexFabricator __instance, ComplexRecipe __state)
+		{
+			using var _ = Profiler.Scope();
+
+			if (__state == null || !MultiplayerSession.InActiveSession || !MultiplayerSession.IsHost)
+				return;
+			if (__instance.GetRecipeQueueCount(__state) != ComplexFabricator.QUEUE_INFINITE)
+				ComplexFabricatorSyncHelper.SendCount(__instance, __state);
+		}
+	}
+
 	public static class ComplexFabricatorSyncHelper
 	{
 		public static void SyncRecipe(ComplexFabricator fabricator, ComplexRecipe recipe, string methodName)
@@ -99,30 +120,35 @@ namespace ONI_Together.Patches.World.SideScreen
 
 			try
 			{
-				var identity = fabricator.gameObject.AddOrGet<NetworkIdentity>();
-				identity.RegisterIdentity();
-
-				// Get the current queue count after the change
-				int count = fabricator.GetRecipeQueueCount(recipe);
-
-				var packet = new BuildingConfigPacket
-				{
-					NetId = identity.NetId,
-					Cell = Grid.PosToCell(fabricator.gameObject),
-					ConfigHash = recipe.id.GetHashCode(),
-					Value = count,
-					ConfigType = BuildingConfigType.RecipeQueue
-				};
-
-				if (MultiplayerSession.IsHost) PacketSender.SendToAllClients(packet);
-				else PacketSender.SendToHost(packet);
-
+				int count = SendCount(fabricator, recipe);
 				DebugConsole.Log($"[{methodName}] Synced recipe={recipe.id}, count={count} on {fabricator.name}");
 			}
 			catch (System.Exception ex)
 			{
 				DebugConsole.Log($"[{methodName}] ERROR: {ex.Message}");
 			}
+		}
+
+		internal static int SendCount(ComplexFabricator fabricator, ComplexRecipe recipe)
+		{
+			var identity = fabricator.gameObject.AddOrGet<NetworkIdentity>();
+			identity.RegisterIdentity();
+
+			// Get the current queue count after the change
+			int count = fabricator.GetRecipeQueueCount(recipe);
+
+			var packet = new BuildingConfigPacket
+			{
+				NetId = identity.NetId,
+				Cell = Grid.PosToCell(fabricator.gameObject),
+				ConfigHash = recipe.id.GetHashCode(),
+				Value = count,
+				ConfigType = BuildingConfigType.RecipeQueue
+			};
+
+			if (MultiplayerSession.IsHost) PacketSender.SendToAllClients(packet);
+			else PacketSender.SendToHost(packet);
+			return count;
 		}
 	}
 }

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using ONI_Together.Networking.Packets.World;
 using Shared.Interfaces.Networking;
+using Shared.Intervals;
 using Shared.Profiling;
 using UnityEngine;
 
@@ -14,10 +15,9 @@ namespace ONI_Together.Networking.Components
 	/// Networking\OxySync\Components\StateMachines and are intentionally not
 	/// listed here anymore.
 	/// </summary>
-	public sealed class StateMachineStateSyncer : KMonoBehaviour
+	public sealed class StateMachineStateSyncer : KMonoBehaviour, IIntervalTickable
 	{
 		public const string ConfigKey = "StateMachineState";
-		private const float SEND_INTERVAL = 0.5f;
 
 		private static readonly HashSet<string> _supportedStateMachines = new HashSet<string>
 		{
@@ -25,24 +25,19 @@ namespace ONI_Together.Networking.Components
 		};
 
 		private readonly Dictionary<string, string> _lastStates = new Dictionary<string, string>();
-		private float _timer;
 
 		public static bool IsSupported(StateMachine.Instance smi)
 		{
 			return smi != null && _supportedStateMachines.Contains(smi.GetType().FullName);
 		}
 
-		private void Update()
+		[Every(0.5f)]
+		private void SendStateOnInterval()
 		{
 			using var _ = Profiler.Scope();
 
 			if (!MultiplayerSession.IsHostInSession)
 				return;
-
-			_timer += Time.unscaledDeltaTime;
-			if (_timer < SEND_INTERVAL)
-				return;
-			_timer = 0f;
 
 			var identity = gameObject.AddOrGet<NetworkIdentity>();
 			identity.RegisterIdentity();

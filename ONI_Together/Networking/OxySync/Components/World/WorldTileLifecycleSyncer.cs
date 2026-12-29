@@ -13,6 +13,7 @@ namespace ONI_Together.Networking.OxySync.Components
 {
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
+	[OxyReconSource("WorldTiles")]
 	public class WorldTileLifecycleSyncer : NetworkBehaviour
 	{
 		public static WorldTileLifecycleSyncer Instance { get; private set; }
