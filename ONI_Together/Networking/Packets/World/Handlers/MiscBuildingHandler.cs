@@ -13,6 +13,9 @@ namespace ONI_Together.Networking.Packets.World.Handlers
 	public class MiscBuildingHandler : IBuildingConfigHandler
 	{
 		public const string ReconstructKey = "ReconstructMaterial";
+		public const string DispenseKey = "DispenseRequest";
+		public const string JoyResponseKey = "JoyResponse";
+		public const string ClusterTargetKey = "ClusterTarget";
 
 		private static readonly int[] _hashes = new int[]
 		{
@@ -65,6 +68,12 @@ namespace ONI_Together.Networking.Packets.World.Handlers
 			"FlatTagFilter".GetHashCode(),
 			// Reconstructable (change the material of a finished building)
 			ReconstructKey.GetHashCode(),
+			// PajamaDispenser
+			DispenseKey.GetHashCode(),
+			// Joy response of a duplicant
+			JoyResponseKey.GetHashCode(),
+			// Meteor blaster target on the star map
+			ClusterTargetKey.GetHashCode(),
 		};
 
 		public int[] SupportedConfigHashes => _hashes;
@@ -243,6 +252,31 @@ namespace ONI_Together.Networking.Packets.World.Handlers
 
 			if (hash == ReconstructKey.GetHashCode())
 				return ApplyReconstruct(go, packet);
+
+			if (hash == DispenseKey.GetHashCode() && go.TryGetComponent<PajamaDispenser>(out var dispenser))
+			{
+				bool requested = packet.Value > 0.5f;
+				if (requested && !dispenser.HasOpenChore())
+					dispenser.OnOrderDispense();
+				else if (!requested && dispenser.HasOpenChore())
+					dispenser.OnCancelDispense();
+				return true;
+			}
+
+			if (hash == JoyResponseKey.GetHashCode() && go.TryGetComponent<WearableAccessorizer>(out var accessorizer))
+			{
+				accessorizer.SetJoyResponseId(string.IsNullOrEmpty(packet.StringValue) ? Option.None : Option.Some(packet.StringValue));
+				return true;
+			}
+
+			if (hash == ClusterTargetKey.GetHashCode() && go.TryGetComponent<EntityClusterDestinationSelector>(out var blaster))
+			{
+				var location = new AxialI((int)packet.Value, packet.SliderIndex);
+				if (ClusterGrid.Instance == null || !ClusterGrid.Instance.IsValidCell(location))
+					return false;
+				blaster.SetDestination(location);
+				return true;
+			}
 
 			// IceMachine element selection
 			var iceMachine = go.GetComponent<IceMachine>();
