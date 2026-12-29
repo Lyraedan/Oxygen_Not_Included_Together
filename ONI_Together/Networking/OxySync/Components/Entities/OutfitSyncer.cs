@@ -28,75 +28,91 @@ namespace ONI_Together.Networking.OxySync.Components
 		[SyncVar(Hook = nameof(OnOutfitsChanged), SendMode = (int)PacketSendMode.Reliable)]
 		private string _outfits = "";
 
+		// What everyone agreed on, per type. Can contain items that are missing here.
+		private readonly string[] _shared = new string[Types.Length];
 		private bool _applying;
 
 		public override void OnSpawn()
 		{
 			base.OnSpawn();
 			InterestGroup = -1;
-			_outfits = Read();
-		}
-
-		private string Read()
-		{
-			var outfits = new string[Types.Length];
 			for (int i = 0; i < Types.Length; i++)
-				outfits[i] = string.Join(ItemSeparator.ToString(), _accessorizer.GetClothingItemsIds(Types[i]));
-			return string.Join(TypeSeparator.ToString(), outfits);
+				_shared[i] = Read(i);
+			_outfits = JoinShared();
 		}
 
-		// Called after the outfit changed here.
+		private string JoinShared() => string.Join(TypeSeparator.ToString(), _shared);
+
+		private string Read(int type) => string.Join(ItemSeparator.ToString(), _accessorizer.GetClothingItemsIds(Types[type]));
+
+		// Without the items from a DLC or a mod that this player doesn't have. Those show the default.
+		private static List<Database.ClothingItemResource> FindItems(string ids)
+		{
+			var items = new List<Database.ClothingItemResource>();
+			foreach (var id in ids.Split(new[] { ItemSeparator }, StringSplitOptions.RemoveEmptyEntries))
+			{
+				var item = Db.Get().Permits.ClothingItems.TryGet(id);
+				if (item != null)
+					items.Add(item);
+			}
+			return items;
+		}
+
+		private bool IsShown(int type, string ids)
+		{
+			return Read(type) == string.Join(ItemSeparator.ToString(), FindItems(ids).ConvertAll(item => item.Id));
+		}
+
+		// Called after the outfit changed here. Only sends the type that changed, because we used to send the
+		// whole wardrobe and stripped everyone else of the items we don't own. Real fucking classy.
 		internal void OnApplied()
 		{
 			using var _ = Profiler.Scope();
 			if (_applying || !isSpawned)
 				return;
-			string outfits = Read();
-			if (outfits == _outfits)
-				return;
-			if (MultiplayerSession.InActiveSession && MultiplayerSession.IsClient)
-				CallCommand(nameof(CmdSetOutfits), outfits);
-			else
-				_outfits = outfits;
+			for (int i = 0; i < Types.Length; i++)
+			{
+				if (IsShown(i, _shared[i]))
+					continue;
+				_shared[i] = Read(i);
+				if (MultiplayerSession.InActiveSession && MultiplayerSession.IsClient)
+					CallCommand(nameof(CmdSetOutfit), i, _shared[i]);
+				else
+					_outfits = JoinShared();
+			}
 		}
 
+		// Passed on as it is, even when the host doesn't have an item. Others may have it.
 		[Command(SendMode = (int)PacketSendMode.Reliable)]
-		private void CmdSetOutfits(string outfits)
+		private void CmdSetOutfit(int type, string ids)
 		{
-			if (!isServer)
+			if (!isServer || type < 0 || type >= Types.Length || ids == null || ids.IndexOf(TypeSeparator) >= 0)
 				return;
-			Apply(outfits);
-			_outfits = Read();
+			Apply(type, ids);
+			_outfits = JoinShared();
 		}
 
 		private void OnOutfitsChanged(string oldValue, string newValue)
 		{
-			if (!isServer && Read() != newValue)
-				Apply(newValue);
+			if (isServer)
+				return;
+			var parts = newValue.Split(TypeSeparator);
+			if (parts.Length != Types.Length)
+				return;
+			for (int i = 0; i < Types.Length; i++)
+				Apply(i, parts[i]);
 		}
 
-		private void Apply(string outfits)
+		private void Apply(int type, string ids)
 		{
 			using var _ = Profiler.Scope();
-			var parts = outfits.Split(TypeSeparator);
-			if (parts.Length != Types.Length)
+			_shared[type] = ids;
+			if (IsShown(type, ids))
 				return;
 			_applying = true;
 			try
 			{
-				for (int i = 0; i < Types.Length; i++)
-				{
-					if (parts[i] == string.Join(ItemSeparator.ToString(), _accessorizer.GetClothingItemsIds(Types[i])))
-						continue;
-					var items = new List<Database.ClothingItemResource>();
-					foreach (var id in parts[i].Split(new[] { ItemSeparator }, StringSplitOptions.RemoveEmptyEntries))
-					{
-						var item = Db.Get().Permits.ClothingItems.TryGet(id);
-						if (item != null)
-							items.Add(item);
-					}
-					_accessorizer.ApplyClothingItems(Types[i], items);
-				}
+				_accessorizer.ApplyClothingItems(Types[type], FindItems(ids));
 			}
 			finally
 			{
