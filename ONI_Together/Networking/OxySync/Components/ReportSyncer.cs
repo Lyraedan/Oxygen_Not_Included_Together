@@ -3,17 +3,17 @@ using System.IO;
 using System.IO.Compression;
 using KSerialization;
 using ONI_Together.DebugTools;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
-using UnityEngine;
 
 namespace ONI_Together.Networking.OxySync.Components
 {
 	// The daily report. A client asks for the day it is looking at, nothing is sent otherwise.
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
-	public class ReportSyncer : NetworkBehaviour
+	public class ReportSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float RefreshInterval = 5f;
 
@@ -27,12 +27,18 @@ namespace ONI_Together.Networking.OxySync.Components
 		}
 
 		private int _requestedDay = -1;
-		private float _timer;
 
 		public override void OnSpawn()
 		{
 			NetId = nameof(ReportSyncer).GetHashCode();
 			base.OnSpawn();
+		}
+
+		// Makes Update ask again while the window is open.
+		[Every(RefreshInterval)]
+		private void RefreshOnInterval()
+		{
+			_requestedDay = -1;
 		}
 
 		private void Update()
@@ -45,10 +51,8 @@ namespace ONI_Together.Networking.OxySync.Components
 				_requestedDay = -1;
 				return;
 			}
-			_timer += Time.unscaledDeltaTime;
-			if (screen.currentReport.day == _requestedDay && _timer < RefreshInterval)
+			if (screen.currentReport.day == _requestedDay)
 				return;
-			_timer = 0f;
 			_requestedDay = screen.currentReport.day;
 			CallCommand(nameof(CmdRequestReport), MultiplayerSession.LocalUserID, _requestedDay);
 		}
