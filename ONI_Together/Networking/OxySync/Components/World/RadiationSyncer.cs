@@ -4,6 +4,7 @@ using KSerialization;
 using ONI_Together.DebugTools;
 using ONI_Together.Networking.OxySync.Codecs.Radiation;
 using ONI_Together.Networking.OxySync.OxyRecon;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -13,7 +14,7 @@ namespace ONI_Together.Networking.OxySync.Components
 {
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
-	public class RadiationSyncer : NetworkBehaviour
+	public class RadiationSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float HostInitialDelay = 2f;
 		private const float ManifestPublishInterval = 60f;
@@ -35,7 +36,6 @@ namespace ONI_Together.Networking.OxySync.Components
 
 		private bool _hostInitialized;
 		private float _hostTimer;
-		private float _manifestTimer;
 		private float _lastSweepStart;
 		private readonly List<ReconChunkKey> _sweepChunks = new List<ReconChunkKey>();
 		private int _sweepIndex;
@@ -43,9 +43,6 @@ namespace ONI_Together.Networking.OxySync.Components
 
 		private bool _clientHasManifest;
 		private bool _localPresenceStale;
-		private float _requestTimer;
-		private float _revealTimer;
-		private float _enforceTimer;
 		private byte[] _pendingManifest;
 		private readonly List<long> _revealedChunks = new List<long>();
 
@@ -91,12 +88,10 @@ namespace ONI_Together.Networking.OxySync.Components
 			_worldSignature = signature;
 			_hostInitialized = false;
 			_hostTimer = 0f;
-			_manifestTimer = 0f;
 			_sweepChunks.Clear();
 			_sweepIndex = 0;
 			_clientHasManifest = false;
 			_localPresenceStale = false;
-			_requestTimer = 0f;
 			_pendingManifest = null;
 			_domain.ClearTargets();
 			_engine.ResetHostState();
@@ -118,11 +113,14 @@ namespace ONI_Together.Networking.OxySync.Components
 				return;
 			}
 
-			_manifestTimer += Time.unscaledDeltaTime;
-			if (_manifestTimer >= ManifestPublishInterval)
-				PublishManifest();
-
 			SweepChunks();
+		}
+
+		[Every(ManifestPublishInterval)]
+		private void PublishManifestOnInterval()
+		{
+			if (isServer && inSession && _hostInitialized && MultiplayerSession.ConnectedPlayers.Count > 0)
+				PublishManifest();
 		}
 
 		private void InitializeHost()
@@ -180,7 +178,6 @@ namespace ONI_Together.Networking.OxySync.Components
 
 		private void PublishManifest()
 		{
-			_manifestTimer = 0f;
 			_worldManifestBlob = _engine.BuildWorldManifestBlob();
 			MarkSyncVarAsDirty(WorldManifestHash);
 		}
@@ -267,35 +264,35 @@ namespace ONI_Together.Networking.OxySync.Components
 
 		private void UpdateClient()
 		{
-			float dt = Time.unscaledDeltaTime;
 			_engine.Prune(Time.unscaledTime);
-
-			if (!_clientHasManifest && _pendingManifest == null)
-			{
-				_requestTimer += dt;
-				if (_requestTimer >= ManifestRequestInterval)
-				{
-					_requestTimer = 0f;
-					CallCommand(nameof(CmdRequestWorldManifest));
-				}
-			}
 			ProcessPendingManifest();
+		}
 
-			_revealTimer += dt;
-			if (_revealTimer >= RevealInterval)
-			{
-				_revealTimer = 0f;
-				_engine.CollectRevealedSuppressedChunks(_revealedChunks);
-				if (_revealedChunks.Count > 0)
-					CallCommand(nameof(CmdRequestChunkSnapshots), MultiplayerSession.LocalUserID, new List<long>(_revealedChunks));
-			}
+		// Update clears the signature when the colony is gone.
+		private bool IsClientReady => !isServer && isClient && inSession && _worldSignature != 0 && Game.Instance != null;
 
-			_enforceTimer += dt;
-			if (_enforceTimer >= EnforceInterval)
-			{
-				_enforceTimer = 0f;
+		[Every(ManifestRequestInterval)]
+		private void RequestManifestOnInterval()
+		{
+			if (IsClientReady && !_clientHasManifest && _pendingManifest == null)
+				CallCommand(nameof(CmdRequestWorldManifest));
+		}
+
+		[Every(RevealInterval)]
+		private void RequestRevealedChunksOnInterval()
+		{
+			if (!IsClientReady)
+				return;
+			_engine.CollectRevealedSuppressedChunks(_revealedChunks);
+			if (_revealedChunks.Count > 0)
+				CallCommand(nameof(CmdRequestChunkSnapshots), MultiplayerSession.LocalUserID, new List<long>(_revealedChunks));
+		}
+
+		[Every(EnforceInterval)]
+		private void EnforceTargetsOnInterval()
+		{
+			if (IsClientReady)
 				_domain.EnforceTargets();
-			}
 		}
 
 		private void OnWorldManifestChanged(byte[] oldValue, byte[] newValue)
