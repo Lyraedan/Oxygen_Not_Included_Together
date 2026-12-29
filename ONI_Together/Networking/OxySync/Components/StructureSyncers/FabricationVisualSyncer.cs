@@ -1,4 +1,5 @@
 using KSerialization;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using UnityEngine;
@@ -8,7 +9,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	// Clients never have a working order, so ComplexFabricatorWorkable.OnStartWork
 	// can't show the product there. The host sends the recipe it is showing instead.
 	[SkipSaveFileSerialization]
-	public class FabricationVisualSyncer : NetworkBehaviour
+	public class FabricationVisualSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		[MyCmpGet]
 		private ComplexFabricator _fabricator;
@@ -20,14 +21,22 @@ namespace ONI_Together.Networking.OxySync.Components
 		[SyncVar(Hook = nameof(OnRecipeChanged), SendMode = (int)PacketSendMode.Reliable)]
 		private string _recipeId = string.Empty;
 
-		private void Update()
+		[Every(100, IntervalUnit.Milliseconds)]
+		private void PublishRecipeOnInterval()
 		{
-			if (!inSession || _fabricator == null || _workable == null)
+			if (!inSession || !isServer || _fabricator == null || _workable == null)
 				return;
 
-			if (isServer)
-				PublishRecipe();
-			else if (_workable.visualizer != null)
+			PublishRecipe();
+		}
+
+		[Every(0.05f)]
+		private void UpdateOrderProgressOnInterval()
+		{
+			if (!inSession || isServer || _fabricator == null || _workable == null)
+				return;
+
+			if (_workable.visualizer != null)
 				_workable.meter?.SetPositionPercent(_fabricator.OrderProgress); // moves the product
 		}
 

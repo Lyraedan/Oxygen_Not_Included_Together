@@ -773,13 +773,7 @@ namespace ONI_Together.Networking.OxySync.Building
 				var rotatable = go.GetComponent<Rotatable>();
 				if (rotatable != null && orientation != Orientation.Neutral)
 					rotatable.SetOrientation(orientation);
-				if (!string.IsNullOrEmpty(facade) && facade != "DEFAULT_FACADE")
-				{
-					var facadeComponent = go.GetComponent<BuildingFacade>();
-					var facadeResource = Db.GetBuildingFacades().Get(facade);
-					if (facadeComponent != null && facadeResource != null)
-						facadeComponent.ApplyBuildingFacade(facadeResource);
-				}
+				ApplyFacade(go, facade);
 			}
 
 			return go;
@@ -888,11 +882,6 @@ namespace ONI_Together.Networking.OxySync.Building
 			if (!existing.TryGetComponent<KPrefabID>(out var kpid) || kpid == null || kpid.PrefabTag.Name != record.PrefabId)
 				return false;
 			if (complete.Orientation != orientation)
-				return false;
-
-			string existingFacade = existing.GetComponent<BuildingFacade>()?.CurrentFacade ?? "DEFAULT_FACADE";
-			string recordFacade = string.IsNullOrEmpty(record.FacadeId) ? "DEFAULT_FACADE" : record.FacadeId;
-			if (!string.Equals(existingFacade, recordFacade))
 				return false;
 
 			var recordMaterials = record.MaterialTags ?? new List<string>();
@@ -1010,10 +999,42 @@ namespace ONI_Together.Networking.OxySync.Building
 			}
 		}
 
+		internal static bool ApplyFacade(GameObject go, string facadeId, bool shouldTryAnimate = false)
+		{
+			if (go == null)
+				return false;
+			if (!go.TryGetComponent<BuildingFacade>(out var facade) || facade == null)
+				return false;
+			if (!go.TryGetComponent<global::Building>(out var building) || building == null || building.Def == null)
+				return false;
+
+			const string defaultFacade = "DEFAULT_FACADE";
+			string requested = string.IsNullOrEmpty(facadeId) ? defaultFacade : facadeId;
+			var resource = requested == defaultFacade ? null : Db.GetBuildingFacades().TryGet(requested);
+			bool available = resource != null
+				&& building.Def.AvailableFacades != null
+				&& building.Def.AvailableFacades.Contains(requested);
+
+			if (!available)
+			{
+				if (facade.IsOriginal || string.Equals(facade.CurrentFacade, defaultFacade))
+					return false;
+				facade.ApplyDefaultFacade(shouldTryAnimate);
+				return true;
+			}
+
+			if (string.Equals(facade.CurrentFacade, requested))
+				return false;
+			facade.ApplyBuildingFacade(resource, shouldTryAnimate);
+			return true;
+		}
+
 		private static void ApplyCompleteMetadata(GameObject built, BuildingDef def, BuildingLifecycleRecord record)
 		{
 			if (built == null)
 				return;
+
+			ApplyFacade(built, record.FacadeId);
 
 			if (record.HasPriority)
 			{
@@ -1041,6 +1062,8 @@ namespace ONI_Together.Networking.OxySync.Building
 		{
 			if (go == null)
 				return;
+
+			ApplyFacade(go, record.FacadeId);
 
 			if (record.HasPriority)
 			{
