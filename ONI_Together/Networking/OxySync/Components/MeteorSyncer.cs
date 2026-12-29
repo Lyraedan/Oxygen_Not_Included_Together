@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using KSerialization;
 using Klei.AI;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -14,7 +15,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	// How the hell nobody fixed this shit earlier is beyond me, and yes, that includes me.
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
-	public class MeteorSyncer : NetworkBehaviour
+	public class MeteorSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float CheckInterval = 1f;
 		private const float RefreshInterval = 10f;
@@ -45,7 +46,7 @@ namespace ONI_Together.Networking.OxySync.Components
 		private List<Shower> _last = new List<Shower>();
 		private GameplayEventManager _current;
 		private byte[] _applied;
-		private float _checkTimer, _refreshTimer;
+		private bool _refresh;
 		private int _nextId;
 
 		public override void OnSpawn()
@@ -63,7 +64,14 @@ namespace ONI_Together.Networking.OxySync.Components
 			base.OnCleanUp();
 		}
 
-		private void Update()
+		[Every(RefreshInterval)]
+		private void RefreshOnInterval()
+		{
+			_refresh = true;
+		}
+
+		[Every(CheckInterval)]
+		private void CheckOnInterval()
 		{
 			if (!inSession)
 			{
@@ -73,11 +81,6 @@ namespace ONI_Together.Networking.OxySync.Components
 				_sent.Clear();
 				return;
 			}
-			_checkTimer += Time.unscaledDeltaTime;
-			_refreshTimer += Time.unscaledDeltaTime;
-			if (_checkTimer < CheckInterval)
-				return;
-			_checkTimer = 0f;
 
 			var manager = GameplayEventManager.Instance;
 			if (manager == null || !manager.isSpawned)
@@ -88,9 +91,9 @@ namespace ONI_Together.Networking.OxySync.Components
 			if (isServer)
 			{
 				var showers = Read(manager);
-				if (!loaded && SamePhases(showers, _last) && (showers.Count == 0 || _refreshTimer < RefreshInterval))
+				if (!loaded && SamePhases(showers, _last) && (showers.Count == 0 || !_refresh))
 					return;
-				_refreshTimer = 0f;
+				_refresh = false;
 				_last = showers;
 				_showers = Encode(showers);
 				return;
