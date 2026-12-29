@@ -28,7 +28,8 @@ namespace ONI_Together.Networking.OxySync.Components
 			InterestGroup = -1;
 		}
 
-		[Every(CheckInterval)]
+		// Random start, so not all bionics check in the same frame.
+		[Every(CheckInterval, 0f, CheckInterval)]
 		private void CheckOnInterval()
 		{
 			if (!inSession)
