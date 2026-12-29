@@ -12,6 +12,8 @@ namespace ONI_Together.Networking.Packets.World.Handlers
 	/// </summary>
 	public class MiscBuildingHandler : IBuildingConfigHandler
 	{
+		public const string ReconstructKey = "ReconstructMaterial";
+
 		private static readonly int[] _hashes = new int[]
 		{
 			// LogicSwitch
@@ -61,6 +63,8 @@ namespace ONI_Together.Networking.Packets.World.Handlers
 			"SuitMarkerTraversal".GetHashCode(),
 			// FlatTagFilterable (meteor type selection)
 			"FlatTagFilter".GetHashCode(),
+			// Reconstructable (change the material of a finished building)
+			ReconstructKey.GetHashCode(),
 		};
 
 		public int[] SupportedConfigHashes => _hashes;
@@ -237,6 +241,9 @@ namespace ONI_Together.Networking.Packets.World.Handlers
 				return true;
 			}
 
+			if (hash == ReconstructKey.GetHashCode())
+				return ApplyReconstruct(go, packet);
+
 			// IceMachine element selection
 			var iceMachine = go.GetComponent<IceMachine>();
 			if (iceMachine != null && hash == "IceMachineElement".GetHashCode())
@@ -357,6 +364,20 @@ namespace ONI_Together.Networking.Packets.World.Handlers
 			}
 
 			return false;
+		}
+
+		private static bool ApplyReconstruct(GameObject go, BuildingConfigPacket packet)
+		{
+			bool requested = packet.Value > 0.5f;
+			var material = new Tag(packet.StringValue);
+			if (!go.TryGetComponent<Reconstructable>(out var building) || (requested && Assets.GetPrefab(material) == null))
+				return false;
+			// The game's method is a toggle, two players would cancel each other.
+			if (building.ReconstructRequested != requested)
+				building.RequestReconstruct(material);
+			// Refreshes the button in an open material tab.
+			go.Trigger((int)GameHashes.CancelReconstruct);
+			return true;
 		}
 	}
 }
