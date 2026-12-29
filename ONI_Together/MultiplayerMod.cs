@@ -95,6 +95,7 @@ namespace ONI_Together
 				go.AddComponent<AnimSyncCoordinator>();
 				go.AddComponent<AnimResyncRequester>();
 				go.AddComponent<BulkPacketMonitor>();
+				go.AddComponent<IntervalTickScheduler>();
 				var stickerGo = new GameObject("StickerSyncer");
 				UnityEngine.Object.DontDestroyOnLoad(stickerGo);
 				stickerGo.AddComponent<StickerSyncer>();
