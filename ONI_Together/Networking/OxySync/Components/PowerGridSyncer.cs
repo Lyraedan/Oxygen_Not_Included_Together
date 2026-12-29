@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using KSerialization;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -13,7 +14,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	// which is about as smart as reading the meter with your eyes closed.
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
-	public class PowerGridSyncer : NetworkBehaviour
+	public class PowerGridSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float CheckInterval = 1f;
 		private const float ToleranceWatts = 1f;
@@ -29,7 +30,6 @@ namespace ONI_Together.Networking.OxySync.Components
 		private Dictionary<int, float> _sent = new Dictionary<int, float>();
 		private bool _received;
 		private bool _stopped;
-		private float _timer;
 
 		public override void OnSpawn()
 		{
@@ -46,7 +46,8 @@ namespace ONI_Together.Networking.OxySync.Components
 			base.OnCleanUp();
 		}
 
-		private void Update()
+		[Every(CheckInterval)]
+		private void CheckOnInterval()
 		{
 			if (!inSession)
 			{
@@ -57,10 +58,6 @@ namespace ONI_Together.Networking.OxySync.Components
 			}
 			if (!isServer || Game.Instance == null || Game.Instance.circuitManager == null)
 				return;
-			_timer += Time.unscaledDeltaTime;
-			if (_timer < CheckInterval)
-				return;
-			_timer = 0f;
 
 			using var _ = Profiler.Scope();
 			ReadLoad(Game.Instance.circuitManager, _current);
