@@ -9,22 +9,21 @@ using ONI_Together.UI;
 using Steamworks;
 using System;
 using System.Collections;
+using Shared.Intervals;
 using Shared.Profiling;
 using UnityEngine;
 
 namespace ONI_Together
 {
-    public class DiscordRichPresence : MonoBehaviour
+    public class DiscordRichPresence : MonoBehaviour, IIntervalTickable
     {
         private const string APP_ID = "1511834433542688870";
         private const string LARGE_IMAGE_KEY = "oni_together_logo";
         private const string LARGE_IMAGE_TEXT = "ONI Together";
-        private const float PRESENCE_UPDATE_INTERVAL = 5f;
 
         private DiscordRpcClient _client;
         private System.DateTime _sessionStartTime = System.DateTime.UtcNow;
         private bool _hasRecordedStartTime;
-        private float _presenceUpdateTimer;
         
         private ClusterIcons.Entry? _cachedAstroidData;
         private bool _hasCachedAstroidData;
@@ -34,6 +33,7 @@ namespace ONI_Together
 
         private void Start()
         {
+            IntervalTickScheduler.Register(this);
             try
             {
                 _client = new DiscordRpcClient(APP_ID);
@@ -96,15 +96,9 @@ namespace ONI_Together
         {
             if (_client != null)
                 _client.Invoke();
-
-            _presenceUpdateTimer += Time.unscaledDeltaTime;
-            if (_presenceUpdateTimer >= PRESENCE_UPDATE_INTERVAL)
-            {
-                _presenceUpdateTimer = 0f;
-                UpdatePresence();
-            }
         }
 
+        [Every(5f)]
         private void UpdatePresence()
         {
             using var _ = Profiler.Scope();
@@ -248,6 +242,7 @@ namespace ONI_Together
 
         private void OnDestroy()
         {
+            IntervalTickScheduler.Unregister(this);
             if (_client != null)
             {
                 if (_client.IsInitialized)
