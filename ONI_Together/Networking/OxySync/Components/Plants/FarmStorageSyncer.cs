@@ -26,7 +26,8 @@ namespace ONI_Together.Networking.OxySync.Components
 
 		private readonly Dictionary<Tag, float> _sent = new Dictionary<Tag, float>();
 
-		[Every(CheckInterval)]
+		// Random start, so not all plots check in the same frame.
+		[Every(CheckInterval, 0f, CheckInterval)]
 		private void CheckOnInterval()
 		{
 			if (!isServer || !inSession || _storage == null)
