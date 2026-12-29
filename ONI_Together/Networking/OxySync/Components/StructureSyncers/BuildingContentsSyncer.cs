@@ -36,7 +36,8 @@ namespace ONI_Together.Networking.OxySync.Components
 			_storages = GetComponents<Storage>();
 		}
 
-		[Every(CheckInterval)]
+		// Random start, so not all buildings check in the same frame.
+		[Every(CheckInterval, 0f, CheckInterval)]
 		private void CheckOnInterval()
 		{
 			if (!inSession || _storages == null)

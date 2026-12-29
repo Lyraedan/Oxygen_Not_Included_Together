@@ -2,6 +2,7 @@
 using ONI_Together.Misc;
 using ONI_Together.Networking.Packets.Core;
 using ONI_Together.Networking.States;
+using Shared.Intervals;
 using Shared.Profiling;
 using System.Collections.Generic;
 using UnityEngine;
@@ -9,13 +10,13 @@ using UnityEngine.EventSystems;
 
 namespace ONI_Together.Networking.Components
 {
-	public class CursorManager : MonoBehaviour
+	public class CursorManager : MonoBehaviour, IIntervalTickable
 	{
 		public static CursorManager Instance { get; private set; }
 
-		public static float SendInterval = 0.1f;
+		private const float SendIntervalSeconds = 0.1f;
+		public static float SendInterval = SendIntervalSeconds;
 
-		private float timeSinceLastSend = 0f;
 		private readonly PlayerAreaVisualizer localAreaVisualizer = new PlayerAreaVisualizer();
 		private bool localAreaVisible;
 
@@ -44,7 +45,15 @@ namespace ONI_Together.Networking.Components
 		{
 			using var _ = Profiler.Scope();
 
+			IntervalTickScheduler.Register(this);
 			AssignColor();
+		}
+
+		private void OnDestroy()
+		{
+			IntervalTickScheduler.Unregister(this);
+			if (Instance == this)
+				Instance = null;
 		}
 
 		public void ResetColor()
@@ -106,14 +115,21 @@ namespace ONI_Together.Networking.Components
 			}
 
 			UpdateLocalAreaVisualizer();
-
-			timeSinceLastSend += Time.unscaledDeltaTime;
-			if (timeSinceLastSend >= SendInterval)
-			{
-				SendCursorPosition();
-				timeSinceLastSend = 0f;
-			}
 		}
+
+		[Every(SendIntervalSeconds)]
+		private void SendCursorPositionOnInterval()
+		{
+			using var _ = Profiler.Scope();
+
+			if (!Utils.IsInGame() || PlayerController.Instance == null)
+				return;
+			if (!MultiplayerSession.InActiveSession || !MultiplayerSession.LocalUserID.IsValid())
+				return;
+
+			SendCursorPosition();
+		}
+
 		private void SendCursorPosition()
 		{
 			using var _ = Profiler.Scope();
@@ -343,7 +359,6 @@ namespace ONI_Together.Networking.Components
 				return;
 
 			SendCursorPosition();
-			timeSinceLastSend = 0f;
 		}
 
 		
