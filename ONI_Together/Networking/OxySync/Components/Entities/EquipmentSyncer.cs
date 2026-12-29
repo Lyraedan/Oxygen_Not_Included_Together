@@ -5,17 +5,17 @@ using KSerialization;
 using ONI_Together.DebugTools;
 using ONI_Together.Networking.Components;
 using ONI_Together.Networking.Packets.World;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
-using UnityEngine;
 
 namespace ONI_Together.Networking.OxySync.Components
 {
 	// What a duplicant is wearing. Getting dressed is an errand, and those only run on the host.
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
-	public class EquipmentSyncer : NetworkBehaviour
+	public class EquipmentSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float CheckInterval = 1f;
 		private const float HeartbeatInterval = 10f;
@@ -45,8 +45,6 @@ namespace ONI_Together.Networking.OxySync.Components
 		private readonly Dictionary<string, float> _wrongFor = new Dictionary<string, float>();
 		private bool _hasHostState;
 		private int _hostHash;
-		private float _timer;
-		private float _heartbeatTimer;
 
 		public override void OnSpawn()
 		{
@@ -56,24 +54,20 @@ namespace ONI_Together.Networking.OxySync.Components
 			_worn = null;
 		}
 
-		private void Update()
+		[Every(CheckInterval)]
+		private void CheckOnInterval()
 		{
 			if (!inSession || _minion == null)
 				return;
-			_timer += Time.unscaledDeltaTime;
-			if (_timer < CheckInterval)
-				return;
-			float elapsed = _timer;
-			_timer = 0f;
 
 			using var _ = Profiler.Scope();
 			var equipment = GetEquipment();
 			if (equipment == null)
 				return;
 			if (isServer)
-				UpdateHost(equipment, elapsed);
+				UpdateHost(equipment);
 			else if (_hasHostState)
-				UpdateClient(equipment, elapsed);
+				UpdateClient(equipment);
 		}
 
 		private Equipment GetEquipment()
@@ -87,7 +81,7 @@ namespace ONI_Together.Networking.OxySync.Components
 			return slot.assignable is Equippable item && item != null && item.isEquipped ? item : null;
 		}
 
-		private void UpdateHost(Equipment equipment, float elapsed)
+		private void UpdateHost(Equipment equipment)
 		{
 			int hash = 17;
 			foreach (var slot in equipment.Slots)
@@ -101,13 +95,14 @@ namespace ONI_Together.Networking.OxySync.Components
 				_hostHash = hash;
 				_worn = Write(equipment);
 			}
+		}
 
-			// For players who were loading when it changed.
-			_heartbeatTimer += elapsed;
-			if (_heartbeatTimer < HeartbeatInterval)
-				return;
-			_heartbeatTimer = 0f;
-			MarkSyncVarAsDirty(WornHash);
+		// For players who were loading when it changed.
+		[Every(HeartbeatInterval)]
+		private void HeartbeatOnInterval()
+		{
+			if (isServer && inSession && _worn != null)
+				MarkSyncVarAsDirty(WornHash);
 		}
 
 		private static string Write(Equipment equipment)
@@ -146,7 +141,7 @@ namespace ONI_Together.Networking.OxySync.Components
 			}
 		}
 
-		private void UpdateClient(Equipment equipment, float elapsed)
+		private void UpdateClient(Equipment equipment)
 		{
 			for (int i = 0; i < equipment.Slots.Count; i++)
 			{
@@ -161,7 +156,7 @@ namespace ONI_Together.Networking.OxySync.Components
 				}
 
 				_wrongFor.TryGetValue(id, out float time);
-				_wrongFor[id] = time += elapsed;
+				_wrongFor[id] = time += CheckInterval;
 				if (time < GraceTime)
 					continue;
 				_wrongFor.Remove(id);
