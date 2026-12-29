@@ -60,7 +60,9 @@ namespace ONI_Together.Patches.World
 			yield return AccessTools.Method(typeof(Refrigerator), name);
             yield return AccessTools.Method(typeof(CargoBay), name);
             yield return AccessTools.Method(typeof(CargoBayCluster), name);
-            //yield return AccessTools.Method(typeof(LiquidReservoir), name); // LiquidReservoir needs its actual class setting here
+            // No SolidConduitDropper: clients would drop a copy of every item on the floor.
+            yield return AccessTools.Method(typeof(SolidConduitInbox), name);
+            yield return AccessTools.Method(typeof(SolidConduitOutbox), name);
         }
     }
 
@@ -77,6 +79,17 @@ namespace ONI_Together.Patches.World
 
     }
     */
+
+    // Gas and liquid reservoirs
+    [HarmonyPatch(typeof(Reservoir), nameof(Reservoir.OnSpawn))]
+    public static class ReservoirSpawnPatch
+    {
+        public static void Postfix(Reservoir __instance)
+        {
+            using var _ = Profiler.Scope();
+            __instance.gameObject.AddOrGet<StorageSyncer>();
+        }
+    }
 
     [HarmonyPatch(typeof(FlushToilet), nameof(FlushToilet.OnSpawn))]
     public static class FlushToiletSpawnPatch
