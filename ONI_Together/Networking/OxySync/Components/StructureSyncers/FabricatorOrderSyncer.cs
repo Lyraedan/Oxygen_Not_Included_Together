@@ -1,15 +1,15 @@
 using System;
 using KSerialization;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
-using UnityEngine;
 
 namespace ONI_Together.Networking.OxySync.Components
 {
 	// Which recipe is being made. Clients don't start orders on their own anymore.
 	[SkipSaveFileSerialization]
-	public class FabricatorOrderSyncer : NetworkBehaviour
+	public class FabricatorOrderSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float CheckInterval = 0.5f;
 
@@ -22,16 +22,11 @@ namespace ONI_Together.Networking.OxySync.Components
 		[SyncVar(Hook = nameof(OnOpenOrdersChanged), SendMode = (int)PacketSendMode.Reliable)]
 		private bool _openOrders;
 
-		private float _timer;
-
-		private void Update()
+		[Every(CheckInterval)]
+		private void CheckOnInterval()
 		{
 			if (!isServer || !inSession || _fabricator == null)
 				return;
-			_timer += Time.unscaledDeltaTime;
-			if (_timer < CheckInterval)
-				return;
-			_timer = 0f;
 			_recipe = _fabricator.CurrentWorkingOrder?.id ?? "";
 			_openOrders = _fabricator.hasOpenOrders;
 		}

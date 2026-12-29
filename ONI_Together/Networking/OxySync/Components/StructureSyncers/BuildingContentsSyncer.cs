@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using KSerialization;
 using ONI_Together.Misc;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -13,7 +14,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	// What is inside kitchens, refineries and everything else that turns one thing into another.
 	// They have up to three storages and use up mass every second, StorageSyncer can't do either.
 	[SkipSaveFileSerialization]
-	public class BuildingContentsSyncer : NetworkBehaviour
+	public class BuildingContentsSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float CheckInterval = 2f;
 		private const float Tolerance = 0.1f;
@@ -28,24 +29,18 @@ namespace ONI_Together.Networking.OxySync.Components
 
 		private Dictionary<(int storage, Tag tag), float> _sent = new Dictionary<(int, Tag), float>();
 		private Dictionary<(int storage, Tag tag), float> _current = new Dictionary<(int, Tag), float>();
-		private float _timer;
 
 		public override void OnSpawn()
 		{
 			base.OnSpawn();
 			_storages = GetComponents<Storage>();
-			// Not all buildings in the same frame.
-			_timer = UnityEngine.Random.Range(0f, CheckInterval);
 		}
 
-		private void Update()
+		[Every(CheckInterval)]
+		private void CheckOnInterval()
 		{
 			if (!inSession || _storages == null)
 				return;
-			_timer += Time.unscaledDeltaTime;
-			if (_timer < CheckInterval)
-				return;
-			_timer = 0f;
 
 			using var _ = Profiler.Scope();
 			if (!isServer)
