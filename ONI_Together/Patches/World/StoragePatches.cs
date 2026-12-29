@@ -230,7 +230,8 @@ namespace ONI_Together.Patches.World
                             });
                         }
                     }
-                    else
+                    // What goes into a chute comes off a rail, so clients have no item to remove (SolidConduitConsumer.ConduitUpdate).
+                    else if (__instance.GetComponent<SolidConduitDropper>() == null)
                     {
                         PacketSender.SendToAllClients(new StorageItemPacket
                         {

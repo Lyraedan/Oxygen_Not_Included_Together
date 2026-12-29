@@ -373,6 +373,23 @@ namespace ONI_Together.Networking.OxySync.Components
 				BroadcastSpawnRpc(record);
 		}
 
+		/// <summary>
+		/// Announces an item that came out of a building and may still be falling.
+		/// </summary>
+		public void BroadcastDrop(GameObject go)
+		{
+			using var _ = Profiler.Scope();
+			if (_domain == null || !_hostInitialized || !CanBroadcastLive || !GroundItemPresenceDomain.IsLooseItem(go)
+				|| !_domain.BuildRecord(go, out var record))
+				return;
+			if (record.NetId == 0)
+				record.NetId = GroundItemPresenceDomain.EnsureIdentity(go, 0);
+			if (record.NetId == 0)
+				return;
+			byte[] payload = GroundItemReconRecordListCodec.Instance.Encode(new List<GroundItemReconRecord>(1) { record });
+			CallClientRpc(nameof(RpcDropItem), payload);
+		}
+
 		public void NotifyItemChanged(GameObject go)
 		{
 			using var _ = Profiler.Scope();
@@ -647,6 +664,20 @@ namespace ONI_Together.Networking.OxySync.Components
 		}
 
 		[ClientRpc(SendMode = (int)PacketSendMode.ReliableImmediate)]
+		private void RpcDropItem(byte[] payload)
+		{
+			using var _ = Profiler.Scope();
+			if (isServer || !MultiplayerSession.InActiveSession
+				|| !GroundItemReconRecordListCodec.Instance.TryDecode(payload, out var records) || records == null)
+				return;
+			// It was stored before it was dropped. Without this the client remembers "stored, delete it"
+			// and kills the item the moment it shows up. Yes, we shipped that shit.
+			for (int i = 0; i < records.Count; i++)
+				StorageItemPacket.TryConsumePending(records[i].NetId);
+			RpcSpawnItem(payload);
+		}
+
+		[ClientRpc(SendMode = (int)PacketSendMode.ReliableImmediate)]
 		private void RpcRemoveItem(int netId)
 		{
 			using var _ = Profiler.Scope();
@@ -654,7 +685,13 @@ namespace ONI_Together.Networking.OxySync.Components
 				return;
 
 			if (!_domain.TryFindItemByNetId(netId, out var go, allowPending: true) || go == null)
-				return;
+			{
+				// The host's item already landed on a pile and merged, ours is still in the air.
+				if (!NetworkIdentityRegistry.TryGet(netId, out var identity) || identity == null
+					|| !GroundItemPresenceDomain.IsFalling(identity.gameObject))
+					return;
+				go = identity.gameObject;
+			}
 
 			bool previousApplying = IsApplyingReconciliation;
 			IsApplyingReconciliation = true;
