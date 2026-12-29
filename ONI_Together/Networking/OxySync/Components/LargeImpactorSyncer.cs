@@ -1,8 +1,8 @@
 using KSerialization;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
-using UnityEngine;
 
 namespace ONI_Together.Networking.OxySync.Components
 {
@@ -10,7 +10,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	// but only the host's missiles do damage. So the host blew it up and everybody else got flattened. Great job, us.
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
-	public class LargeImpactorSyncer : NetworkBehaviour
+	public class LargeImpactorSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float CheckInterval = 1f;
 		private const int NoAsteroid = -1;
@@ -18,7 +18,6 @@ namespace ONI_Together.Networking.OxySync.Components
 		[SyncVar(Hook = nameof(OnHealthChanged), SendMode = (int)PacketSendMode.Reliable)]
 		private int _health = NoAsteroid;
 
-		private float _timer;
 		private bool _requested;
 
 		public override void OnSpawn()
@@ -28,7 +27,8 @@ namespace ONI_Together.Networking.OxySync.Components
 			InterestGroup = -1;
 		}
 
-		private void Update()
+		[Every(CheckInterval)]
+		private void CheckOnInterval()
 		{
 			if (!inSession)
 			{
@@ -36,10 +36,8 @@ namespace ONI_Together.Networking.OxySync.Components
 				_requested = false;
 				return;
 			}
-			_timer += Time.unscaledDeltaTime;
-			if (_timer < CheckInterval || Game.Instance == null)
+			if (Game.Instance == null)
 				return;
-			_timer = 0f;
 
 			using var _ = Profiler.Scope();
 			if (isServer)
