@@ -1,5 +1,6 @@
 using KSerialization;
 using ONI_Together.Misc;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -10,7 +11,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	// A setting from a building's side screen. It compares what is set instead of patching every button,
 	// so copied settings are covered as well.
 	[SkipSaveFileSerialization]
-	public abstract class BuildingSettingSyncer : NetworkBehaviour
+	public abstract class BuildingSettingSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float CheckInterval = 0.25f;
 		// Time for the host to answer, or its old value would undo the change.
@@ -24,7 +25,6 @@ namespace ONI_Together.Networking.OxySync.Components
 
 		private string _knownItem;
 		private float _knownAmount;
-		private float _timer;
 		private float _answerTimer;
 
 		protected virtual Tag Item { get => Tag.Invalid; set { } }
@@ -38,15 +38,12 @@ namespace ONI_Together.Networking.OxySync.Components
 			_amount = _knownAmount = Amount;
 		}
 
-		private void Update()
+		[Every(CheckInterval)]
+		private void CheckOnInterval()
 		{
 			if (!inSession || !isSpawned)
 				return;
-			_timer += Time.unscaledDeltaTime;
-			if (_timer < CheckInterval)
-				return;
-			_answerTimer -= _timer;
-			_timer = 0f;
+			_answerTimer -= CheckInterval;
 
 			using var _ = Profiler.Scope();
 			string item = Item.Name ?? "";
