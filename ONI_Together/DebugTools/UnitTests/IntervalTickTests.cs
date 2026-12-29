@@ -42,6 +42,28 @@ namespace ONI_Together.DebugTools.UnitTests
 
 			[Every(0f)]
 			private void ZeroInterval() => Count += 100;
+
+			[Every(1f, -0.1f)]
+			private void NegativeOffset() => Count += 100;
+
+			[Every(1f, 2f, 1f)]
+			private void InvertedOffsetRange() => Count += 100;
+		}
+
+		private sealed class OffsetTarget : IIntervalTickable
+		{
+			public int Count;
+
+			[Every(1f, 0.5f)]
+			private void Tick() => Count++;
+		}
+
+		private sealed class OffsetRangeTarget : IIntervalTickable
+		{
+			public int Count;
+
+			[Every(1f, 0.25f, 0.75f)]
+			private void Tick() => Count++;
 		}
 
 		private sealed class SelfUnregisteringTarget : IIntervalTickable
@@ -91,7 +113,54 @@ namespace ONI_Together.DebugTools.UnitTests
 			if (!Mathf.Approximately(new EveryAttribute(1f, IntervalUnit.Hours).Seconds, 3600f))
 				return UnitTestResult.Fail("Hours conversion failed");
 
+			var offsetUnit = new EveryAttribute(500f, IntervalUnit.Milliseconds, 100f, 300f);
+			if (!Mathf.Approximately(offsetUnit.OffsetMinSeconds, 0.1f) || !Mathf.Approximately(offsetUnit.OffsetMaxSeconds, 0.3f))
+				return UnitTestResult.Fail("Offset units conversion failed");
+
 			return UnitTestResult.Pass("Interval units convert to seconds");
+		}
+
+		[UnitTest(name: "Interval ticks: offset delays only the first tick", category: "Intervals")]
+		public static UnitTestResult OffsetDelaysFirstTickOnly()
+		{
+			var registry = new IntervalTickRegistry();
+			var target = new OffsetTarget();
+			registry.Register(target);
+
+			registry.Tick(1.49f);
+			if (target.Count != 0)
+				return UnitTestResult.Fail($"Timer fired before interval plus offset: {target.Count}");
+
+			registry.Tick(0.02f);
+			if (target.Count != 1)
+				return UnitTestResult.Fail($"Expected first fire after offset, got {target.Count}");
+
+			registry.Tick(0.5f);
+			if (target.Count != 1)
+				return UnitTestResult.Fail("Timer fired before completing the next interval");
+			registry.Tick(0.5f);
+			if (target.Count != 2)
+				return UnitTestResult.Fail($"Expected second fire after a full interval, got {target.Count}");
+
+			return UnitTestResult.Pass("Offset delays the first tick and subsequent intervals run normally");
+		}
+
+		[UnitTest(name: "Interval ticks: offset range stays within bounds", category: "Intervals")]
+		public static UnitTestResult OffsetRangeStaysWithinBounds()
+		{
+			var registry = new IntervalTickRegistry();
+			var target = new OffsetRangeTarget();
+			registry.Register(target);
+
+			registry.Tick(1.24f);
+			if (target.Count != 0)
+				return UnitTestResult.Fail("Timer fired before the minimum offset elapsed");
+
+			registry.Tick(0.52f);
+			if (target.Count != 1)
+				return UnitTestResult.Fail("Timer did not fire after the maximum offset elapsed");
+
+			return UnitTestResult.Pass("Random offset fires within interval + min/max offset bounds");
 		}
 
 		[UnitTest(name: "Interval ticks: multiple intervals fire independently", category: "Intervals")]
