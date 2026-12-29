@@ -32,7 +32,7 @@ namespace ONI_Together.Networking.Components
 		internal static bool IsAnimatedPlant(GameObject go)
 		{
 			return go != null
-				&& go.GetComponent<Growing>() != null
+				&& (go.GetComponent<Growing>() != null || (go.TryGetComponent<KPrefabID>(out var id) && id.PrefabTag == SapTreeConfig.ID))
 				&& go.GetComponent<KBatchedAnimController>() != null;
 		}
 
