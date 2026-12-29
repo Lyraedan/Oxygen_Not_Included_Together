@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using KSerialization;
 using Klei.AI;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -13,7 +14,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	// The remaining time of effects. Which effects a duplicant has comes from ToggleEffectPacket.
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
-	public class EffectTimeSyncer : NetworkBehaviour
+	public class EffectTimeSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float CheckInterval = 1f;
 		// Both sides count down by themselves, so only real differences are sent.
@@ -28,7 +29,6 @@ namespace ONI_Together.Networking.OxySync.Components
 		// What clients should count right now
 		private readonly Dictionary<int, float> _expected = new Dictionary<int, float>();
 		private float _checkedAt;
-		private float _timer;
 
 		public override void OnSpawn()
 		{
@@ -36,14 +36,11 @@ namespace ONI_Together.Networking.OxySync.Components
 			InterestGroup = -1;
 		}
 
-		private void Update()
+		[Every(CheckInterval)]
+		private void CheckOnInterval()
 		{
 			if (!isServer || !inSession || _effects == null)
 				return;
-			_timer += Time.unscaledDeltaTime;
-			if (_timer < CheckInterval)
-				return;
-			_timer = 0f;
 
 			float now = GameClock.Instance.GetTime();
 			bool drifted = HasDrifted(now - _checkedAt);
