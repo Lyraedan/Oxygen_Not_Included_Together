@@ -20,6 +20,8 @@ namespace ONI_Together.Misc
         {
             public MethodInfo Method;
             public float Interval;
+            public float OffsetMin;
+            public float OffsetMax;
         }
 
         private struct TimerRuntime
@@ -40,6 +42,7 @@ namespace ONI_Together.Misc
         private readonly List<Registration> _ordered = new List<Registration>();
         private readonly List<Registration> _pendingAdds = new List<Registration>();
         private readonly List<Registration> _pendingRemovals = new List<Registration>();
+        private readonly System.Random _random = new System.Random();
         private bool _ticking;
 
         public int Count => _ordered.Count;
@@ -68,10 +71,12 @@ namespace ONI_Together.Misc
                     continue;
                 }
 
+                float offset = ResolveOffset(bindings[i]);
                 timers[timerCount++] = new TimerRuntime
                 {
                     Callback = callback,
                     Interval = bindings[i].Interval,
+                    Elapsed = -offset,
                 };
             }
 
@@ -238,30 +243,47 @@ namespace ONI_Together.Misc
             return bindings;
         }
 
+        private float ResolveOffset(TimerBinding binding)
+        {
+            if (binding.OffsetMax <= binding.OffsetMin)
+                return binding.OffsetMin;
+            return binding.OffsetMin + (float)(_random.NextDouble() * (binding.OffsetMax - binding.OffsetMin));
+        }
+
         private static void AddBinding(List<TimerBinding> list, MethodInfo method, EveryAttribute attribute)
         {
             list.Add(new TimerBinding
             {
                 Method = method,
                 Interval = attribute.Seconds,
+                OffsetMin = attribute.OffsetMinSeconds,
+                OffsetMax = attribute.OffsetMaxSeconds,
             });
         }
 
         private static bool Validate(Type type, MethodInfo method, EveryAttribute attribute)
         {
+            bool validInterval = attribute.Seconds > 0f
+                && !float.IsNaN(attribute.Seconds)
+                && !float.IsInfinity(attribute.Seconds);
+            bool validOffset = attribute.OffsetMinSeconds >= 0f
+                && attribute.OffsetMaxSeconds >= attribute.OffsetMinSeconds
+                && !float.IsNaN(attribute.OffsetMinSeconds)
+                && !float.IsNaN(attribute.OffsetMaxSeconds)
+                && !float.IsInfinity(attribute.OffsetMinSeconds)
+                && !float.IsInfinity(attribute.OffsetMaxSeconds);
             bool valid = method.ReturnType == typeof(void)
                 && method.GetParameters().Length == 0
                 && !method.IsAbstract
                 && !method.IsStatic
                 && !method.IsGenericMethodDefinition
                 && !method.ContainsGenericParameters
-                && attribute.Seconds > 0f
-                && !float.IsNaN(attribute.Seconds)
-                && !float.IsInfinity(attribute.Seconds);
+                && validInterval
+                && validOffset;
 
             if (!valid)
             {
-                DebugConsole.LogWarning($"[IntervalTick] Ignoring {type.Name}.{method.Name}: [Every] methods must be parameterless void instance methods with a positive interval.");
+                DebugConsole.LogWarning($"[IntervalTick] Ignoring {type.Name}.{method.Name}: [Every] methods must be parameterless void instance methods with a positive interval and a valid non-negative offset range.");
             }
 
             return valid;
