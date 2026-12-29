@@ -28,7 +28,13 @@ namespace ONI_Together.Networking.Packets.World.Handlers
 				var hp = go.GetComponent<BuildingHP>();
 				if (hp == null)
 					return false;
-				hp.SetHitPoints(Mathf.Clamp(Mathf.RoundToInt(packet.Value), 0, hp.MaxHitPoints));
+				// SetHitPoints tells nobody, so clients never got the damage bar, the cracks or the broken state.
+				// The number was right though. Congratulations to the idiots who wrote this, so us.
+				int change = Mathf.Clamp(Mathf.RoundToInt(packet.Value), 0, hp.MaxHitPoints) - hp.HitPoints;
+				if (change < 0)
+					hp.DoDamage(-change);
+				else if (change > 0)
+					hp.Repair(change);
 				return true;
 			}
 
