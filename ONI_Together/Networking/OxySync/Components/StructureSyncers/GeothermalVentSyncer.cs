@@ -1,4 +1,5 @@
 using KSerialization;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -8,7 +9,7 @@ namespace ONI_Together.Networking.OxySync.Components
 {
 	// Clients only show a geothermal vent. What comes out of it is world state from the host.
 	[SkipSaveFileSerialization]
-	public class GeothermalVentSyncer : NetworkBehaviour
+	public class GeothermalVentSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float CheckInterval = 0.5f;
 
@@ -36,8 +37,6 @@ namespace ONI_Together.Networking.OxySync.Components
 		[SyncVar(Hook = nameof(OnFlagChanged), SendMode = (int)PacketSendMode.Reliable)]
 		private bool _questComplete;
 
-		private float _timer;
-
 		// A queued toggle is a change that is applied here, not a click.
 		internal bool IsApplying { get; private set; }
 
@@ -47,14 +46,11 @@ namespace ONI_Together.Networking.OxySync.Components
 			ReadVent();
 		}
 
-		private void Update()
+		[Every(CheckInterval)]
+		private void CheckOnInterval()
 		{
 			if (!isServer || !inSession)
 				return;
-			_timer += Time.unscaledDeltaTime;
-			if (_timer < CheckInterval)
-				return;
-			_timer = 0f;
 			ReadVent();
 		}
 
