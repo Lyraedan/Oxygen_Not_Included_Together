@@ -79,6 +79,9 @@ namespace ONI_Together
 				go.AddComponent<UIVisibilityController>();
 				go.AddComponent<MainThreadExecutor>();
 				go.AddComponent<CursorManager>();
+				var largeImpactorGo = new GameObject("LargeImpactorSyncer");
+				UnityEngine.Object.DontDestroyOnLoad(largeImpactorGo);
+				largeImpactorGo.AddComponent<LargeImpactorSyncer>();
 				go.AddComponent<PingManager>();
 				go.AddComponent<WorldStateSyncer>();
 				go.AddComponent<PlantLifecycleSyncer>();
