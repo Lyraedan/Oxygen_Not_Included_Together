@@ -1,15 +1,15 @@
 using KSerialization;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
-using UnityEngine;
 
 namespace ONI_Together.Networking.OxySync.Components
 {
 	// "Enable proximity" in the priorities screen. One setting for the whole colony.
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
-	public class ProximitySyncer : NetworkBehaviour
+	public class ProximitySyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const int Unknown = 0;
 		private const int Off = 1;
@@ -22,8 +22,6 @@ namespace ONI_Together.Networking.OxySync.Components
 
 		[SyncVar(SendMode = (int)PacketSendMode.Reliable)]
 		private int _state = Unknown;
-
-		private float _heartbeatTimer;
 
 		public override void OnSpawn()
 		{
@@ -40,6 +38,14 @@ namespace ONI_Together.Networking.OxySync.Components
 			base.OnCleanUp();
 		}
 
+		// For players who were loading when it changed.
+		[Every(HeartbeatInterval)]
+		private void HeartbeatOnInterval()
+		{
+			if (isServer && inSession && _state != Unknown)
+				MarkSyncVarAsDirty(StateHash);
+		}
+
 		private void Update()
 		{
 			if (!inSession)
@@ -52,16 +58,7 @@ namespace ONI_Together.Networking.OxySync.Components
 				return;
 
 			if (isServer)
-			{
 				_state = Game.Instance.advancedPersonalPriorities ? On : Off;
-				// For players who were loading when it changed.
-				_heartbeatTimer += Time.unscaledDeltaTime;
-				if (_heartbeatTimer >= HeartbeatInterval)
-				{
-					_heartbeatTimer = 0f;
-					MarkSyncVarAsDirty(StateHash);
-				}
-			}
 			else if (_state != Unknown && Game.Instance.advancedPersonalPriorities != (_state == On))
 				Apply(_state == On);
 		}
