@@ -294,7 +294,9 @@ namespace ONI_Together.Networking.Transport.Steamworks
 				MultiplayerSession.ConnectedPlayers[localId] = new MultiplayerPlayer(localId);
 
 			SteamRichPresence.Refresh(force: true);
-			_onLobbyJoined?.Invoke(CurrentLobby);
+			Action<CSteamID> onLobbyJoined = _onLobbyJoined;
+			_onLobbyJoined = null;
+			onLobbyJoined?.Invoke(CurrentLobby);
 			RefreshLobbyMembers();
 
 			if (!MultiplayerSession.IsHost && MultiplayerSession.HostUserID.IsValid())

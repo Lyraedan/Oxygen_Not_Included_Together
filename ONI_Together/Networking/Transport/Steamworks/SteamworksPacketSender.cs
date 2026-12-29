@@ -15,7 +15,7 @@ namespace ONI_Together.Networking.Transport.Steam
 {
     public class SteamworksPacketSender : TransportPacketSender
     {
-        private readonly Dictionary<uint, Queue<(HSteamNetConnection conn, byte[] bytes, int sendFlags, IPacket packet)>> _reliableRetryQueues = new();
+        private readonly Dictionary<uint, Queue<(HSteamNetConnection conn, byte[] bytes, int sendFlags, IPacket packet, PacketSendMode sendMode)>> _reliableRetryQueues = new();
         private readonly List<uint> _emptyRetryKeys = new();
         private const int MAX_RELIABLE_RETRY_QUEUE = 2048;
 
@@ -35,7 +35,7 @@ namespace ONI_Together.Networking.Transport.Steam
             {
                 if (existingQueue.Count < MAX_RELIABLE_RETRY_QUEUE)
                 {
-                    existingQueue.Enqueue((s_conn, bytes, _sendType, packet));
+                    existingQueue.Enqueue((s_conn, bytes, _sendType, packet, sendType));
                     return true;
                 }
                 DebugConsole.LogWarning($"[SteamworksPacketSender] Reliable retry queue full ({MAX_RELIABLE_RETRY_QUEUE}) for conn {s_conn.m_HSteamNetConnection}, dropping {packet.GetType().Name}");
@@ -48,7 +48,9 @@ namespace ONI_Together.Networking.Transport.Steam
                 PacketTracker.TrackSent(new PacketTracker.PacketTrackData
                 {
                     packet = packet,
-                    size = bytes.Length
+                    size = bytes.Length,
+                    SendMode = sendType,
+                    HasSendMode = true
                 });
                 NetIdActivityTracker.RecordOutgoing(packet, bytes.Length);
                 return true;
@@ -58,12 +60,12 @@ namespace ONI_Together.Networking.Transport.Steam
             {
                 if (!_reliableRetryQueues.TryGetValue(s_conn.m_HSteamNetConnection, out var queue))
                 {
-                    queue = new Queue<(HSteamNetConnection, byte[], int, IPacket)>();
+                    queue = new Queue<(HSteamNetConnection, byte[], int, IPacket, PacketSendMode)>();
                     _reliableRetryQueues[s_conn.m_HSteamNetConnection] = queue;
                 }
                 if (queue.Count < MAX_RELIABLE_RETRY_QUEUE)
                 {
-                    queue.Enqueue((s_conn, bytes, _sendType, packet));
+                    queue.Enqueue((s_conn, bytes, _sendType, packet, sendType));
                     return true;
                 }
             }
@@ -106,7 +108,9 @@ namespace ONI_Together.Networking.Transport.Steam
                         PacketTracker.TrackSent(new PacketTracker.PacketTrackData
                         {
                             packet = item.packet,
-                            size = item.bytes.Length
+                            size = item.bytes.Length,
+                            SendMode = item.sendMode,
+                            HasSendMode = true
                         });
                         NetIdActivityTracker.RecordOutgoing(item.packet, item.bytes.Length);
                     }
