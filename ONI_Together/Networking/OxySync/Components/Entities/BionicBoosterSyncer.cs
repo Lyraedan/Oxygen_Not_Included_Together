@@ -1,10 +1,10 @@
 using System;
 using KSerialization;
 using ONI_Together.Networking.Packets.World;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
-using UnityEngine;
 
 namespace ONI_Together.Networking.OxySync.Components
 {
@@ -12,7 +12,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	// and our dumb asses never told anyone.
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
-	public class BionicBoosterSyncer : NetworkBehaviour
+	public class BionicBoosterSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float CheckInterval = 1f;
 		private const char Separator = ',';
@@ -21,24 +21,18 @@ namespace ONI_Together.Networking.OxySync.Components
 		private string _installed = "";
 
 		private BionicUpgradesMonitor.Instance _monitor;
-		private float _timer;
 
 		public override void OnSpawn()
 		{
 			base.OnSpawn();
 			InterestGroup = -1;
-			// Not all bionics in the same frame.
-			_timer = UnityEngine.Random.Range(0f, CheckInterval);
 		}
 
-		private void Update()
+		[Every(CheckInterval)]
+		private void CheckOnInterval()
 		{
 			if (!inSession)
 				return;
-			_timer += Time.unscaledDeltaTime;
-			if (_timer < CheckInterval)
-				return;
-			_timer = 0f;
 
 			using var _ = Profiler.Scope();
 			if (!TryGetSlots(out var slots))
