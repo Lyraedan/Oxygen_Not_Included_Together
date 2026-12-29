@@ -53,6 +53,7 @@ namespace ONI_Together.Networking.OxySync
         private readonly FieldInfo _cachedMethodHash;
         private readonly FieldInfo _cachedMethodArgTypes;
         private readonly FieldInfo _cachedMethodInterestGroup;
+        private readonly FieldInfo _cachedMethodSendMode;
 
         private readonly List<SyncVarDescriptor> _syncVars = new();
 
@@ -122,6 +123,7 @@ namespace ONI_Together.Networking.OxySync
                 _cachedMethodHash = cachedMethodType.GetField("Hash", InstanceFlags);
                 _cachedMethodArgTypes = cachedMethodType.GetField("ArgTypes", InstanceFlags);
                 _cachedMethodInterestGroup = cachedMethodType.GetField("InterestGroup", InstanceFlags);
+                _cachedMethodSendMode = cachedMethodType.GetField("SendMode", InstanceFlags);
             }
         }
 
@@ -280,6 +282,40 @@ namespace ONI_Together.Networking.OxySync
         public IReadOnlyList<RpcDescriptor> Commands => ConvertRpcCollection(_commandsProp);
         public IReadOnlyList<RpcDescriptor> ClientRpcs => ConvertRpcCollection(_clientRpcsProp);
         public IReadOnlyList<RpcDescriptor> TargetRpcs => ConvertRpcCollection(_targetRpcsProp);
+
+        internal bool TryGetRpcSendMode(string table, int methodHash, out int sendMode)
+        {
+            sendMode = 0;
+            PropertyInfo collectionProp = table == "Commands"
+                ? _commandsProp
+                : table == "ClientRpcs"
+                    ? _clientRpcsProp
+                    : _targetRpcsProp;
+
+            if (collectionProp == null || _cachedMethodHash == null)
+                return false;
+
+            var collection = collectionProp.GetValue(_instance) as System.Collections.IEnumerable;
+            if (collection == null)
+                return false;
+
+            foreach (var entry in collection)
+            {
+                var entryType = entry.GetType();
+                var valueProp = entryType.GetProperty("Value", InstanceFlags);
+                var cached = valueProp?.GetValue(entry);
+                if (cached == null)
+                    continue;
+
+                if ((int)(_cachedMethodHash.GetValue(cached) ?? 0) != methodHash)
+                    continue;
+
+                sendMode = (int)(_cachedMethodSendMode?.GetValue(cached) ?? 0);
+                return true;
+            }
+
+            return false;
+        }
 
         private IReadOnlyList<RpcDescriptor> ConvertRpcCollection(PropertyInfo collectionProp)
         {

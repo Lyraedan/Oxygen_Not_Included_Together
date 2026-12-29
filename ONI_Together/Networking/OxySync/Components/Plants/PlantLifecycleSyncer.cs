@@ -17,6 +17,7 @@ namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
     [FixedInterestGroup]
+    [OxyReconSource("Plants")]
     public class PlantLifecycleSyncer : NetworkBehaviour
     {
         public static PlantLifecycleSyncer Instance { get; private set; }
@@ -534,7 +535,8 @@ namespace ONI_Together.Networking.OxySync.Components
             if (identity == null || identity.NetId == 0)
                 return;
 
-            PacketSender.SendToAllClients(new EntityRemovalPacket { NetId = identity.NetId });
+            using (PacketTrafficTracker.PushBehaviour(typeof(PlantLifecycleSyncer)))
+                PacketSender.SendToAllClients(new EntityRemovalPacket { NetId = identity.NetId });
         }
 
         [ClientRpc(SendMode = (int)PacketSendMode.ReliableImmediate)]

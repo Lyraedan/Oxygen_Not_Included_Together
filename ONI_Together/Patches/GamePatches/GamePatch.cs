@@ -23,6 +23,7 @@ namespace ONI_Together.Patches.GamePatches
         public static void Postfix()
         {
             UnityChatBoxUI.DestroyInstance();
+            UnityPlayerListUI.DestroyInstance();
 		}
     }
 
