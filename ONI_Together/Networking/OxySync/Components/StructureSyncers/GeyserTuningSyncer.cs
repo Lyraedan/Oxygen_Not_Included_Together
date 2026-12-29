@@ -4,16 +4,16 @@ using System.IO;
 using KSerialization;
 using ONI_Together.DebugTools;
 using ONI_Together.Misc;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
-using UnityEngine;
 
 namespace ONI_Together.Networking.OxySync.Components
 {
 	// What the geotuners changed on a geyser. They only start with an errand, so on clients they never did.
 	[SkipSaveFileSerialization]
-	public class GeyserTuningSyncer : NetworkBehaviour
+	public class GeyserTuningSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float CheckInterval = 2f;
 		// Five geotuners are the most the game allows per geyser, modded ones may add a few.
@@ -25,16 +25,11 @@ namespace ONI_Together.Networking.OxySync.Components
 		[SyncVar(Hook = nameof(OnTuningChanged), SendMode = (int)PacketSendMode.Reliable)]
 		private byte[] _tuning = Array.Empty<byte>();
 
-		private float _timer;
-
-		private void Update()
+		[Every(CheckInterval)]
+		private void CheckOnInterval()
 		{
 			if (!isServer || !inSession || _geyser == null)
 				return;
-			_timer += Time.unscaledDeltaTime;
-			if (_timer < CheckInterval)
-				return;
-			_timer = 0f;
 			if (_geyser.modifications.Count == 0 && _tuning.Length <= 1)
 			{
 				if (_tuning.Length == 0)

@@ -1,4 +1,5 @@
 using KSerialization;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -8,7 +9,7 @@ namespace ONI_Together.Networking.OxySync.Components
 {
 	// The bonus a duplicant gives to a generator or a plant (Tinkerable.OnCompleteWork).
 	[SkipSaveFileSerialization]
-	public class TinkerSyncer : NetworkBehaviour
+	public class TinkerSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float CheckInterval = 1f;
 		// Game speed and rounding move the end a little all the time.
@@ -23,8 +24,6 @@ namespace ONI_Together.Networking.OxySync.Components
 		[SyncVar(Hook = nameof(OnEndChanged), SendMode = (int)PacketSendMode.Reliable)]
 		private float _end;
 
-		private float _timer;
-
 		public override void OnSpawn()
 		{
 			base.OnSpawn();
@@ -38,14 +37,11 @@ namespace ONI_Together.Networking.OxySync.Components
 			return bonus != null ? GameClock.Instance.GetTime() + bonus.timeRemaining : 0f;
 		}
 
-		private void Update()
+		[Every(CheckInterval)]
+		private void CheckOnInterval()
 		{
 			if (!isServer || !inSession || _effects == null || GameClock.Instance == null)
 				return;
-			_timer += Time.unscaledDeltaTime;
-			if (_timer < CheckInterval)
-				return;
-			_timer = 0f;
 
 			using var _ = Profiler.Scope();
 			float end = ReadEnd();
