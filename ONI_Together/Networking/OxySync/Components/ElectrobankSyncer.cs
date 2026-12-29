@@ -1,13 +1,13 @@
 using KSerialization;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
-using UnityEngine;
 
 namespace ONI_Together.Networking.OxySync.Components
 {
 	[SkipSaveFileSerialization]
-	public class ElectrobankSyncer : NetworkBehaviour
+	public class ElectrobankSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float CheckInterval = 1f;
 
@@ -18,7 +18,6 @@ namespace ONI_Together.Networking.OxySync.Components
 		[SyncVar(Hook = nameof(OnChargeChanged), Epsilon = 1000f, SendMode = (int)PacketSendMode.Reliable)]
 		private float _charge;
 
-		private float _timer;
 		private bool _requested;
 
 		public override void OnSpawn()
@@ -27,14 +26,11 @@ namespace ONI_Together.Networking.OxySync.Components
 			_charge = _bank.charge;
 		}
 
-		private void Update()
+		[Every(CheckInterval)]
+		private void CheckOnInterval()
 		{
 			if (!inSession)
 				return;
-			_timer += Time.unscaledDeltaTime;
-			if (_timer < CheckInterval)
-				return;
-			_timer = 0f;
 
 			if (isServer)
 			{
