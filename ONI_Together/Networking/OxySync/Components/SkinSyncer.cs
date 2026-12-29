@@ -44,6 +44,7 @@ namespace ONI_Together.Networking.OxySync.Components
 
 		private static string GetSkin(BuildingFacade building) => building.IsOriginal ? DefaultSkin : building.CurrentFacade;
 
+		// Passed on even when the host doesn't have the skin, others may have it.
 		[Command(SendMode = (int)PacketSendMode.Reliable)]
 		private void CmdSetSkin(int netId, string skin)
 		{
@@ -58,6 +59,7 @@ namespace ONI_Together.Networking.OxySync.Components
 				Apply(netId, skin);
 		}
 
+		// False when the building is gone.
 		private static bool Apply(int netId, string skin)
 		{
 			using var _ = Profiler.Scope();
@@ -66,15 +68,12 @@ namespace ONI_Together.Networking.OxySync.Components
 				return false;
 			if (GetSkin(building) == skin)
 				return true;
-			if (skin == DefaultSkin)
-			{
-				building.ApplyDefaultFacade();
-				return true;
-			}
-			var resource = Db.GetBuildingFacades().TryGet(skin);
+			var resource = skin == DefaultSkin ? null : Db.GetBuildingFacades().TryGet(skin);
+			// Skins can come from a DLC or a mod that this player doesn't have.
 			if (resource == null || !complete.Def.AvailableFacades.Contains(skin))
-				return false;
-			building.ApplyBuildingFacade(resource);
+				building.ApplyDefaultFacade();
+			else
+				building.ApplyBuildingFacade(resource);
 			return true;
 		}
 	}
