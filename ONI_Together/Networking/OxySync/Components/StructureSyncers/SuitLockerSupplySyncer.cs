@@ -1,4 +1,5 @@
 using KSerialization;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -9,7 +10,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	// Oxygen and fuel in a suit locker. The suit is in the same storage, so BuildingContentsSyncer
 	// can't be used here, it would replace the suit with a new one.
 	[SkipSaveFileSerialization]
-	public class SuitLockerSupplySyncer : NetworkBehaviour
+	public class SuitLockerSupplySyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float CheckInterval = 1f;
 		private const float Tolerance = 1f;
@@ -24,16 +25,11 @@ namespace ONI_Together.Networking.OxySync.Components
 		[SyncVar(SendMode = (int)PacketSendMode.Reliable)]
 		private float _fuel = -1f;
 
-		private float _timer;
-
-		private void Update()
+		[Every(CheckInterval)]
+		private void CheckOnInterval()
 		{
 			if (!inSession || _storage == null)
 				return;
-			_timer += Time.unscaledDeltaTime;
-			if (_timer < CheckInterval)
-				return;
-			_timer = 0f;
 
 			using var _ = Profiler.Scope();
 			if (isServer)
