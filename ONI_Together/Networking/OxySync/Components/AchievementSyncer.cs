@@ -1,17 +1,17 @@
 using System;
 using System.Collections.Generic;
 using KSerialization;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
-using UnityEngine;
 
 namespace ONI_Together.Networking.OxySync.Components
 {
 	// Which achievements the colony has earned or can't earn anymore.
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
-	public class AchievementSyncer : NetworkBehaviour
+	public class AchievementSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float CheckInterval = 1f;
 		private const char Separator = '\n';
@@ -24,7 +24,6 @@ namespace ONI_Together.Networking.OxySync.Components
 
 		private ColonyAchievementTracker _current;
 		private string _applied;
-		private float _timer;
 		private int _sentCount;
 
 		public override void OnSpawn()
@@ -34,7 +33,8 @@ namespace ONI_Together.Networking.OxySync.Components
 			SyncInterval = 0.1f;
 		}
 
-		private void Update()
+		[Every(CheckInterval)]
+		private void CheckOnInterval()
 		{
 			if (!inSession)
 			{
@@ -42,10 +42,6 @@ namespace ONI_Together.Networking.OxySync.Components
 				_current = null;
 				return;
 			}
-			_timer += Time.unscaledDeltaTime;
-			if (_timer < CheckInterval)
-				return;
-			_timer = 0f;
 
 			var tracker = SaveGame.Instance != null ? SaveGame.Instance.ColonyAchievementTracker : null;
 			if (tracker == null || !tracker.isSpawned)
