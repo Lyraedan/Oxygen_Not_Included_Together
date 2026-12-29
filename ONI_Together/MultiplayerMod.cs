@@ -80,6 +80,9 @@ namespace ONI_Together
 				go.AddComponent<MainThreadExecutor>();
 				go.AddComponent<CursorManager>();
 				go.AddComponent<PingManager>();
+				var missileGo = new GameObject("MissileSyncer");
+				UnityEngine.Object.DontDestroyOnLoad(missileGo);
+				missileGo.AddComponent<MissileSyncer>();
 				go.AddComponent<WorldStateSyncer>();
 				go.AddComponent<PlantLifecycleSyncer>();
 				var entitySyncGo = new GameObject("EntityLifecycleSyncer");
