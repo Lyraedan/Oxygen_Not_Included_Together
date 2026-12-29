@@ -1,22 +1,15 @@
 using ONI_Together.Misc;
-using UnityEngine;
+using Shared.Intervals;
 
 namespace ONI_Together.Networking.Components
 {
-	public class LogicPortManager : KMonoBehaviour
+	public class LogicPortManager : KMonoBehaviour, IIntervalTickable
 	{
-		private float _timer;
-		private const float CLEANUP_INTERVAL = 5f;
-
 		// I hate this but its the only way that works
-		private void Update()
+		[Every(5f)]
+		private void CleanupOrphanedLogicVisElements()
 		{
-			_timer += Time.unscaledDeltaTime;
-			if (_timer >= CLEANUP_INTERVAL)
-			{
-				_timer = 0f;
-				BuildingUtils.CleanupOrphanedLogicVisElements();
-			}
+			BuildingUtils.CleanupOrphanedLogicVisElements();
 		}
 	}
 }
