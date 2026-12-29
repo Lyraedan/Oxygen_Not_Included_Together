@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using KSerialization;
 using ONI_Together.DebugTools;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -14,7 +15,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	// clients stared at a proud zero for hundreds of cycles. What a joke, and it's our joke.
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
-	public class AchievementProgressSyncer : NetworkBehaviour
+	public class AchievementProgressSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float CheckInterval = 5f;
 
@@ -25,7 +26,6 @@ namespace ONI_Together.Networking.OxySync.Components
 
 		private ColonyAchievementTracker _current;
 		private byte[] _last = Array.Empty<byte>();
-		private float _timer;
 
 		public override void OnSpawn()
 		{
@@ -34,17 +34,14 @@ namespace ONI_Together.Networking.OxySync.Components
 			InterestGroup = -1;
 		}
 
-		private void Update()
+		[Every(CheckInterval)]
+		private void CheckOnInterval()
 		{
 			if (!inSession)
 			{
 				_current = null;
 				return;
 			}
-			_timer += Time.unscaledDeltaTime;
-			if (_timer < CheckInterval)
-				return;
-			_timer = 0f;
 
 			var tracker = SaveGame.Instance != null ? SaveGame.Instance.ColonyAchievementTracker : null;
 			if (tracker == null || !tracker.isSpawned)
