@@ -2,17 +2,17 @@ using System;
 using System.Collections.Generic;
 using KSerialization;
 using Klei.AI;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
-using UnityEngine;
 
 namespace ONI_Together.Networking.OxySync.Components
 {
 	// The traits of a duplicant. Clients roll new ones when they have to recreate it.
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
-	public class TraitSyncer : NetworkBehaviour
+	public class TraitSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float CheckInterval = 1f;
 		private const char Separator = '\n';
@@ -23,7 +23,6 @@ namespace ONI_Together.Networking.OxySync.Components
 		[SyncVar(Hook = nameof(OnTraitsChanged), SendMode = (int)PacketSendMode.Reliable)]
 		private string _ids = "";
 
-		private float _timer;
 		private bool _requested;
 
 		public override void OnSpawn()
@@ -32,14 +31,11 @@ namespace ONI_Together.Networking.OxySync.Components
 			InterestGroup = -1;
 		}
 
-		private void Update()
+		[Every(CheckInterval)]
+		private void CheckOnInterval()
 		{
 			if (!inSession || _traits == null)
 				return;
-			_timer += Time.unscaledDeltaTime;
-			if (_timer < CheckInterval)
-				return;
-			_timer = 0f;
 
 			if (isServer)
 			{
