@@ -1,5 +1,6 @@
 using KSerialization;
 using ONI_Together.Networking.Components;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -10,7 +11,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	// The caught critter of a trap, and whether the trap is armed.
 	// Clients hide a critter when the host stores it, so it is put into the trap here and shown again.
 	[SkipSaveFileSerialization]
-	public class TrapSyncer : NetworkBehaviour
+	public class TrapSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float CheckInterval = 0.25f;
 		// Not longer: a dupe that carries the critter away hides it too.
@@ -33,7 +34,6 @@ namespace ONI_Together.Networking.OxySync.Components
 		[SyncVar(Hook = nameof(OnArmedChanged), SendMode = (int)PacketSendMode.Reliable)]
 		private bool _armed;
 
-		private float _timer;
 		private float _caughtAt = float.NegativeInfinity;
 
 		private GameObject Critter => _storage.items.Count > 0 ? _storage.items[0] : null;
@@ -48,18 +48,15 @@ namespace ONI_Together.Networking.OxySync.Components
 
 		private void Update()
 		{
-			if (!inSession || _storage == null)
-				return;
-			if (isServer)
-			{
+			if (isServer && inSession && _storage != null)
 				ReadState();
-				return;
-			}
+		}
 
-			_timer += Time.unscaledDeltaTime;
-			if (_timer < CheckInterval)
+		[Every(CheckInterval)]
+		private void ApplyOnInterval()
+		{
+			if (isServer || !inSession || _storage == null)
 				return;
-			_timer = 0f;
 			// The packet that hides the critter may arrive after the state. Out of view the state may be old.
 			if (InterestGroupManager.IsPlayerInGroup(MultiplayerSession.LocalUserID, InterestGroup))
 				ApplyState();
