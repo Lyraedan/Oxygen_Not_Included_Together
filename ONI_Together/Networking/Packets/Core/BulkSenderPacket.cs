@@ -76,6 +76,7 @@ namespace ONI_Together.Networking.Packets.Core
 					using var ms = new MemoryStream(packetData);
 					using var reader = new BinaryReader(ms);
 					innerPacket.Deserialize(reader);
+					PacketTracker.TrackLogicalIncoming(innerPacket);
 					// Inner packets bypass HandleIncoming, so the no-world gate is applied here too.
 					if (PacketHandler.ShouldDispatchWithoutWorld(innerPacket))
 						innerPacket.OnDispatched();

@@ -214,6 +214,8 @@ namespace ONI_Together.Networking
 		{
 			using var _ = Profiler.Scope();
 
+			PacketTracker.TrackLogicalOutgoing(packet, sendType);
+
 			if (packet is IBulkablePacket bp)
 			{
 				AppendPendingBulkPacket(conn, packet, bp);

@@ -169,16 +169,7 @@ namespace ONI_Together.Networking.Packets.Core
 				return;
 
 			bool hasCursor = MultiplayerSession.TryGetCursorObject(PlayerID, out PlayerCursor cursor);
-			if (hasCursor)
-			{
-				cursor.SetPlayerName(PlayerName);
-				cursor.SetState(CursorState);
-				cursor.SetColor(Color);
-				cursor.SetVisibility(true);
-				cursor.StopCoroutine("InterpolateCursorPosition");
-				cursor.StartCoroutine(InterpolateCursorPosition(cursor, cursor.transform, Position));
-			}
-			else if (Utils.IsInGame())
+			if (!hasCursor && Utils.IsInGame())
 			{
 				MultiplayerSession.CreateNewPlayerCursor(PlayerID, CursorState, Color); // Create a cursor if one doesn't exist.
 				hasCursor = MultiplayerSession.TryGetCursorObject(PlayerID, out cursor);
@@ -186,6 +177,13 @@ namespace ONI_Together.Networking.Packets.Core
 
 			if (hasCursor)
 			{
+				cursor.SetPlayerName(PlayerName);
+				cursor.SetState(CursorState);
+				cursor.SetColor(Color);
+				cursor.SetVisibility(true);
+				cursor.StopCoroutine("InterpolateCursorPosition");
+				cursor.StartCoroutine(InterpolateCursorPosition(cursor, Position));
+
 				cursor.ViewMinX = ViewMinX;
 				cursor.ViewMinY = ViewMinY;
 				cursor.ViewMaxX = ViewMaxX;
@@ -219,11 +217,11 @@ namespace ONI_Together.Networking.Packets.Core
 			}
 		}
 
-		private IEnumerator InterpolateCursorPosition(PlayerCursor cursor, Transform target, Vector3 targetPos)
+		private IEnumerator InterpolateCursorPosition(PlayerCursor cursor, Vector3 targetPos)
 		{
 			using var _ = Profiler.Scope();
 
-			Vector3 start = target.position;
+			Vector3 start = cursor.HasAnchoredPosition ? cursor.AnchoredWorldPosition : targetPos;
 			float duration = CursorManager.SendInterval;
 			float elapsed = 0f;
 
@@ -231,13 +229,13 @@ namespace ONI_Together.Networking.Packets.Core
 			{
 				elapsed += Time.unscaledDeltaTime;
 				float t = elapsed / duration;
-				target.position = Vector3.Lerp(start, targetPos, t);
-				UpdateVisualizers(cursor, target.position);
+				cursor.SetAnchoredWorldPosition(Vector3.Lerp(start, targetPos, t));
+				UpdateVisualizers(cursor, cursor.AnchoredWorldPosition);
 				yield return null;
 			}
 
-			target.position = targetPos;
-			UpdateVisualizers(cursor, target.position);
+			cursor.SetAnchoredWorldPosition(targetPos);
+			UpdateVisualizers(cursor, targetPos);
 		}
 
 		private void UpdateVisualizers(PlayerCursor cursor, Vector3 position)
