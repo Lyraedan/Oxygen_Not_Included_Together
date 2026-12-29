@@ -1,6 +1,7 @@
 using System;
 using KSerialization;
 using ONI_Together.Misc;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -12,7 +13,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	// and the row for new duplicants in the priorities screen.
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
-	public class ColonySettingSyncer : NetworkBehaviour
+	public class ColonySettingSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float CheckInterval = 0.25f;
 		// Time for the host to answer, or its old values would undo the change.
@@ -31,9 +32,7 @@ namespace ONI_Together.Networking.OxySync.Components
 		private byte[] _current = Array.Empty<byte>();
 		private byte[] _known;
 		private int _colony;
-		private float _timer;
 		private float _answerTimer;
-		private float _heartbeatTimer;
 
 		public override void OnSpawn()
 		{
@@ -42,7 +41,8 @@ namespace ONI_Together.Networking.OxySync.Components
 			InterestGroup = -1;
 		}
 
-		private void Update()
+		[Every(CheckInterval)]
+		private void CheckOnInterval()
 		{
 			bool ready = inSession && Game.Instance != null && Game.Instance.isSpawned && SaveGame.Instance != null && Immigration.Instance != null;
 			int colony = ready ? SaveGame.Instance.GetInstanceID() : 0;
@@ -56,12 +56,7 @@ namespace ONI_Together.Networking.OxySync.Components
 			}
 			if (!ready)
 				return;
-			_timer += Time.unscaledDeltaTime;
-			if (_timer < CheckInterval)
-				return;
-			_answerTimer -= _timer;
-			_heartbeatTimer += _timer;
-			_timer = 0f;
+			_answerTimer -= CheckInterval;
 
 			using var _ = Profiler.Scope();
 			Read();
@@ -75,11 +70,14 @@ namespace ONI_Together.Networking.OxySync.Components
 		{
 			if (!Utils.ByteArraysEqual(_shared, _current))
 				_shared = (byte[])_current.Clone();
-			// For players who were loading when it changed.
-			if (_heartbeatTimer < HeartbeatInterval)
-				return;
-			_heartbeatTimer = 0f;
-			MarkSyncVarAsDirty(SharedHash);
+		}
+
+		// For players who were loading when it changed.
+		[Every(HeartbeatInterval)]
+		private void HeartbeatOnInterval()
+		{
+			if (isServer && inSession && _colony != 0)
+				MarkSyncVarAsDirty(SharedHash);
 		}
 
 		private void UpdateClient()
