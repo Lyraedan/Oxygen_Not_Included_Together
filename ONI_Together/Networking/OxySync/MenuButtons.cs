@@ -1,4 +1,5 @@
 using System;
+using ONI_Together.Misc;
 using System.Reflection;
 using UnityEngine;
 
@@ -66,6 +67,13 @@ namespace ONI_Together.Networking.OxySync
 			SmiToggle<FishFeeder, FishFeeder.Instance>(s => s.ForbidMutantSeeds, (s, on) => s.ForbidMutantSeeds = on),
 			SmiToggle<SpiceGrinder, SpiceGrinder.StatesInstance>(s => s.AllowMutantSeeds, (s, on) => s.AllowMutantSeeds = on),
 			Press<Compostable>(ToggleCompost),
+			// Not OnCancel, that one also closes the details screen of the host.
+			Press<Moppable>(c =>
+			{
+				SpawnUtils.BroadcastRemoval(c.gameObject);
+				c.gameObject.Trigger((int)GameHashes.Cancel);
+			}),
+			Press<SubstanceChunk>(c => c.OnRelease()),
 			Press<Toilet>(c =>
 			{
 				if (c.smi.GetCurrentState() != c.smi.sm.full && c.smi.IsSoiled && c.smi.cleanChore == null)
