@@ -101,7 +101,7 @@ namespace ONI_Together.Patches.Critters
 			var minionIdentity = _capturedMinion.GetComponent<MinionIdentity>();
 			float arrivalTime = minionIdentity != null ? minionIdentity.arrivalTime : 0f;
 
-			PacketSender.SendToAllClients(new MinnowSpawnPacket
+			PacketSender.SendToAllClients(new MinionSpawnPacket
 			{
 				NetId = identity.NetId,
 				Pos = _capturedMinion.transform.position,

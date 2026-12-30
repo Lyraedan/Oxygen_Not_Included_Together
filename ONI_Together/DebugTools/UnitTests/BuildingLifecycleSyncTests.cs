@@ -254,7 +254,7 @@ namespace ONI_Together.DebugTools.UnitTests
 			if (snapshotPartMethod == null || snapshotPartMethod.GetCustomAttribute<TargetRpcAttribute>()?.SendMode != (int)PacketSendMode.Reliable)
 				return UnitTestResult.Fail("Chunk snapshot TargetRpc should be Reliable");
 
-			foreach (var methodName in new[] { "CmdPlaceBuilding", "CmdPlaceUtilityPath", "CmdDeconstructCell", "CmdQueueDeconstruct", "CmdCancelDeconstruct", "CmdCancelConstruction" })
+			foreach (var methodName in new[] { "CmdPlaceBuilding", "CmdPlaceUtilityPath", "CmdAutoPlumb", "CmdDeconstructCell", "CmdQueueDeconstruct", "CmdCancelDeconstruct", "CmdCancelConstruction" })
 			{
 				var method = typeof(BuildingLifecycleSyncer).GetMethod(methodName, flags);
 				if (method == null)
