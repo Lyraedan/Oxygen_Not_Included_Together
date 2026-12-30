@@ -29,8 +29,7 @@ public static class DuplicantPatch
 			DebugConsole.Log("[NetworkIdentity] Injected into Duplicant");
 		}
 
-		OxySyncEntityPositionHandler positionSyncer = __result.AddOrGet<OxySyncEntityPositionHandler>();
-		positionSyncer.IsDuplicant = true;
+		__result.AddOrGet<NavigatorSyncer>();
 		__result.AddOrGet<VitalStatsSyncer>();
 		__result.AddOrGet<OutfitSyncer>();
 		__result.AddOrGet<MinionSkillSyncer>();

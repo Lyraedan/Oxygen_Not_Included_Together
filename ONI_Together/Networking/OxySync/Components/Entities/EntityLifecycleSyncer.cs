@@ -1010,7 +1010,7 @@ namespace ONI_Together.Networking.OxySync.Components
 
 			var identity = go.AddOrGet<NetworkIdentity>();
 			identity.NetId = record.NetId;
-			go.AddOrGet<OxySyncEntityPositionHandler>();
+			go.AddOrGet<NavigatorSyncer>();
 			go.AddOrGet<AnimStateSyncer>();
 			go.AddOrGet<MinionMultiplayerInitializer>();
 
@@ -1058,7 +1058,7 @@ namespace ONI_Together.Networking.OxySync.Components
 
 			if (record.Kind == EntityReconKind.Critter)
 			{
-				go.AddOrGet<OxySyncEntityPositionHandler>();
+				go.AddOrGet<NavigatorSyncer>();
 				go.AddOrGet<AnimStateSyncer>();
 				if (go.GetComponent<WorkerBase>() != null)
 					go.AddOrGet<WorkerToolEffectSyncer>();

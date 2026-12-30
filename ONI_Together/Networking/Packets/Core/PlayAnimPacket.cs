@@ -106,6 +106,10 @@ public class PlayAnimPacket : IPacket
 			return;
 		}
 
+		int firstAnimHash = AnimHashes[0].HashValue;
+		if (NavigatorAnimationOwnership.ShouldIgnoreGenericAnimation(go.gameObject, firstAnimHash))
+			return;
+
 		//// Check for DuplicantClientController first (for duplicants)
 		//var clientController = go.GetComponent<DuplicantClientController>();
 		//if (clientController != null)
@@ -167,6 +171,7 @@ public class PlayAnimPacket : IPacket
 
 		}
 		ForceAnimUpdate(kbac);
+		NavigatorAnimationOwnership.NotifyExternalAnimation(go.gameObject, firstAnimHash);
 		if (go.TryGetComponent<AnimStateSyncer>(out var syncer))
 			syncer.MarkSnapshotReceived();
 		// Force updates for animation to tick properly

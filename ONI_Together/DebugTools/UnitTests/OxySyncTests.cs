@@ -1532,23 +1532,20 @@ namespace ONI_Together.DebugTools.UnitTests
             finally { UnityEngine.Object.Destroy(go); }
         }
 
-        [UnitTest(name: "Entity facing and nav SyncVars are reliable", category: "OxySync")]
-        public static UnitTestResult EntityFacingSyncVarsAreReliable()
+        [UnitTest(name: "Navigator state SyncVar is reliable", category: "OxySync")]
+        public static UnitTestResult NavigatorStateSyncVarIsReliable()
         {
             var flags = BindingFlags.NonPublic | BindingFlags.Instance;
-            foreach (string fieldName in new[] { "_netFlipX", "_netFlipY", "_netNavType" })
-            {
-                var field = typeof(OxySyncEntityPositionHandler).GetField(fieldName, flags);
-                if (field == null)
-                    return UnitTestResult.Fail($"Missing field {fieldName}");
-                var attr = field.GetCustomAttribute<SyncVarAttribute>();
-                if (attr == null)
-                    return UnitTestResult.Fail($"{fieldName} is not a SyncVar");
-                if (attr.SendMode != (int)PacketSendMode.ReliableImmediate)
-                    return UnitTestResult.Fail($"{fieldName} SendMode is {attr.SendMode}, expected ReliableImmediate");
-            }
+            var field = typeof(NavigatorSyncer).GetField("_stateBlob", flags);
+            if (field == null)
+                return UnitTestResult.Fail("Missing field _stateBlob");
+            var attr = field.GetCustomAttribute<SyncVarAttribute>();
+            if (attr == null)
+                return UnitTestResult.Fail("_stateBlob is not a SyncVar");
+            if (attr.SendMode != (int)PacketSendMode.ReliableImmediate)
+                return UnitTestResult.Fail($"_stateBlob SendMode is {attr.SendMode}, expected ReliableImmediate");
 
-            return UnitTestResult.Pass("Facing and nav SyncVars use ReliableImmediate");
+            return UnitTestResult.Pass("Navigator state SyncVar uses ReliableImmediate");
         }
     }
 

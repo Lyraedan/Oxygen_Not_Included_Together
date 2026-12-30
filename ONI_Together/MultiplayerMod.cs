@@ -91,6 +91,9 @@ namespace ONI_Together
 				var worldTileSyncGo = new GameObject("WorldTileLifecycleSyncer");
 				UnityEngine.Object.DontDestroyOnLoad(worldTileSyncGo);
 				worldTileSyncGo.AddComponent<WorldTileLifecycleSyncer>();
+				var navigatorReconGo = new GameObject("NavigatorReconciliationSyncer");
+				UnityEngine.Object.DontDestroyOnLoad(navigatorReconGo);
+				navigatorReconGo.AddComponent<NavigatorReconciliationSyncer>();
 				go.AddComponent<ConduitFlowSyncer>();
 				go.AddComponent<AnimSyncCoordinator>();
 				go.AddComponent<AnimResyncRequester>();

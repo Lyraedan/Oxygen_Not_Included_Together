@@ -1,0 +1,939 @@
+using System;
+using KSerialization;
+using ONI_Together.Networking.Components;
+using ONI_Together.Networking.OxySync.Codecs.Navigation;
+using Shared.OxySync;
+using Shared.OxySync.Attributes;
+using Shared.Profiling;
+using UnityEngine;
+
+namespace ONI_Together.Networking.OxySync.Components
+{
+	[SkipSaveFileSerialization]
+	[FixedInterestGroup]
+	public class NavigatorSyncer : NetworkBehaviour
+	{
+		private const float TransitionHeartbeatSeconds = 1f;
+		private const float IdleHeartbeatSeconds = 3f;
+		private const float PositionPublishEpsilon = 0.02f;
+		private const float DriftRepairThreshold = 4f;
+		private const float ExternalAnimationGraceSeconds = 0.25f;
+		private const int PlaybackBufferBaseMs = 0;
+
+		private static readonly int StateBlobHash = nameof(_stateBlob).GetHashCode();
+
+		[SyncVar(Hook = nameof(OnStateBlobChanged), SendMode = (int)PacketSendMode.ReliableImmediate)]
+		private byte[] _stateBlob = Array.Empty<byte>();
+
+		private Navigator _navigator;
+		private TransitionDriver _driver;
+		private Facing _facing;
+		private KBatchedAnimController _anim;
+
+		private int _revision;
+		private NavigatorStateData _lastPublished;
+		private bool _hasLastPublished;
+		private long _lastPublishHostMs;
+		private bool _hostTransitionActive;
+		private Navigator.ActiveTransition _hostTransitionObject;
+		private int _hostTransitionStartCell;
+		private Vector3 _hostTransitionStartPosition;
+		private Vector3 _hostTargetPosition;
+		private int _hostTransitionX;
+		private int _hostTransitionY;
+		private bool _hostIsLooping;
+		private byte _hostStartNavType;
+		private byte _hostEndNavType;
+		private int _hostPreAnimHash;
+		private int _hostAnimHash;
+		private int _previousHostPreAnimHash;
+		private int _previousHostAnimHash;
+		private float _hostSpeed;
+		private float _hostAnimSpeed;
+		private int _hostSceneLayer;
+		private long _hostTransitionStartMs;
+
+		private bool _hasAuthoritativeState;
+		private NavigatorStateData _authoritativeState;
+		private int _lastRevision = -1;
+		private long _pendingPacketTimestamp;
+
+		private byte _localState = NavigatorSyncStateKind.Stopped;
+		private bool _localHasTransition;
+		private bool _localLooping;
+		private int _localX;
+		private int _localY;
+		private float _localSpeed;
+		private Vector3 _localTransitionStart;
+		private Vector3 _localTransitionTarget;
+		private float _localElapsedSeconds;
+		private int _localPreAnimHash;
+		private int _localAnimHash;
+		private int _previousPreAnimHash;
+		private int _previousAnimHash;
+		private float _localAnimSpeed;
+		private int _localSceneLayer;
+		private byte _appliedNavType = byte.MaxValue;
+		private float _lastExternalAnimationTime = -10f;
+		private Vector3 _stoppedTargetPosition;
+		private bool _hasStoppedTarget;
+
+		private float _clockOffsetMs;
+		private float _jitterEstimateMs;
+		private bool _hasClockOffset;
+		private long _lastHostTimestamp;
+
+		private float _requestStateTimer;
+		private int _requestStateAttempts;
+
+		internal bool OwnsMovementAnimation
+		{
+			get
+			{
+				if (MultiplayerSession.IsHost)
+					return _navigator != null && _navigator.smi != null && _navigator.IsMoving();
+				if (MultiplayerSession.IsClient)
+					return _localState == NavigatorSyncStateKind.Moving || _localState == NavigatorSyncStateKind.Paused;
+				return false;
+			}
+		}
+
+		internal bool ShouldIgnoreGenericAnimation(int animHash)
+		{
+			if (animHash == 0)
+				return false;
+			return animHash == _localAnimHash
+				|| animHash == _localPreAnimHash
+				|| animHash == _previousAnimHash
+				|| animHash == _previousPreAnimHash;
+		}
+
+		internal bool ShouldSuppressHostAnimation(int animHash)
+		{
+			if (animHash == 0 || !MultiplayerSession.IsHost)
+				return false;
+			var transition = _driver != null ? _driver.GetTransition : null;
+			if (transition != null
+				&& (animHash == transition.anim.HashValue || animHash == transition.preAnim.HashValue))
+				return true;
+			return animHash == _previousHostAnimHash || animHash == _previousHostPreAnimHash;
+		}
+
+		internal void NotifyExternalAnimationApplied(int animHash)
+		{
+			_lastExternalAnimationTime = Time.unscaledTime;
+		}
+
+		public override void OnSpawn()
+		{
+			using var _ = Profiler.Scope();
+			base.OnSpawn();
+			InterestGroup = -1;
+			SyncInterval = 0.05f;
+			EnsureCached();
+			NavigatorReconciliationSyncer.Instance?.Register(this);
+		}
+
+		public override void OnCleanUp()
+		{
+			using var _ = Profiler.Scope();
+			NavigatorReconciliationSyncer.Instance?.Unregister(this);
+			ResetClientState();
+			base.OnCleanUp();
+		}
+
+		private void EnsureCached()
+		{
+			if (_navigator == null)
+				TryGetComponent(out _navigator);
+			if (_driver == null && _navigator != null)
+				_driver = _navigator.transitionDriver;
+			if (_facing == null)
+				TryGetComponent(out _facing);
+			if (_anim == null && _navigator != null)
+				_anim = _navigator.animController;
+			if (_anim == null)
+				TryGetComponent(out _anim);
+		}
+
+		private void Update()
+		{
+			using var _ = Profiler.Scope();
+			EnsureCached();
+			if (_navigator == null)
+				return;
+
+			if (MultiplayerSession.IsHost)
+			{
+				if (MultiplayerSession.InActiveSession)
+					UpdateHost();
+				return;
+			}
+
+			if (MultiplayerSession.IsClient)
+				UpdateClient();
+		}
+
+		internal void OnHostTransitionBegun()
+		{
+			using var _ = Profiler.Scope();
+			EnsureCached();
+			if (!MultiplayerSession.IsHost || _navigator == null || _driver == null)
+				return;
+			RecordHostTransitionStart(_driver.GetTransition);
+			PublishHostState(force: true, stableChange: false);
+		}
+
+		internal void OnHostNavigatorStateChanged()
+		{
+			using var _ = Profiler.Scope();
+			EnsureCached();
+			if (!MultiplayerSession.IsHost || _navigator == null)
+				return;
+			PublishHostState(force: true, stableChange: true);
+		}
+
+		private void UpdateHost()
+		{
+			if (_navigator == null || !MultiplayerSession.InActiveSession)
+				return;
+
+			bool moving = _navigator.smi != null && _navigator.IsMoving() && _driver != null && _driver.GetTransition != null;
+			if (moving)
+			{
+				var transition = _driver.GetTransition;
+				if (!_hostTransitionActive || _hostTransitionObject != transition || !HostTransitionMatches(transition))
+					RecordHostTransitionStart(transition);
+				PublishHostState(force: false, stableChange: false);
+			}
+			else
+			{
+				bool paused = _navigator.smi != null && _navigator.smi.sm != null
+					&& _navigator.smi.IsInsideState(_navigator.smi.sm.paused);
+				if (!paused && _hostTransitionActive)
+				{
+					_hostTransitionActive = false;
+					_hostTransitionObject = null;
+				}
+				PublishHostState(force: false, stableChange: false);
+			}
+		}
+
+		private bool HostTransitionMatches(Navigator.ActiveTransition transition)
+		{
+			return transition != null
+				&& _hostTransitionX == transition.x
+				&& _hostTransitionY == transition.y
+				&& _hostIsLooping == transition.isLooping
+				&& _hostStartNavType == (byte)transition.start
+				&& _hostEndNavType == (byte)transition.end
+				&& _hostPreAnimHash == transition.preAnim.HashValue
+				&& _hostAnimHash == transition.anim.HashValue
+				&& Mathf.Approximately(_hostAnimSpeed, transition.animSpeed);
+		}
+
+		private void RecordHostTransitionStart(Navigator.ActiveTransition transition)
+		{
+			if (_navigator == null || transition == null)
+				return;
+
+			int startCell = Grid.PosToCell(_navigator.transform.position);
+			Grid.SceneLayer sceneLayer = _navigator.sceneLayer;
+			if (transition.start == NavType.Tube || transition.end == NavType.Tube)
+				sceneLayer = Grid.SceneLayer.BuildingUse;
+			else if (transition.start == NavType.Solid && transition.end == NavType.Solid)
+				sceneLayer = Grid.SceneLayer.FXFront;
+
+			int targetCell = Grid.OffsetCell(startCell, transition.x, transition.y);
+			Vector3 targetPosition;
+			if (transition.navGridTransition.useXOffset)
+			{
+				if (transition.x < 0)
+					targetPosition = Grid.CellToPosRBC(targetCell, sceneLayer);
+				else if (transition.x > 0)
+					targetPosition = Grid.CellToPosLBC(targetCell, sceneLayer);
+				else
+					targetPosition = Grid.CellToPosCBC(targetCell, sceneLayer);
+			}
+			else
+			{
+				targetPosition = Grid.CellToPosCBC(targetCell, sceneLayer);
+			}
+
+			_hostTransitionActive = true;
+			_hostTransitionObject = transition;
+			_hostTransitionStartCell = startCell;
+			_hostTransitionStartPosition = _navigator.transform.position;
+			_hostTargetPosition = targetPosition;
+			_hostTransitionX = transition.x;
+			_hostTransitionY = transition.y;
+			_hostIsLooping = transition.isLooping;
+			_hostStartNavType = (byte)transition.start;
+			_hostEndNavType = (byte)transition.end;
+			int preAnimHash = transition.preAnim.HashValue;
+			int animHash = transition.anim.HashValue;
+			if (animHash != _hostAnimHash || preAnimHash != _hostPreAnimHash)
+			{
+				_previousHostAnimHash = _hostAnimHash;
+				_previousHostPreAnimHash = _hostPreAnimHash;
+			}
+			_hostPreAnimHash = preAnimHash;
+			_hostAnimHash = animHash;
+			_hostSpeed = transition.speed;
+			_hostAnimSpeed = transition.animSpeed;
+			_hostSceneLayer = (int)sceneLayer;
+			_hostTransitionStartMs = NowHostMs();
+		}
+
+		private NavigatorStateData BuildHostState(int netId)
+		{
+			var state = new NavigatorStateData
+			{
+				NetId = netId,
+				Revision = _revision,
+				NavType = (byte)_navigator.CurrentNavType,
+				WorldId = _navigator.GetMyWorldId(),
+				Position = _navigator.transform.position,
+				AnchorHostTimeMs = NowHostMs(),
+			};
+			if (state.WorldId < 0)
+				state.WorldId = 0;
+			state.Cell = Grid.PosToCell(state.Position);
+
+			bool paused = _navigator.smi != null && _navigator.smi.sm != null
+				&& _navigator.smi.IsInsideState(_navigator.smi.sm.paused);
+			bool moving = _navigator.smi != null && _navigator.IsMoving();
+			state.State = paused
+				? NavigatorSyncStateKind.Paused
+				: moving ? NavigatorSyncStateKind.Moving : NavigatorSyncStateKind.Stopped;
+
+			bool facingLeft = _facing != null && _facing.GetFacing();
+			bool flipY = _anim != null && _anim.FlipY;
+			state.Facing = (byte)((facingLeft ? 1 : 0) | (flipY ? 2 : 0));
+
+			if ((state.State == NavigatorSyncStateKind.Moving || state.State == NavigatorSyncStateKind.Paused)
+				&& _hostTransitionActive)
+			{
+				state.HasTransition = true;
+				state.IsLooping = _hostIsLooping;
+				state.TransitionX = _hostTransitionX;
+				state.TransitionY = _hostTransitionY;
+				state.StartNavType = _hostStartNavType;
+				state.EndNavType = _hostEndNavType;
+				state.PreAnimHash = _hostPreAnimHash;
+				state.AnimHash = _hostAnimHash;
+				state.Speed = _hostSpeed;
+				state.AnimSpeed = _hostAnimSpeed;
+				state.SceneLayer = _hostSceneLayer;
+				state.TransitionStartPosition = _hostTransitionStartPosition;
+				state.TargetPosition = _hostTargetPosition;
+				state.StartHostTimeMs = _hostTransitionStartMs;
+			}
+			else
+			{
+				state.SceneLayer = (int)_navigator.sceneLayer;
+			}
+			return state;
+		}
+
+		private void PublishHostState(bool force, bool stableChange)
+		{
+			EnsureCached();
+			if (_navigator == null || _driver == null)
+				return;
+			int netId = NetId;
+			if (netId == 0)
+				return;
+
+			var state = BuildHostState(netId);
+			long now = NowHostMs();
+			bool changed = !_hasLastPublished || !SamePublishedState(_lastPublished, state);
+			bool heartbeat = now - _lastPublishHostMs >= (long)((state.State == NavigatorSyncStateKind.Moving
+				? TransitionHeartbeatSeconds
+				: IdleHeartbeatSeconds) * 1000f);
+			if (!force && !changed && !heartbeat)
+				return;
+
+			_revision++;
+			state.Revision = _revision;
+			state.Position = _navigator.transform.position;
+			state.Cell = Grid.PosToCell(state.Position);
+			state.AnchorHostTimeMs = now;
+			_stateBlob = NavigatorStateCodec.EncodeState(state);
+			_lastPublished = state;
+			_hasLastPublished = true;
+			_lastPublishHostMs = now;
+			MarkSyncVarAsDirty(StateBlobHash);
+
+			NavigatorReconciliationSyncer.Instance?.NotifyNavigatorChanged(this, stableChange);
+		}
+
+		private static bool SamePublishedState(in NavigatorStateData a, in NavigatorStateData b)
+		{
+			if (a.State != b.State
+				|| a.NavType != b.NavType
+				|| a.Facing != b.Facing
+				|| a.SceneLayer != b.SceneLayer
+				|| a.HasTransition != b.HasTransition
+				|| a.IsLooping != b.IsLooping
+				|| a.TransitionX != b.TransitionX
+				|| a.TransitionY != b.TransitionY
+				|| a.StartNavType != b.StartNavType
+				|| a.EndNavType != b.EndNavType
+				|| a.PreAnimHash != b.PreAnimHash
+				|| a.AnimHash != b.AnimHash
+				|| !Mathf.Approximately(a.Speed, b.Speed)
+				|| !Mathf.Approximately(a.AnimSpeed, b.AnimSpeed)
+				|| a.StartHostTimeMs != b.StartHostTimeMs)
+			{
+				return false;
+			}
+
+			if (a.HasTransition)
+			{
+				if ((a.TransitionStartPosition - b.TransitionStartPosition).sqrMagnitude > 0.0001f
+					|| (a.TargetPosition - b.TargetPosition).sqrMagnitude > 0.0001f)
+					return false;
+			}
+			else if (a.State != NavigatorSyncStateKind.Moving
+				&& (a.Position - b.Position).sqrMagnitude > PositionPublishEpsilon * PositionPublishEpsilon)
+			{
+				return false;
+			}
+			return true;
+		}
+
+		internal bool TryCaptureHostRecord(out NavigatorStateData record)
+		{
+			record = default;
+			EnsureCached();
+			if (_navigator == null)
+				return false;
+			int netId = NetId;
+			if (netId == 0)
+				return false;
+			record = BuildHostState(netId);
+			record.Revision = _revision;
+			record.Position = _navigator.transform.position;
+			record.Cell = Grid.PosToCell(record.Position);
+			record.AnchorHostTimeMs = NowHostMs();
+			return true;
+		}
+
+		internal bool TryCaptureLocalRecord(out NavigatorStateData record)
+		{
+			record = default;
+			if (!_hasAuthoritativeState)
+				return false;
+			record = _authoritativeState;
+			int netId = NetId;
+			if (netId != 0)
+				record.NetId = netId;
+			return record.NetId != 0;
+		}
+
+		internal void ApplyReconciliationState(NavigatorStateData record)
+		{
+			using var _ = Profiler.Scope();
+			if (MultiplayerSession.IsHost || record.NetId == 0)
+				return;
+			if (record.Revision < _lastRevision)
+				return;
+			// Reconciliation snapshots have no send timestamp; applying their capture time
+			// would fold snapshot latency into the playback clock's jitter estimate.
+			ApplyAuthoritativeState(record, 0);
+		}
+
+		public override void ApplySyncVar(int fieldHash, object value, long timestamp = 0)
+		{
+			if (fieldHash == StateBlobHash)
+				_pendingPacketTimestamp = timestamp;
+			base.ApplySyncVar(fieldHash, value, timestamp);
+		}
+
+		private void OnStateBlobChanged(byte[] oldValue, byte[] newValue)
+		{
+			using var _ = Profiler.Scope();
+			if (MultiplayerSession.IsHost || !MultiplayerSession.InActiveSession)
+				return;
+			if (!NavigatorStateCodec.TryDecodeState(newValue, out var state))
+				return;
+			long timestamp = _pendingPacketTimestamp != 0 ? _pendingPacketTimestamp : NowHostMs();
+			_pendingPacketTimestamp = 0;
+			if (state.NetId == 0)
+				state.NetId = NetId;
+			ApplyAuthoritativeState(state, timestamp);
+		}
+
+		private void ApplyAuthoritativeState(NavigatorStateData state, long hostTimestamp)
+		{
+			if (state.Revision < _lastRevision)
+				return;
+
+			EnsureCached();
+			if (_navigator == null)
+				return;
+
+			UpdateClock(hostTimestamp);
+			var previous = _authoritativeState;
+			bool hadState = _hasAuthoritativeState;
+			bool newTransition = !hadState
+				|| !SameTransition(previous, state)
+				|| previous.StartHostTimeMs != state.StartHostTimeMs;
+
+			_authoritativeState = state;
+			_hasAuthoritativeState = true;
+			_lastRevision = Math.Max(_lastRevision, state.Revision);
+
+			ApplyNavTypeAndFacing(state);
+
+			if (state.State == NavigatorSyncStateKind.Paused)
+			{
+				_hasStoppedTarget = false;
+				if (newTransition && state.HasTransition)
+				{
+					bool allowElapsed = !hadState;
+					InitializeLocalTransition(state, state.TransitionStartPosition, EstimateElapsedSeconds(state, allowElapsed));
+					ApplyLocalTransitionAnimation(state, allowElapsed);
+				}
+				_localState = NavigatorSyncStateKind.Paused;
+				return;
+			}
+
+			if (state.State == NavigatorSyncStateKind.Moving && state.HasTransition)
+			{
+				if (newTransition)
+				{
+					bool bridgeContinuousMotion = hadState
+						&& previous.State == NavigatorSyncStateKind.Moving
+						&& previous.HasTransition
+						&& previous.IsLooping
+						&& state.IsLooping
+						&& _localState == NavigatorSyncStateKind.Moving
+						&& _localHasTransition;
+					bool allowElapsed = !hadState && !bridgeContinuousMotion;
+					if (bridgeContinuousMotion)
+					{
+						InitializeLocalTransition(state, _navigator.transform.position, 0f);
+					}
+					else
+					{
+						InitializeLocalTransition(state, state.TransitionStartPosition, EstimateElapsedSeconds(state, allowElapsed));
+					}
+					_localState = NavigatorSyncStateKind.Moving;
+					_hasStoppedTarget = false;
+					ApplyLocalTransitionAnimation(state, allowElapsed);
+					return;
+				}
+
+				_localState = NavigatorSyncStateKind.Moving;
+				if (_localLooping)
+				{
+					Vector3 predicted = ComputeLocalPosition();
+					float error = Vector3.Distance(predicted, state.Position);
+					if (error > DriftRepairThreshold)
+					{
+						_localTransitionStart = state.Position;
+						_localElapsedSeconds = 0f;
+					}
+				}
+				else if (Vector3.Distance(_navigator.transform.position, state.Position) > DriftRepairThreshold)
+				{
+					ApplyPosition(state.Position);
+				}
+				return;
+			}
+
+			bool stoppedChanged = !hadState
+				|| previous.State != NavigatorSyncStateKind.Stopped
+				|| previous.NavType != state.NavType;
+			_localState = NavigatorSyncStateKind.Stopped;
+			_localHasTransition = false;
+			_localElapsedSeconds = 0f;
+			if (!hadState || previous.State != NavigatorSyncStateKind.Stopped
+				|| Vector3.Distance(_navigator.transform.position, state.Position) > 2f)
+			{
+				ApplyPosition(state.Position);
+				_hasStoppedTarget = false;
+			}
+			else
+			{
+				_stoppedTargetPosition = state.Position;
+				_hasStoppedTarget = true;
+			}
+			if (stoppedChanged)
+				ApplyIdleAnimation(state);
+		}
+
+		private void InitializeLocalTransition(in NavigatorStateData state, Vector3 startPosition, float initialElapsedSeconds)
+		{
+			_localHasTransition = true;
+			_localLooping = state.IsLooping;
+			_localX = state.TransitionX;
+			_localY = state.TransitionY;
+			_localSpeed = state.Speed;
+			_localTransitionStart = startPosition;
+			_localTransitionTarget = state.TargetPosition;
+			_localElapsedSeconds = Mathf.Max(0f, initialElapsedSeconds);
+			if (_localLooping && _localSpeed > 0f)
+			{
+				float duration = Vector3.Distance(_localTransitionStart, _localTransitionTarget) / _localSpeed;
+				_localElapsedSeconds = Mathf.Min(_localElapsedSeconds, duration);
+			}
+			if (_localAnimHash != state.AnimHash || _localPreAnimHash != state.PreAnimHash)
+			{
+				_previousAnimHash = _localAnimHash;
+				_previousPreAnimHash = _localPreAnimHash;
+			}
+			_localPreAnimHash = state.PreAnimHash;
+			_localAnimHash = state.AnimHash;
+			_localAnimSpeed = state.AnimSpeed;
+			_localSceneLayer = state.SceneLayer;
+		}
+
+		private float EstimateElapsedSeconds(in NavigatorStateData state, bool allowElapsed)
+		{
+			if (!allowElapsed)
+				return 0f;
+			long realElapsedMs = EstimatedHostNowMs() - state.StartHostTimeMs;
+			if (realElapsedMs <= 150)
+				return 0f;
+			float scale = Time.timeScale > 0f ? Time.timeScale : 0f;
+			return (realElapsedMs / 1000f) * scale;
+		}
+
+		private static bool SameTransition(in NavigatorStateData a, in NavigatorStateData b)
+		{
+			if (a.HasTransition != b.HasTransition)
+				return false;
+			if (!a.HasTransition)
+				return true;
+			return a.IsLooping == b.IsLooping
+				&& a.TransitionX == b.TransitionX
+				&& a.TransitionY == b.TransitionY
+				&& a.StartNavType == b.StartNavType
+				&& a.EndNavType == b.EndNavType
+				&& a.PreAnimHash == b.PreAnimHash
+				&& a.AnimHash == b.AnimHash
+				&& (a.TransitionStartPosition - b.TransitionStartPosition).sqrMagnitude <= 0.0001f
+				&& (a.TargetPosition - b.TargetPosition).sqrMagnitude <= 0.0001f;
+		}
+
+		private void UpdateClient()
+		{
+			if (!MultiplayerSession.InActiveSession)
+			{
+				if (_hasAuthoritativeState)
+					ResetClientState();
+				return;
+			}
+
+			EnsureCached();
+			if (_navigator == null)
+				return;
+
+			if (!_hasAuthoritativeState)
+			{
+				_requestStateTimer += Time.unscaledDeltaTime;
+				float interval = _requestStateAttempts == 0 ? 0.5f : 1f;
+				if (_requestStateTimer >= interval && NetId != 0)
+				{
+					_requestStateTimer = 0f;
+					_requestStateAttempts++;
+					CallCommand(nameof(CmdRequestState), MultiplayerSession.LocalUserID);
+				}
+				return;
+			}
+
+			if (_localState == NavigatorSyncStateKind.Moving && _localHasTransition)
+			{
+				_localElapsedSeconds += Time.deltaTime;
+				Vector3 target = _localLooping ? ComputeLocalPosition() : _localTransitionStart;
+				target.z = Grid.GetLayerZ((Grid.SceneLayer)_localSceneLayer);
+				ApplyPosition(target);
+			}
+			else if (_localState == NavigatorSyncStateKind.Stopped && _hasStoppedTarget)
+			{
+				Vector3 current = _navigator.transform.position;
+				if ((current - _stoppedTargetPosition).sqrMagnitude > 0.000001f)
+				{
+					float alpha = 1f - Mathf.Exp(-25f * Time.deltaTime);
+					ApplyPosition(Vector3.Lerp(current, _stoppedTargetPosition, alpha));
+				}
+			}
+		}
+
+		[Command(SendMode = (int)PacketSendMode.Reliable)]
+		private void CmdRequestState(ulong requesterId)
+		{
+			using var _ = Profiler.Scope();
+			if (!isServer || requesterId == 0 || !MultiplayerSession.ConnectedPlayers.ContainsKey(requesterId))
+				return;
+			OxySyncManager.SendFullStateForEntityToPlayer(requesterId, NetId);
+		}
+
+		private Vector3 ComputeLocalPosition()
+		{
+			if (_localElapsedSeconds <= 0f)
+				return _localTransitionStart;
+			float distance = _localElapsedSeconds * _localSpeed;
+			Vector3 position = _localTransitionStart;
+			if (_localX > 0)
+				position.x = Mathf.Min(_localTransitionStart.x + distance, _localTransitionTarget.x);
+			else if (_localX < 0)
+				position.x = Mathf.Max(_localTransitionStart.x - distance, _localTransitionTarget.x);
+			else
+				position.x = _localTransitionTarget.x;
+
+			if (_localY > 0)
+				position.y = Mathf.Min(_localTransitionStart.y + distance, _localTransitionTarget.y);
+			else if (_localY < 0)
+				position.y = Mathf.Max(_localTransitionStart.y - distance, _localTransitionTarget.y);
+			else
+				position.y = _localTransitionTarget.y;
+			return position;
+		}
+
+		private void ApplyNavTypeAndFacing(in NavigatorStateData state)
+		{
+			if (_navigator != null)
+			{
+				var navType = (NavType)state.NavType;
+				if (navType < NavType.NumNavTypes && _navigator.CurrentNavType != navType)
+				{
+					_navigator.SetCurrentNavType(navType);
+					_appliedNavType = state.NavType;
+				}
+			}
+
+			bool facingLeft = (state.Facing & 1) != 0;
+			bool flipY = (state.Facing & 2) != 0;
+			if (_facing != null && _facing.GetFacing() != facingLeft)
+				_facing.SetFacing(facingLeft);
+			if (_anim != null)
+			{
+				if (_anim.FlipX != facingLeft)
+					_anim.FlipX = facingLeft;
+				if (_anim.FlipY != flipY)
+					_anim.FlipY = flipY;
+			}
+		}
+
+		private float GetAnimDuration(HashedString animHash)
+		{
+			if (_anim == null || !animHash.IsValid)
+				return 0f;
+			var anim = _anim.GetAnim(animHash);
+			if (anim == null)
+				return 0f;
+			if (anim.frameRate > 0f && anim.numFrames > 0)
+				return anim.numFrames / anim.frameRate;
+			return anim.totalTime;
+		}
+
+		private void ApplyLocalTransitionAnimation(in NavigatorStateData state, bool allowElapsed)
+		{
+			if (_anim == null)
+				return;
+			var preAnim = new HashedString(state.PreAnimHash);
+			var anim = new HashedString(state.AnimHash);
+			if (!anim.IsValid && !preAnim.IsValid)
+				return;
+
+			float speedScale = state.AnimSpeed > 0f ? state.AnimSpeed : 1f;
+			float timelineElapsed = EstimateElapsedSeconds(state, allowElapsed) * speedScale;
+			float preDuration = GetAnimDuration(preAnim);
+			float animDuration = GetAnimDuration(anim);
+
+			NavigatorAnimationOwnership.BeginLocalNavigationAnimation();
+			try
+			{
+				var sceneLayer = (Grid.SceneLayer)state.SceneLayer;
+				if (_anim.sceneLayer != sceneLayer)
+					_anim.SetSceneLayer(sceneLayer);
+				_anim.PlaySpeedMultiplier = speedScale;
+
+				if (state.IsLooping)
+				{
+					bool hasPre = preAnim.IsValid;
+					bool sameAnim = _anim.currentAnim == anim;
+					bool samePre = hasPre && _anim.currentAnim == preAnim;
+					if (samePre)
+					{
+						_anim.ClearQueue();
+						_anim.Queue(anim, KAnim.PlayMode.Loop);
+					}
+					else if (sameAnim)
+					{
+						if (_anim.PlayMode != KAnim.PlayMode.Loop)
+						{
+							_anim.ClearQueue();
+							_anim.Queue(anim, KAnim.PlayMode.Loop);
+						}
+					}
+					else if (hasPre && preDuration > 0f && timelineElapsed >= preDuration)
+					{
+						_anim.Play(anim, KAnim.PlayMode.Loop);
+						if (animDuration > 0f)
+							_anim.SetElapsedTime((timelineElapsed - preDuration) % animDuration);
+					}
+					else if (hasPre)
+					{
+						_anim.Play(preAnim);
+						_anim.Queue(anim, KAnim.PlayMode.Loop);
+						if (timelineElapsed > 0f)
+							_anim.SetElapsedTime(preDuration > 0f
+								? Mathf.Min(timelineElapsed, preDuration - 0.001f)
+								: timelineElapsed);
+					}
+					else
+					{
+						_anim.Play(anim, KAnim.PlayMode.Loop);
+						if (animDuration > 0f && timelineElapsed > 0f)
+							_anim.SetElapsedTime(timelineElapsed % animDuration);
+					}
+				}
+				else if (preAnim.IsValid)
+				{
+					if (preDuration > 0f && timelineElapsed >= preDuration)
+					{
+						_anim.Play(anim);
+						float animElapsed = timelineElapsed - preDuration;
+						if (animDuration > 0f)
+							animElapsed = Mathf.Min(animElapsed, animDuration - 0.001f);
+						if (animElapsed > 0f)
+							_anim.SetElapsedTime(animElapsed);
+					}
+					else
+					{
+						_anim.Play(preAnim);
+						_anim.Queue(anim);
+						if (timelineElapsed > 0f)
+							_anim.SetElapsedTime(preDuration > 0f
+								? Mathf.Min(timelineElapsed, preDuration - 0.001f)
+								: timelineElapsed);
+					}
+				}
+				else
+				{
+					_anim.Play(anim);
+					float animElapsed = timelineElapsed;
+					if (animDuration > 0f)
+						animElapsed = Mathf.Clamp(animElapsed, 0f, animDuration - 0.001f);
+					if (animElapsed > 0f)
+						_anim.SetElapsedTime(animElapsed);
+				}
+			}
+			finally
+			{
+				NavigatorAnimationOwnership.EndLocalNavigationAnimation();
+			}
+		}
+
+		private void ApplyIdleAnimation(in NavigatorStateData state)
+		{
+			if (_anim == null || _navigator == null || _navigator.NavGrid == null)
+				return;
+			if (Time.unscaledTime - _lastExternalAnimationTime < ExternalAnimationGraceSeconds)
+				return;
+			var idle = _navigator.NavGrid.GetIdleAnim((NavType)state.NavType);
+			if (!idle.IsValid)
+				return;
+
+			NavigatorAnimationOwnership.BeginLocalNavigationAnimation();
+			try
+			{
+				_anim.PlaySpeedMultiplier = 1f;
+				if (_anim.currentAnim != idle || _anim.PlayMode != KAnim.PlayMode.Loop)
+					_anim.Play(idle, KAnim.PlayMode.Loop);
+			}
+			finally
+			{
+				NavigatorAnimationOwnership.EndLocalNavigationAnimation();
+			}
+		}
+
+		private void ApplyPosition(Vector3 position)
+		{
+			if ((_navigator.transform.position - position).sqrMagnitude <= 0.000001f)
+				return;
+			_navigator.transform.SetPosition(position);
+		}
+
+		private void UpdateClock(long hostTimestamp)
+		{
+			long localNow = NowHostMs();
+			if (hostTimestamp <= 0)
+				return;
+			double measuredOffset = localNow - hostTimestamp;
+			if (!_hasClockOffset || Math.Abs(measuredOffset - _clockOffsetMs) > 1000.0)
+			{
+				_clockOffsetMs = (float)measuredOffset;
+				_jitterEstimateMs = 0f;
+				_hasClockOffset = true;
+			}
+			else
+			{
+				double delta = measuredOffset - _clockOffsetMs;
+				if (delta < 0.0)
+				{
+					_clockOffsetMs += (float)(delta * 0.25);
+				}
+				else
+				{
+					_clockOffsetMs += (float)(delta * 0.002);
+					_jitterEstimateMs = Mathf.Min(100f, _jitterEstimateMs + ((float)delta - _jitterEstimateMs) * 0.15f);
+				}
+				_jitterEstimateMs *= 0.995f;
+			}
+			_lastHostTimestamp = hostTimestamp;
+		}
+
+		private long EstimatedHostNowMs()
+		{
+			long localNow = NowHostMs();
+			if (!_hasClockOffset)
+				return localNow;
+			int buffer = PlaybackBufferBaseMs + Mathf.RoundToInt(_jitterEstimateMs);
+			return (long)(localNow - _clockOffsetMs) - buffer;
+		}
+
+		private static long NowHostMs()
+		{
+			return DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+		}
+
+		private void ResetClientState()
+		{
+			_hasAuthoritativeState = false;
+			_authoritativeState = default;
+			_lastRevision = -1;
+			_pendingPacketTimestamp = 0;
+			_localState = NavigatorSyncStateKind.Stopped;
+			_localHasTransition = false;
+			_localLooping = false;
+			_localX = 0;
+			_localY = 0;
+			_localSpeed = 0f;
+			_localTransitionStart = default;
+			_localTransitionTarget = default;
+			_localElapsedSeconds = 0f;
+			_localPreAnimHash = 0;
+			_localAnimHash = 0;
+			_previousPreAnimHash = 0;
+			_previousAnimHash = 0;
+			_localAnimSpeed = 1f;
+			_localSceneLayer = 0;
+			_appliedNavType = byte.MaxValue;
+			_lastExternalAnimationTime = -10f;
+			_stoppedTargetPosition = default;
+			_hasStoppedTarget = false;
+			_clockOffsetMs = 0f;
+			_jitterEstimateMs = 0f;
+			_hasClockOffset = false;
+			_lastHostTimestamp = 0;
+			_requestStateTimer = 0f;
+			_requestStateAttempts = 0;
+		}
+	}
+}
