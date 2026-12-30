@@ -11,7 +11,7 @@ using UnityEngine;
 
 namespace ONI_Together.Networking.OxySync.Components
 {
-	// Debug mode for everybody. Clients only ask, the host does it, and only while the host has debug mode on.
+	// Debug mode for everybody, like the sandbox tools. Clients ask, the host does it, everyone gets the result.
 	// The buttons of the Debug Buttons mod call the same game methods, so they need nothing extra.
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
@@ -32,7 +32,9 @@ namespace ONI_Together.Networking.OxySync.Components
 		{
 			Action.DebugSpawnMinion, Action.DebugSpawnMinionAtmoSuit, Action.DebugSpawnStressTest, Action.DebugCheerEmote,
 			Action.DebugDig, Action.DebugExplosion, Action.DebugTeleport, Action.DebugGotoTarget,
-			Action.DebugDiscoverAllElements, Action.DebugToggleFastWorkers,
+			Action.DebugDiscoverAllElements, Action.DebugToggleFastWorkers, Action.DebugInvincible,
+			Action.DebugGameStep, Action.DebugSimStep, Action.DebugRefreshNavCell, Action.DebugTogglePersonalPriorityComparison,
+			Action.DebugVisualTest, Action.DebugGameplayTest, Action.DebugElementTest,
 		};
 
 		public static DebugSyncer Instance { get; private set; }
@@ -41,9 +43,6 @@ namespace ONI_Together.Networking.OxySync.Components
 		internal static int? MouseCell { get; private set; }
 		internal static Vector3 MousePosition { get; private set; }
 		internal static bool IsApplying { get; private set; }
-
-		[SyncVar(SendMode = (int)PacketSendMode.Reliable)]
-		private int _allowed = Unknown;
 
 		[SyncVar(SendMode = (int)PacketSendMode.Reliable)]
 		private int _instantBuild = Unknown;
@@ -84,7 +83,6 @@ namespace ONI_Together.Networking.OxySync.Components
 			using var _ = Profiler.Scope();
 			if (isServer)
 			{
-				_allowed = DebugHandler.enabled ? On : Off;
 				_instantBuild = DebugHandler.InstantBuildMode ? On : Off;
 				if (!SpeedControlScreen.Instance.IsPaused)
 					_timeScale = GetDebugTimeScale();
@@ -94,17 +92,21 @@ namespace ONI_Together.Networking.OxySync.Components
 			UpdateInstantBuild();
 		}
 
-		// True if the host lets clients do this. Tells the player if not.
-		internal bool CheckAllowed()
-		{
-			if (_allowed == On)
-				return true;
-			PopFXManager.Instance?.SpawnFX(PopFXManager.Instance.sprite_Negative, STRINGS.UI.MP_HUD.DEBUG_OFF, null,
-				DebugHandler.GetMousePos(), 1.5f, track_target: false, force_spawn: true);
-			return false;
-		}
+		private bool IsHostInGame => isServer && inSession && Game.Instance != null;
 
-		private bool IsHostWithDebug => isServer && inSession && DebugHandler.enabled && Game.Instance != null;
+		// Runs a change from another player without sending it again.
+		private static void Apply(System.Action change)
+		{
+			IsApplying = true;
+			try
+			{
+				change();
+			}
+			finally
+			{
+				IsApplying = false;
+			}
+		}
 
 		// --- Speed ---
 
@@ -141,13 +143,8 @@ namespace ONI_Together.Networking.OxySync.Components
 				_knownTimeScale = scale;
 				if (Mathf.Approximately(scale, _timeScale))
 					return;
-				if (CheckAllowed())
-				{
-					_timeScaleAnswer = AnswerTime;
-					CallCommand(nameof(CmdSetTimeScale), scale);
-					return;
-				}
-				_timeScaleAnswer = 0f;
+				_timeScaleAnswer = AnswerTime;
+				CallCommand(nameof(CmdSetTimeScale), scale);
 			}
 			if (_timeScaleAnswer <= 0f && !Mathf.Approximately(scale, _timeScale))
 			{
@@ -159,7 +156,7 @@ namespace ONI_Together.Networking.OxySync.Components
 		[Command(SendMode = (int)PacketSendMode.Reliable)]
 		private void CmdSetTimeScale(float scale)
 		{
-			if (IsHostWithDebug && SpeedControlScreen.Instance != null && !SpeedControlScreen.Instance.IsPaused && !float.IsNaN(scale))
+			if (IsHostInGame && SpeedControlScreen.Instance != null && !SpeedControlScreen.Instance.IsPaused && !float.IsNaN(scale))
 				SetTimeScale(scale <= 0f ? 0f : Mathf.Clamp(scale, MinTimeScale, MaxTimeScale));
 		}
 
@@ -177,7 +174,7 @@ namespace ONI_Together.Networking.OxySync.Components
 		[Command(SendMode = (int)PacketSendMode.Reliable)]
 		private void CmdSetInstantBuild(bool on)
 		{
-			if (IsHostWithDebug)
+			if (IsHostInGame)
 				SetInstantBuild(on);
 		}
 
@@ -190,35 +187,27 @@ namespace ONI_Together.Networking.OxySync.Components
 
 		private static void SetInstantBuild(bool on)
 		{
-			if (DebugHandler.InstantBuildMode == on)
-				return;
-			IsApplying = true;
-			try
-			{
-				DebugHandler.ToggleInstantBuildMode();
-			}
-			finally
-			{
-				IsApplying = false;
-			}
+			if (DebugHandler.InstantBuildMode != on)
+				Apply(DebugHandler.ToggleInstantBuildMode);
 		}
 
 		// --- Keys ---
 
 		internal void RequestKey(Action key)
 		{
-			if (!CheckAllowed())
-				return;
 			var selected = SelectTool.Instance != null ? SelectTool.Instance.selected : null;
 			CallCommand(nameof(CmdKey), (int)key, DebugHandler.GetMouseCell(), DebugHandler.GetMousePos(), DebugActions.GetNetId(selected));
 		}
+
+		internal void RequestMinion(int cell) =>
+			CallCommand(nameof(CmdKey), (int)Action.DebugSpawnMinion, cell, Grid.CellToPos(cell), 0);
 
 		[Command(SendMode = (int)PacketSendMode.Reliable)]
 		private void CmdKey(int key, int cell, Vector3 position, int target)
 		{
 			using var _ = Profiler.Scope();
 			var action = (Action)key;
-			if (!IsHostWithDebug || Array.IndexOf(Keys, action) < 0 || !Grid.IsValidCell(cell))
+			if (!IsHostInGame || Array.IndexOf(Keys, action) < 0 || !Grid.IsValidCell(cell))
 				return;
 
 			if (action == Action.DebugExplosion)
@@ -229,8 +218,10 @@ namespace ONI_Together.Networking.OxySync.Components
 			// The game reads the mouse and the selection, so lend it those of the client.
 			var tool = SelectTool.Instance;
 			var selected = tool.selected;
+			bool enabled = DebugHandler.enabled;
 			MouseCell = cell;
 			MousePosition = position;
+			DebugHandler.SetDebugEnabled(true);
 			try
 			{
 				if (action == Action.DebugTeleport)
@@ -239,7 +230,7 @@ namespace ONI_Together.Networking.OxySync.Components
 						return;
 					tool.selected = selectable;
 				}
-				// The constructor looks for the debug file again and could turn debug mode off.
+				// The constructor would look for the debug file again and overwrite the setting.
 				_handler ??= (DebugHandler)FormatterServices.GetUninitializedObject(typeof(DebugHandler));
 				_handler.OnKeyDown(new KButtonEvent(null, InputEventType.KeyDown, action));
 			}
@@ -251,6 +242,7 @@ namespace ONI_Together.Networking.OxySync.Components
 			{
 				tool.selected = selected;
 				MouseCell = null;
+				DebugHandler.SetDebugEnabled(enabled);
 			}
 		}
 
@@ -258,8 +250,7 @@ namespace ONI_Together.Networking.OxySync.Components
 
 		internal void RequestTool(DebugTool.Type type, int cell)
 		{
-			if (CheckAllowed())
-				CallCommand(nameof(CmdTool), (int)type, cell);
+			CallCommand(nameof(CmdTool), (int)type, cell);
 		}
 
 		[Command(SendMode = (int)PacketSendMode.Reliable)]
@@ -267,7 +258,7 @@ namespace ONI_Together.Networking.OxySync.Components
 		{
 			using var _ = Profiler.Scope();
 			var tool = DebugTool.Instance;
-			if (!IsHostWithDebug || tool == null || !Grid.IsValidCell(cell) || !DebugActions.IsSimpleTool((DebugTool.Type)type))
+			if (!IsHostInGame || tool == null || !Grid.IsValidCell(cell) || !DebugActions.IsSimpleTool((DebugTool.Type)type))
 				return;
 			var last = tool.type;
 			tool.type = (DebugTool.Type)type;
@@ -291,7 +282,7 @@ namespace ONI_Together.Networking.OxySync.Components
 		private void CmdPaint(byte[] blob)
 		{
 			using var _ = Profiler.Scope();
-			if (!IsHostWithDebug || !DebugPaint.TryDecode(blob, out var cells))
+			if (!IsHostInGame || !DebugPaint.TryDecode(blob, out var cells))
 				return;
 			foreach (var paint in cells)
 				if (Grid.IsValidBuildingCell(paint.Cell) && ElementLoader.FindElementByHash((SimHashes)paint.Element) != null)
@@ -299,19 +290,80 @@ namespace ONI_Together.Networking.OxySync.Components
 						paint.Mass, paint.Temperature, paint.Disease, paint.DiseaseCount);
 		}
 
+		internal void RequestStore(DebugPaint paint) =>
+			CallCommand(nameof(CmdStore), DebugPaint.Encode(new List<DebugPaint> { paint }, 0, 1));
+
+		[Command(SendMode = (int)PacketSendMode.Reliable)]
+		private void CmdStore(byte[] blob)
+		{
+			using var _ = Profiler.Scope();
+			if (!IsHostInGame || !DebugPaint.TryDecode(blob, out var cells))
+				return;
+			var paint = cells[0];
+			if (!Grid.IsValidBuildingCell(paint.Cell) || ElementLoader.FindElementByHash((SimHashes)paint.Element) == null)
+				return;
+			var building = Grid.Objects[paint.Cell, (int)ObjectLayer.Building];
+			if (building != null && building.TryGetComponent<Storage>(out var storage))
+				storage.AddElement((SimHashes)paint.Element, paint.Mass, paint.Temperature, paint.Disease, paint.DiseaseCount);
+		}
+
+		// The template is a file on the computer of the player, so the whole thing has to be sent.
+		internal void RequestStamp(TemplateContainer template, Vector2 position) =>
+			CallCommand(nameof(CmdStamp), DebugActions.Encode(template), position);
+
+		[Command(SendMode = (int)PacketSendMode.Reliable)]
+		private void CmdStamp(byte[] blob, Vector2 position)
+		{
+			using var _ = Profiler.Scope();
+			var tool = StampTool.Instance;
+			if (!IsHostInGame || tool == null || !tool.ready || !DebugActions.TryDecode(blob, out TemplateContainer template))
+				return;
+			var (last, select, deactivate) = (tool.stampTemplate, tool.selectAffected, tool.deactivateOnStamp);
+			(tool.stampTemplate, tool.selectAffected, tool.deactivateOnStamp) = (template, false, false);
+			try
+			{
+				tool.Stamp(position);
+			}
+			catch (Exception ex)
+			{
+				DebugConsole.LogError($"[DebugSyncer] Stamping {template.name} failed: {ex}");
+				tool.ready = true;
+			}
+			finally
+			{
+				(tool.stampTemplate, tool.selectAffected, tool.deactivateOnStamp) = (last, select, deactivate);
+			}
+		}
+
+		internal void RequestDestroy(List<int> targets)
+		{
+			for (int i = 0; i < targets.Count; i += DebugPaint.MaxPerCommand)
+				CallCommand(nameof(CmdDestroy), targets.GetRange(i, Math.Min(DebugPaint.MaxPerCommand, targets.Count - i)));
+		}
+
+		[Command(SendMode = (int)PacketSendMode.Reliable)]
+		private void CmdDestroy(List<int> targets)
+		{
+			using var _ = Profiler.Scope();
+			if (!IsHostInGame)
+				return;
+			foreach (int target in targets)
+				if (DebugActions.TryGet<BuildingComplete>(target, out var building))
+					Util.KDestroyGameObject(building);
+		}
+
 		// --- Dev tools ---
 
 		internal void RequestDevTool(DevToolAction action, int target, string id = "", float value = 0f)
 		{
-			if (CheckAllowed())
-				CallCommand(nameof(CmdDevTool), (int)action, target, id ?? "", value);
+			CallCommand(nameof(CmdDevTool), (int)action, target, id ?? "", value);
 		}
 
 		[Command(SendMode = (int)PacketSendMode.Reliable)]
 		private void CmdDevTool(int action, int target, string id, float value)
 		{
 			using var _ = Profiler.Scope();
-			if (!IsHostWithDebug || float.IsNaN(value))
+			if (!IsHostInGame || float.IsNaN(value))
 				return;
 			try
 			{
@@ -324,27 +376,75 @@ namespace ONI_Together.Networking.OxySync.Components
 		}
 
 		// Everybody works out the state of a geyser from the game time, so they all have to jump.
-		internal void SendGeyserShift(int cell, int step) => CallClientRpc(nameof(RpcShiftGeyser), cell, step);
+		internal void SendGeyserTime(int cell, float timeShift) => CallClientRpc(nameof(RpcGeyserTime), cell, timeShift);
 
 		[ClientRpc(SendMode = (int)PacketSendMode.Reliable)]
-		private void RpcShiftGeyser(int cell, int step)
+		private void RpcGeyserTime(int cell, float timeShift)
 		{
 			using var _ = Profiler.Scope();
 			if (!isServer && DebugActions.TryGetGeyser(cell, out var geyser))
-				geyser.ShiftTimeTo((Geyser.TimeShiftStep)step);
+				Apply(() => geyser.AlterTime(timeShift));
+		}
+
+		// The sliders of the geyser window. Both directions, the host has the window, too.
+		internal void SendGeyserRolls(int cell, float[] rolls)
+		{
+			if (isServer)
+				CallClientRpc(nameof(RpcGeyserRolls), cell, rolls);
+			else
+				CallCommand(nameof(CmdGeyserRolls), cell, rolls);
+		}
+
+		[Command(SendMode = (int)PacketSendMode.Reliable)]
+		private void CmdGeyserRolls(int cell, float[] rolls)
+		{
+			if (!IsHostInGame || !DebugActions.TryGetGeyser(cell, out var geyser) || !DebugActions.SetRolls(geyser, rolls))
+				return;
+			CallClientRpc(nameof(RpcGeyserRolls), cell, rolls);
+		}
+
+		[ClientRpc(SendMode = (int)PacketSendMode.Reliable)]
+		private void RpcGeyserRolls(int cell, float[] rolls)
+		{
+			if (!isServer && DebugActions.TryGetGeyser(cell, out var geyser))
+				DebugActions.SetRolls(geyser, rolls);
+		}
+
+		// The three sliders of the dev light.
+		internal void SendDevLight(int target, int slider, float value)
+		{
+			if (isServer)
+				CallClientRpc(nameof(RpcDevLight), target, slider, value);
+			else
+				CallCommand(nameof(CmdDevLight), target, slider, value);
+		}
+
+		[Command(SendMode = (int)PacketSendMode.Reliable)]
+		private void CmdDevLight(int target, int slider, float value)
+		{
+			if (!IsHostInGame || float.IsNaN(value))
+				return;
+			Apply(() => DebugActions.SetDevLight(target, slider, value));
+			CallClientRpc(nameof(RpcDevLight), target, slider, value);
+		}
+
+		[ClientRpc(SendMode = (int)PacketSendMode.Reliable)]
+		private void RpcDevLight(int target, int slider, float value)
+		{
+			if (!isServer)
+				Apply(() => DebugActions.SetDevLight(target, slider, value));
 		}
 
 		internal void RequestGeyserModification(int cell, Geyser.GeyserModification modification, bool add)
 		{
-			if (CheckAllowed())
-				CallCommand(nameof(CmdGeyserModification), cell, DebugActions.Encode(modification), add);
+			CallCommand(nameof(CmdGeyserModification), cell, DebugActions.Encode(modification), add);
 		}
 
 		[Command(SendMode = (int)PacketSendMode.Reliable)]
 		private void CmdGeyserModification(int cell, byte[] blob, bool add)
 		{
 			using var _ = Profiler.Scope();
-			if (!IsHostWithDebug || !DebugActions.TryGetGeyser(cell, out var geyser) || !DebugActions.TryDecode(blob, out var modification))
+			if (!IsHostInGame || !DebugActions.TryGetGeyser(cell, out var geyser) || !DebugActions.TryDecode(blob, out Geyser.GeyserModification modification))
 				return;
 			if (add)
 				geyser.AddModification(modification);

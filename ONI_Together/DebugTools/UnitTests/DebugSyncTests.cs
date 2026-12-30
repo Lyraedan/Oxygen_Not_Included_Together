@@ -23,15 +23,29 @@ namespace ONI_Together.DebugTools.UnitTests
 			return UnitTestResult.Pass("Painted cells survive the way to the host");
 		}
 
+		[UnitTest(name: "Debug tools: template roundtrip and malformed data", category: "OxySync")]
+		public static UnitTestResult Template()
+		{
+			var template = new TemplateContainer { name = "test" };
+			template.Init(new List<TemplateClasses.Cell> { new TemplateClasses.Cell(1, 2, SimHashes.Granite, 300f, 500f, null, 0) }, null, null, null, null);
+			byte[] blob = DebugActions.Encode(template);
+			if (!DebugActions.TryDecode(blob, out TemplateContainer copy) || copy.name != "test" || copy.cells.Count != 1
+				|| copy.cells[0].location_y != 2 || copy.cells[0].element != SimHashes.Granite || copy.cells[0].mass != 500f)
+				return UnitTestResult.Fail("The template changed on the way");
+			if (DebugActions.TryDecode(null, out copy) || DebugActions.TryDecode(new byte[] { 1, 2, 3 }, out copy))
+				return UnitTestResult.Fail("Malformed data was accepted");
+			return UnitTestResult.Pass("Templates survive the way to the host");
+		}
+
 		[UnitTest(name: "Debug tools: geyser modification roundtrip and malformed data", category: "OxySync")]
 		public static UnitTestResult Modification()
 		{
 			var modification = new Geyser.GeyserModification { originID = "DEV MODIFIER", massPerCycleModifier = 2f, maxPressureModifier = 5f, modifyElement = true, newElement = SimHashes.Magma };
 			byte[] blob = DebugActions.Encode(modification);
-			if (!DebugActions.TryDecode(blob, out var copy) || !copy.Equals(modification))
+			if (!DebugActions.TryDecode(blob, out Geyser.GeyserModification copy) || !copy.Equals(modification))
 				return UnitTestResult.Fail("The modification changed on the way");
 			System.Array.Resize(ref blob, blob.Length - 1);
-			if (DebugActions.TryDecode(blob, out _) || DebugActions.TryDecode(null, out _))
+			if (DebugActions.TryDecode(blob, out copy) || DebugActions.TryDecode(null, out copy))
 				return UnitTestResult.Fail("Malformed data was accepted");
 			return UnitTestResult.Pass("Geyser modifications survive the way to the host");
 		}

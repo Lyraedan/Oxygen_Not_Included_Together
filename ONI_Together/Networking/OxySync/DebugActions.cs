@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
+using Klei;
 using Klei.AI;
 using ONI_Together.Networking.Components;
 using UnityEngine;
@@ -11,7 +13,7 @@ namespace ONI_Together.Networking.OxySync
 	{
 		SpawnEverything, SetAmount, AddEffect, RemoveEffect, LevelUp, AddTrait, RemoveTrait, Kill, AddGerms, Infect, Cure,
 		AddExperience, AddSkillPoint, MasterSkill, UnmasterSkill, MakeOverjoyed, GoTo, UnlockTech, SetResearchPoints,
-		SetPrinterTime, ShiftGeyser,
+		SetPrinterTime, ShiftGeyser, SetTamed, AddUrge, RemoveUrge, SetPercentCured, SetEffectTime, SetStomach, ResetLore, AutoPlumb, RestoreGeyser,
 	}
 
 	internal struct DebugPaint
@@ -206,7 +208,143 @@ namespace ONI_Together.Networking.OxySync
 					if (TryGetGeyser(target, out var geyser) && Enum.IsDefined(typeof(Geyser.TimeShiftStep), (int)value))
 						geyser.ShiftTimeTo((Geyser.TimeShiftStep)(int)value);
 					break;
+				case DevToolAction.RestoreGeyser:
+					if (TryGetGeyser(target, out var shifted))
+						shifted.AlterTime(0f);
+					break;
+				case DevToolAction.SetTamed:
+					if (TryGet<KPrefabID>(target, out var critter) && critter.GetSMI<WildnessMonitor.Instance>() is WildnessMonitor.Instance wildness)
+					{
+						bool tame = value > 0.5f;
+						wildness.wildness.SetValue(tame ? 0f : wildness.wildness.GetMax());
+						wildness.GoTo(tame ? (StateMachine.BaseState)wildness.sm.tame : wildness.sm.wild);
+					}
+					break;
+				case DevToolAction.AddUrge:
+					if (TryGet<ChoreConsumer>(target, out var consumer) && db.Urges.TryGet(id) is Urge urge && !consumer.HasUrge(urge))
+						consumer.AddUrge(urge);
+					break;
+				case DevToolAction.RemoveUrge:
+					if (TryGet<ChoreConsumer>(target, out var oldConsumer) && db.Urges.TryGet(id) is Urge oldUrge && oldConsumer.HasUrge(oldUrge))
+						oldConsumer.RemoveUrge(oldUrge);
+					break;
+				case DevToolAction.SetPercentCured:
+					if (TryGet<MinionModifiers>(target, out var sick) && db.Sicknesses.TryGet(id) is Sickness sickness)
+						sick.sicknesses.Get(sickness)?.SetPercentCured(Mathf.Clamp01(value));
+					break;
+				case DevToolAction.SetEffectTime:
+					if (TryGet<Effects>(target, out var timed) && timed.Get(id) is EffectInstance instance)
+						instance.timeRemaining = Mathf.Max(0f, value);
+					break;
+				case DevToolAction.SetStomach:
+					if (TryGet<KPrefabID>(target, out var eater) && eater.GetSMI<CreatureCalorieMonitor.Instance>() is CreatureCalorieMonitor.Instance calories)
+					{
+						var entries = calories.stomach.GetCalorieEntries();
+						for (int i = 0; i < entries.Count; i++)
+							if (entries[i].tag.Name == id)
+								entries[i] = new CreatureCalorieMonitor.Stomach.CaloriesConsumedEntry { tag = entries[i].tag, calories = value };
+					}
+					break;
+				case DevToolAction.ResetLore:
+					if (TryGet<LoreBearer>(target, out var lore))
+						lore.Debug_ResetSearched();
+					break;
+				case DevToolAction.AutoPlumb:
+					if (TryGet<global::Building>(target, out var building))
+						AutoPlumb(building, id);
+					break;
 			}
+		}
+
+		private static void AutoPlumb(global::Building building, string method)
+		{
+			switch (method)
+			{
+				case nameof(DevAutoPlumber.AutoPlumbBuilding):
+					DevAutoPlumber.AutoPlumbBuilding(building);
+					break;
+				case nameof(DevAutoPlumber.DoElectricalPlumbing):
+					DevAutoPlumber.DoElectricalPlumbing(building);
+					break;
+				case nameof(DevAutoPlumber.DoLiquidAndGasPlumbing):
+					DevAutoPlumber.DoLiquidAndGasPlumbing(building);
+					break;
+				case nameof(DevAutoPlumber.SetupSolidOreDelivery):
+					DevAutoPlumber.SetupSolidOreDelivery(building);
+					break;
+			}
+		}
+
+		internal static float[] GetRolls(Geyser geyser)
+		{
+			var c = geyser.configuration;
+			return new[] { c.rateRoll, c.iterationLengthRoll, c.iterationPercentRoll, c.yearLengthRoll, c.yearPercentRoll };
+		}
+
+		internal static bool SetRolls(Geyser geyser, float[] rolls)
+		{
+			if (rolls == null || rolls.Length != 5 || Array.Exists(rolls, r => !(r >= 0f && r <= 1f)))
+				return false;
+			var c = geyser.configuration;
+			(c.rateRoll, c.iterationLengthRoll, c.iterationPercentRoll, c.yearLengthRoll, c.yearPercentRoll) = (rolls[0], rolls[1], rolls[2], rolls[3], rolls[4]);
+			c.Init(reinit: true);
+			geyser.UpdateModifier();
+			return true;
+		}
+
+		internal static void SetDevLight(int target, int slider, float value)
+		{
+			if (!TryGet<DevLightGenerator>(target, out var light) || slider < 0 || slider >= light.sliderControls.Length)
+				return;
+			var control = light.sliderControls[slider];
+			control.SetSliderValue(Mathf.Clamp(value, control.GetSliderMin(0), control.GetSliderMax(0)), 0);
+		}
+
+		private const int MaxTemplateChars = 16 * 1024 * 1024;
+
+		internal static byte[] Encode(TemplateContainer template)
+		{
+			// The game can only write this to a file.
+			string path = Path.GetTempFileName();
+			try
+			{
+				YamlIO.Save(template, path);
+				using var stream = new MemoryStream();
+				using (var zip = new DeflateStream(stream, System.IO.Compression.CompressionLevel.Optimal))
+				using (var file = File.OpenRead(path))
+					file.CopyTo(zip);
+				return stream.ToArray();
+			}
+			finally
+			{
+				File.Delete(path);
+			}
+		}
+
+		internal static bool TryDecode(byte[] blob, out TemplateContainer template)
+		{
+			template = null;
+			if (blob == null || blob.Length == 0)
+				return false;
+			try
+			{
+				using var reader = new StreamReader(new DeflateStream(new MemoryStream(blob), CompressionMode.Decompress));
+				var text = new System.Text.StringBuilder();
+				var buffer = new char[8192];
+				int count;
+				while ((count = reader.Read(buffer, 0, buffer.Length)) > 0)
+				{
+					text.Append(buffer, 0, count);
+					if (text.Length > MaxTemplateChars)
+						return false;
+				}
+				template = YamlIO.Parse<TemplateContainer>(text.ToString(), default);
+			}
+			catch (Exception ex)
+			{
+				DebugTools.DebugConsole.LogWarning($"[DebugSyncer] Template can't be read: {ex.Message}");
+			}
+			return template?.info != null;
 		}
 
 		internal static byte[] Encode(Geyser.GeyserModification m)
