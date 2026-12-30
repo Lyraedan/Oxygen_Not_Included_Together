@@ -4,7 +4,7 @@ namespace ONI_Together.Networking.Rockets
 {
 	public enum RocketFlightRequest
 	{
-		Launch = 1,         // the launch button (CraftModuleInterface.TriggerLaunch(false))
+		Launch = 1,         // the launch button; flag: the client's debug instant launch
 		CancelLaunch = 2,   // the launch button while a launch is requested
 		Destination = 3,    // ClusterDestinationSelector.SetDestination (cluster map, clear button)
 		DestinationPad = 4, // RocketClusterDestinationSelector.SetDestinationPad (pad drop-down, "land here")
@@ -34,6 +34,7 @@ namespace ONI_Together.Networking.Rockets
 			RocketLog.Info($"client: asks the host to {kind} rocket #{syncer.NetId} '{craft.Name}'"
 				+ (kind == RocketFlightRequest.Destination ? $" to ({hex.q},{hex.r})" : "")
 				+ (kind == RocketFlightRequest.DestinationPad ? $" to pad #{padNetId}" : "")
+				+ (kind == RocketFlightRequest.Launch && flag ? " (debug)" : "")
 				+ (kind == RocketFlightRequest.Repeat || kind == RocketFlightRequest.CrewBoard ? " " + flag : ""));
 			syncer.RequestFlight(kind, hex, padNetId, flag);
 		}
@@ -43,10 +44,14 @@ namespace ONI_Together.Networking.Rockets
 			var cmi = craft.ModuleInterface;
 			var sel = cmi.GetClusterDestinationSelector();
 			string rocket = $"rocket #{craft.GetNetId()} '{craft.Name}'";
+			bool ran = true;
 			switch (what)
 			{
 				case RocketFlightRequest.Launch:
-					cmi.TriggerLaunch(false); // as the launch button
+					if (flag)
+						ran = LaunchInstantlyOnHost(craft, rocket);
+					else
+						cmi.TriggerLaunch(false); // as the launch button
 					break;
 				case RocketFlightRequest.CancelLaunch:
 					cmi.CancelLaunch();
@@ -112,7 +117,31 @@ namespace ONI_Together.Networking.Rockets
 					RocketLog.Warn($"host: unknown rocket request {(int)what} from a client");
 					return;
 			}
-			RocketLog.Info($"host: ran a client's request to {what} {rocket}");
+			if (ran)
+				RocketLog.Info($"host: ran a client's request to {what} {rocket}");
+		}
+
+		/// <summary>A client's debug launch: any client may ask; the host runs the game's debug launch for it.</summary>
+		private static bool LaunchInstantlyOnHost(Clustercraft craft, string rocket)
+		{
+			if (craft.HasTag(GameTags.RocketNotOnGround) || craft.ModuleInterface.GetClusterDestinationSelector().IsAtDestination())
+			{
+				RocketLog.Warn($"host: a client's debug launch of {rocket} is not possible here (not on the ground or at its destination)");
+				return false;
+			}
+			bool instantBefore = DebugHandler.InstantBuildMode;
+			DebugHandler.InstantBuildMode = true;
+			try
+			{
+				// as Clustercraft.RequestLaunch's debug branch, without its fall-through setting LaunchRequested again
+				craft.Launch(false);
+			}
+			finally
+			{
+				DebugHandler.InstantBuildMode = instantBefore;
+			}
+			RocketLog.Info($"host: ran a client's debug launch of {rocket} as a cooperative cheat");
+			return true;
 		}
 
 		// ------------------------------------------------------------------ control station restriction

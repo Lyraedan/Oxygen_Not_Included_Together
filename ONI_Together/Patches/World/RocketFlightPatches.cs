@@ -46,7 +46,7 @@ namespace ONI_Together.Patches.World
 				if (!IsClient)
 					return true;
 				if (RocketFlight.FromLaunchButton)
-					RocketFlight.Request(__instance, RocketFlightRequest.Launch);
+					RocketFlight.Request(__instance, RocketFlightRequest.Launch, flag: DebugHandler.InstantBuildMode);
 				return false; // automation (LaunchPad.Sim1000ms) decides on the host
 			}
 		}

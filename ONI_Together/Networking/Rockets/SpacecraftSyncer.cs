@@ -184,15 +184,15 @@ namespace ONI_Together.Networking.Rockets
 		// ------------------------------------------------------------------ client clicks
 
 		/// <summary>The starmap's launch button (and the debug launch): LaunchConditionManager.Launch on the host.</summary>
-		public void RequestLaunch()
+		public void RequestLaunch(bool instant = false)
 		{
-			RocketLog.Info($"client: asks the host to launch rocket #{NetId}");
-			CallCommand(nameof(CmdLaunch));
+			RocketLog.Info($"client: asks the host to launch rocket #{NetId}" + (instant ? " (debug)" : ""));
+			CallCommand(nameof(CmdLaunch), instant);
 		}
 
 		/// <summary>As StarmapScreen.LaunchRocket: to the rocket's destination; Launch checks the rocket as for the host's click.</summary>
 		[Command]
-		private void CmdLaunch()
+		private void CmdLaunch(bool instant)
 		{
 			var craft = Craft;
 			SpaceDestination destination = null;
@@ -203,8 +203,19 @@ namespace ONI_Together.Networking.Rockets
 				RocketLog.Warn($"host: a client asked to launch rocket #{NetId}, which has no destination here");
 				return;
 			}
-			conditions.Launch(destination);
-			RocketLog.Info($"host: ran a client's launch of rocket #{NetId} '{craft.rocketName}' ({craft.state})");
+			bool instantBefore = DebugHandler.InstantBuildMode;
+			if (instant)
+				DebugHandler.InstantBuildMode = true; // a client's debug launch is a cooperative cheat
+			try
+			{
+				conditions.Launch(destination);
+			}
+			finally
+			{
+				if (instant)
+					DebugHandler.InstantBuildMode = instantBefore;
+			}
+			RocketLog.Info($"host: ran a client's {(instant ? "debug " : "")}launch of rocket #{NetId} '{craft.rocketName}' ({craft.state})");
 		}
 
 		public void RequestDestination(int destinationId)

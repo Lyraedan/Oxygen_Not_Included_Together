@@ -70,7 +70,7 @@ namespace ONI_Together.Patches.World
 			{
 				if (!MultiplayerSession.IsClient || !__instance.TryGetComponent<SpacecraftSyncer>(out var syncer))
 					return true;
-				syncer.RequestLaunch();
+				syncer.RequestLaunch(DebugHandler.InstantBuildMode);
 				return false;
 			}
 		}
