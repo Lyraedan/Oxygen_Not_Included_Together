@@ -2,6 +2,7 @@ using HarmonyLib;
 using ONI_Together.Networking;
 using ONI_Together.Networking.OxySync.Components;
 using Shared.Profiling;
+using UnityEngine;
 
 namespace ONI_Together.Patches.World
 {
@@ -67,6 +68,20 @@ namespace ONI_Together.Patches.World
 				if (__instance == null || __instance.gameObject == null || GroundItemLifecycleSyncer.Instance == null)
 					return;
 				GroundItemLifecycleSyncer.Instance.NotifyItemStorageChanged(__instance.gameObject);
+			}
+		}
+
+		// A falling item is no ground item, and one that lands in the cell it fell into gets no OnCellChange
+		// after its gravity is gone, so without this it would never be announced.
+		[HarmonyPatch(typeof(FallerComponents), nameof(FallerComponents.RemoveGravity))]
+		public static class FallerComponentsRemoveGravityPatch
+		{
+			public static void Postfix(Transform transform)
+			{
+				using var _ = Profiler.Scope();
+				if (transform == null || GroundItemLifecycleSyncer.Instance == null)
+					return;
+				GroundItemLifecycleSyncer.Instance.NotifyItemChanged(transform.gameObject);
 			}
 		}
 

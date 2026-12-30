@@ -76,6 +76,7 @@ namespace ONI_Together.Networking.Packets.Architecture
 					if (!ShouldDispatchWithoutWorld(packet))
 						return;
 
+					PacketTracker.TrackLogicalIncoming(packet);
 					Dispatch(packet);
 
                     scope.End(packet.GetType().Name, data.Length);

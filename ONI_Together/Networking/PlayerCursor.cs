@@ -31,6 +31,31 @@ namespace ONI_Together.Networking
 
 		private CursorState cursorState = CursorState.NONE;
 
+		private Vector3 anchoredWorldPosition;
+		private bool hasAnchoredPosition;
+
+		public Vector3 AnchoredWorldPosition => anchoredWorldPosition;
+		public bool HasAnchoredPosition => hasAnchoredPosition;
+
+		public void SetAnchoredWorldPosition(Vector3 worldPos)
+		{
+			using var _ = Profiler.Scope();
+
+			anchoredWorldPosition = worldPos;
+			hasAnchoredPosition = true;
+			transform.position = worldPos;
+		}
+
+		private void LateUpdate()
+		{
+			using var _ = Profiler.Scope();
+
+			if (!hasAnchoredPosition)
+				return;
+
+			transform.position = anchoredWorldPosition;
+		}
+
 		System.Action OnCursorStateChanged;
 
 		public Color PlayerColor => playerColor;

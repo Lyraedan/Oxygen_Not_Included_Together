@@ -28,7 +28,9 @@ namespace ONI_Together.Patches.World.Buildings
 		[HarmonyPatch(typeof(UserNameable), nameof(UserNameable.SetName))]
 		public class UserNameable_SetName_Patch
 		{
-			public static void Postfix(UserNameable __instance, string name)
+			public static void Prefix(UserNameable __instance, out string __state) => __state = __instance.savedName;
+
+			public static void Postfix(UserNameable __instance, string name, string __state)
 			{
 				using var _ = Profiler.Scope();
 
@@ -36,6 +38,10 @@ namespace ONI_Together.Patches.World.Buildings
 					return;
 
 				if (ApplyingPacket)
+					return;
+				// The game also sets the name while it makes the object and every time the object spawns (the name
+				// it already has). Only a new name on a spawned object is a rename.
+				if (!__instance.isSpawned || name == __state)
 					return;
 				PacketSender.SendToAllOtherPeers(new UserNameableChangePacket(__instance.GetNetId(), name));
 			}

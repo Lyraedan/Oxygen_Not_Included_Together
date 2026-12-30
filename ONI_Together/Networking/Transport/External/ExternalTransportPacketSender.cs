@@ -59,7 +59,9 @@ namespace ONI_Together.Networking.Transport.External
             PacketTracker.TrackSent(new PacketTracker.PacketTrackData
             {
                 packet = packet,
-                size = bytes.Length
+                size = bytes.Length,
+                SendMode = sendMode,
+                HasSendMode = true
             });
 
             NetIdActivityTracker.RecordOutgoing(packet, bytes.Length);

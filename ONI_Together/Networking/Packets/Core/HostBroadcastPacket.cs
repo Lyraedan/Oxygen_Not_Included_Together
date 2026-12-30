@@ -15,6 +15,7 @@ namespace ONI_Together.Networking.Packets.Core
 		{
 			using var _ = Profiler.Scope();
 
+			InnerPacket = innerPacket;
 			InnerPacketId = API_Helper.GetHashCode(innerPacket.GetType());
 			using var ms = new MemoryStream();
 			using var writer = new BinaryWriter(ms);
@@ -27,6 +28,7 @@ namespace ONI_Together.Networking.Packets.Core
 		int InnerPacketId;
 		public ulong SenderId;
 		byte[] InnerPacketData;
+		internal IPacket InnerPacket;
 
 		public void Serialize(BinaryWriter writer)
 		{
@@ -60,7 +62,7 @@ namespace ONI_Together.Networking.Packets.Core
 			using var ms = new MemoryStream(InnerPacketData);
 			using var reader = new BinaryReader(ms);
 			innerPacket.Deserialize(reader);
-			DebugConsole.Log("[HostBroadcastPacket] received packet of type " + innerPacket.GetType().Name+", dispatching");
+			PacketTracker.TrackLogicalIncoming(innerPacket);
 			//this packet should only be sent by clients to the host
 			if (MultiplayerSession.IsHost)
 			{
