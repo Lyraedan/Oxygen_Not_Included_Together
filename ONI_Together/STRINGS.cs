@@ -834,6 +834,7 @@ namespace ONI_Together
 			public class MP_HUD
 			{
 				public static LocString PAUSED_BY = "Paused by {0}";
+				public static LocString DEBUG_OFF = "The host has to turn on debug mode first";
 			}
 
 			public class TOOLS
