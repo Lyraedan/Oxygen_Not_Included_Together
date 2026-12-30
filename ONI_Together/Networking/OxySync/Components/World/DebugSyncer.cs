@@ -43,6 +43,11 @@ namespace ONI_Together.Networking.OxySync.Components
 		internal static int? MouseCell { get; private set; }
 		internal static Vector3 MousePosition { get; private set; }
 		internal static bool IsApplying { get; private set; }
+		// Debug Buttons can turn everything off when a world closes. That is nobody else's business.
+		internal static bool IsLeaving { get; set; }
+
+		[SyncVar(SendMode = (int)PacketSendMode.Reliable)]
+		private int _debugMode = Unknown;
 
 		[SyncVar(SendMode = (int)PacketSendMode.Reliable)]
 		private int _instantBuild = Unknown;
@@ -51,6 +56,10 @@ namespace ONI_Together.Networking.OxySync.Components
 		[SyncVar(SendMode = (int)PacketSendMode.Reliable)]
 		private float _timeScale;
 
+		private int _knownDebugMode = Unknown;
+		private float _debugModeAnswer;
+		// What this player had before somebody else changed it, for the time after the session.
+		private bool? _ownDebugMode;
 		private float _knownTimeScale;
 		private float _timeScaleAnswer;
 		private float _instantBuildAnswer;
@@ -74,8 +83,12 @@ namespace ONI_Together.Networking.OxySync.Components
 		[Every(CheckInterval)]
 		private void CheckOnInterval()
 		{
-			if (!inSession || Game.Instance == null || SpeedControlScreen.Instance == null)
+			if (!inSession)
+				RestoreDebugMode();
+			// The grid is empty while a world closes, that is before the game object is gone.
+			if (!inSession || Game.Instance == null || SpeedControlScreen.Instance == null || Grid.CellCount == 0)
 			{
+				_knownDebugMode = Unknown;
 				_knownTimeScale = 0f;
 				return;
 			}
@@ -83,11 +96,13 @@ namespace ONI_Together.Networking.OxySync.Components
 			using var _ = Profiler.Scope();
 			if (isServer)
 			{
+				_debugMode = DebugHandler.enabled ? On : Off;
 				_instantBuild = DebugHandler.InstantBuildMode ? On : Off;
 				if (!SpeedControlScreen.Instance.IsPaused)
 					_timeScale = GetDebugTimeScale();
 				return;
 			}
+			UpdateDebugMode();
 			UpdateTimeScale();
 			UpdateInstantBuild();
 		}
@@ -108,6 +123,68 @@ namespace ONI_Together.Networking.OxySync.Components
 			}
 		}
 
+		// Vanilla only redraws the sandbox button here, Debug Buttons hooks into it and redraws its own.
+		private static void RefreshButtons()
+		{
+			if (TopLeftControlScreen.Instance != null)
+				TopLeftControlScreen.Instance.UpdateSandboxToggleState();
+		}
+
+		// --- Debug mode ---
+
+		// Whoever turns it on turns it on for everyone, or the others would not have the keys and buttons.
+		private void UpdateDebugMode()
+		{
+			_debugModeAnswer -= CheckInterval;
+			if (_debugMode == Unknown)
+				return;
+			int mode = DebugHandler.enabled ? On : Off;
+			// Just joined: bring it along if it is on, otherwise take what the host has.
+			bool changedHere = _knownDebugMode == Unknown ? mode == On : mode != _knownDebugMode;
+			_knownDebugMode = mode;
+			if (changedHere && mode != _debugMode)
+			{
+				_ownDebugMode = null;
+				_debugModeAnswer = AnswerTime;
+				CallCommand(nameof(CmdSetDebugMode), mode == On);
+			}
+			else if (_debugModeAnswer <= 0f && mode != _debugMode)
+			{
+				SetDebugMode(_debugMode == On);
+				_knownDebugMode = _debugMode;
+			}
+		}
+
+		[Command(SendMode = (int)PacketSendMode.Reliable)]
+		private void CmdSetDebugMode(bool on)
+		{
+			if (IsHostInGame)
+				SetDebugMode(on);
+		}
+
+		private void SetDebugMode(bool on)
+		{
+			if (DebugHandler.enabled == on)
+				return;
+			_ownDebugMode ??= DebugHandler.enabled;
+			DebugHandler.SetDebugEnabled(on);
+			RefreshButtons();
+		}
+
+		private void RestoreDebugMode()
+		{
+			if (_ownDebugMode is not bool own)
+				return;
+			_ownDebugMode = null;
+			DebugHandler.SetDebugEnabled(own);
+			if (!own && DebugHandler.InstantBuildMode)
+			{
+				DebugHandler.InstantBuildMode = false;
+				InterfaceTool.ToggleConfig(Action.DebugInstantBuildMode);
+			}
+			RefreshButtons();
+		}
+
 		// --- Speed ---
 
 		private static float GetDebugTimeScale()
@@ -124,6 +201,7 @@ namespace ONI_Together.Networking.OxySync.Components
 			if (scale > 0f)
 			{
 				Time.timeScale = scale;
+				RefreshButtons();
 				return;
 			}
 			SpeedControlScreen.Instance.ultraSpeed = NormalUltraSpeed;
@@ -165,7 +243,7 @@ namespace ONI_Together.Networking.OxySync.Components
 		// Shared like sandbox mode, so the host also finishes the orders of clients at once.
 		internal void RequestInstantBuild()
 		{
-			if (isServer)
+			if (isServer || IsLeaving)
 				return;
 			_instantBuildAnswer = AnswerTime;
 			CallCommand(nameof(CmdSetInstantBuild), DebugHandler.InstantBuildMode);
@@ -187,8 +265,10 @@ namespace ONI_Together.Networking.OxySync.Components
 
 		private static void SetInstantBuild(bool on)
 		{
-			if (DebugHandler.InstantBuildMode != on)
-				Apply(DebugHandler.ToggleInstantBuildMode);
+			if (DebugHandler.InstantBuildMode == on)
+				return;
+			Apply(DebugHandler.ToggleInstantBuildMode);
+			RefreshButtons();
 		}
 
 		// --- Keys ---

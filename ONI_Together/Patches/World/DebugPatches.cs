@@ -71,6 +71,15 @@ namespace ONI_Together.Patches.World
 			}
 		}
 
+		[HarmonyPatch(typeof(LoadScreen), nameof(LoadScreen.ForceStopGame))]
+		public static class LoadScreen_ForceStopGame_Patch
+		{
+			[HarmonyPriority(Priority.First)]
+			public static void Prefix() => DebugSyncer.IsLeaving = true;
+
+			public static void Finalizer() => DebugSyncer.IsLeaving = false;
+		}
+
 		// The debug key also spawns everything that is still hidden in the map.
 		[HarmonyPatch(typeof(WorldGenSpawner), nameof(WorldGenSpawner.SpawnEverything))]
 		public static class WorldGenSpawner_SpawnEverything_Patch
