@@ -20,6 +20,7 @@ namespace ONI_Together.Networking.Rockets
 	/// </summary>
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
+	[SyncPriority(140)]
 	public class PayloadSyncer : NetworkBehaviour, ISim200ms
 	{
 		private const int Reliable = (int)PacketSendMode.Reliable;

@@ -13,6 +13,7 @@ namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
     [FixedInterestGroup]
+    [SyncPriority(180)]
     public class PrintingPodSyncer : NetworkBehaviour
     {
         public static PrintingPodSyncer? Instance { get; private set; }

@@ -9,6 +9,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	// "Analyze" on geysers. Sent to everyone, because the Geotuner lists analyzed geysers that are out of view.
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
+	[SyncPriority(0)]
 	public class StudyableSyncer : NetworkBehaviour
 	{
 		[MyCmpGet]

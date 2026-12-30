@@ -18,6 +18,7 @@ namespace ONI_Together.Networking.OxySync.Building
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
 	[OxyReconSource("Buildings")]
+	[SyncPriority(250)]
 	public class BuildingLifecycleSyncer : NetworkBehaviour
 	{
 		private const float RebuildDelay = 0.05f;

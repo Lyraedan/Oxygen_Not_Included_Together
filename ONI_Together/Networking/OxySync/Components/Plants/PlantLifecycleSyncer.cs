@@ -18,6 +18,7 @@ namespace ONI_Together.Networking.OxySync.Components
     [SkipSaveFileSerialization]
     [FixedInterestGroup]
     [OxyReconSource("Plants")]
+    [SyncPriority(250)]
     public class PlantLifecycleSyncer : NetworkBehaviour
     {
         public static PlantLifecycleSyncer Instance { get; private set; }

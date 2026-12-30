@@ -6,6 +6,7 @@ using UnityEngine;
 namespace ONI_Together.Networking.OxySync.StateMachines
 {
     [SkipSaveFileSerialization]
+    [SyncPriority(0)]
     public class RustDeoxidizerStateSyncer : StateMachineSyncer
     {
         private RustDeoxidizer _rustDeoxidizer;

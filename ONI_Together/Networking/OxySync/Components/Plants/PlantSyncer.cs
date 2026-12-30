@@ -14,6 +14,7 @@ using UnityEngine;
 namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
+    [SyncPriority(0)]
     public class PlantSyncer : NetworkBehaviour, IIntervalTickable
     {
         private static readonly int StateBlobHash = nameof(_stateBlob).GetHashCode();

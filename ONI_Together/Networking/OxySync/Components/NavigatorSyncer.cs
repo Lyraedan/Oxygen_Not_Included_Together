@@ -2,6 +2,7 @@ using System;
 using KSerialization;
 using ONI_Together.Networking.Components;
 using ONI_Together.Networking.OxySync.Codecs.Navigation;
+using ONI_Together.Networking.Transport;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -11,19 +12,30 @@ namespace ONI_Together.Networking.OxySync.Components
 {
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
+	[SyncPriority(350)]
 	public class NavigatorSyncer : NetworkBehaviour
 	{
 		private const float TransitionHeartbeatSeconds = 1f;
-		private const float IdleHeartbeatSeconds = 3f;
+		private const float IdleHeartbeatSeconds = 5f;
+		private const float KeyframeRepairSeconds = 10f;
 		private const float PositionPublishEpsilon = 0.02f;
-		private const float DriftRepairThreshold = 4f;
+		private const float TeleportSnapDistance = 8f;
+		private const float CatchUpStartLag = 0.08f;
+		private const float CatchUpMaxBoost = 2.5f;
+		private const float StoppedCatchUpSpeed = 8f;
 		private const float ExternalAnimationGraceSeconds = 0.25f;
 		private const int PlaybackBufferBaseMs = 0;
 
 		private static readonly int StateBlobHash = nameof(_stateBlob).GetHashCode();
+		private static readonly int KeyframeBlobHash = nameof(_keyframeBlob).GetHashCode();
 
-		[SyncVar(Hook = nameof(OnStateBlobChanged), SendMode = (int)PacketSendMode.ReliableImmediate)]
+		// Motion/transition stream is self-contained and latest-wins: never put it on the reliable queue.
+		[SyncVar(Hook = nameof(OnStateBlobChanged), SendMode = (int)PacketSendMode.UnreliableNoDelay)]
 		private byte[] _stateBlob = Array.Empty<byte>();
+
+		// Low-frequency reliable keyframe for joins, repairs, and stop/pause/nav/facing changes.
+		[SyncVar(Hook = nameof(OnKeyframeBlobChanged), SendMode = (int)PacketSendMode.ReliableImmediate)]
+		private byte[] _keyframeBlob = Array.Empty<byte>();
 
 		private Navigator _navigator;
 		private TransitionDriver _driver;
@@ -33,7 +45,9 @@ namespace ONI_Together.Networking.OxySync.Components
 		private int _revision;
 		private NavigatorStateData _lastPublished;
 		private bool _hasLastPublished;
-		private long _lastPublishHostMs;
+		private long _nextHeartbeatHostMs;
+		private long _lastKeyframeHostMs;
+		private bool _keyframePending;
 		private bool _hostTransitionActive;
 		private Navigator.ActiveTransition _hostTransitionObject;
 		private int _hostTransitionStartCell;
@@ -77,6 +91,10 @@ namespace ONI_Together.Networking.OxySync.Components
 		private float _lastExternalAnimationTime = -10f;
 		private Vector3 _stoppedTargetPosition;
 		private bool _hasStoppedTarget;
+		private bool _hasHostAnchor;
+		private Vector3 _hostAnchorPosition;
+		private long _hostAnchorHostMs;
+		private float _localCatchUpBoost = 1f;
 
 		private float _clockOffsetMs;
 		private float _jitterEstimateMs;
@@ -127,11 +145,26 @@ namespace ONI_Together.Networking.OxySync.Components
 		public override void OnSpawn()
 		{
 			using var _ = Profiler.Scope();
-			base.OnSpawn();
 			InterestGroup = -1;
+			base.OnSpawn();
 			SyncInterval = 0.05f;
 			EnsureCached();
 			NavigatorReconciliationSyncer.Instance?.Register(this);
+		}
+
+		internal bool HasAuthoritativeState => _hasAuthoritativeState;
+		internal int LastRevision => _lastRevision;
+		internal byte LocalPlaybackState => _localState;
+		internal float CatchUpBoost => _localCatchUpBoost;
+		internal bool TryGetAuthoritativeCell(out int cell)
+		{
+			if (!_hasAuthoritativeState)
+			{
+				cell = -1;
+				return false;
+			}
+			cell = _authoritativeState.Cell;
+			return true;
 		}
 
 		public override void OnCleanUp()
@@ -198,6 +231,7 @@ namespace ONI_Together.Networking.OxySync.Components
 			if (_navigator == null || !MultiplayerSession.InActiveSession)
 				return;
 
+			TryFlushPendingKeyframe();
 			bool moving = _navigator.smi != null && _navigator.IsMoving() && _driver != null && _driver.GetTransition != null;
 			if (moving)
 			{
@@ -347,25 +381,78 @@ namespace ONI_Together.Networking.OxySync.Components
 
 			var state = BuildHostState(netId);
 			long now = NowHostMs();
-			bool changed = !_hasLastPublished || !SamePublishedState(_lastPublished, state);
-			bool heartbeat = now - _lastPublishHostMs >= (long)((state.State == NavigatorSyncStateKind.Moving
-				? TransitionHeartbeatSeconds
-				: IdleHeartbeatSeconds) * 1000f);
+			bool hadPrevious = _hasLastPublished;
+			bool changed = !hadPrevious || !SamePublishedState(_lastPublished, state);
+			bool heartbeat = hadPrevious && now >= _nextHeartbeatHostMs;
 			if (!force && !changed && !heartbeat)
 				return;
 
+			bool stable = !hadPrevious || IsStableStateChange(_lastPublished, state) || stableChange;
 			_revision++;
 			state.Revision = _revision;
 			state.Position = _navigator.transform.position;
 			state.Cell = Grid.PosToCell(state.Position);
 			state.AnchorHostTimeMs = now;
-			_stateBlob = NavigatorStateCodec.EncodeState(state);
+			byte[] blob = NavigatorStateCodec.EncodeState(state);
+			_stateBlob = blob;
 			_lastPublished = state;
 			_hasLastPublished = true;
-			_lastPublishHostMs = now;
-			MarkSyncVarAsDirty(StateBlobHash);
 
-			NavigatorReconciliationSyncer.Instance?.NotifyNavigatorChanged(this, stableChange);
+			double heartbeatSeconds = state.State == NavigatorSyncStateKind.Moving
+				? TransitionHeartbeatSeconds
+				: IdleHeartbeatSeconds;
+			long heartbeatMs = (long)(heartbeatSeconds * 1000.0);
+			long phaseMs = hadPrevious ? 0L : (long)((uint)(netId * 397) % (uint)Math.Max(1L, heartbeatMs));
+			_nextHeartbeatHostMs = now + heartbeatMs + phaseMs;
+			MarkSyncVarAsDirty(StateBlobHash);
+			NavigatorSyncDiagnostics.RecordMotionPublish(heartbeat && !changed);
+
+			bool keyframeDue = stable || now - _lastKeyframeHostMs >= (long)(KeyframeRepairSeconds * 1000f);
+			if (keyframeDue)
+			{
+				if (!NetworkCongestion.HasCongestedHostClient())
+					SendHostKeyframe(state, now);
+				else
+				{
+					_keyframePending = true;
+					NavigatorSyncDiagnostics.RecordKeyframeDeferred();
+				}
+			}
+
+			NavigatorReconciliationSyncer.Instance?.NotifyNavigatorChanged(this, stable);
+		}
+
+		private static bool IsStableStateChange(in NavigatorStateData previous, in NavigatorStateData current)
+		{
+			return previous.State != current.State
+				|| previous.NavType != current.NavType
+				|| previous.Facing != current.Facing
+				|| (!previous.HasTransition && current.HasTransition);
+		}
+
+		private void SendHostKeyframe(NavigatorStateData state, long now)
+		{
+			_keyframeBlob = NavigatorStateCodec.EncodeState(state);
+			_lastKeyframeHostMs = now;
+			_keyframePending = false;
+			MarkSyncVarAsDirty(KeyframeBlobHash);
+			NavigatorSyncDiagnostics.RecordKeyframeSent();
+		}
+
+		private void TryFlushPendingKeyframe()
+		{
+			if (!_keyframePending || !_hasLastPublished)
+				return;
+			if (NetworkCongestion.HasCongestedHostClient())
+				return;
+			long now = NowHostMs();
+			var state = _lastPublished;
+			state.Revision = _revision;
+			state.Position = _navigator.transform.position;
+			state.Cell = Grid.PosToCell(state.Position);
+			state.AnchorHostTimeMs = now;
+			SendHostKeyframe(state, now);
+			NavigatorSyncDiagnostics.RecordKeyframeFlushed();
 		}
 
 		private static bool SamePublishedState(in NavigatorStateData a, in NavigatorStateData b)
@@ -446,17 +533,27 @@ namespace ONI_Together.Networking.OxySync.Components
 
 		public override void ApplySyncVar(int fieldHash, object value, long timestamp = 0)
 		{
-			if (fieldHash == StateBlobHash)
+			if (fieldHash == StateBlobHash || fieldHash == KeyframeBlobHash)
 				_pendingPacketTimestamp = timestamp;
 			base.ApplySyncVar(fieldHash, value, timestamp);
 		}
 
 		private void OnStateBlobChanged(byte[] oldValue, byte[] newValue)
 		{
+			OnReplicatedStateBlobChanged(newValue);
+		}
+
+		private void OnKeyframeBlobChanged(byte[] oldValue, byte[] newValue)
+		{
+			OnReplicatedStateBlobChanged(newValue);
+		}
+
+		private void OnReplicatedStateBlobChanged(byte[] blob)
+		{
 			using var _ = Profiler.Scope();
 			if (MultiplayerSession.IsHost || !MultiplayerSession.InActiveSession)
 				return;
-			if (!NavigatorStateCodec.TryDecodeState(newValue, out var state))
+			if (!NavigatorStateCodec.TryDecodeState(blob, out var state))
 				return;
 			long timestamp = _pendingPacketTimestamp != 0 ? _pendingPacketTimestamp : NowHostMs();
 			_pendingPacketTimestamp = 0;
@@ -490,12 +587,15 @@ namespace ONI_Together.Networking.OxySync.Components
 			if (state.State == NavigatorSyncStateKind.Paused)
 			{
 				_hasStoppedTarget = false;
+				_hasHostAnchor = false;
 				if (newTransition && state.HasTransition)
 				{
 					bool allowElapsed = !hadState;
-					InitializeLocalTransition(state, state.TransitionStartPosition, EstimateElapsedSeconds(state, allowElapsed));
+					InitializeLocalTransition(state, state.Position, EstimateElapsedSeconds(state, allowElapsed));
 					ApplyLocalTransitionAnimation(state, allowElapsed);
 				}
+				if (!hadState || previous.State != NavigatorSyncStateKind.Paused)
+					ApplyPosition(state.Position);
 				_localState = NavigatorSyncStateKind.Paused;
 				return;
 			}
@@ -512,34 +612,34 @@ namespace ONI_Together.Networking.OxySync.Components
 						&& _localState == NavigatorSyncStateKind.Moving
 						&& _localHasTransition;
 					bool allowElapsed = !hadState && !bridgeContinuousMotion;
-					if (bridgeContinuousMotion)
-					{
-						InitializeLocalTransition(state, _navigator.transform.position, 0f);
-					}
-					else
-					{
-						InitializeLocalTransition(state, state.TransitionStartPosition, EstimateElapsedSeconds(state, allowElapsed));
-					}
+					Vector3 startPosition = bridgeContinuousMotion
+						? _navigator.transform.position
+						: state.Position;
+					InitializeLocalTransition(state, startPosition, 0f);
 					_localState = NavigatorSyncStateKind.Moving;
 					_hasStoppedTarget = false;
+					_localCatchUpBoost = 1f;
 					ApplyLocalTransitionAnimation(state, allowElapsed);
+					UpdateHostAnchor(state);
 					return;
 				}
 
 				_localState = NavigatorSyncStateKind.Moving;
-				if (_localLooping)
+				if (Time.timeScale <= 0f)
 				{
-					Vector3 predicted = ComputeLocalPosition();
-					float error = Vector3.Distance(predicted, state.Position);
-					if (error > DriftRepairThreshold)
+					_localTransitionStart = state.Position;
+					_localElapsedSeconds = 0f;
+					ApplyPosition(state.Position);
+				}
+				else
+				{
+					UpdateHostAnchor(state);
+					if (Vector3.Distance(_navigator.transform.position, state.Position) > TeleportSnapDistance)
 					{
 						_localTransitionStart = state.Position;
 						_localElapsedSeconds = 0f;
+						ApplyPosition(state.Position);
 					}
-				}
-				else if (Vector3.Distance(_navigator.transform.position, state.Position) > DriftRepairThreshold)
-				{
-					ApplyPosition(state.Position);
 				}
 				return;
 			}
@@ -550,8 +650,10 @@ namespace ONI_Together.Networking.OxySync.Components
 			_localState = NavigatorSyncStateKind.Stopped;
 			_localHasTransition = false;
 			_localElapsedSeconds = 0f;
-			if (!hadState || previous.State != NavigatorSyncStateKind.Stopped
-				|| Vector3.Distance(_navigator.transform.position, state.Position) > 2f)
+			_hasHostAnchor = false;
+			_localCatchUpBoost = 1f;
+			if (!hadState || Time.timeScale <= 0f
+				|| Vector3.Distance(_navigator.transform.position, state.Position) > TeleportSnapDistance)
 			{
 				ApplyPosition(state.Position);
 				_hasStoppedTarget = false;
@@ -563,6 +665,18 @@ namespace ONI_Together.Networking.OxySync.Components
 			}
 			if (stoppedChanged)
 				ApplyIdleAnimation(state);
+		}
+
+		private void UpdateHostAnchor(in NavigatorStateData state)
+		{
+			if (!_localLooping || state.AnchorHostTimeMs <= 0)
+			{
+				_hasHostAnchor = false;
+				return;
+			}
+			_hasHostAnchor = true;
+			_hostAnchorPosition = state.Position;
+			_hostAnchorHostMs = state.AnchorHostTimeMs;
 		}
 
 		private void InitializeLocalTransition(in NavigatorStateData state, Vector3 startPosition, float initialElapsedSeconds)
@@ -640,6 +754,7 @@ namespace ONI_Together.Networking.OxySync.Components
 				{
 					_requestStateTimer = 0f;
 					_requestStateAttempts++;
+					NavigatorSyncDiagnostics.RecordStateRequestSent();
 					CallCommand(nameof(CmdRequestState), MultiplayerSession.LocalUserID);
 				}
 				return;
@@ -647,7 +762,19 @@ namespace ONI_Together.Networking.OxySync.Components
 
 			if (_localState == NavigatorSyncStateKind.Moving && _localHasTransition)
 			{
-				_localElapsedSeconds += Time.deltaTime;
+				float desiredBoost = 1f;
+				if (_localLooping && _hasHostAnchor)
+				{
+					Vector3 hostNow = ComputeHostAnchorPositionNow();
+					Vector3 localNow = _navigator.transform.position;
+					float localRemaining = Vector3.Distance(localNow, _localTransitionTarget);
+					float hostRemaining = Vector3.Distance(hostNow, _localTransitionTarget);
+					float lag = localRemaining - hostRemaining;
+					if (lag > CatchUpStartLag)
+						desiredBoost = Mathf.Clamp(1f + lag * 3f, 1f, CatchUpMaxBoost);
+				}
+				_localCatchUpBoost = Mathf.MoveTowards(_localCatchUpBoost, desiredBoost, Time.deltaTime * 4f);
+				_localElapsedSeconds += Time.deltaTime * _localCatchUpBoost;
 				Vector3 target = _localLooping ? ComputeLocalPosition() : _localTransitionStart;
 				target.z = Grid.GetLayerZ((Grid.SceneLayer)_localSceneLayer);
 				ApplyPosition(target);
@@ -657,38 +784,57 @@ namespace ONI_Together.Networking.OxySync.Components
 				Vector3 current = _navigator.transform.position;
 				if ((current - _stoppedTargetPosition).sqrMagnitude > 0.000001f)
 				{
-					float alpha = 1f - Mathf.Exp(-25f * Time.deltaTime);
-					ApplyPosition(Vector3.Lerp(current, _stoppedTargetPosition, alpha));
+					float step = Mathf.Max(StoppedCatchUpSpeed, _localSpeed * 2f) * Time.deltaTime;
+					ApplyPosition(Vector3.MoveTowards(current, _stoppedTargetPosition, step));
 				}
 			}
 		}
 
-		[Command(SendMode = (int)PacketSendMode.Reliable)]
+		[Command(SendMode = (int)PacketSendMode.UnreliableNoDelay)]
 		private void CmdRequestState(ulong requesterId)
 		{
 			using var _ = Profiler.Scope();
-			if (!isServer || requesterId == 0 || !MultiplayerSession.ConnectedPlayers.ContainsKey(requesterId))
+			if (!isServer || requesterId == 0)
 				return;
+			if (!MultiplayerSession.ConnectedPlayers.TryGetValue(requesterId, out var player) || player?.Connection == null)
+				return;
+			if (NetworkCongestion.ShouldDeferReliable(player.Connection))
+			{
+				NavigatorSyncDiagnostics.RecordStateRequestDeferred();
+				return;
+			}
 			OxySyncManager.SendFullStateForEntityToPlayer(requesterId, NetId);
 		}
 
 		private Vector3 ComputeLocalPosition()
 		{
-			if (_localElapsedSeconds <= 0f)
-				return _localTransitionStart;
-			float distance = _localElapsedSeconds * _localSpeed;
-			Vector3 position = _localTransitionStart;
+			return ComputePositionAlongTransition(_localTransitionStart, _localElapsedSeconds);
+		}
+
+		private Vector3 ComputeHostAnchorPositionNow()
+		{
+			float hostElapsed = Mathf.Max(0f, (EstimatedHostNowMs() - _hostAnchorHostMs) / 1000f)
+				* (Time.timeScale > 0f ? Time.timeScale : 0f);
+			return ComputePositionAlongTransition(_hostAnchorPosition, hostElapsed);
+		}
+
+		private Vector3 ComputePositionAlongTransition(Vector3 start, float elapsedSeconds)
+		{
+			if (elapsedSeconds <= 0f)
+				return start;
+			float distance = elapsedSeconds * _localSpeed;
+			Vector3 position = start;
 			if (_localX > 0)
-				position.x = Mathf.Min(_localTransitionStart.x + distance, _localTransitionTarget.x);
+				position.x = Mathf.Min(start.x + distance, _localTransitionTarget.x);
 			else if (_localX < 0)
-				position.x = Mathf.Max(_localTransitionStart.x - distance, _localTransitionTarget.x);
+				position.x = Mathf.Max(start.x - distance, _localTransitionTarget.x);
 			else
 				position.x = _localTransitionTarget.x;
 
 			if (_localY > 0)
-				position.y = Mathf.Min(_localTransitionStart.y + distance, _localTransitionTarget.y);
+				position.y = Mathf.Min(start.y + distance, _localTransitionTarget.y);
 			else if (_localY < 0)
-				position.y = Mathf.Max(_localTransitionStart.y - distance, _localTransitionTarget.y);
+				position.y = Mathf.Max(start.y - distance, _localTransitionTarget.y);
 			else
 				position.y = _localTransitionTarget.y;
 			return position;
@@ -928,6 +1074,10 @@ namespace ONI_Together.Networking.OxySync.Components
 			_lastExternalAnimationTime = -10f;
 			_stoppedTargetPosition = default;
 			_hasStoppedTarget = false;
+			_hasHostAnchor = false;
+			_hostAnchorPosition = default;
+			_hostAnchorHostMs = 0;
+			_localCatchUpBoost = 1f;
 			_clockOffsetMs = 0f;
 			_jitterEstimateMs = 0f;
 			_hasClockOffset = false;

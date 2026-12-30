@@ -13,6 +13,7 @@ namespace ONI_Together.Networking.Rockets
 	/// </summary>
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
+	[SyncPriority(170)]
 	public class StarmapSyncer : NetworkBehaviour, IRender200ms
 	{
 		private const int Reliable = (int)PacketSendMode.Reliable;

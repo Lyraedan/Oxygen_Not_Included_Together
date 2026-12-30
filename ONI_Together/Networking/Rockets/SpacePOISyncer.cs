@@ -17,6 +17,7 @@ namespace ONI_Together.Networking.Rockets
 	/// </summary>
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
+	[SyncPriority(130)]
 	public class SpacePOISyncer : NetworkBehaviour, ISim1000ms
 	{
 		[SyncVar(Hook = nameof(OnHostCapacity), SendMode = (int)PacketSendMode.Reliable)]

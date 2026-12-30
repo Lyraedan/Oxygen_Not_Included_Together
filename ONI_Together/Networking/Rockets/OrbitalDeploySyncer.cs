@@ -12,6 +12,7 @@ namespace ONI_Together.Networking.Rockets
 	/// </summary>
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
+	[SyncPriority(140)]
 	public class OrbitalDeploySyncer : NetworkBehaviour, ISim1000ms
 	{
 		[SyncVar(Hook = nameof(OnHostAutoDeploy), SendMode = (int)PacketSendMode.Reliable)]

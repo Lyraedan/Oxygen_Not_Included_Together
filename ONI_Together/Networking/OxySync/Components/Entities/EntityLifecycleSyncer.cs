@@ -19,6 +19,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
 	[OxyReconSource("Entities")]
+	[SyncPriority(250)]
 	public class EntityLifecycleSyncer : NetworkBehaviour
 	{
 		public static EntityLifecycleSyncer Instance { get; private set; }

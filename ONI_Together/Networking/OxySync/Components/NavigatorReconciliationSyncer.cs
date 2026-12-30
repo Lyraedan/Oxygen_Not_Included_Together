@@ -4,6 +4,7 @@ using KSerialization;
 using ONI_Together.DebugTools;
 using ONI_Together.Networking.OxySync.Codecs.Navigation;
 using ONI_Together.Networking.OxySync.OxyRecon;
+using ONI_Together.Networking.Transport;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -14,6 +15,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
 	[OxyReconSource("Navigators")]
+	[SyncPriority(300)]
 	public class NavigatorReconciliationSyncer : NetworkBehaviour
 	{
 		public static NavigatorReconciliationSyncer Instance { get; private set; }
@@ -23,11 +25,14 @@ namespace ONI_Together.Networking.OxySync.Components
 		private const float HostLiveRefreshInterval = 0.5f;
 		private const float HostSweepInterval = 30f;
 		private const float HostMinManifestInterval = 0.25f;
-		private const float ManifestPublishInterval = 5f;
-		private const float ClientManifestInitialDelay = 2f;
+		private const float ManifestPublishInterval = 10f;
+		private const float ClientManifestInitialDelay = 1f;
 		private const float ClientManifestRetryInterval = 2f;
-		private const float ClientManifestRefreshInterval = 10f;
+		private const float ClientManifestRefreshInterval = 20f;
 		private const float RegionRequestThrottle = 1f;
+		private const float ChunkSnapshotRequestThrottle = 0.5f;
+		private const int MaxChunkSnapshotRequestsPerBatch = 8;
+		private const int MaxChunkSnapshotRequestsPerCommand = 16;
 		private const int MaxManifestBlobBytes = 800;
 		private const int MaxSnapshotBlobBytes = 800;
 
@@ -56,7 +61,16 @@ namespace ONI_Together.Networking.OxySync.Components
 		private byte[] _pendingWorldManifestBlob;
 		private readonly List<int> _pendingRegionMismatchWorlds = new List<int>();
 		private float _lastRegionRequestTime = -10f;
+		private readonly HashSet<long> _pendingChunkSnapshotRequests = new HashSet<long>();
+		private float _lastChunkSnapshotRequestTime = -10f;
+		private bool _clientHasRequestedSnapshotBatch;
+		private float _clientRefreshJitterSeconds;
 		private int _nextChunkSnapshotId = 1;
+
+		internal int RegisteredCount => _registered.Count;
+		internal int PendingClientSnapshotRequestCount => _pendingChunkSnapshotRequests.Count;
+		internal int PendingRegionMismatchCount => _pendingRegionMismatchWorlds.Count;
+		internal IReadOnlyList<NavigatorSyncer> RegisteredNavigators => _registered;
 
 		public override void OnSpawn()
 		{
@@ -67,6 +81,8 @@ namespace ONI_Together.Networking.OxySync.Components
 			SyncInterval = 0.1f;
 			_domain = new NavigatorReconDomain(this);
 			_engine = new ChunkReconciliationEngine<int, NavigatorStateData>(_domain);
+			uint hash = (uint)(MultiplayerSession.LocalUserID * 2654435761u);
+			_clientRefreshJitterSeconds = ((hash >> 10) % 1000) / 1000f * 10f;
 		}
 
 		public override void OnCleanUp()
@@ -76,6 +92,7 @@ namespace ONI_Together.Networking.OxySync.Components
 			_registered.Clear();
 			_byNetId.Clear();
 			_pendingRegionMismatchWorlds.Clear();
+			_pendingChunkSnapshotRequests.Clear();
 			_pendingWorldManifestBlob = null;
 			_engine?.ResetClientState();
 			_engine?.ResetHostState();
@@ -278,8 +295,8 @@ namespace ONI_Together.Networking.OxySync.Components
 				&& (!_hostHasPublishedManifest || _hostManifestTimer >= HostMinManifestInterval);
 			if (shouldPublishNow || _hostManifestTimer >= ManifestPublishInterval)
 			{
-				_hostManifestTimer = 0f;
-				PublishWorldManifest();
+				if (PublishWorldManifest())
+					_hostManifestTimer = 0f;
 			}
 		}
 
@@ -321,20 +338,27 @@ namespace ONI_Together.Networking.OxySync.Components
 			_hostSweepTimer = 0f;
 		}
 
-		private void PublishWorldManifest()
+		private bool PublishWorldManifest()
 		{
 			using var _ = Profiler.Scope();
 			if (!MultiplayerSession.IsHost || _engine == null)
-				return;
+				return false;
 			EnsureHostInitialized();
 			if (!_hostInitialized)
-				return;
+				return false;
+			if (NetworkCongestion.HasCongestedHostClient())
+			{
+				NavigatorSyncDiagnostics.RecordManifestDeferred();
+				return false;
+			}
 
 			_worldManifestBlob = _engine.BuildWorldManifestBlob();
 			MarkSyncVarAsDirty(WorldManifestHash);
 			_forceManifestPublish = false;
 			_hostHasPublishedManifest = true;
 			_hostManifestTimer = 0f;
+			NavigatorSyncDiagnostics.RecordManifestPublished();
+			return true;
 		}
 
 		private void OnWorldManifestChanged(byte[] oldValue, byte[] newValue)
@@ -369,18 +393,23 @@ namespace ONI_Together.Networking.OxySync.Components
 
 			if (!_clientHasManifest && _pendingWorldManifestBlob == null)
 			{
-				float interval = _clientRequestTimer == 0f ? ClientManifestInitialDelay : ClientManifestRetryInterval;
+				float interval = _clientRequestTimer == 0f
+					? ClientManifestInitialDelay
+					: ClientManifestRetryInterval;
 				if (_clientRequestTimer >= interval)
 				{
 					_clientRequestTimer = 0f;
 					_engine?.Diagnostics.RecordWorldManifestRequest();
+					NavigatorSyncDiagnostics.RecordWorldManifestRequestSent();
 					CallCommand(nameof(CmdRequestWorldManifest));
 				}
 			}
-			else if (_clientHasManifest && _clientRequestTimer >= ClientManifestRefreshInterval)
+			else if (_clientHasManifest
+				&& _clientRequestTimer >= ClientManifestRefreshInterval + _clientRefreshJitterSeconds)
 			{
 				_clientRequestTimer = 0f;
 				_engine?.Diagnostics.RecordWorldManifestRequest();
+				NavigatorSyncDiagnostics.RecordWorldManifestRequestSent();
 				CallCommand(nameof(CmdRequestWorldManifest));
 			}
 
@@ -395,6 +424,28 @@ namespace ONI_Together.Networking.OxySync.Components
 				_engine?.Diagnostics.RecordRegionManifestRequest();
 				CallCommand(nameof(CmdRequestRegionManifests), MultiplayerSession.LocalUserID, worlds);
 			}
+
+			if (_pendingChunkSnapshotRequests.Count > 0
+				&& (!_clientHasRequestedSnapshotBatch
+					|| Time.unscaledTime - _lastChunkSnapshotRequestTime >= ChunkSnapshotRequestThrottle))
+			{
+				_lastChunkSnapshotRequestTime = Time.unscaledTime;
+				_clientHasRequestedSnapshotBatch = true;
+				var batch = new List<long>(MaxChunkSnapshotRequestsPerBatch);
+				foreach (long key in _pendingChunkSnapshotRequests)
+				{
+					batch.Add(key);
+					if (batch.Count >= MaxChunkSnapshotRequestsPerBatch)
+						break;
+				}
+				for (int i = 0; i < batch.Count; i++)
+					_pendingChunkSnapshotRequests.Remove(batch[i]);
+				batch.Sort();
+				_engine?.Diagnostics.RecordChunkSnapshotRequest();
+				_engine?.Monitor.MarkSnapshotsRequested(batch);
+				NavigatorSyncDiagnostics.RecordChunkSnapshotBatchRequested(batch.Count);
+				CallCommand(nameof(CmdRequestChunkSnapshots), MultiplayerSession.LocalUserID, batch);
+			}
 		}
 
 		private void ResetClientWorld(int signature)
@@ -405,6 +456,9 @@ namespace ONI_Together.Networking.OxySync.Components
 			_pendingWorldManifestBlob = null;
 			_pendingRegionMismatchWorlds.Clear();
 			_lastRegionRequestTime = -10f;
+			_pendingChunkSnapshotRequests.Clear();
+			_lastChunkSnapshotRequestTime = -10f;
+			_clientHasRequestedSnapshotBatch = false;
 			_engine.ResetClientState();
 		}
 
@@ -450,8 +504,15 @@ namespace ONI_Together.Networking.OxySync.Components
 		private void CmdRequestRegionManifests(ulong requesterId, List<int> worldIds)
 		{
 			using var _ = Profiler.Scope();
-			if (!isServer || worldIds == null || !MultiplayerSession.ConnectedPlayers.ContainsKey(requesterId))
+			if (!isServer || worldIds == null)
 				return;
+			if (!MultiplayerSession.ConnectedPlayers.TryGetValue(requesterId, out var player) || player?.Connection == null)
+				return;
+			if (NetworkCongestion.ShouldDeferReliable(player.Connection))
+			{
+				NavigatorSyncDiagnostics.RecordRegionManifestRequestDeferred();
+				return;
+			}
 			EnsureHostInitialized();
 
 			for (int i = 0; i < worldIds.Count; i++)
@@ -487,8 +548,15 @@ namespace ONI_Together.Networking.OxySync.Components
 		private void CmdRequestChunkManifests(ulong requesterId, List<long> regionKeys)
 		{
 			using var _ = Profiler.Scope();
-			if (!isServer || regionKeys == null || !MultiplayerSession.ConnectedPlayers.ContainsKey(requesterId))
+			if (!isServer || regionKeys == null)
 				return;
+			if (!MultiplayerSession.ConnectedPlayers.TryGetValue(requesterId, out var player) || player?.Connection == null)
+				return;
+			if (NetworkCongestion.ShouldDeferReliable(player.Connection))
+			{
+				NavigatorSyncDiagnostics.RecordChunkManifestRequestDeferred();
+				return;
+			}
 			EnsureHostInitialized();
 
 			var regions = new List<ReconRegionKey>(regionKeys.Count);
@@ -515,10 +583,8 @@ namespace ONI_Together.Networking.OxySync.Components
 			}
 			if (mismatches.Count > 0)
 			{
-				mismatches.Sort();
-				_engine?.Diagnostics.RecordChunkSnapshotRequest();
-				_engine?.Monitor.MarkSnapshotsRequested(mismatches);
-				CallCommand(nameof(CmdRequestChunkSnapshots), MultiplayerSession.LocalUserID, mismatches);
+				for (int i = 0; i < mismatches.Count; i++)
+					_pendingChunkSnapshotRequests.Add(mismatches[i]);
 			}
 		}
 
@@ -526,11 +592,19 @@ namespace ONI_Together.Networking.OxySync.Components
 		private void CmdRequestChunkSnapshots(ulong requesterId, List<long> chunkKeys)
 		{
 			using var _ = Profiler.Scope();
-			if (!isServer || chunkKeys == null || !MultiplayerSession.ConnectedPlayers.ContainsKey(requesterId))
+			if (!isServer || chunkKeys == null)
 				return;
+			if (!MultiplayerSession.ConnectedPlayers.TryGetValue(requesterId, out var player) || player?.Connection == null)
+				return;
+			if (NetworkCongestion.ShouldDeferReliable(player.Connection))
+			{
+				NavigatorSyncDiagnostics.RecordChunkSnapshotRequestDeferred();
+				return;
+			}
 			EnsureHostInitialized();
 
-			for (int i = 0; i < chunkKeys.Count; i++)
+			int count = Math.Min(chunkKeys.Count, MaxChunkSnapshotRequestsPerCommand);
+			for (int i = 0; i < count; i++)
 				SendChunkSnapshotToPlayer(requesterId, ReconChunkKey.FromLong(chunkKeys[i]));
 		}
 
@@ -542,6 +616,14 @@ namespace ONI_Together.Networking.OxySync.Components
 			EnsureHostInitialized();
 			if (!_hostInitialized || playerId == MultiplayerSession.HostUserID)
 				return;
+			if (!MultiplayerSession.ConnectedPlayers.TryGetValue(playerId, out var player)
+				|| player?.Connection == null)
+				return;
+			if (NetworkCongestion.ShouldDeferReliable(player.Connection))
+			{
+				NavigatorSyncDiagnostics.RecordChunkSnapshotRequestDeferred();
+				return;
+			}
 
 			int snapshotId = _nextChunkSnapshotId++;
 			if (_nextChunkSnapshotId <= 0)
@@ -549,6 +631,7 @@ namespace ONI_Together.Networking.OxySync.Components
 
 			RefreshHostRecordsForSnapshot();
 			var packets = _engine.BuildChunkSnapshotPackets(chunk, MaxSnapshotBlobBytes, playerId);
+			NavigatorSyncDiagnostics.RecordChunkSnapshotChunksSent(packets.Count);
 			for (int i = 0; i < packets.Count; i++)
 			{
 				var packet = packets[i];

@@ -16,6 +16,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
 	[OxyReconSource("GroundItems")]
+	[SyncPriority(250)]
 	public class GroundItemLifecycleSyncer : NetworkBehaviour
 	{
 		public static GroundItemLifecycleSyncer Instance { get; private set; }

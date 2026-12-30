@@ -15,6 +15,7 @@ using System.Text;
 namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
+    [SyncPriority(0)]
     public class StatusItemsSyncer : NetworkBehaviour, IIntervalTickable
     {
         public enum StatusRecieverType

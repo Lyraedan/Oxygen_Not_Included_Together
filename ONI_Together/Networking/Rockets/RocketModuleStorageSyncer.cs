@@ -17,6 +17,7 @@ namespace ONI_Together.Networking.Rockets
 	/// </summary>
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
+	[SyncPriority(140)]
 	public class RocketModuleStorageSyncer : NetworkBehaviour, ISim200ms
 	{
 		[MyCmpGet] private Storage storage;

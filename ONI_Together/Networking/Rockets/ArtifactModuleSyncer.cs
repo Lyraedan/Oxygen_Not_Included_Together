@@ -15,6 +15,7 @@ namespace ONI_Together.Networking.Rockets
 	/// </summary>
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
+	[SyncPriority(140)]
 	public class ArtifactModuleSyncer : NetworkBehaviour, ISim1000ms
 	{
 		// before the NetId: a batch applies them in this order, so the NetId's hook sees the prefab that goes with it

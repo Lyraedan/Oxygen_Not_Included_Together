@@ -14,6 +14,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
 	[OxyReconSource("WorldTiles")]
+	[SyncPriority(250)]
 	public class WorldTileLifecycleSyncer : NetworkBehaviour
 	{
 		public static WorldTileLifecycleSyncer Instance { get; private set; }
