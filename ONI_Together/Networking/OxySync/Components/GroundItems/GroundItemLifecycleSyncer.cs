@@ -208,6 +208,7 @@ namespace ONI_Together.Networking.OxySync.Components
 				{
 					var requests = new List<long>(_revealedChunkKeys);
 					_revealedChunkKeys.Clear();
+					_engine.Monitor.MarkSnapshotsRequested(requests);
 					CallCommand(nameof(CmdRequestChunkSnapshots), MultiplayerSession.LocalUserID, requests);
 				}
 			}
@@ -538,6 +539,7 @@ namespace ONI_Together.Networking.OxySync.Components
 			{
 				mismatches.Sort();
 				_engine?.Diagnostics.RecordChunkSnapshotRequest();
+				_engine?.Monitor.MarkSnapshotsRequested(mismatches);
 				CallCommand(nameof(CmdRequestChunkSnapshots), MultiplayerSession.LocalUserID, mismatches);
 			}
 		}
@@ -568,7 +570,7 @@ namespace ONI_Together.Networking.OxySync.Components
 				_nextChunkSnapshotId = 1;
 
 			RefreshHostRecordsForSnapshot();
-			var packets = _engine.BuildChunkSnapshotPackets(chunk, MaxSnapshotBlobBytes);
+			var packets = _engine.BuildChunkSnapshotPackets(chunk, MaxSnapshotBlobBytes, playerId);
 			for (int i = 0; i < packets.Count; i++)
 			{
 				var packet = packets[i];

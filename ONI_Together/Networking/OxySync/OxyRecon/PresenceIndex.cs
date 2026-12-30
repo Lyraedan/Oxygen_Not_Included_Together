@@ -112,6 +112,11 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 			return result;
 		}
 
+		public int GetRecordCountForChunk(ReconChunkKey chunk)
+		{
+			return _chunks.TryGetValue(chunk, out var map) ? map.Count : 0;
+		}
+
 		public ulong GetChunkHash(ReconChunkKey chunk)
 		{
 			if (!_chunks.TryGetValue(chunk, out var map) || map.Count == 0)
