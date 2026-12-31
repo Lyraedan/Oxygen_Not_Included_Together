@@ -97,6 +97,9 @@ namespace ONI_Together
 				go.AddComponent<ONI_Together.Networking.Synchronization.ResourceSyncer>();
 				go.AddComponent<NetIdActivityTracker>();
 				go.AddComponent<DiscordRichPresence>();
+				var germGo = new GameObject("GermSyncer");
+				UnityEngine.Object.DontDestroyOnLoad(germGo);
+				germGo.AddComponent<GermSyncer>();
 				go.AddComponent<SteamPresenceUpdater>();
 				TestHarness.Init(go);
 
