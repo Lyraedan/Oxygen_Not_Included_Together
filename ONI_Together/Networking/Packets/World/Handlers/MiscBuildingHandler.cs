@@ -12,6 +12,11 @@ namespace ONI_Together.Networking.Packets.World.Handlers
 	/// </summary>
 	public class MiscBuildingHandler : IBuildingConfigHandler
 	{
+		public const string ReconstructKey = "ReconstructMaterial";
+		public const string DispenseKey = "DispenseRequest";
+		public const string JoyResponseKey = "JoyResponse";
+		public const string ClusterTargetKey = "ClusterTarget";
+
 		private static readonly int[] _hashes = new int[]
 		{
 			// LogicSwitch
@@ -61,6 +66,14 @@ namespace ONI_Together.Networking.Packets.World.Handlers
 			"SuitMarkerTraversal".GetHashCode(),
 			// FlatTagFilterable (meteor type selection)
 			"FlatTagFilter".GetHashCode(),
+			// Reconstructable (change the material of a finished building)
+			ReconstructKey.GetHashCode(),
+			// PajamaDispenser
+			DispenseKey.GetHashCode(),
+			// Joy response of a duplicant
+			JoyResponseKey.GetHashCode(),
+			// Meteor blaster target on the star map
+			ClusterTargetKey.GetHashCode(),
 		};
 
 		public int[] SupportedConfigHashes => _hashes;
@@ -237,6 +250,34 @@ namespace ONI_Together.Networking.Packets.World.Handlers
 				return true;
 			}
 
+			if (hash == ReconstructKey.GetHashCode())
+				return ApplyReconstruct(go, packet);
+
+			if (hash == DispenseKey.GetHashCode() && go.TryGetComponent<PajamaDispenser>(out var dispenser))
+			{
+				bool requested = packet.Value > 0.5f;
+				if (requested && !dispenser.HasOpenChore())
+					dispenser.OnOrderDispense();
+				else if (!requested && dispenser.HasOpenChore())
+					dispenser.OnCancelDispense();
+				return true;
+			}
+
+			if (hash == JoyResponseKey.GetHashCode() && go.TryGetComponent<WearableAccessorizer>(out var accessorizer))
+			{
+				accessorizer.SetJoyResponseId(string.IsNullOrEmpty(packet.StringValue) ? Option.None : Option.Some(packet.StringValue));
+				return true;
+			}
+
+			if (hash == ClusterTargetKey.GetHashCode() && go.TryGetComponent<EntityClusterDestinationSelector>(out var blaster))
+			{
+				var location = new AxialI((int)packet.Value, packet.SliderIndex);
+				if (ClusterGrid.Instance == null || !ClusterGrid.Instance.IsValidCell(location))
+					return false;
+				blaster.SetDestination(location);
+				return true;
+			}
+
 			// IceMachine element selection
 			var iceMachine = go.GetComponent<IceMachine>();
 			if (iceMachine != null && hash == "IceMachineElement".GetHashCode())
@@ -357,6 +398,20 @@ namespace ONI_Together.Networking.Packets.World.Handlers
 			}
 
 			return false;
+		}
+
+		private static bool ApplyReconstruct(GameObject go, BuildingConfigPacket packet)
+		{
+			bool requested = packet.Value > 0.5f;
+			var material = new Tag(packet.StringValue);
+			if (!go.TryGetComponent<Reconstructable>(out var building) || (requested && Assets.GetPrefab(material) == null))
+				return false;
+			// The game's method is a toggle, two players would cancel each other.
+			if (building.ReconstructRequested != requested)
+				building.RequestReconstruct(material);
+			// Refreshes the button in an open material tab.
+			go.Trigger((int)GameHashes.CancelReconstruct);
+			return true;
 		}
 	}
 }
