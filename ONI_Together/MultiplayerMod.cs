@@ -89,6 +89,9 @@ namespace ONI_Together
         AddPersistentObjectWithComponent<RadiationSyncer>("RadiationSyncer");
 				go.AddComponent<ConduitFlowSyncer>();
 				go.AddComponent<AnimSyncCoordinator>();
+				var radboltGo = new GameObject("RadboltSyncer");
+				UnityEngine.Object.DontDestroyOnLoad(radboltGo);
+				radboltGo.AddComponent<RadboltSyncer>();
 				go.AddComponent<AnimResyncRequester>();
 				AddPersistentObjectWithComponent<SkinSyncer>("SkinSyncer");
 				go.AddComponent<BulkPacketMonitor>();
