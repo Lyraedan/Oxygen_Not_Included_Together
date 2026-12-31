@@ -875,6 +875,7 @@ namespace ONI_Together.DebugTools
             ImGui.Text($"Recon requests deferred: region {NavigatorSyncDiagnostics.RegionManifestRequestsDeferred} | chunk manifest {NavigatorSyncDiagnostics.ChunkManifestRequestsDeferred} | snapshot {NavigatorSyncDiagnostics.ChunkSnapshotRequestsDeferred}");
             ImGui.Text($"Client snapshot batches: {NavigatorSyncDiagnostics.ChunkSnapshotBatchesRequested} ({NavigatorSyncDiagnostics.ChunkSnapshotChunksRequested} chunks) | host snapshot parts sent: {NavigatorSyncDiagnostics.ChunkSnapshotChunksSent}");
             ImGui.Text($"Client world manifest requests sent: {NavigatorSyncDiagnostics.WorldManifestRequestsSent}");
+            ImGui.Text($"Movement: target wait {NavigatorSyncDiagnostics.TargetWaitSeconds:F2}s | early arrivals {NavigatorSyncDiagnostics.EarlyArrivals} | non-bridged corrections {NavigatorSyncDiagnostics.NonBridgedCorrections} | catch-up activations {NavigatorSyncDiagnostics.CatchUpActivations} | max boost {NavigatorSyncDiagnostics.CatchUpMaxBoost:F2}");
             DrawNavigatorSyncDiagnosticsTable();
         }
 

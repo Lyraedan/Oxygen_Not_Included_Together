@@ -20,8 +20,12 @@ namespace ONI_Together.Networking.OxySync.Components
 		private const float KeyframeRepairSeconds = 10f;
 		private const float PositionPublishEpsilon = 0.02f;
 		private const float TeleportSnapDistance = 8f;
-		private const float CatchUpStartLag = 0.08f;
+		private const float ClientPlaybackDelaySeconds = 0.12f;
+		private const float CatchUpStartError = 0.35f;
+		private const float CatchUpStopError = 0.12f;
+		private const float CatchUpGain = 2f;
 		private const float CatchUpMaxBoost = 2.5f;
+		private const float PositionCorrectionSpeed = 8f;
 		private const float StoppedCatchUpSpeed = 8f;
 		private const float ExternalAnimationGraceSeconds = 0.25f;
 		private const int PlaybackBufferBaseMs = 0;
@@ -95,6 +99,9 @@ namespace ONI_Together.Networking.OxySync.Components
 		private Vector3 _hostAnchorPosition;
 		private long _hostAnchorHostMs;
 		private float _localCatchUpBoost = 1f;
+		private bool _catchUpActive;
+		private Vector3 _positionCorrectionOffset;
+		private bool _reportedEarlyArrival;
 
 		private float _clockOffsetMs;
 		private float _jitterEstimateMs;
@@ -588,6 +595,8 @@ namespace ONI_Together.Networking.OxySync.Components
 			{
 				_hasStoppedTarget = false;
 				_hasHostAnchor = false;
+				_catchUpActive = false;
+				_positionCorrectionOffset = Vector3.zero;
 				if (newTransition && state.HasTransition)
 				{
 					bool allowElapsed = !hadState;
@@ -615,10 +624,25 @@ namespace ONI_Together.Networking.OxySync.Components
 					Vector3 startPosition = bridgeContinuousMotion
 						? _navigator.transform.position
 						: state.Position;
-					InitializeLocalTransition(state, startPosition, 0f);
+					float initialElapsed = bridgeContinuousMotion ? 0f : -ClientPlaybackDelaySeconds;
+					Vector3 correctionOffset = Vector3.zero;
+					if (!bridgeContinuousMotion && hadState && Time.timeScale > 0f)
+					{
+						Vector3 localPosition = _navigator.transform.position;
+						Vector3 offset = localPosition - startPosition;
+						if (offset.sqrMagnitude > 0.0025f && offset.sqrMagnitude <= TeleportSnapDistance * TeleportSnapDistance)
+						{
+							correctionOffset = offset;
+							NavigatorSyncDiagnostics.RecordNonBridgedCorrection();
+						}
+					}
+					InitializeLocalTransition(state, startPosition, initialElapsed);
+					_positionCorrectionOffset = correctionOffset;
 					_localState = NavigatorSyncStateKind.Moving;
 					_hasStoppedTarget = false;
 					_localCatchUpBoost = 1f;
+					_catchUpActive = false;
+					_reportedEarlyArrival = false;
 					ApplyLocalTransitionAnimation(state, allowElapsed);
 					UpdateHostAnchor(state);
 					return;
@@ -629,6 +653,7 @@ namespace ONI_Together.Networking.OxySync.Components
 				{
 					_localTransitionStart = state.Position;
 					_localElapsedSeconds = 0f;
+					_positionCorrectionOffset = Vector3.zero;
 					ApplyPosition(state.Position);
 				}
 				else
@@ -638,6 +663,7 @@ namespace ONI_Together.Networking.OxySync.Components
 					{
 						_localTransitionStart = state.Position;
 						_localElapsedSeconds = 0f;
+						_positionCorrectionOffset = Vector3.zero;
 						ApplyPosition(state.Position);
 					}
 				}
@@ -652,6 +678,9 @@ namespace ONI_Together.Networking.OxySync.Components
 			_localElapsedSeconds = 0f;
 			_hasHostAnchor = false;
 			_localCatchUpBoost = 1f;
+			_catchUpActive = false;
+			_positionCorrectionOffset = Vector3.zero;
+			_reportedEarlyArrival = false;
 			if (!hadState || Time.timeScale <= 0f
 				|| Vector3.Distance(_navigator.transform.position, state.Position) > TeleportSnapDistance)
 			{
@@ -688,7 +717,7 @@ namespace ONI_Together.Networking.OxySync.Components
 			_localSpeed = state.Speed;
 			_localTransitionStart = startPosition;
 			_localTransitionTarget = state.TargetPosition;
-			_localElapsedSeconds = Mathf.Max(0f, initialElapsedSeconds);
+			_localElapsedSeconds = initialElapsedSeconds;
 			if (_localLooping && _localSpeed > 0f)
 			{
 				float duration = Vector3.Distance(_localTransitionStart, _localTransitionTarget) / _localSpeed;
@@ -763,21 +792,59 @@ namespace ONI_Together.Networking.OxySync.Components
 			if (_localState == NavigatorSyncStateKind.Moving && _localHasTransition)
 			{
 				float desiredBoost = 1f;
-				if (_localLooping && _hasHostAnchor)
+				if (_localLooping && _hasHostAnchor && Time.timeScale > 0f)
 				{
 					Vector3 hostNow = ComputeHostAnchorPositionNow();
-					Vector3 localNow = _navigator.transform.position;
-					float localRemaining = Vector3.Distance(localNow, _localTransitionTarget);
+					float localRemaining = Vector3.Distance(_navigator.transform.position, _localTransitionTarget);
 					float hostRemaining = Vector3.Distance(hostNow, _localTransitionTarget);
-					float lag = localRemaining - hostRemaining;
-					if (lag > CatchUpStartLag)
-						desiredBoost = Mathf.Clamp(1f + lag * 3f, 1f, CatchUpMaxBoost);
+					float delayDistance = ClientPlaybackDelaySeconds * Time.timeScale * _localSpeed;
+					float targetRemaining = hostRemaining + delayDistance;
+					float error = localRemaining - targetRemaining;
+					if (!_catchUpActive)
+					{
+						if (error > CatchUpStartError)
+						{
+							_catchUpActive = true;
+							NavigatorSyncDiagnostics.RecordCatchUpActivation();
+						}
+					}
+					else if (error < CatchUpStopError)
+					{
+						_catchUpActive = false;
+					}
+					if (_catchUpActive)
+					{
+						desiredBoost = Mathf.Clamp(1f + error * CatchUpGain, 1f, CatchUpMaxBoost);
+						if (targetRemaining > 0.01f)
+							desiredBoost = Mathf.Min(desiredBoost, localRemaining / targetRemaining);
+					}
+					NavigatorSyncDiagnostics.RecordCatchUpSample(_localCatchUpBoost);
 				}
 				_localCatchUpBoost = Mathf.MoveTowards(_localCatchUpBoost, desiredBoost, Time.deltaTime * 4f);
 				_localElapsedSeconds += Time.deltaTime * _localCatchUpBoost;
 				Vector3 target = _localLooping ? ComputeLocalPosition() : _localTransitionStart;
+				target += _positionCorrectionOffset;
+				_positionCorrectionOffset = Vector3.MoveTowards(_positionCorrectionOffset, Vector3.zero, PositionCorrectionSpeed * Time.deltaTime);
 				target.z = Grid.GetLayerZ((Grid.SceneLayer)_localSceneLayer);
 				ApplyPosition(target);
+
+				if (_localLooping)
+				{
+					float remaining = Vector3.Distance(ComputeLocalPosition(), _localTransitionTarget);
+					if (remaining <= 0.02f)
+					{
+						NavigatorSyncDiagnostics.RecordTargetWait(Time.deltaTime);
+						if (!_reportedEarlyArrival && _hasHostAnchor)
+						{
+							float hostRemaining = Vector3.Distance(ComputeHostAnchorPositionNow(), _localTransitionTarget);
+							if (hostRemaining > 0.15f)
+							{
+								_reportedEarlyArrival = true;
+								NavigatorSyncDiagnostics.RecordEarlyArrival();
+							}
+						}
+					}
+				}
 			}
 			else if (_localState == NavigatorSyncStateKind.Stopped && _hasStoppedTarget)
 			{
@@ -1078,6 +1145,9 @@ namespace ONI_Together.Networking.OxySync.Components
 			_hostAnchorPosition = default;
 			_hostAnchorHostMs = 0;
 			_localCatchUpBoost = 1f;
+			_catchUpActive = false;
+			_positionCorrectionOffset = Vector3.zero;
+			_reportedEarlyArrival = false;
 			_clockOffsetMs = 0f;
 			_jitterEstimateMs = 0f;
 			_hasClockOffset = false;

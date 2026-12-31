@@ -18,6 +18,11 @@ namespace ONI_Together.Networking.OxySync
 		internal static long ChunkSnapshotChunksRequested { get; private set; }
 		internal static long ChunkSnapshotChunksSent { get; private set; }
 		internal static long WorldManifestRequestsSent { get; private set; }
+		internal static float TargetWaitSeconds { get; private set; }
+		internal static long EarlyArrivals { get; private set; }
+		internal static long NonBridgedCorrections { get; private set; }
+		internal static long CatchUpActivations { get; private set; }
+		internal static float CatchUpMaxBoost { get; private set; } = 1f;
 
 		internal static void RecordMotionPublish(bool heartbeat)
 		{
@@ -49,6 +54,17 @@ namespace ONI_Together.Networking.OxySync
 			ChunkSnapshotChunksSent += chunks;
 		}
 
+		internal static void RecordTargetWait(float dt) => TargetWaitSeconds += dt;
+		internal static void RecordEarlyArrival() => EarlyArrivals++;
+		internal static void RecordNonBridgedCorrection() => NonBridgedCorrections++;
+		internal static void RecordCatchUpActivation() => CatchUpActivations++;
+
+		internal static void RecordCatchUpSample(float boost)
+		{
+			if (boost > CatchUpMaxBoost)
+				CatchUpMaxBoost = boost;
+		}
+
 		internal static void Reset()
 		{
 			MotionPublishes = 0;
@@ -67,6 +83,11 @@ namespace ONI_Together.Networking.OxySync
 			ChunkSnapshotChunksRequested = 0;
 			ChunkSnapshotChunksSent = 0;
 			WorldManifestRequestsSent = 0;
+			TargetWaitSeconds = 0f;
+			EarlyArrivals = 0;
+			NonBridgedCorrections = 0;
+			CatchUpActivations = 0;
+			CatchUpMaxBoost = 1f;
 		}
 	}
 }
