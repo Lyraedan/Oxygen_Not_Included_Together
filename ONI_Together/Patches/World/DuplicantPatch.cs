@@ -38,6 +38,7 @@ public static class DuplicantPatch
 		if (__result.HasTag(GameTags.Minions.Models.Bionic))
 		{
 			// Bionic specific syncers
+			__result.AddOrGet<BionicBoosterSyncer>();
 		}
 	}
 
