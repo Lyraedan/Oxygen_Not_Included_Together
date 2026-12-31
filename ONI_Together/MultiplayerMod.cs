@@ -78,6 +78,9 @@ namespace ONI_Together
 				go.AddComponent<NetworkingComponent>();
 				go.AddComponent<UIVisibilityController>();
 				go.AddComponent<MainThreadExecutor>();
+				var achievementProgressGo = new GameObject("AchievementProgressSyncer");
+				UnityEngine.Object.DontDestroyOnLoad(achievementProgressGo);
+				achievementProgressGo.AddComponent<AchievementProgressSyncer>();
 				go.AddComponent<CursorManager>();
 				go.AddComponent<PingManager>();
 				go.AddComponent<WorldStateSyncer>();
