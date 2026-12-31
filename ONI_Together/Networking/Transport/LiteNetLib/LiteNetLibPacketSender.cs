@@ -9,6 +9,23 @@ namespace ONI_Together.Networking.Transport.Lan
 {
     public class LiteNetLibPacketSender : TransportPacketSender
     {
+        internal int GetReliableQueueCount(object conn)
+        {
+            if (conn is not NetPeer peer)
+                return 0;
+            try
+            {
+                int total = 0;
+                for (byte channel = 0; channel < 4; channel++)
+                    total += peer.GetPacketsCountInReliableQueue(channel, true);
+                return total;
+            }
+            catch
+            {
+                return 0;
+            }
+        }
+
         public override bool SendPacket(object conn, IPacket packet, PacketSendMode sendType = PacketSendMode.ReliableImmediate)
         {
             using var _ = Profiler.Scope();

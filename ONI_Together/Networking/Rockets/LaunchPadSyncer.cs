@@ -13,6 +13,7 @@ namespace ONI_Together.Networking.Rockets
 	/// </summary>
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
+	[SyncPriority(150)]
 	public class LaunchPadSyncer : NetworkBehaviour
 	{
 		[SyncVar(Hook = nameof(OnHostName), SendMode = (int)PacketSendMode.Reliable)]

@@ -199,7 +199,7 @@ namespace ONI_Together.Patches.ToolPatches.Sandbox
                         var minionIdentity = spawned.GetComponent<MinionIdentity>();
                         if (minionIdentity != null)
                         {
-                            spawned.AddOrGet<OxySyncEntityPositionHandler>();
+                            spawned.AddOrGet<NavigatorSyncer>();
                             spawned.AddOrGet<AnimStateSyncer>();
                             spawned.AddOrGet<Scripts.Duplicants.MinionMultiplayerInitializer>();
 
@@ -257,7 +257,7 @@ namespace ONI_Together.Patches.ToolPatches.Sandbox
 
                         if (spawned.GetComponent<CreatureBrain>() != null || spawned.HasTag(GameTags.Creature))
                         {
-                            spawned.AddOrGet<OxySyncEntityPositionHandler>();
+                            spawned.AddOrGet<NavigatorSyncer>();
                             spawned.AddOrGet<AnimStateSyncer>();
                             spawned.AddOrGet<CreatureMultiplayerInitializer>();
                         }

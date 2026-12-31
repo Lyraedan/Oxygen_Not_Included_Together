@@ -19,6 +19,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
 	[OxyReconSource("Entities")]
+	[SyncPriority(250)]
 	public class EntityLifecycleSyncer : NetworkBehaviour
 	{
 		public static EntityLifecycleSyncer Instance { get; private set; }
@@ -513,6 +514,7 @@ namespace ONI_Together.Networking.OxySync.Components
 			{
 				mismatches.Sort();
 				_engine?.Diagnostics.RecordChunkSnapshotRequest();
+				_engine?.Monitor.MarkSnapshotsRequested(mismatches);
 				CallCommand(nameof(CmdRequestChunkSnapshots), MultiplayerSession.LocalUserID, mismatches);
 			}
 		}
@@ -543,7 +545,7 @@ namespace ONI_Together.Networking.OxySync.Components
 				_nextChunkSnapshotId = 1;
 
 			RefreshHostRecordsForSnapshot();
-			var packets = _engine.BuildChunkSnapshotPackets(chunk, MaxSnapshotBlobBytes);
+			var packets = _engine.BuildChunkSnapshotPackets(chunk, MaxSnapshotBlobBytes, playerId);
 			for (int i = 0; i < packets.Count; i++)
 			{
 				var packet = packets[i];
@@ -1010,7 +1012,7 @@ namespace ONI_Together.Networking.OxySync.Components
 
 			var identity = go.AddOrGet<NetworkIdentity>();
 			identity.NetId = record.NetId;
-			go.AddOrGet<OxySyncEntityPositionHandler>();
+			go.AddOrGet<NavigatorSyncer>();
 			go.AddOrGet<AnimStateSyncer>();
 			go.AddOrGet<MinionMultiplayerInitializer>();
 
@@ -1058,7 +1060,7 @@ namespace ONI_Together.Networking.OxySync.Components
 
 			if (record.Kind == EntityReconKind.Critter)
 			{
-				go.AddOrGet<OxySyncEntityPositionHandler>();
+				go.AddOrGet<NavigatorSyncer>();
 				go.AddOrGet<AnimStateSyncer>();
 				if (go.GetComponent<WorkerBase>() != null)
 					go.AddOrGet<WorkerToolEffectSyncer>();

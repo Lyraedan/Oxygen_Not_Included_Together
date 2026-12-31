@@ -18,6 +18,7 @@ namespace ONI_Together.Networking.OxySync.Components
     [SkipSaveFileSerialization]
     [FixedInterestGroup]
     [OxyReconSource("Plants")]
+    [SyncPriority(250)]
     public class PlantLifecycleSyncer : NetworkBehaviour
     {
         public static PlantLifecycleSyncer Instance { get; private set; }
@@ -213,6 +214,7 @@ namespace ONI_Together.Networking.OxySync.Components
                 {
                     var requests = new List<long>(_revealedChunkKeys);
                     _revealedChunkKeys.Clear();
+                    _engine.Monitor.MarkSnapshotsRequested(requests);
                     CallCommand(nameof(CmdRequestChunkSnapshots), MultiplayerSession.LocalUserID, requests);
                 }
             }
@@ -441,6 +443,7 @@ namespace ONI_Together.Networking.OxySync.Components
             {
                 mismatches.Sort();
                 _engine?.Diagnostics.RecordChunkSnapshotRequest();
+                _engine?.Monitor.MarkSnapshotsRequested(mismatches);
                 CallCommand(nameof(CmdRequestChunkSnapshots), MultiplayerSession.LocalUserID, mismatches);
             }
         }
@@ -470,7 +473,7 @@ namespace ONI_Together.Networking.OxySync.Components
             if (_nextChunkSnapshotId <= 0)
                 _nextChunkSnapshotId = 1;
 
-            var packets = _engine.BuildChunkSnapshotPackets(chunk, MaxSnapshotBlobBytes);
+            var packets = _engine.BuildChunkSnapshotPackets(chunk, MaxSnapshotBlobBytes, playerId);
             for (int i = 0; i < packets.Count; i++)
             {
                 var packet = packets[i];

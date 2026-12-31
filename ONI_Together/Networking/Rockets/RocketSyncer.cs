@@ -14,6 +14,7 @@ namespace ONI_Together.Networking.Rockets
 	/// </summary>
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
+	[SyncPriority(240)]
 	public partial class RocketSyncer : NetworkBehaviour
 	{
 		private Clustercraft craft;

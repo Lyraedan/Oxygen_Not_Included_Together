@@ -10,6 +10,7 @@ namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
     [FixedInterestGroup]
+    [SyncPriority(400)]
     public class GameSpeedSyncer : NetworkBehaviour
     {
         public enum SpeedState

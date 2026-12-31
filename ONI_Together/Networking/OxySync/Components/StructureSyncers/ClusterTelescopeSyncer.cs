@@ -6,6 +6,7 @@ namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
     [FixedInterestGroup]
+    [SyncPriority(0)]
     public class ClusterTelescopeSyncer : NetworkBehaviour
     {
         public void SendRevealed(AxialI hex)

@@ -11,6 +11,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	// Before this, a new paint job got the whole damn building torn down and rebuilt on clients. Why the hell didn't we fix that shit sooner?
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
+	[SyncPriority(180)]
 	public class SkinSyncer : NetworkBehaviour
 	{
 		private const string DefaultSkin = "DEFAULT_FACADE";

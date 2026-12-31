@@ -9,6 +9,7 @@ namespace ONI_Together.Networking.OxySync.Components
 {
 	// Like StorageSyncer, but for objects with more than one Storage.
 	[SkipSaveFileSerialization]
+	[SyncPriority(0)]
 	public abstract class RobotStorageSyncer : NetworkBehaviour
 	{
 		private const float SyncDelay = 0.2f;

@@ -10,6 +10,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	// The clothes a player picked for a duplicant.
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
+	[SyncPriority(200)]
 	public class OutfitSyncer : NetworkBehaviour
 	{
 		private const char TypeSeparator = '\n';

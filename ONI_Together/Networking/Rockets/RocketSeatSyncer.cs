@@ -15,6 +15,7 @@ namespace ONI_Together.Networking.Rockets
 	/// </summary>
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
+	[SyncPriority(150)]
 	public class RocketSeatSyncer : NetworkBehaviour, IRender200ms
 	{
 		private const int Reliable = (int)PacketSendMode.Reliable;

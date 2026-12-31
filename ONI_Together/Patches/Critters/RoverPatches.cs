@@ -23,7 +23,7 @@ namespace ONI_Together.Patches.Critters
 					return;
 
 				__result.AddOrGet<NetworkIdentity>();
-				__result.AddOrGet<OxySyncEntityPositionHandler>();
+				__result.AddOrGet<NavigatorSyncer>();
 				__result.AddOrGet<AnimStateSyncer>();
 				__result.AddOrGet<WorkerToolEffectSyncer>();
 				__result.AddOrGet<CreatureMultiplayerInitializer>();

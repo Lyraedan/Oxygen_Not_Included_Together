@@ -9,6 +9,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	// Clients never have a working order, so ComplexFabricatorWorkable.OnStartWork
 	// can't show the product there. The host sends the recipe it is showing instead.
 	[SkipSaveFileSerialization]
+	[SyncPriority(0)]
 	public class FabricationVisualSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		[MyCmpGet]

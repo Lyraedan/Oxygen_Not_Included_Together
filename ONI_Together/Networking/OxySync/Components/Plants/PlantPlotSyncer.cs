@@ -14,6 +14,7 @@ namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
     [FixedInterestGroup]
+    [SyncPriority(0)]
     public class PlantPlotSyncer : NetworkBehaviour, IIntervalTickable
     {
         private static readonly int OrderBlobHash = nameof(_orderBlob).GetHashCode();

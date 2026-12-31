@@ -7,6 +7,7 @@ namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
     [FixedInterestGroup]
+    [SyncPriority(400)]
     public class GameTimeSyncer : NetworkBehaviour
     {
         public static GameTimeSyncer? Instance { get; private set; }

@@ -8,6 +8,7 @@ using UnityEngine;
 namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
+    [SyncPriority(0)]
     public class NuclearReactorSyncer : StateMachineSyncer
     {
         private Reactor _reactor;

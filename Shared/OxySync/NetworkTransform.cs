@@ -6,6 +6,7 @@ using UnityEngine;
 
 namespace Shared.OxySync
 {
+    [SyncPriority(100)]
     public class NetworkTransform : NetworkBehaviour
     {
         [SyncVar(Epsilon = 0.01f, Hook = nameof(OnNetPositionChanged), SendMode = (int)(PacketSendMode.Unreliable | PacketSendMode.Immediate))]
