@@ -21,6 +21,7 @@ namespace ONI_Together.Networking.OxySync.Components;
 
 [SkipSaveFileSerialization]
 [FixedInterestGroup]
+[SyncPriority(180)]
 public class OxySyncChat : NetworkBehaviour
 {
     public const int MAX_MESSAGE_LENGTH = 256;

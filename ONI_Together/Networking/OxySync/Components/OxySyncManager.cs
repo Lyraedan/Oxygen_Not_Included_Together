@@ -22,6 +22,10 @@ namespace ONI_Together.Networking.OxySync.Components
         private readonly Dictionary<(int Group, PacketSendMode Mode), List<(int Hash, Variant Value)>> _changedByGroup = new();
         private readonly HashSet<Type> _explicitGroupTypes = new();
         private readonly Dictionary<int, HashSet<ISyncBehaviour>> _behavioursByGroup = new();
+        private readonly Dictionary<Type, int> _typePriorityCache = new();
+        private readonly Dictionary<ISyncBehaviour, int> _behaviourPriorities = new();
+        private readonly SortedDictionary<int, List<ISyncBehaviour>> _priorityBuckets =
+            new SortedDictionary<int, List<ISyncBehaviour>>(Comparer<int>.Create((a, b) => b.CompareTo(a)));
 
         private readonly Dictionary<(int, int), ISyncBehaviour> _behaviourLookup = new();
         private readonly Dictionary<(int NetId, int TypeHash), int> _typeOrdinals = new();
@@ -245,10 +249,12 @@ namespace ONI_Together.Networking.OxySync.Components
 
             EnsureIdentityRegistered(behaviour);
 
-            if (!_behaviours.Contains(behaviour))
+            bool newlyAdded = !_behaviours.Contains(behaviour);
+            if (newlyAdded)
                 _behaviours.Add(behaviour);
 
             behaviour.RefreshSyncVars();
+            IndexSyncPriority(behaviour);
 
             ResolveBehaviourId(behaviour);
             _behaviourLookup[(behaviour.NetId, behaviour.BehaviourId)] = behaviour;
@@ -298,6 +304,7 @@ namespace ONI_Together.Networking.OxySync.Components
             if (behaviour == null) return;
 
             _behaviours.Remove(behaviour);
+            RemoveSyncPriority(behaviour);
 
             _behaviourLookup.Remove((behaviour.NetId, behaviour.BehaviourId));
 
@@ -312,70 +319,178 @@ namespace ONI_Together.Networking.OxySync.Components
             }
         }
 
+        private void IndexSyncPriority(ISyncBehaviour behaviour)
+        {
+            if (behaviour == null) return;
+            RemoveSyncPriority(behaviour);
+            int priority = ResolveSyncPriority(behaviour);
+            _behaviourPriorities[behaviour] = priority;
+            if (priority <= 0) return;
+
+            if (!_priorityBuckets.TryGetValue(priority, out var bucket))
+            {
+                bucket = new List<ISyncBehaviour>();
+                _priorityBuckets[priority] = bucket;
+            }
+            bucket.Add(behaviour);
+        }
+
+        private void RemoveSyncPriority(ISyncBehaviour behaviour)
+        {
+            if (behaviour == null) return;
+            if (!_behaviourPriorities.TryGetValue(behaviour, out int priority))
+                return;
+            _behaviourPriorities.Remove(behaviour);
+            if (priority <= 0)
+                return;
+            if (_priorityBuckets.TryGetValue(priority, out var bucket))
+            {
+                bucket.Remove(behaviour);
+                if (bucket.Count == 0)
+                    _priorityBuckets.Remove(priority);
+            }
+        }
+
+        private int ResolveSyncPriority(ISyncBehaviour behaviour)
+        {
+            var type = behaviour.UnderlyingType;
+            if (_typePriorityCache.TryGetValue(type, out int cached))
+                return cached;
+
+            int priority = 0;
+            var attr = type.GetCustomAttribute<SyncPriorityAttribute>(inherit: true);
+            if (attr != null)
+            {
+                priority = Math.Max(0, attr.Priority);
+            }
+            else if (behaviour is NativeSyncBehaviour native && native.Native is NetworkTransform)
+            {
+                // Legacy behavior: native NetworkTransform syncers ran ahead of the budget pass.
+                priority = 100;
+            }
+            _typePriorityCache[type] = priority;
+            return priority;
+        }
+
+        private bool IsPriorityBehaviour(ISyncBehaviour behaviour)
+        {
+            return _behaviourPriorities.TryGetValue(behaviour, out int priority) && priority > 0;
+        }
+
+        internal int PriorityBehaviourCount
+        {
+            get
+            {
+                int count = 0;
+                foreach (var bucket in _priorityBuckets.Values)
+                    count += bucket.Count;
+                return count;
+            }
+        }
+
+        internal IEnumerable<KeyValuePair<int, List<ISyncBehaviour>>> PriorityBuckets => _priorityBuckets;
+        internal int LastTicksProcessed { get; private set; }
+        internal float TickAccumulatorSeconds => _tickAccumulator;
+
         private void Update()
         {
-            if (!MultiplayerSession.IsHost) return;
-            if (_behaviours.Count == 0) return;
+            if (!MultiplayerSession.IsHost)
+            {
+                LastTicksProcessed = 0;
+                return;
+            }
+            if (_behaviours.Count == 0)
+            {
+                LastTicksProcessed = 0;
+                return;
+            }
 
             _tickAccumulator += Time.unscaledDeltaTime;
-            _tickAccumulator = Mathf.Min(_tickAccumulator, GameServer.TickInterval * GameServer.MaxMissedTicks);
+            float maxAccumulator = GameServer.TickInterval * GameServer.MaxMissedTicks;
+            if (_tickAccumulator > maxAccumulator)
+                _tickAccumulator = maxAccumulator;
             if (_tickAccumulator < GameServer.TickInterval)
+            {
+                LastTicksProcessed = 0;
                 return;
-            _tickAccumulator -= GameServer.TickInterval;
+            }
+
+            int ticksToRun = (int)(_tickAccumulator / GameServer.TickInterval);
+            if (ticksToRun < 1)
+                ticksToRun = 1;
+            if (ticksToRun > (int)GameServer.MaxMissedTicks)
+                ticksToRun = (int)GameServer.MaxMissedTicks;
+            _tickAccumulator -= ticksToRun * GameServer.TickInterval;
+            LastTicksProcessed = ticksToRun;
 
             var sw = Stopwatch.StartNew();
             int totalChanges = 0;
-            float now = Time.unscaledTime;
+            float frameNow = Time.unscaledTime;
 
-            // Pass 1: Always process NetworkTransform behaviours first so duplicants and critters
-            // never stall behind large numbers of building/plant syncers in mid/late-game colonies.
-            for (int i = _behaviours.Count - 1; i >= 0; i--)
+            // Catch up missed OxySync ticks after low-FPS frames. The priority lane runs each
+            // logical tick; the budgeted normal lane runs once per frame against the latest tick.
+            for (int tick = 0; tick < ticksToRun; tick++)
             {
-                var behaviour = _behaviours[i];
-                if (behaviour.IsDestroyed)
-                {
-                    _behaviours.RemoveAt(i);
-                    continue;
-                }
-
-                if (behaviour is NativeSyncBehaviour native && native.Native is NetworkTransform)
-                {
-                    totalChanges += ProcessBehaviourTick(behaviour, now);
-                }
-            }
-
-            // Pass 2: Process remaining behaviours with a fair rotating cursor and per-tick time budget.
-            int count = _behaviours.Count;
-            if (count > 0)
-            {
-                if (_nonTransformCursor >= count)
-                    _nonTransformCursor = 0;
-
-                int visited = 0;
-                while (visited < count)
-                {
-                    int idx = _nonTransformCursor;
-                    _nonTransformCursor = (_nonTransformCursor + 1) % count;
-                    visited++;
-
-                    var behaviour = _behaviours[idx];
-                    if (behaviour.IsDestroyed)
-                        continue;
-
-                    if (behaviour is NativeSyncBehaviour native && native.Native is NetworkTransform)
-                        continue;
-
-                    totalChanges += ProcessBehaviourTick(behaviour, now);
-
-                    if (sw.Elapsed.TotalMilliseconds >= NON_TRANSFORM_BUDGET_MS)
-                        break;
-                }
+                float tickNow = frameNow - (ticksToRun - 1 - tick) * GameServer.TickInterval;
+                ProcessPriorityLane(tickNow, ref totalChanges);
+                if (tick == ticksToRun - 1)
+                    ProcessNormalLane(tickNow, ref totalChanges);
             }
 
             if (totalChanges > 0)
             {
                 sw.Stop();
                 SyncStats.RecordSync(SyncStats.OxySync, totalChanges, totalChanges * 16, sw.ElapsedMilliseconds);
+            }
+        }
+
+        private void ProcessPriorityLane(float now, ref int totalChanges)
+        {
+            // Priority lane: [SyncPriority(n)] (n > 0) runs every tick, highest first.
+            // Prevents critical state (navigator/game clock/etc.) from stalling behind
+            // large numbers of building/plant/status syncers in mid/late-game colonies.
+            foreach (var bucket in _priorityBuckets.Values)
+            {
+                for (int i = bucket.Count - 1; i >= 0; i--)
+                {
+                    var behaviour = bucket[i];
+                    if (behaviour == null || behaviour.IsDestroyed)
+                    {
+                        bucket.RemoveAt(i);
+                        if (behaviour != null)
+                            _behaviourPriorities.Remove(behaviour);
+                        continue;
+                    }
+                    totalChanges += ProcessBehaviourTick(behaviour, now);
+                }
+            }
+        }
+
+        private void ProcessNormalLane(float now, ref int totalChanges)
+        {
+            // Normal lane: fair rotating cursor and per-frame time budget.
+            int count = _behaviours.Count;
+            if (count <= 0)
+                return;
+            if (_nonTransformCursor >= count)
+                _nonTransformCursor = 0;
+
+            var budgetSw = Stopwatch.StartNew();
+            int visited = 0;
+            while (visited < count)
+            {
+                int idx = _nonTransformCursor;
+                _nonTransformCursor = (_nonTransformCursor + 1) % count;
+                visited++;
+
+                var behaviour = _behaviours[idx];
+                if (behaviour.IsDestroyed || IsPriorityBehaviour(behaviour))
+                    continue;
+
+                totalChanges += ProcessBehaviourTick(behaviour, now);
+
+                if (budgetSw.Elapsed.TotalMilliseconds >= NON_TRANSFORM_BUDGET_MS)
+                    break;
             }
         }
 

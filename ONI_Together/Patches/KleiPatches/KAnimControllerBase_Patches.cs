@@ -29,6 +29,11 @@ namespace ONI_Together.Patches.KleiPatches
 				return true;
 			if (_allowedToPlayAnims)
 				return true;
+			if (NavigatorAnimationOwnership.IsApplyingLocalNavigationAnimation)
+				return true;
+			if (instance != null && instance.gameObject != null
+				&& NavigatorAnimationOwnership.IsOwnedByNavigator(instance.gameObject))
+				return false;
 			if (instance != null && instance.gameObject != null &&
 				instance.gameObject.TryGetComponent<KPrefabID>(out var id) &&
 				id.HasTag(GameTags.BaseMinion))
@@ -48,6 +53,8 @@ namespace ONI_Together.Patches.KleiPatches
 			if (!MultiplayerSession.InActiveSession || MultiplayerSession.IsClient)
 				return;
 			if (__instance.gameObject.IsNullOrDestroyed() || !__instance.gameObject.TryGetComponent<KPrefabID>(out var id))
+				return;
+			if (NavigatorAnimationOwnership.ShouldSuppressHostAnimation(__instance.gameObject, anims))
 				return;
 
 			// Doors too: a client's duplicants do not walk through doors, so its doors never open by themselves,

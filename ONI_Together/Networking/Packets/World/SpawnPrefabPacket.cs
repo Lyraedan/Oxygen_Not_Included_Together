@@ -105,8 +105,7 @@ public class SpawnPrefabPacket : IPacket
 
     private void ApplyPrimaryData(GameObject go, bool addDisease)
     {
-        // Element resources get theirs from SpawnResource
-        if (HasElementData || Mass <= 0f || go == null) return;
+        if (Mass <= 0f || go == null) return;
 
         var primaryElement = go.GetComponent<PrimaryElement>();
         if (primaryElement == null) return;
@@ -262,13 +261,13 @@ public class SpawnPrefabPacket : IPacket
 
                 if (go.GetComponent<MinionIdentity>() != null || go.HasTag(GameTags.BaseMinion))
                 {
-                    go.AddOrGet<OxySyncEntityPositionHandler>();
+                    go.AddOrGet<NavigatorSyncer>();
                     go.AddOrGet<AnimStateSyncer>();
                     go.AddOrGet<MinionMultiplayerInitializer>();
                 }
                 else if (go.GetComponent<CreatureBrain>() != null || go.HasTag(GameTags.Creature))
                 {
-                    go.AddOrGet<OxySyncEntityPositionHandler>();
+                    go.AddOrGet<NavigatorSyncer>();
                     go.AddOrGet<AnimStateSyncer>();
                     go.AddOrGet<CreatureMultiplayerInitializer>();
                 }

@@ -7,6 +7,7 @@ using Klei.AI;
 using ONI_Together.DebugTools;
 using ONI_Together.Misc;
 using ONI_Together.Networking.Components;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -16,15 +17,11 @@ namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
     [FixedInterestGroup]
-    public class VitalStatsSyncer : NetworkBehaviour
+    [SyncPriority(200)]
+    public class VitalStatsSyncer : NetworkBehaviour, IIntervalTickable
     {
         private const byte ContinuousVersion = 2;
         private const byte StateVersion = 1;
-
-        private const float ContinuousInterval = 0.5f;
-        private const float StateInterval = 0.5f;
-        private const float HeartbeatInterval = 2f;
-        private const float ClientReconcileInterval = 0.5f;
 
         private const int MaxAmounts = 128;
         private const int MaxSicknesses = 16;
@@ -60,10 +57,6 @@ namespace ONI_Together.Networking.OxySync.Components
         private Sicknesses _sicknesses;
         private List<(AmountInstance instance, ushort index)> _syncedAmounts;
 
-        private float _continuousTimer;
-        private float _stateTimer;
-        private float _heartbeatTimer;
-        private float _reconcileTimer;
         private PlayerJoinReconciler _joinReconciler;
         private bool _publishedInitial;
         private bool _clientAmountsCleaned;
@@ -133,30 +126,6 @@ namespace ONI_Together.Networking.OxySync.Components
                     MarkSyncVarAsDirty(VitalsHash);
                     MarkSyncVarAsDirty(VitalStateHash);
                 }
-
-                float dt = Time.unscaledDeltaTime;
-                _continuousTimer += dt;
-                _stateTimer += dt;
-                _heartbeatTimer += dt;
-
-                if (_heartbeatTimer >= HeartbeatInterval)
-                {
-                    _heartbeatTimer = 0f;
-                    MarkSyncVarAsDirty(VitalsHash);
-                    MarkSyncVarAsDirty(VitalStateHash);
-                }
-
-                if (_stateTimer >= StateInterval)
-                {
-                    _stateTimer = 0f;
-                    PublishState(false);
-                }
-
-                if (_continuousTimer >= ContinuousInterval)
-                {
-                    _continuousTimer = 0f;
-                    PublishContinuous(false);
-                }
             }
             else if (isClient)
             {
@@ -164,13 +133,32 @@ namespace ONI_Together.Networking.OxySync.Components
                 {
                     DeactivateClientAmounts(); // For some stupid f---ing reason this can fail in OnSpawn, fallback
                     FeedClientBreathing(Time.deltaTime);
-                    ReconcileClient();
                 }
                 catch (Exception ex)
                 {
                     DebugConsole.LogError($"[VitalStatsSyncer] Client update exception: {ex}");
                 }
             }
+        }
+
+        [Every(0.5f)]
+        private void PublishPeriodicStateOnInterval()
+        {
+            if (!isServer || !inSession || !MultiplayerSession.SessionHasPlayers)
+                return;
+
+            PublishState(false);
+            PublishContinuous(false);
+        }
+
+        [Every(2f)]
+        private void HeartbeatOnInterval()
+        {
+            if (!isServer || !inSession || !MultiplayerSession.SessionHasPlayers)
+                return;
+
+            MarkSyncVarAsDirty(VitalsHash);
+            MarkSyncVarAsDirty(VitalStateHash);
         }
 
         private void DeactivateClientAmounts()
@@ -725,15 +713,11 @@ namespace ONI_Together.Networking.OxySync.Components
             }
         }
 
-        private void ReconcileClient()
+        [Every(0.5f)]
+        private void ReconcileClientOnInterval()
         {
-            if (!inSession)
+            if (!isClient || !inSession)
                 return;
-
-            _reconcileTimer += Time.unscaledDeltaTime;
-            if (_reconcileTimer < ClientReconcileInterval)
-                return;
-            _reconcileTimer = 0f;
 
             bool previous = IsApplyingVitals;
             IsApplyingVitals = true;

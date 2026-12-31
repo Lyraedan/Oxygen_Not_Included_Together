@@ -4,6 +4,7 @@ using Shared.OxySync.Attributes;
 
 namespace ONI_Together.Networking.OxySync
 {
+    [SyncPriority(0)]
     public class OxySyncTestComponent : NetworkBehaviour
     {
         [SyncVar(Hook = nameof(OnCounterChanged), SendMode = 8)] // Reliable

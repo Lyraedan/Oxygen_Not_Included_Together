@@ -64,8 +64,8 @@ namespace ONI_Together.Patches.Navigation
 			if (!MultiplayerSession.InActiveSession || MultiplayerSession.IsHost || go == null)
 				return true;
 
-			// Prevent local client gravity from fighting host-synced entity transforms
-			return !go.TryGetComponent<ONI_Together.Networking.OxySync.Components.OxySyncEntityPositionHandler>(out _);
+			// Prevent local client gravity from fighting host-driven navigator playback
+			return !go.TryGetComponent<ONI_Together.Networking.OxySync.Components.NavigatorSyncer>(out _);
 		}
 	}
 

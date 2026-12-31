@@ -50,19 +50,22 @@ namespace ONI_Together.Networking.Packets.Tools.Sandbox
         public string DiseaseId = string.Empty;
         public string EntityId = string.Empty;
         public string StoryId = string.Empty;
+        public int[] Cells = Array.Empty<int>();
 
         public static SandboxToolPacket Capture(
             SandboxToolAction action,
             int cell,
             int distanceFromOrigin = 0,
-            Vector3 position = default)
+            Vector3 position = default,
+            int[] cells = null)
         {
             var packet = new SandboxToolPacket
             {
                 Action = action,
                 Cell = cell,
                 DistanceFromOrigin = distanceFromOrigin,
-                Position = position
+                Position = position,
+                Cells = cells ?? Array.Empty<int>()
             };
 
             SandboxSettings settings = SandboxToolParameterMenu.instance?.settings;
@@ -98,6 +101,10 @@ namespace ONI_Together.Networking.Packets.Tools.Sandbox
             writer.Write(DiseaseId ?? string.Empty);
             writer.Write(EntityId ?? string.Empty);
             writer.Write(StoryId ?? string.Empty);
+            int cellCount = Cells?.Length ?? 0;
+            writer.Write(cellCount);
+            for (int i = 0; i < cellCount; i++)
+                writer.Write(Cells[i]);
         }
 
         public void Deserialize(BinaryReader reader)
@@ -116,6 +123,12 @@ namespace ONI_Together.Networking.Packets.Tools.Sandbox
             DiseaseId = reader.ReadString();
             EntityId = reader.ReadString();
             StoryId = reader.ReadString();
+            int cellCount = reader.ReadInt32();
+            if (cellCount < 0 || cellCount > 1_000_000)
+                throw new InvalidDataException($"Invalid sandbox cell count: {cellCount}");
+            Cells = cellCount == 0 ? Array.Empty<int>() : new int[cellCount];
+            for (int i = 0; i < cellCount; i++)
+                Cells[i] = reader.ReadInt32();
         }
 
         public void OnDispatched()
@@ -154,7 +167,24 @@ namespace ONI_Together.Networking.Packets.Tools.Sandbox
                     break;
                 case SandboxToolAction.Flood:
                     using (ApplySettings(SettingsMask.Material))
-                        FindTool(SandboxFloodTool.instance)?.PaintCell(Cell);
+                    {
+                        SandboxFloodTool tool = FindTool(SandboxFloodTool.instance);
+                        if (tool != null)
+                        {
+                            if (Cells != null && Cells.Length > 0)
+                            {
+                                for (int i = 0; i < Cells.Length; i++)
+                                {
+                                    if (Grid.IsValidCell(Cells[i]))
+                                        tool.PaintCell(Cells[i]);
+                                }
+                            }
+                            else
+                            {
+                                tool.PaintCell(Cell);
+                            }
+                        }
+                    }
                     break;
                 case SandboxToolAction.Sample:
                     ApplySampleSettings();
@@ -224,7 +254,7 @@ namespace ONI_Together.Networking.Packets.Tools.Sandbox
 
         private IDisposable ApplySettings(SettingsMask mask)
         {
-            return new SettingsScope(SandboxToolParameterMenu.instance.settings, this, mask);
+            return new SettingsScope(this, mask);
         }
 
         [Flags]
@@ -240,82 +270,40 @@ namespace ONI_Together.Networking.Packets.Tools.Sandbox
 
         private sealed class SettingsScope : IDisposable
         {
-            private readonly SandboxSettings _settings;
-            private readonly SettingsMask _mask;
-            private readonly int _elementIndex;
-            private readonly int _diseaseCount;
-            private readonly int _moraleAdjustment;
-            private readonly float _mass;
-            private readonly float _temperature;
-            private readonly float _temperatureAdditive;
-            private readonly float _stressAdditive;
-            private readonly string _diseaseId;
-            private readonly string _entityId;
-            private readonly string _storyId;
-
-            public SettingsScope(SandboxSettings settings, SandboxToolPacket packet, SettingsMask mask)
+            public SettingsScope(SandboxToolPacket packet, SettingsMask mask)
             {
-                _settings = settings;
-                _mask = mask;
+                SandboxSettingsOverride.Begin();
 
                 if ((mask & SettingsMask.Material) != 0)
                 {
-                    _elementIndex = settings.GetIntSetting(SandboxSettings.KEY_SELECTED_ELEMENT);
-                    _diseaseCount = settings.GetIntSetting(SandboxSettings.KEY_DISEASE_COUNT);
-                    _mass = settings.GetFloatSetting(SandboxSettings.KEY_MASS);
-                    _temperature = settings.GetFloatSetting(SandboxSettings.KEY_TEMPERATURE);
-                    _diseaseId = settings.GetStringSetting(SandboxSettings.KEY_SELECTED_DISEASE);
-                    settings.SetIntSetting(SandboxSettings.KEY_SELECTED_ELEMENT, packet.ElementIndex);
-                    settings.SetIntSetting(SandboxSettings.KEY_DISEASE_COUNT, packet.DiseaseCount);
-                    settings.SetFloatSetting(SandboxSettings.KEY_MASS, packet.Mass);
-                    settings.SetFloatSetting(SandboxSettings.KEY_TEMPERATURE, packet.Temperature);
-                    settings.SetStringSetting(SandboxSettings.KEY_SELECTED_DISEASE, packet.DiseaseId);
+                    SandboxSettingsOverride.SetInt(SandboxSettings.KEY_SELECTED_ELEMENT, packet.ElementIndex);
+                    SandboxSettingsOverride.SetInt(SandboxSettings.KEY_DISEASE_COUNT, packet.DiseaseCount);
+                    SandboxSettingsOverride.SetFloat(SandboxSettings.KEY_MASS, packet.Mass);
+                    SandboxSettingsOverride.SetFloat(SandboxSettings.KEY_TEMPERATURE, packet.Temperature);
+                    SandboxSettingsOverride.SetString(SandboxSettings.KEY_SELECTED_DISEASE, packet.DiseaseId);
                 }
                 if ((mask & SettingsMask.Heat) != 0)
                 {
-                    _temperatureAdditive = settings.GetFloatSetting(SandboxSettings.KEY_TEMPERATURE_ADDITIVE);
-                    settings.SetFloatSetting(SandboxSettings.KEY_TEMPERATURE_ADDITIVE, packet.TemperatureAdditive);
+                    SandboxSettingsOverride.SetFloat(SandboxSettings.KEY_TEMPERATURE_ADDITIVE, packet.TemperatureAdditive);
                 }
                 if ((mask & SettingsMask.Stress) != 0)
                 {
-                    _stressAdditive = settings.GetFloatSetting(SandboxSettings.KEY_STRESS_ADDITIVE);
-                    _moraleAdjustment = settings.GetIntSetting(SandboxSettings.KEY_MORALE_ADJUSTMENT);
-                    settings.SetFloatSetting(SandboxSettings.KEY_STRESS_ADDITIVE, packet.StressAdditive);
-                    settings.SetIntSetting(SandboxSettings.KEY_MORALE_ADJUSTMENT, packet.MoraleAdjustment);
+                    SandboxSettingsOverride.SetFloat(SandboxSettings.KEY_STRESS_ADDITIVE, packet.StressAdditive);
+                    SandboxSettingsOverride.SetInt(SandboxSettings.KEY_MORALE_ADJUSTMENT, packet.MoraleAdjustment);
                 }
                 if ((mask & SettingsMask.Entity) != 0)
                 {
-                    _entityId = settings.GetStringSetting(SandboxSettings.KEY_SELECTED_ENTITY);
-                    settings.SetStringSetting(SandboxSettings.KEY_SELECTED_ENTITY, packet.EntityId);
+                    SandboxSettingsOverride.SetString(SandboxSettings.KEY_SELECTED_ENTITY, packet.EntityId);
                 }
                 if ((mask & SettingsMask.Story) != 0)
                 {
-                    _storyId = settings.GetStringSetting(SandboxSettings.KEY_SELECTED_STORY);
-                    settings.SetStringSetting(SandboxSettings.KEY_SELECTED_STORY, packet.StoryId);
+                    SandboxSettingsOverride.SetString(SandboxSettings.KEY_SELECTED_STORY, packet.StoryId);
                 }
             }
 
             public void Dispose()
             {
-                if ((_mask & SettingsMask.Material) != 0)
-                {
-                    _settings.SetIntSetting(SandboxSettings.KEY_SELECTED_ELEMENT, _elementIndex);
-                    _settings.SetIntSetting(SandboxSettings.KEY_DISEASE_COUNT, _diseaseCount);
-                    _settings.SetFloatSetting(SandboxSettings.KEY_MASS, _mass);
-                    _settings.SetFloatSetting(SandboxSettings.KEY_TEMPERATURE, _temperature);
-                    _settings.SetStringSetting(SandboxSettings.KEY_SELECTED_DISEASE, _diseaseId);
-                }
-                if ((_mask & SettingsMask.Heat) != 0)
-                    _settings.SetFloatSetting(SandboxSettings.KEY_TEMPERATURE_ADDITIVE, _temperatureAdditive);
-                if ((_mask & SettingsMask.Stress) != 0)
-                {
-                    _settings.SetFloatSetting(SandboxSettings.KEY_STRESS_ADDITIVE, _stressAdditive);
-                    _settings.SetIntSetting(SandboxSettings.KEY_MORALE_ADJUSTMENT, _moraleAdjustment);
-                }
-                if ((_mask & SettingsMask.Entity) != 0)
-                    _settings.SetStringSetting(SandboxSettings.KEY_SELECTED_ENTITY, _entityId);
-                if ((_mask & SettingsMask.Story) != 0)
-                    _settings.SetStringSetting(SandboxSettings.KEY_SELECTED_STORY, _storyId);
+                SandboxSettingsOverride.End();
             }
         }
     }

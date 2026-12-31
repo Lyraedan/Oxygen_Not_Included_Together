@@ -3,6 +3,7 @@ using Klei.AI;
 using KSerialization;
 using ONI_Together.Misc;
 using ONI_Together.Networking.Packets.World;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -14,7 +15,8 @@ using System.Text;
 namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
-    public class StatusItemsSyncer : NetworkBehaviour
+    [SyncPriority(0)]
+    public class StatusItemsSyncer : NetworkBehaviour, IIntervalTickable
     {
         public enum StatusRecieverType
         {
@@ -33,17 +35,13 @@ namespace ONI_Together.Networking.OxySync.Components
         [SyncVar(Hook = nameof(OnStatusItemsChanged), SendMode = (int)PacketSendMode.ReliableImmediate)]
         private byte[] _statusBlob;
 
-        private float _syncTimer;
-
-        private void Update()
+        [Every(0.5f)]
+        private void SyncStatusOnInterval()
         {
+            using var _ = Profiler.Scope();
+
             if (!isServer || !inSession)
                 return;
-
-            _syncTimer += UnityEngine.Time.unscaledDeltaTime;
-            if (_syncTimer < 0.5f)
-                return;
-            _syncTimer = 0f;
 
             if (_selectable == null)
                 return;

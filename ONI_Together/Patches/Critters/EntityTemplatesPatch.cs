@@ -23,7 +23,7 @@ namespace ONI_Together.Patches.Critters
 			if (go == null || go.HasTag(GameTags.BaseMinion))
 				return;
 
-			go.AddOrGet<OxySyncEntityPositionHandler>();
+			go.AddOrGet<NavigatorSyncer>();
 			go.AddOrGet<NetworkIdentity>();
 			go.AddOrGet<AnimStateSyncer>();
 			if (go.GetComponent<WorkerBase>() != null)

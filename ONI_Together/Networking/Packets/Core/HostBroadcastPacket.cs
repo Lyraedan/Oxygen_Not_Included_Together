@@ -63,7 +63,6 @@ namespace ONI_Together.Networking.Packets.Core
 			using var reader = new BinaryReader(ms);
 			innerPacket.Deserialize(reader);
 			PacketTracker.TrackLogicalIncoming(innerPacket);
-			DebugConsole.Log("[HostBroadcastPacket] received packet of type " + innerPacket.GetType().Name+", dispatching");
 			//this packet should only be sent by clients to the host
 			if (MultiplayerSession.IsHost)
 			{

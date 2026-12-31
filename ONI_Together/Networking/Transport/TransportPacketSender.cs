@@ -70,6 +70,11 @@ namespace ONI_Together.Networking.Transport
 
         public abstract bool SendPacket(object conn, IPacket packet, PacketSendMode sendType = PacketSendMode.ReliableImmediate);
 
+        internal int GetPendingPacketCount(object conn)
+        {
+            return conn != null && _pendingQueues.TryGetValue(conn, out var queue) ? queue.Count : 0;
+        }
+
         private const int MAX_PAYLOAD_BYTES = 1000;
 
         /// <summary>

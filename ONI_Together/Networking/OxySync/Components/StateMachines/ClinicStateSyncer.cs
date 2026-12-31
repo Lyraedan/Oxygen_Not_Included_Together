@@ -6,6 +6,7 @@ using UnityEngine;
 namespace ONI_Together.Networking.OxySync.StateMachines
 {
     [SkipSaveFileSerialization]
+    [SyncPriority(0)]
     public class ClinicStateSyncer : StateMachineSyncer
     {
         private Clinic _clinic;

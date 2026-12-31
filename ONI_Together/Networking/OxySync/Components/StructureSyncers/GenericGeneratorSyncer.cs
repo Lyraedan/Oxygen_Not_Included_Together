@@ -5,6 +5,7 @@ using Shared.OxySync.Attributes;
 namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
+    [SyncPriority(0)]
     public class GenericGeneratorSyncer : NetworkBehaviour
     {
         private Generator _generator;

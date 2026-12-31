@@ -216,6 +216,22 @@ namespace ONI_Together.DebugTools.UnitTests
 			if (BuildingLifecycleReconciler.NeedsHostOp(previous, current))
 				return UnitTestResult.Fail("Continuous temperature/work changes should not emit lifecycle deltas");
 
+			var defaultFacade = new BuildingLifecycleRecord { WorldId = 0, Cell = 10, Layer = 1, PrefabId = "Tile", FacadeId = "DEFAULT_FACADE" };
+			var painted = new BuildingLifecycleRecord { WorldId = 0, Cell = 10, Layer = 1, PrefabId = "Tile", FacadeId = "Blue" };
+			if (BuildingLifecycleReconciler.NeedsStructuralReplacement(defaultFacade, painted))
+				return UnitTestResult.Fail("Facade changes should not replace the building");
+			if (!BuildingLifecycleReconciler.NeedsMetadataUpdate(defaultFacade, painted))
+				return UnitTestResult.Fail("Facade changes should be metadata updates");
+			if (!BuildingLifecycleReconciler.NeedsHostOp(defaultFacade, painted))
+				return UnitTestResult.Fail("Facade changes should emit lifecycle deltas");
+			var implicitDefault = new BuildingLifecycleRecord { WorldId = 0, Cell = 10, Layer = 1, PrefabId = "Tile", FacadeId = "" };
+			if (BuildingLifecycleReconciler.NeedsMetadataUpdate(implicitDefault, defaultFacade))
+				return UnitTestResult.Fail("Empty and DEFAULT_FACADE should be equivalent");
+			if (BuildingLifecycleSyncer.ResolveLogicalFacade("DEFAULT_FACADE", "BlueprintFacade") != "BlueprintFacade")
+				return UnitTestResult.Fail("Requested logical facade should override host fallback");
+			if (BuildingLifecycleSyncer.ResolveLogicalFacade("", null) != "DEFAULT_FACADE")
+				return UnitTestResult.Fail("Missing captured facade should normalize to default");
+
 			return UnitTestResult.Pass("Building lifecycle plan classifies all diff types");
 		}
 
@@ -238,7 +254,7 @@ namespace ONI_Together.DebugTools.UnitTests
 			if (snapshotPartMethod == null || snapshotPartMethod.GetCustomAttribute<TargetRpcAttribute>()?.SendMode != (int)PacketSendMode.Reliable)
 				return UnitTestResult.Fail("Chunk snapshot TargetRpc should be Reliable");
 
-			foreach (var methodName in new[] { "CmdPlaceBuilding", "CmdPlaceUtilityPath", "CmdDeconstructCell", "CmdQueueDeconstruct", "CmdCancelDeconstruct", "CmdCancelConstruction" })
+			foreach (var methodName in new[] { "CmdPlaceBuilding", "CmdPlaceUtilityPath", "CmdAutoPlumb", "CmdDeconstructCell", "CmdQueueDeconstruct", "CmdCancelDeconstruct", "CmdCancelConstruction" })
 			{
 				var method = typeof(BuildingLifecycleSyncer).GetMethod(methodName, flags);
 				if (method == null)
@@ -282,6 +298,9 @@ namespace ONI_Together.DebugTools.UnitTests
 				return UnitTestResult.Fail("Presence hash changed with temperature/work progress");
 			if (hashA == 0)
 				return UnitTestResult.Fail("Presence hash should be non-zero");
+			b.FacadeId = "Blue";
+			if (BuildingLifecyclePresenceHash.HashRecord(b) != hashA)
+				return UnitTestResult.Fail("Presence hash changed with facade");
 			b.IsMarkedForDeconstruction = true;
 			if (BuildingLifecyclePresenceHash.HashRecord(b) == hashA)
 				return UnitTestResult.Fail("Presence hash did not change for deconstruction mark");

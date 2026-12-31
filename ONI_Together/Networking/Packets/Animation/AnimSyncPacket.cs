@@ -48,6 +48,9 @@ namespace ONI_Together.Networking.Packets.Animation
 			if (!NetworkIdentityRegistry.TryGetComponent<KBatchedAnimController>(NetId, out var kbac))
 				return;
 
+			if (NavigatorAnimationOwnership.ShouldIgnoreGenericAnimation(kbac.gameObject, AnimHash))
+				return;
+
 			AnimReconciliationHelper.Reconcile(
 				kbac,
 				new HashedString(AnimHash),

@@ -4,6 +4,7 @@ using KSerialization;
 using ONI_Together.DebugTools;
 using ONI_Together.Misc;
 using ONI_Together.Networking.OxySync.Codecs.Diagnostics;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -13,10 +14,9 @@ namespace ONI_Together.Networking.OxySync.Components
 {
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
-	public class ColonyDiagnosticSyncer : NetworkBehaviour
+	[SyncPriority(220)]
+	public class ColonyDiagnosticSyncer : NetworkBehaviour, IIntervalTickable
 	{
-		private const float CaptureInterval = 2f;
-		private const float HeartbeatInterval = 5f;
 		private const float ClientRequestRetryInterval = 2f;
 		private const float ChartWindowSeconds = 3000f;
 		private const int MaxChartPoints = 32;
@@ -36,8 +36,6 @@ namespace ONI_Together.Networking.OxySync.Components
 		private byte[] _snapshotBlob = Array.Empty<byte>();
 
 		private bool _dirty = true;
-		private float _captureTimer;
-		private float _heartbeatTimer;
 		private PlayerJoinReconciler _joinReconciler;
 
 		private byte[] _lastPublishedBlob = Array.Empty<byte>();
@@ -64,8 +62,6 @@ namespace ONI_Together.Networking.OxySync.Components
 			Instance = this;
 			SyncInterval = 0.1f;
 			_dirty = true;
-			_captureTimer = 0f;
-			_heartbeatTimer = 0f;
 		}
 
 		public override void OnCleanUp()
@@ -108,27 +104,26 @@ namespace ONI_Together.Networking.OxySync.Components
 
 		private void UpdateHost()
 		{
-			float dt = Time.unscaledDeltaTime;
-			_captureTimer += dt;
-			_heartbeatTimer += dt;
-
-			if (_captureTimer >= CaptureInterval)
-			{
-				_captureTimer = 0f;
-				_dirty = true;
-			}
-
 			if (_dirty && ColonyDiagnosticUtility.Instance != null)
 			{
 				_dirty = false;
 				CaptureAndPublish();
 			}
+		}
 
-			if (_heartbeatTimer < HeartbeatInterval)
+		[Every(2f)]
+		private void MarkCaptureDirtyOnInterval()
+		{
+			if (!isServer)
 				return;
 
-			_heartbeatTimer = 0f;
-			if (!inSession)
+			_dirty = true;
+		}
+
+		[Every(5f)]
+		private void HeartbeatOnInterval()
+		{
+			if (!isServer || !inSession)
 				return;
 
 			bool joined = _joinReconciler.Poll();

@@ -5,6 +5,7 @@ using ONI_Together.DebugTools;
 using ONI_Together.Misc;
 using ONI_Together.Networking.Components;
 using ONI_Together.Networking.OxySync.Codecs.Plants;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -13,11 +14,9 @@ using UnityEngine;
 namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
-    public class PlantSyncer : NetworkBehaviour
+    [SyncPriority(0)]
+    public class PlantSyncer : NetworkBehaviour, IIntervalTickable
     {
-        private const float PollInterval = 0.5f;
-        private const float HeartbeatInterval = 2f;
-
         private static readonly int StateBlobHash = nameof(_stateBlob).GetHashCode();
 
         public static bool IsApplyingState;
@@ -35,8 +34,6 @@ namespace ONI_Together.Networking.OxySync.Components
         private byte[] _stateBlob = Array.Empty<byte>();
 
         private byte[] _lastPublishedBlob = Array.Empty<byte>();
-        private float _pollTimer;
-        private float _heartbeatTimer;
         private bool _clientSimulationFrozen;
         private PlantStateData _pendingState;
         private bool _hasPendingState;
@@ -77,39 +74,37 @@ namespace ONI_Together.Networking.OxySync.Components
             using var _ = Profiler.Scope();
             ResolveComponents();
 
-            if (isClient)
-            {
-                if (inSession)
-                {
-                    if (_hasPendingState)
-                    {
-                        _hasPendingState = false;
-                        bool pendingForce = _pendingForce;
-                        _pendingForce = false;
-                        ApplyStateResolved(_pendingState, pendingForce);
-                    }
-                    FreezeClientSimulation();
-                }
+            if (!isClient || !inSession)
                 return;
-            }
 
+            if (_hasPendingState)
+            {
+                _hasPendingState = false;
+                bool pendingForce = _pendingForce;
+                _pendingForce = false;
+                ApplyStateResolved(_pendingState, pendingForce);
+            }
+            FreezeClientSimulation();
+        }
+
+        [Every(0.5f)]
+        private void RefreshPublishedStateOnInterval()
+        {
+            using var _ = Profiler.Scope();
             if (!isServer || !inSession)
                 return;
 
-            float dt = Time.unscaledDeltaTime;
-            _pollTimer += dt;
-            if (_pollTimer >= PollInterval)
-            {
-                _pollTimer = 0f;
-                RefreshPublishedState();
-            }
+            RefreshPublishedState();
+        }
 
-            _heartbeatTimer += dt;
-            if (_heartbeatTimer >= HeartbeatInterval)
-            {
-                _heartbeatTimer = 0f;
-                MarkSyncVarAsDirty(StateBlobHash);
-            }
+        [Every(2f)]
+        private void HeartbeatOnInterval()
+        {
+            using var _ = Profiler.Scope();
+            if (!isServer || !inSession)
+                return;
+
+            MarkSyncVarAsDirty(StateBlobHash);
         }
 
         public void NotifyStateChanged()

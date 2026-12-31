@@ -1,9 +1,7 @@
 using ONI_Together.DebugTools;
 using ONI_Together.Networking.Components;
-using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.Packets.Architecture;
 using ONI_Together.Networking.Packets.Social;
-using ONI_Together.Scripts.Duplicants;
 using System;
 using System.IO;
 using Shared.Profiling;
@@ -12,10 +10,9 @@ using UnityEngine;
 namespace ONI_Together.Networking.Packets.World
 {
 	/// <summary>
-	/// Host -> clients: spawn the special Minnow duplicant from the Minnow Imperative story trait
-	/// with the host-assigned NetId and the exact host MinionStartingStats.
+	/// Host -> clients: spawn a duplicant with the host-assigned NetId and the exact host MinionStartingStats.
 	/// </summary>
-	public class MinnowSpawnPacket : IPacket
+	public class MinionSpawnPacket : IPacket
 	{
 		public int NetId;
 		public Vector3 Pos;
@@ -54,17 +51,20 @@ namespace ONI_Together.Networking.Packets.World
 
 			try
 			{
+				if (NetId != 0 && NetworkIdentityRegistry.TryGet(NetId, out var existing) && existing != null)
+					return;
+
 				var deliverable = EntityData.ToGameDeliverable();
 				if (!(deliverable is MinionStartingStats stats))
 				{
-					DebugConsole.LogWarning($"[MinnowSpawnPacket] Could not reconstruct Minnow stats for NetId {NetId}");
+					DebugConsole.LogWarning($"[MinionSpawnPacket] Could not reconstruct stats for NetId {NetId}");
 					return;
 				}
 
 				GameObject prefab = Assets.GetPrefab(BaseMinionConfig.GetMinionIDForModel(stats.personality.model));
 				if (prefab == null)
 				{
-					DebugConsole.LogWarning($"[MinnowSpawnPacket] Minion prefab not found for {stats.personality.model}");
+					DebugConsole.LogWarning($"[MinionSpawnPacket] Minion prefab not found for {stats.personality.model}");
 					return;
 				}
 
@@ -77,11 +77,9 @@ namespace ONI_Together.Networking.Packets.World
 					Immigration.Instance.ApplyDefaultPersonalPriorities(go);
 				go.transform.SetLocalPosition(Pos);
 
-				var identity = go.AddOrGet<NetworkIdentity>();
-				identity.NetId = NetId;
-				go.AddOrGet<OxySyncEntityPositionHandler>();
-				go.AddOrGet<AnimStateSyncer>();
-				go.AddOrGet<MinionMultiplayerInitializer>();
+				var identity = go.GetNetIdentity();
+				if (identity != null)
+					identity.NetId = NetId;
 
 				go.SetActive(true);
 
@@ -100,14 +98,14 @@ namespace ONI_Together.Networking.Packets.World
 
 				go.GetMyWorld()?.SetDupeVisited();
 
-				if (identity.NetId != NetId)
-					identity.OverrideNetId(NetId);
+				if (identity?.NetId != NetId)
+					identity?.OverrideNetId(NetId);
 
-				DebugConsole.Log($"[MinnowSpawnPacket] Spawned Minnow '{stats.Name}' (NetId: {NetId}) on client");
+				DebugConsole.Log($"[MinionSpawnPacket] Spawned '{stats.Name}' (NetId: {NetId}) on client");
 			}
 			catch (Exception ex)
 			{
-				DebugConsole.LogError($"[MinnowSpawnPacket] Failed to spawn Minnow: {ex}");
+				DebugConsole.LogError($"[MinionSpawnPacket] Failed to spawn minion: {ex}");
 			}
 		}
 	}
