@@ -137,7 +137,6 @@ Merging the pull request into the official repository counts as approval by Lyra
 |---|---|---|
 | Luke Rapkin (Lyraedan) | project owner, first version of the server | open |
 | Malionaro | most of the current server and the relay protocol | open |
-| Cappecasper03 | single lines in the server | open, if needed |
 
 The date it takes effect is the date of the last approval that is needed. Until then only the Base License applies.
 
