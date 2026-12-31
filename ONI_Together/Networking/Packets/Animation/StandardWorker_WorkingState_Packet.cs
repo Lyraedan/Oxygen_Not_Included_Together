@@ -127,6 +127,11 @@ namespace ONI_Together.Networking.Packets.Animation
 				return false;
 			}
 
+			if (workable is Pickupable)
+			{
+				return true;
+			}
+
 			if (!worker.isSpawned || !workable.isSpawned)
 			{
 				if (logFailure)
