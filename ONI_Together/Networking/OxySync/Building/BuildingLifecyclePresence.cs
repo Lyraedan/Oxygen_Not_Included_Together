@@ -21,7 +21,6 @@ namespace ONI_Together.Networking.OxySync.Building
 			HashByte(ref hash, (byte)record.Phase);
 			HashString(ref hash, record.PrefabId);
 			HashInt(ref hash, record.Orientation);
-			HashString(ref hash, NormalizeFacade(record.FacadeId));
 
 			var materials = record.MaterialTags ?? new List<string>();
 			int materialCount = Math.Min(materials.Count, 64);
@@ -146,10 +145,6 @@ namespace ONI_Together.Networking.OxySync.Building
 			}
 		}
 
-		private static string NormalizeFacade(string facade)
-		{
-			return string.IsNullOrEmpty(facade) ? "DEFAULT_FACADE" : facade;
-		}
 	}
 
 	internal sealed class BuildingLifecyclePresenceIndex

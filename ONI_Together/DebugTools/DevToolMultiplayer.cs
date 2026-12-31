@@ -27,6 +27,7 @@ using ONI_Together.Networking.OxySync;
 using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.OxySync.OxyRecon;
 using Shared.OxySync;
+using Shared.OxySync.Attributes;
 using System.Linq;
 using Shared;
 
@@ -383,6 +384,13 @@ namespace ONI_Together.DebugTools
             }
 
             DisplayNetworkStatistics();
+
+            if (ImGui.CollapsingHeader("Congestion Monitor"))
+            {
+                ImGui.Indent();
+                DrawNetworkCongestionSection();
+                ImGui.Unindent();
+            }
 
             if (ImGui.CollapsingHeader("Packet Tracker"))
             {
@@ -785,6 +793,257 @@ namespace ONI_Together.DebugTools
                         }
                     }
                 }
+            }
+        }
+
+        private void DrawNetworkCongestionSection()
+        {
+            using var _ = Profiler.Scope();
+
+            var probe = NetworkCongestion.GetActiveProbeKind();
+            ImGui.Text($"Transport: {NetworkConfig.TransportId} | Congestion probe: {DescribeCongestionProbe(probe)}");
+            if (NetworkCongestion.DebugOverride.HasValue)
+                ImGui.TextColored(new Vector4(1f, 0.8f, 0.3f, 1f), $"DEBUG OVERRIDE: {NetworkCongestion.DebugOverride.Value}");
+
+            if (ImGui.Button("Clear Congestion Cache"))
+                NetworkCongestion.ClearCache();
+            ImGui.SameLine();
+            if (ImGui.Button("Reset Navigator Counters"))
+                NavigatorSyncDiagnostics.Reset();
+            ImGui.SameLine();
+            if (ImGui.Button("Override Off"))
+                NetworkCongestion.DebugOverride = null;
+            ImGui.SameLine();
+            if (ImGui.Button("Force Soft"))
+                NetworkCongestion.DebugOverride = NetworkCongestionLevel.Soft;
+            ImGui.SameLine();
+            if (ImGui.Button("Force Hard"))
+                NetworkCongestion.DebugOverride = NetworkCongestionLevel.Hard;
+
+            ImGui.Spacing();
+            if (MultiplayerSession.IsHost)
+            {
+                ImGui.Text("Host outbound congestion per client");
+                DrawCongestionClientTable();
+            }
+            else
+            {
+                ImGui.Text("Local outbound congestion");
+                MultiplayerPlayer hostPlayer = null;
+                foreach (var player in MultiplayerSession.ConnectedPlayers.Values)
+                {
+                    if (player != null && player.PlayerId == MultiplayerSession.HostUserID)
+                    {
+                        hostPlayer = player;
+                        break;
+                    }
+                }
+                if (hostPlayer?.Connection != null)
+                    DrawLocalCongestionTable(NetworkCongestion.GetSnapshot(hostPlayer.Connection));
+                else
+                    ImGui.TextDisabled("Host connection unavailable.");
+            }
+
+            ImGui.Separator();
+            ImGui.Text("Navigator sync counters");
+            var reconciler = NavigatorReconciliationSyncer.Instance;
+            var oxyManager = OxySyncManager.Instance;
+            string bucketSummary = string.Empty;
+            if (oxyManager != null)
+            {
+                foreach (var bucket in oxyManager.PriorityBuckets)
+                {
+                    if (bucket.Value.Count == 0)
+                        continue;
+                    if (bucketSummary.Length > 0)
+                        bucketSummary += ", ";
+                    bucketSummary += $"{bucket.Key} x{bucket.Value.Count}";
+                }
+            }
+            ImGui.Text($"OxySync behaviours: {oxyManager?.RegisteredCount ?? 0} | priority lane: {oxyManager?.PriorityBehaviourCount ?? 0}" +
+                (bucketSummary.Length > 0 ? $" ({bucketSummary})" : string.Empty));
+            if (oxyManager != null)
+            {
+                ImGui.Text($"OxySync ticks/frame: {oxyManager.LastTicksProcessed} | tick accumulator: {oxyManager.TickAccumulatorSeconds * 1000f:F1} ms | interval: {ONI_Together.Networking.GameServer.TickInterval * 1000f:F1} ms");
+            }
+            ImGui.Text($"Registered navigators: {reconciler?.RegisteredCount ?? 0}");
+            ImGui.Text($"Pending client snapshot requests: {reconciler?.PendingClientSnapshotRequestCount ?? 0} | pending region mismatches: {reconciler?.PendingRegionMismatchCount ?? 0}");
+            ImGui.Text($"Motion publishes: {NavigatorSyncDiagnostics.MotionPublishes} (heartbeats: {NavigatorSyncDiagnostics.MotionHeartbeats})");
+            ImGui.Text($"Keyframes: sent {NavigatorSyncDiagnostics.KeyframesSent} | deferred {NavigatorSyncDiagnostics.KeyframesDeferred} | flushed {NavigatorSyncDiagnostics.KeyframesFlushed}");
+            ImGui.Text($"State requests: sent {NavigatorSyncDiagnostics.StateRequestsSent} | deferred {NavigatorSyncDiagnostics.StateRequestsDeferred}");
+            ImGui.Text($"Recon manifests: published {NavigatorSyncDiagnostics.ManifestsPublished} | deferred {NavigatorSyncDiagnostics.ManifestsDeferred}");
+            ImGui.Text($"Recon requests deferred: region {NavigatorSyncDiagnostics.RegionManifestRequestsDeferred} | chunk manifest {NavigatorSyncDiagnostics.ChunkManifestRequestsDeferred} | snapshot {NavigatorSyncDiagnostics.ChunkSnapshotRequestsDeferred}");
+            ImGui.Text($"Client snapshot batches: {NavigatorSyncDiagnostics.ChunkSnapshotBatchesRequested} ({NavigatorSyncDiagnostics.ChunkSnapshotChunksRequested} chunks) | host snapshot parts sent: {NavigatorSyncDiagnostics.ChunkSnapshotChunksSent}");
+            ImGui.Text($"Client world manifest requests sent: {NavigatorSyncDiagnostics.WorldManifestRequestsSent}");
+            ImGui.Text($"Movement: target wait {NavigatorSyncDiagnostics.TargetWaitSeconds:F2}s | early arrivals {NavigatorSyncDiagnostics.EarlyArrivals} | non-bridged corrections {NavigatorSyncDiagnostics.NonBridgedCorrections} | catch-up activations {NavigatorSyncDiagnostics.CatchUpActivations} | max boost {NavigatorSyncDiagnostics.CatchUpMaxBoost:F2}");
+            DrawNavigatorSyncDiagnosticsTable();
+        }
+
+        private void DrawNavigatorSyncDiagnosticsTable()
+        {
+            var reconciler = NavigatorReconciliationSyncer.Instance;
+            if (reconciler == null || reconciler.RegisteredNavigators.Count == 0)
+                return;
+
+            ImGui.Spacing();
+            ImGui.Text("Navigator sync state");
+            if (!ImGui.BeginTable("NavigatorSyncDiagnostics", 11,
+                    ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.Resizable | ImGuiTableFlags.ScrollY,
+                    new Vector2(0f, 180f)))
+                return;
+            ImGui.TableSetupColumn("Dupe");
+            ImGui.TableSetupColumn("NetId");
+            ImGui.TableSetupColumn("Role");
+            ImGui.TableSetupColumn("Prio");
+            ImGui.TableSetupColumn("Auth");
+            ImGui.TableSetupColumn("Rev");
+            ImGui.TableSetupColumn("Proc ms");
+            ImGui.TableSetupColumn("Boost");
+            ImGui.TableSetupColumn("Local cell");
+            ImGui.TableSetupColumn("Auth cell");
+            ImGui.TableSetupColumn("Delta");
+            ImGui.TableHeadersRow();
+
+            string role = MultiplayerSession.IsHost ? "Host" : "Client";
+            int navPriority = (Attribute.GetCustomAttribute(typeof(NavigatorSyncer), typeof(SyncPriorityAttribute)) as SyncPriorityAttribute)?.Priority ?? 0;
+            var navigators = reconciler.RegisteredNavigators;
+            for (int i = 0; i < navigators.Count; i++)
+            {
+                var syncer = navigators[i];
+                if (syncer == null)
+                    continue;
+
+                int localCell = Grid.PosToCell(syncer.transform.position);
+                bool hasAuth = syncer.TryGetAuthoritativeCell(out int authCell);
+                float delta = hasAuth
+                    ? Vector3.Distance(syncer.transform.position, Grid.CellToPosCBC(authCell, Grid.SceneLayer.Move))
+                    : -1f;
+
+                ImGui.TableNextRow();
+                ImGui.TableNextColumn();
+                ImGui.Text(syncer.gameObject.name);
+                ImGui.TableNextColumn();
+                ImGui.Text(syncer.NetId.ToString());
+                ImGui.TableNextColumn();
+                ImGui.Text(role);
+                ImGui.TableNextColumn();
+                ImGui.Text(navPriority.ToString());
+                ImGui.TableNextColumn();
+                if (hasAuth)
+                    ImGui.Text("yes");
+                else
+                    ImGui.TextColored(new Vector4(1f, 0.85f, 0.3f, 1f), "no");
+                ImGui.TableNextColumn();
+                ImGui.Text($"{syncer.LastRevision} ({syncer.LocalPlaybackState})");
+                ImGui.TableNextColumn();
+                if (MultiplayerSession.IsHost && syncer._lastSyncTime > 0f)
+                    ImGui.Text($"{Mathf.Max(0f, Time.unscaledTime - syncer._lastSyncTime) * 1000f:F0}");
+                else
+                    ImGui.Text("-");
+                ImGui.TableNextColumn();
+                if (MultiplayerSession.IsClient)
+                    ImGui.Text($"{syncer.CatchUpBoost:F2}");
+                else
+                    ImGui.Text("-");
+                ImGui.TableNextColumn();
+                ImGui.Text(localCell.ToString());
+                ImGui.TableNextColumn();
+                ImGui.Text(hasAuth ? authCell.ToString() : "-");
+                ImGui.TableNextColumn();
+                bool mismatch = !hasAuth || localCell != authCell || delta > 1.0f;
+                if (mismatch)
+                    ImGui.TextColored(new Vector4(1f, 0.35f, 0.35f, 1f), hasAuth ? $"{delta:F2}" : "-");
+                else
+                    ImGui.Text($"{delta:F2}");
+            }
+            ImGui.EndTable();
+        }
+
+        private void SetupCongestionTableColumns()
+        {
+            ImGui.TableSetupColumn("Player");
+            ImGui.TableSetupColumn("Level");
+            ImGui.TableSetupColumn("Probe");
+            ImGui.TableSetupColumn("Reliable Q");
+            ImGui.TableSetupColumn("Pending Q");
+            ImGui.TableSetupColumn("Rel. Bytes");
+            ImGui.TableSetupColumn("Queue ms");
+            ImGui.TableSetupColumn("Age ms");
+            ImGui.TableHeadersRow();
+        }
+
+        private void DrawCongestionClientTable()
+        {
+            if (!ImGui.BeginTable("NetworkCongestionClients", 8,
+                    ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.Resizable))
+                return;
+            SetupCongestionTableColumns();
+
+            bool any = false;
+            foreach (var player in MultiplayerSession.ConnectedPlayers.Values)
+            {
+                if (player == null || player.Connection == null || player.PlayerId == MultiplayerSession.HostUserID)
+                    continue;
+                any = true;
+                var snapshot = NetworkCongestion.GetSnapshot(player.Connection);
+                DrawCongestionSnapshotRow(player.PlayerName ?? player.PlayerId.ToString(), snapshot);
+            }
+            ImGui.EndTable();
+            if (!any)
+                ImGui.TextDisabled("No connected clients.");
+        }
+
+        private void DrawLocalCongestionTable(NetworkCongestionSnapshot snapshot)
+        {
+            if (!ImGui.BeginTable("NetworkCongestionLocal", 8,
+                    ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.Resizable))
+                return;
+            SetupCongestionTableColumns();
+            DrawCongestionSnapshotRow("Host", snapshot);
+            ImGui.EndTable();
+        }
+
+        private void DrawCongestionSnapshotRow(string playerName, NetworkCongestionSnapshot snapshot)
+        {
+            ImGui.TableNextRow();
+            ImGui.TableNextColumn();
+            ImGui.Text(playerName);
+            ImGui.TableNextColumn();
+            Vector4 color = snapshot.Level == NetworkCongestionLevel.Hard
+                ? new Vector4(1f, 0.35f, 0.35f, 1f)
+                : snapshot.Level == NetworkCongestionLevel.Soft
+                    ? new Vector4(1f, 0.85f, 0.3f, 1f)
+                    : new Vector4(0.4f, 1f, 0.4f, 1f);
+            string level = snapshot.Level + (snapshot.Overridden ? " (forced)" : snapshot.Cached ? " (cached)" : string.Empty);
+            ImGui.TextColored(color, level);
+            ImGui.TableNextColumn();
+            ImGui.Text(DescribeCongestionProbe(snapshot.Probe));
+            ImGui.TableNextColumn();
+            ImGui.Text(snapshot.ReliableQueueCount.ToString());
+            ImGui.TableNextColumn();
+            ImGui.Text(snapshot.PendingQueueCount.ToString());
+            ImGui.TableNextColumn();
+            ImGui.Text(snapshot.PendingReliableBytes.ToString());
+            ImGui.TableNextColumn();
+            ImGui.Text((snapshot.QueueTimeUsec / 1000f).ToString("F1"));
+            ImGui.TableNextColumn();
+            ImGui.Text($"{Mathf.Max(0f, Time.unscaledTime - snapshot.SampleTime) * 1000f:F0}");
+        }
+
+        private static string DescribeCongestionProbe(NetworkCongestionProbeKind probe)
+        {
+            switch (probe)
+            {
+                case NetworkCongestionProbeKind.SteamNative:
+                    return "Steam native (retry + reliable bytes/time)";
+                case NetworkCongestionProbeKind.LiteNetLibNative:
+                    return "LiteNetLib native (reliable queues)";
+                case NetworkCongestionProbeKind.ExternalQueueOnly:
+                    return "External (queue depth only)";
+                case NetworkCongestionProbeKind.QueueOnly:
+                    return "Queue depth only";
+                default:
+                    return "None";
             }
         }
 

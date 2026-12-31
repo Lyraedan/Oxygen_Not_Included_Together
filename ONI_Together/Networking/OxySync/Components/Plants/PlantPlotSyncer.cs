@@ -4,6 +4,7 @@ using ONI_Together.DebugTools;
 using ONI_Together.Misc;
 using ONI_Together.Networking.Components;
 using ONI_Together.Networking.OxySync.Codecs.Plants;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -13,11 +14,9 @@ namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
     [FixedInterestGroup]
-    public class PlantPlotSyncer : NetworkBehaviour
+    [SyncPriority(0)]
+    public class PlantPlotSyncer : NetworkBehaviour, IIntervalTickable
     {
-        private const float PollInterval = 0.2f;
-        private const float HeartbeatInterval = 2f;
-
         private static readonly int OrderBlobHash = nameof(_orderBlob).GetHashCode();
 
         public static bool IsApplyingRemoteState;
@@ -28,8 +27,6 @@ namespace ONI_Together.Networking.OxySync.Components
         private byte[] _orderBlob = Array.Empty<byte>();
 
         private byte[] _lastPublishedBlob = Array.Empty<byte>();
-        private float _pollTimer;
-        private float _heartbeatTimer;
 
         public override void OnSpawn()
         {
@@ -45,26 +42,24 @@ namespace ONI_Together.Networking.OxySync.Components
                 CallCommand(nameof(CmdRequestOrderState));
         }
 
-        private void Update()
+        [Every(0.2f)]
+        private void RefreshPublishedStateOnInterval()
         {
             using var _ = Profiler.Scope();
             if (!isServer || !inSession)
                 return;
 
-            float dt = Time.unscaledDeltaTime;
-            _pollTimer += dt;
-            if (_pollTimer >= PollInterval)
-            {
-                _pollTimer = 0f;
-                RefreshPublishedState();
-            }
+            RefreshPublishedState();
+        }
 
-            _heartbeatTimer += dt;
-            if (_heartbeatTimer >= HeartbeatInterval)
-            {
-                _heartbeatTimer = 0f;
-                MarkSyncVarAsDirty(OrderBlobHash);
-            }
+        [Every(2f)]
+        private void HeartbeatOnInterval()
+        {
+            using var _ = Profiler.Scope();
+            if (!isServer || !inSession)
+                return;
+
+            MarkSyncVarAsDirty(OrderBlobHash);
         }
 
         public void NotifyHostOrderChanged()

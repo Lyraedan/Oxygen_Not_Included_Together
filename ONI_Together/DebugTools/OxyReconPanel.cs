@@ -18,8 +18,29 @@ namespace ONI_Together.DebugTools
 		private string _searchFilter = string.Empty;
 		private string _categoryFilter = "All";
 		private readonly List<ReconciliationEvent> _eventCache = new List<ReconciliationEvent>();
+		private readonly OxyReconInspectorView _inspector = new OxyReconInspectorView();
 
 		public void Draw()
+		{
+			_inspector.DrawHeader();
+			ImGui.Separator();
+
+			if (!ImGui.BeginTabBar("OxyReconViewTabs"))
+				return;
+			if (ImGui.BeginTabItem("Domains"))
+			{
+				DrawDomains();
+				ImGui.EndTabItem();
+			}
+			if (ImGui.BeginTabItem("Location Inspector"))
+			{
+				_inspector.Draw();
+				ImGui.EndTabItem();
+			}
+			ImGui.EndTabBar();
+		}
+
+		private void DrawDomains()
 		{
 			var engines = ReconciliationDiagnostics.GetAll();
 			if (engines.Count == 0)
@@ -31,7 +52,7 @@ namespace ONI_Together.DebugTools
 			var selected = ResolveSelected(engines);
 			DrawToolbar(engines, selected);
 
-			float availableHeight = Mathf.Max(420f, ImGui.GetContentRegionAvail().y);
+			float availableHeight = Mathf.Max(380f, ImGui.GetContentRegionAvail().y);
 			ImGui.BeginChild("OxyReconSidebar", new Vector2(215f, availableHeight), true);
 			DrawSidebar(engines, selected);
 			ImGui.EndChild();
@@ -139,6 +160,18 @@ namespace ONI_Together.DebugTools
 					_selectedDomain = d.DomainName;
 
 				ImGui.TextDisabled($"  snaps {d.SnapshotsApplied + d.SnapshotsSent}  skip {d.SnapshotSkippedUnchanged}");
+				if (_inspector.HasLocation)
+				{
+					if (MultiplayerSession.IsHost)
+					{
+						ImGui.TextDisabled("  Authoritative");
+					}
+					else if (_inspector.TryGetCachedState(d.DomainName, out var state))
+					{
+						ImGui.TextColored(OxyReconInspectorView.StateColor(state),
+							"  " + OxyReconInspectorView.StateLabel(state));
+					}
+				}
 				ImGui.PopID();
 			}
 		}

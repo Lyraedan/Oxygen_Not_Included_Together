@@ -118,6 +118,180 @@ namespace ONI_Together.DebugTools.UnitTests
 			return UnitTestResult.Pass("Chunk reconciliation engine flows from manifest diff to snapshot apply");
 		}
 
+		[UnitTest(name: "OxyRecon inspector tracks chunk states through reconciliation", category: "OxySync")]
+		public static UnitTestResult InspectorStates()
+		{
+			var hostDomain = new TestDomain();
+			var clientDomain = new TestDomain();
+			var host = new ChunkReconciliationEngine<int, string>(hostDomain);
+			var client = new ChunkReconciliationEngine<int, string>(clientDomain);
+			try
+			{
+				for (int i = 0; i < 6; i++)
+					hostDomain.Records.Add($"{i}:1:0:0");
+				host.RebuildHostRecords(hostDomain.CaptureHostRecords());
+				var chunk = new ReconChunkKey(1, 0, 0);
+
+				var worldMismatches = new List<int>();
+				client.ProcessWorldManifestBlob(host.BuildWorldManifestBlob(), worldMismatches);
+				if (client.Monitor.Inspect(chunk).State != ReconInspectState.ManifestMismatch)
+					return UnitTestResult.Fail("Expected manifest mismatch before region/chunk manifests");
+
+				var regionMismatches = new List<long>();
+				foreach (var blob in host.BuildRegionManifestBlobs(1, 800))
+					client.AccumulateRegionManifestBlob(blob, regionMismatches);
+
+				var chunkMismatches = new List<long>();
+				var regions = new List<ReconRegionKey>();
+				for (int i = 0; i < regionMismatches.Count; i++)
+					regions.Add(ReconRegionKey.FromLong(regionMismatches[i]));
+				foreach (var blob in host.BuildChunkManifestBlobs(regions, 800))
+					client.AccumulateChunkManifestBlob(blob, chunkMismatches);
+				if (client.Monitor.Inspect(chunk).State != ReconInspectState.NeedsReconciliation)
+					return UnitTestResult.Fail("Expected needs-reconciliation after chunk manifest mismatch");
+
+				client.Monitor.MarkSnapshotsRequested(chunkMismatches);
+				if (client.Monitor.Inspect(chunk).State != ReconInspectState.SnapshotRequested)
+					return UnitTestResult.Fail("Expected snapshot-requested after marking the request");
+
+				var packets = host.BuildChunkSnapshotPackets(chunk, 30, 42);
+				if (!host.Monitor.Inspect(chunk).HostSnapshotKnown
+					|| host.Monitor.Inspect(chunk).HostSnapshotRecipient != 42)
+					return UnitTestResult.Fail("Host snapshot send was not recorded for inspection");
+				if (packets.Count > 1)
+				{
+					var first = packets[0];
+					client.AccumulateChunkSnapshotPart(chunk.ToLong(), 9, first.Revision, false, first.Payload);
+					var receiving = client.Monitor.Inspect(chunk);
+					if (receiving.State != ReconInspectState.ReceivingSnapshot
+						|| receiving.SnapshotPartsReceived != 1)
+						return UnitTestResult.Fail("Expected receiving-snapshot after a non-final part");
+
+					for (int i = 1; i < packets.Count; i++)
+					{
+						var part = packets[i];
+						client.AccumulateChunkSnapshotPart(chunk.ToLong(), 9, part.Revision, part.IsLast, part.Payload);
+					}
+				}
+				else if (packets.Count == 1)
+				{
+					var part = packets[0];
+					client.AccumulateChunkSnapshotPart(chunk.ToLong(), 9, part.Revision, part.IsLast, part.Payload);
+				}
+
+				var settled = client.Monitor.Inspect(chunk);
+				if (settled.State != ReconInspectState.Confirming)
+					return UnitTestResult.Fail($"Expected confirming after snapshot apply, got {settled.State}");
+
+				var confirmMismatches = new List<long>();
+				foreach (var blob in host.BuildChunkManifestBlobs(regions, 800))
+					client.AccumulateChunkManifestBlob(blob, confirmMismatches);
+				if (confirmMismatches.Count != 0)
+					return UnitTestResult.Fail("Expected chunk manifest to match after apply");
+				if (client.Monitor.Inspect(chunk).State != ReconInspectState.InSync)
+					return UnitTestResult.Fail("Expected in-sync after matching manifest confirmation");
+
+				clientDomain.SuppressAll = true;
+				clientDomain.LocalRecords.Clear();
+				client.ResetClientState();
+				client.ProcessWorldManifestBlob(host.BuildWorldManifestBlob(), new List<int>());
+				var suppressedMismatches = new List<long>();
+				foreach (var blob in host.BuildChunkManifestBlobs(regions, 800))
+					client.AccumulateChunkManifestBlob(blob, suppressedMismatches);
+				if (client.Monitor.Inspect(chunk).State != ReconInspectState.FogSuppressed)
+					return UnitTestResult.Fail("Expected fog-suppressed state for a suppressed chunk");
+
+				return UnitTestResult.Pass("Inspector states follow manifest, request, snapshot, confirm, sync and fog");
+			}
+			finally
+			{
+				ReconciliationInspectionRegistry.Unregister(host.DomainName);
+			}
+		}
+
+		[UnitTest(name: "OxyRecon inspector verifies at newest manifest level", category: "OxySync")]
+		public static UnitTestResult InspectorFreshness()
+		{
+			var chunk = new ReconChunkKey(1, 0, 0);
+
+			var hostDomain = new TestDomain();
+			var clientDomain = new TestDomain();
+			var host = new ChunkReconciliationEngine<int, string>(hostDomain);
+			var client = new ChunkReconciliationEngine<int, string>(clientDomain);
+			try
+			{
+				for (int i = 0; i < 3; i++)
+				{
+					hostDomain.Records.Add($"{i}:1:0:0");
+					clientDomain.LocalRecords.Add($"{i}:1:0:0");
+				}
+				host.RebuildHostRecords(hostDomain.CaptureHostRecords());
+				var worldMismatches = new List<int>();
+				client.ProcessWorldManifestBlob(host.BuildWorldManifestBlob(), worldMismatches);
+				if (worldMismatches.Count != 0)
+					return UnitTestResult.Fail("Expected matching world manifest");
+
+				var worldOnly = client.Monitor.Inspect(chunk);
+				if (worldOnly.State != ReconInspectState.InSync
+					|| worldOnly.EvidenceLevel != ReconInspectLevel.World
+					|| worldOnly.ChunkLevel.ExpectedKnown)
+					return UnitTestResult.Fail("World match should verify in-sync without a chunk manifest");
+			}
+			finally
+			{
+				ReconciliationInspectionRegistry.Unregister(host.DomainName);
+			}
+
+			var staleHostDomain = new TestDomain();
+			var staleClientDomain = new TestDomain();
+			var staleHost = new ChunkReconciliationEngine<int, string>(staleHostDomain);
+			var staleClient = new ChunkReconciliationEngine<int, string>(staleClientDomain);
+			try
+			{
+				for (int i = 0; i < 3; i++)
+					staleHostDomain.Records.Add($"{i}:1:0:0");
+				staleHost.RebuildHostRecords(staleHostDomain.CaptureHostRecords());
+				if (staleClient.Monitor.Inspect(chunk).State != ReconInspectState.Unknown)
+					return UnitTestResult.Fail("Expected unknown before any manifest is received");
+
+				var worldMismatches = new List<int>();
+				staleClient.ProcessWorldManifestBlob(staleHost.BuildWorldManifestBlob(), worldMismatches);
+				var regionMismatches = new List<long>();
+				foreach (var blob in staleHost.BuildRegionManifestBlobs(1, 800))
+					staleClient.AccumulateRegionManifestBlob(blob, regionMismatches);
+				var regions = new List<ReconRegionKey>();
+				for (int i = 0; i < regionMismatches.Count; i++)
+					regions.Add(ReconRegionKey.FromLong(regionMismatches[i]));
+				var chunkMismatches = new List<long>();
+				foreach (var blob in staleHost.BuildChunkManifestBlobs(regions, 800))
+					staleClient.AccumulateChunkManifestBlob(blob, chunkMismatches);
+				if (chunkMismatches.Count == 0)
+					return UnitTestResult.Fail("Expected an initial chunk mismatch");
+
+				for (int i = 0; i < 3; i++)
+					staleHost.RemoveHostRecord(i);
+				worldMismatches.Clear();
+				staleClient.ProcessWorldManifestBlob(staleHost.BuildWorldManifestBlob(), worldMismatches);
+				if (worldMismatches.Count != 0)
+					return UnitTestResult.Fail("Expected the newer empty world manifest to match");
+
+				var row = staleClient.Monitor.Inspect(chunk);
+				if (row.State != ReconInspectState.InSync
+					|| row.EvidenceLevel != ReconInspectLevel.World)
+					return UnitTestResult.Fail("Newer matching world manifest should supersede stale region/chunk mismatches");
+				if (!row.Region.ExpectedKnown || !row.ChunkLevel.ExpectedKnown
+					|| row.World.ExpectedRevision <= row.Region.ExpectedRevision
+					|| row.World.ExpectedRevision <= row.ChunkLevel.ExpectedRevision)
+					return UnitTestResult.Fail("Expected stale region/chunk manifests from an older revision");
+
+				return UnitTestResult.Pass("Inspector verifies at world/region/chunk level using the newest manifest");
+			}
+			finally
+			{
+				ReconciliationInspectionRegistry.Unregister(staleHost.DomainName);
+			}
+		}
+
 		[UnitTest(name: "Reconciliation diagnostics: counters, events, reset", category: "OxySync")]
 		public static UnitTestResult DiagnosticsStatsAndEvents()
 		{
@@ -183,8 +357,9 @@ namespace ONI_Together.DebugTools.UnitTests
 			public readonly List<string> Records = new List<string>();
 			public readonly List<string> LocalRecords = new List<string>();
 			public readonly List<string> AppliedRecords = new List<string>();
+			public bool SuppressAll;
 			public ICodec<List<string>> SnapshotCodec { get; } = new TestListCodec();
-			public bool IsChunkSuppressedOnClient(ReconChunkKey chunk) => false;
+			public bool IsChunkSuppressedOnClient(ReconChunkKey chunk) => SuppressAll;
 
 			public IReadOnlyList<int> GetKnownWorldIds() => new[] { 1 };
 			public IReadOnlyList<string> CaptureHostRecords() => Records.ToArray();

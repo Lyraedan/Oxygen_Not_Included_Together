@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text;
 using KSerialization;
+using Shared.Intervals;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
@@ -10,10 +11,10 @@ namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
     [FixedInterestGroup]
-    public class WorkerToolEffectSyncer : NetworkBehaviour
+    [SyncPriority(200)]
+    public class WorkerToolEffectSyncer : NetworkBehaviour, IIntervalTickable
     {
         private const byte BlobVersion = 1;
-        private const float HeartbeatInterval = 1f;
         private const float TargetEpsilonSqr = 0.0001f;
 
         private static readonly int EffectBlobHash = nameof(_effectBlob).GetHashCode();
@@ -29,7 +30,6 @@ namespace ONI_Together.Networking.OxySync.Components
         private AnimEventHandler _animEventHandler;
 
         private KBatchedAnimEventToggler _laserToggler;
-        private float _heartbeatTimer;
 
         private bool _active;
         private int _contextHash;
@@ -60,23 +60,23 @@ namespace ONI_Together.Networking.OxySync.Components
         {
             using var _ = Profiler.Scope();
 
-            if (!isServer)
-            {
-                if (inSession && _pendingApply)
-                    TryApplyPending();
-                return;
-            }
-
-            if (!inSession)
+            if (isServer)
                 return;
 
-            _heartbeatTimer += Time.unscaledDeltaTime;
-            if (_heartbeatTimer >= HeartbeatInterval)
-            {
-                _heartbeatTimer = 0f;
-                // Re-send the current state so late joins and missed initial updates recover.
-                MarkSyncVarAsDirty(EffectBlobHash);
-            }
+            if (inSession && _pendingApply)
+                TryApplyPending();
+        }
+
+        [Every(1f)]
+        private void HeartbeatOnInterval()
+        {
+            using var _ = Profiler.Scope();
+
+            if (!isServer || !inSession)
+                return;
+
+            // Re-send the current state so late joins and missed initial updates recover.
+            MarkSyncVarAsDirty(EffectBlobHash);
         }
 
         public void PublishActive(HashedString context, Vector3 target)

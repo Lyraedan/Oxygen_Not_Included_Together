@@ -41,6 +41,11 @@ namespace ONI_Together_API.Misc
 					[typeof(GameObject)], out _broadcastRemoval))
 				return false;
 
+			if (!ReflectionHelper.TryCreateDelegate<SpawnMinionDelegate>(
+					SpawnUtilsTypeName, "SpawnMinion",
+					[typeof(string), typeof(Vector3), typeof(string), typeof(int)], out _spawnMinion))
+				return false;
+
 			typesInitialized = true;
 			return true;
 		}
@@ -61,6 +66,9 @@ namespace ONI_Together_API.Misc
 
 		static BroadcastRemovalDelegate? _broadcastRemoval = null;
 		delegate bool BroadcastRemovalDelegate(GameObject go);
+
+		static SpawnMinionDelegate? _spawnMinion = null;
+		delegate GameObject? SpawnMinionDelegate(string personalityId, Vector3 position, string? name, int voiceIdx);
 
 		/// <summary>
 		/// Spawns a prefab on the host, assigns it a network identity, and replicates the spawn to all clients.
@@ -145,6 +153,28 @@ namespace ONI_Together_API.Misc
 			if (!Init() || _broadcastResourceSpawn == null)
 				return 0;
 			return _broadcastResourceSpawn(go);
+		}
+
+		/// <summary>
+		/// Spawns a duplicant on the host from a personality ID (e.g. <c>"MINNOW"</c>, <c>"HASSAN"</c>)
+		/// and replicates it to all clients with the host-assigned NetId.
+		/// </summary>
+		/// <param name="personalityId">The duplicant personality ID.</param>
+		/// <param name="position">World position for the new duplicant.</param>
+		/// <param name="name">Optional display name override.</param>
+		/// <param name="voiceIdx">Optional voice index override, or <c>-1</c> for the generated voice.</param>
+		/// <returns>
+		/// The spawned GameObject on the host, or <c>null</c> if ONI Together is not loaded,
+		/// the local player is not the host, or the personality ID is invalid.
+		/// </returns>
+		[PublicAPI]
+		public static GameObject? SpawnMinion(string personalityId, Vector3 position, string? name = null, int voiceIdx = -1)
+		{
+			using var _ = Profiler.Scope();
+
+			if (!Init() || _spawnMinion == null)
+				return null;
+			return _spawnMinion(personalityId, position, name, voiceIdx);
 		}
 
 		/// <summary>

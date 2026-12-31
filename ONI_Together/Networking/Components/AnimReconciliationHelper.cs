@@ -18,6 +18,8 @@ namespace ONI_Together.Networking.Components
 
 		internal static void Reconcile(KBatchedAnimController kbac, HashedString animHash, KAnim.PlayMode playMode, float animSpeed, float elapsedTime, string source)
 		{
+			if (kbac != null && NavigatorAnimationOwnership.ShouldIgnoreGenericAnimation(kbac.gameObject, animHash.HashValue))
+				return;
 			try
 			{
 				if (kbac.currentAnim != animHash)
@@ -34,6 +36,7 @@ namespace ONI_Together.Networking.Components
 					}
 					ForceAnimUpdate(kbac, source);
 					TrySetElapsedTime(kbac, elapsedTime);
+					NavigatorAnimationOwnership.NotifyExternalAnimation(kbac.gameObject, animHash.HashValue);
                     return;
 				}
 
@@ -45,6 +48,7 @@ namespace ONI_Together.Networking.Components
 				float localElapsed = kbac.GetElapsedTime();
 				if (Mathf.Abs(localElapsed - elapsedTime) > DriftThreshold)
                     TrySetElapsedTime(kbac, elapsedTime);
+				NavigatorAnimationOwnership.NotifyExternalAnimation(kbac.gameObject, animHash.HashValue);
             }
             catch (Exception ex)
 			{

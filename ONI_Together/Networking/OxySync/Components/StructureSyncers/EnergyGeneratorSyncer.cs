@@ -6,6 +6,7 @@ using UnityEngine;
 namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
+    [SyncPriority(0)]
     public class EnergyGeneratorSyncer : NetworkBehaviour
     {
         private Generator _generator;

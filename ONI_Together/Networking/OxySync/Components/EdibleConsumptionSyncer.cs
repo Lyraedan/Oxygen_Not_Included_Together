@@ -5,6 +5,7 @@ using Shared.OxySync.Attributes;
 namespace ONI_Together.Networking.OxySync.StateMachines
 {
     [SkipSaveFileSerialization]
+    [SyncPriority(0)]
     public class EdibleConsumptionSyncer : NetworkBehaviour
     {
         private Edible _edible;

@@ -82,22 +82,17 @@ namespace ONI_Together
 				go.AddComponent<PingManager>();
 				go.AddComponent<WorldStateSyncer>();
 				go.AddComponent<PlantLifecycleSyncer>();
-				var entitySyncGo = new GameObject("EntityLifecycleSyncer");
-				UnityEngine.Object.DontDestroyOnLoad(entitySyncGo);
-				entitySyncGo.AddComponent<EntityLifecycleSyncer>();
-				var groundItemSyncGo = new GameObject("GroundItemLifecycleSyncer");
-				UnityEngine.Object.DontDestroyOnLoad(groundItemSyncGo);
-				groundItemSyncGo.AddComponent<GroundItemLifecycleSyncer>();
-				var worldTileSyncGo = new GameObject("WorldTileLifecycleSyncer");
-				UnityEngine.Object.DontDestroyOnLoad(worldTileSyncGo);
-				worldTileSyncGo.AddComponent<WorldTileLifecycleSyncer>();
-				var menuButtonGo = new GameObject("MenuButtonSyncer");
-				UnityEngine.Object.DontDestroyOnLoad(menuButtonGo);
-				menuButtonGo.AddComponent<MenuButtonSyncer>();
+				AddPersistentObjectWithComponent<EntityLifecycleSyncer>("EntityLifecycleSyncer");
+				AddPersistentObjectWithComponent<GroundItemLifecycleSyncer>("GroundItemLifecycleSyncer");
+				AddPersistentObjectWithComponent<WorldTileLifecycleSyncer>("WorldTileLifecycleSyncer");
+				AddPersistentObjectWithComponent<NavigatorReconciliationSyncer>("NavigatorReconciliationSyncer");
+        AddPersistentObjectWithComponent<MenuButtonSyncer>("MenuButtonSyncer");
 				go.AddComponent<ConduitFlowSyncer>();
 				go.AddComponent<AnimSyncCoordinator>();
 				go.AddComponent<AnimResyncRequester>();
+				AddPersistentObjectWithComponent<SkinSyncer>("SkinSyncer");
 				go.AddComponent<BulkPacketMonitor>();
+				go.AddComponent<IntervalTickScheduler>();
 				go.AddComponent<LogicStateSyncer>();
 				go.AddComponent<OxySyncManager>();
 				go.AddComponent<ONI_Together.Networking.Synchronization.ResourceSyncer>();
@@ -147,6 +142,13 @@ namespace ONI_Together
 			{
 				DebugConsole.LogError($"[AppDomain] Unhandled exception: {args.ExceptionObject}");
 			};
+        }
+
+        void AddPersistentObjectWithComponent<T>(string name) where T : Component
+        {
+	        var gameObject = new GameObject(name);
+	        UnityEngine.Object.DontDestroyOnLoad(gameObject);
+	        gameObject.AddComponent<T>();
         }
 
         void LoadNetworkRelay()
