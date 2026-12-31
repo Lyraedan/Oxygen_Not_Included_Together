@@ -1,5 +1,7 @@
 ![Logo](https://i.imgur.com/GCIbhpn.png)
 
+[README](README.md) · [License (Mod)](LICENSE.md) · [License (Dedicated Server)](ONI_Together_DedicatedServer/LICENSE.md)
+
 # ONI Together: An Oxygen Not Included Multiplayer Mod
 
 > **Work in progress.** Not to be confused with [onimp/oni_multiplayer](https://github.com/onimp/oni_multiplayer).

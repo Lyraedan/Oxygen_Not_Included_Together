@@ -1,3 +1,5 @@
+[README](README.md) · [License (Mod)](../LICENSE.md) · [License (Dedicated Server)](LICENSE.md)
+
 # ONI Together Dedicated Server
 
 A small standalone server that players join instead of joining each other. It keeps the colony, decides which player hosts it, and keeps the session going when that player leaves or crashes.
@@ -157,5 +159,5 @@ bash ./scripts/publish-macos.command osx-arm64 Release
 - Real games were tested with up to three instances on one Windows PC, not on separate PCs or over the internet. On Linux and in Docker the server was tested with a test client that speaks the protocol, not with a running game.
 - No encryption and no player authentication. Whoever joins first while nobody hosts can replace the stored colony (backups are kept), so only let people you trust reach the port.
 - DLC ownership is declared by the player's game. The game's own check is what enforces it.
-- The server cannot load mods itself and sends no mod files. Mods that are not in the Workshop have to be installed by hand.
+- The server cannot load mods itself. Players can download mods the owner uploaded. Only upload mods whose author allows that, see the [license](LICENSE.md).
 - Server-side simulation is not part of this yet, see [TODO.md](../TODO.md).

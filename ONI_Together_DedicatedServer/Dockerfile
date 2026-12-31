@@ -8,7 +8,7 @@ FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
 
 # Copy build props + project. (Repo-root context.)
-COPY Directory.Build.props Directory.Build.targets Directory.Build.props.default ./
+COPY Directory.Build.props Directory.Build.targets Directory.Build.props.default LICENSE.md ./
 COPY ONI_Together_DedicatedServer/ ./ONI_Together_DedicatedServer/
 COPY Shared/Networking/Dedicated/ ./Shared/Networking/Dedicated/
 
