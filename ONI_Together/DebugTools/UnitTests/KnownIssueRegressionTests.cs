@@ -68,6 +68,26 @@ namespace ONI_Together.DebugTools.UnitTests
 			if (copy.Style != original.Style || copy.PrefabHash != original.PrefabHash ||
 				copy.Amount != original.Amount || copy.Position != original.Position)
 				return UnitTestResult.Fail("Item popup FX data changed during serialization");
+
+			var produced = new ItemPopFXPacket
+			{
+				Style = (byte)ItemPopFXStyle.Produced,
+				PrefabHash = 5678,
+				Amount = 1f,
+				Position = new UnityEngine.Vector3(-1f, 0.5f, 2f)
+			};
+			using var producedStream = new MemoryStream();
+			using (var writer = new BinaryWriter(producedStream, System.Text.Encoding.UTF8, true))
+				produced.Serialize(writer);
+			producedStream.Position = 0;
+			var producedCopy = new ItemPopFXPacket();
+			using (var reader = new BinaryReader(producedStream))
+				producedCopy.Deserialize(reader);
+
+			if (producedCopy.Style != produced.Style || producedCopy.PrefabHash != produced.PrefabHash ||
+				producedCopy.Amount != produced.Amount || producedCopy.Position != produced.Position)
+				return UnitTestResult.Fail("Produced popup FX data changed during serialization");
+
 			return UnitTestResult.Pass("Item popup FX data roundtrip OK");
 		}
 

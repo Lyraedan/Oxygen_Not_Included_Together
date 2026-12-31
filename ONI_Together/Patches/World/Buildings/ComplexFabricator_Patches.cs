@@ -56,7 +56,7 @@ namespace ONI_Together.Patches.World.Buildings
 		[HarmonyPatch(typeof(ComplexFabricator), nameof(ComplexFabricator.SpawnOrderProduct))]
 		public class ComplexFabricator_SpawnOrderProduct_Patch
 		{
-			public static void Postfix(ComplexFabricator __instance)
+			public static void Postfix(ComplexFabricator __instance, ComplexRecipe recipe, List<GameObject> __result)
 			{
 				using var _ = Profiler.Scope();
 
@@ -65,6 +65,43 @@ namespace ONI_Together.Patches.World.Buildings
 
 				PacketSender.SendToAllClients(WorkableProgressPacket.CreateComplexFabricator(__instance, showProgressBar: false), PacketSendMode.ReliableImmediate);
 				PacketSender.SendToAllClients(new ComplexFabricatorSpawnProductPacket(__instance));
+
+				// Vanilla spawns a PopFX per product inside ComplexFabricator.SpawnOrderProduct
+				// (decompilation): solid/dehydrated products at their own transform, melted
+				// results (no GameObject) at the output storage. Replay them on clients.
+				if (__result != null)
+				{
+					for (int i = 0; i < __result.Count; i++)
+					{
+						var product = __result[i];
+						if (product == null || product.IsNullOrDestroyed())
+							continue;
+
+						ItemPopFXSync.SendProducedPopFX(
+							product.PrefabID().GetHashCode(),
+							product.transform.GetPosition());
+					}
+				}
+
+				if (recipe != null && __instance.outStorage != null && !__instance.outStorage.IsNullOrDestroyed())
+				{
+					for (int i = 0; i < recipe.results.Length; i++)
+					{
+						var result = recipe.results[i];
+						if (result.temperatureOperation != ComplexRecipe.RecipeElement.TemperatureOperation.Melted)
+							continue;
+						if (!__instance.storeProduced && !result.storeElement)
+							continue;
+
+						var element = ElementLoader.GetElement(result.material);
+						if (element == null)
+							continue;
+
+						ItemPopFXSync.SendProducedPopFX(
+							element.tag.GetHashCode(),
+							__instance.outStorage.transform.GetPosition());
+					}
+				}
 			}
 		}
 

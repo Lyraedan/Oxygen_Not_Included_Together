@@ -41,6 +41,25 @@ namespace ONI_Together.Networking
 			});
 		}
 
+		/// <summary>
+		/// Mirrors the PopFX vanilla spawns per produced item in
+		/// ComplexFabricator.SpawnOrderProduct (decompilation).
+		/// </summary>
+		public static void SendProducedPopFX(int prefabHash, Vector3 position)
+		{
+			using var _ = Profiler.Scope();
+			if (!CanBroadcast || PopFXManager.Instance == null)
+				return;
+
+			PacketSender.SendToAllClients(new ItemPopFXPacket
+			{
+				Style = (byte)ItemPopFXStyle.Produced,
+				PrefabHash = prefabHash,
+				Amount = 1f,
+				Position = position
+			});
+		}
+
 		public static void SendDigDropPopFX(Element element, float mass, Vector3 position)
 		{
 			using var _ = Profiler.Scope();
