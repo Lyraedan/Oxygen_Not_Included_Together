@@ -1,5 +1,6 @@
 using KSerialization;
 using ONI_Together.DebugTools;
+using ONI_Together.Networking.OxySync.Attributes;
 using ONI_Together.Patches.World;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
@@ -9,8 +10,11 @@ namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
     [SyncPriority(0)]
+    [EventDrivenSync]
     public class BatterySyncer : NetworkBehaviour
     {
+        private static readonly int JoulesHash = nameof(_joulesAvailable).GetHashCode();
+
         private Battery _battery;
 
         [SyncVar(Hook = nameof(OnJoulesChanged))]
@@ -33,7 +37,10 @@ namespace ONI_Together.Networking.OxySync.Components
 
             if (!isServer) return;
 
-            _joulesAvailable = _battery.JoulesAvailable;
+            float current = _battery.JoulesAvailable;
+            if (Mathf.Abs(current - _joulesAvailable) <= 0.01f) return;
+            _joulesAvailable = current;
+            MarkSyncVarAsDirty(JoulesHash);
         }
 
         private void OnJoulesChanged(float oldValue, float newValue)

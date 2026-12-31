@@ -12,6 +12,7 @@ namespace Shared.OxySync
         private const BindingFlags FLAGS = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         public static event Action<NetworkBehaviour>? OnSpawned;
         public static event Action<NetworkBehaviour>? OnBehaviourCleanUp;
+        public static event Action<NetworkBehaviour>? OnSyncVarDirty;
 
         public static Func<bool>? IsHostQuery;
         public static Func<bool>? IsClientQuery;
@@ -594,7 +595,10 @@ namespace Shared.OxySync
         protected void MarkSyncVarAsDirty(int fieldHash)
         {
             if (_syncVarHashToIndex != null && _syncVarHashToIndex.TryGetValue(fieldHash, out int idx))
+            {
                 _syncVarDirtyBits |= 1UL << idx;
+                OnSyncVarDirty?.Invoke(this);
+            }
         }
 
         public ulong GetAndClearDirtyBits()
@@ -615,7 +619,11 @@ namespace Shared.OxySync
         public void MarkAllDirty()
         {
             if (_syncVarFields != null)
+            {
                 _syncVarDirtyBits = _syncVarFields.Count < 64 ? (1UL << _syncVarFields.Count) - 1 : ulong.MaxValue;
+                if (_syncVarFields.Count > 0)
+                    OnSyncVarDirty?.Invoke(this);
+            }
         }
     }
 }

@@ -1,13 +1,18 @@
 using KSerialization;
+using ONI_Together.Networking.OxySync.Attributes;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
+using UnityEngine;
 
 namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
     [SyncPriority(0)]
+    [EventDrivenSync]
     public class GenericGeneratorSyncer : NetworkBehaviour
     {
+        private static readonly int JoulesHash = nameof(_joulesAvailable).GetHashCode();
+
         private Generator _generator;
 
         [SyncVar(Hook = nameof(OnJoulesChanged))]
@@ -22,7 +27,10 @@ namespace ONI_Together.Networking.OxySync.Components
         private void Update()
         {
             if (!isServer || _generator == null) return;
-            _joulesAvailable = _generator.JoulesAvailable;
+            float current = _generator.JoulesAvailable;
+            if (Mathf.Abs(current - _joulesAvailable) <= 0.01f) return;
+            _joulesAvailable = current;
+            MarkSyncVarAsDirty(JoulesHash);
         }
 
         private void OnJoulesChanged(float oldValue, float newValue)

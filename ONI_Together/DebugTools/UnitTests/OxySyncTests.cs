@@ -1741,6 +1741,43 @@ namespace ONI_Together.DebugTools.UnitTests
             finally { UnityEngine.Object.Destroy(behaviour.gameObject); }
         }
 
+        [UnitTest(name: "Native adapter cache refreshes current and last-sent values", category: "OxySync")]
+        public static UnitTestResult NativeAdapterCacheRefreshesValues()
+        {
+            var behaviour = CreateBehaviour();
+            try
+            {
+                ISyncBehaviour adapter = new NativeSyncBehaviour(behaviour);
+                var field = adapter.GetSyncVar(0);
+                if (field.LastSentVariant.Type != Variant.TypeCode.Int || field.LastSentVariant.Int != 0)
+                    return UnitTestResult.Fail("Initial last-sent variant was not cached as int 0");
+
+                adapter.ApplySyncVar(field.Hash, 42, 0);
+                adapter.SyncLastSentValues();
+                var cached = adapter.GetSyncVar(0);
+                if (cached.GetVariant().Int != 42 || cached.LastSentVariant.Int != 42)
+                    return UnitTestResult.Fail("Cached descriptor did not reflect the applied value");
+
+                behaviour.SyncVarFields[0].Info.SetValue(behaviour, 77);
+                var current = adapter.GetSyncVar(0);
+                if (current.GetVariant().Int != 77)
+                    return UnitTestResult.Fail("Cached descriptor did not read the current field value");
+                if (current.LastSentVariant.Int != 42)
+                    return UnitTestResult.Fail("Current value change altered the cached last-sent variant");
+
+                adapter.RefreshSyncVars();
+                if (adapter.GetSyncVar(0).LastSentVariant.Int != 42)
+                    return UnitTestResult.Fail("Refresh changed the last-sent variant before a send");
+
+                adapter.SyncLastSentValues();
+                if (adapter.GetSyncVar(0).LastSentVariant.Int != 77)
+                    return UnitTestResult.Fail("SyncLastSentValues did not refresh the cached last-sent variant");
+
+                return UnitTestResult.Pass("Native adapter caches descriptors and keeps last-sent values current");
+            }
+            finally { UnityEngine.Object.Destroy(behaviour.gameObject); }
+        }
+
         [UnitTest(name: "Foreign adapter reads/writes a wrapped behaviour", category: "OxySync")]
         public static UnitTestResult ForeignAdapterBridgesSyncVars()
         {

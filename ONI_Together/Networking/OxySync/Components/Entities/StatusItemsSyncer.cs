@@ -2,6 +2,7 @@ using Database;
 using Klei.AI;
 using KSerialization;
 using ONI_Together.Misc;
+using ONI_Together.Networking.OxySync.Attributes;
 using ONI_Together.Networking.Packets.World;
 using Shared.Intervals;
 using Shared.OxySync;
@@ -16,8 +17,11 @@ namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
     [SyncPriority(0)]
+    [EventDrivenSync]
     public class StatusItemsSyncer : NetworkBehaviour, IIntervalTickable
     {
+        private static readonly int StatusBlobHash = nameof(_statusBlob).GetHashCode();
+
         public enum StatusRecieverType
         {
             DUPLICANT,
@@ -53,7 +57,10 @@ namespace ONI_Together.Networking.OxySync.Components
 
             byte[] next = Encode(_selectable.GetStatusItemGroup());
             if (!Utils.ByteArraysEqual(_statusBlob, next))
+            {
                 _statusBlob = next;
+                MarkSyncVarAsDirty(StatusBlobHash);
+            }
         }
 
         private void OnStatusItemsChanged(byte[] oldValue, byte[] newValue)

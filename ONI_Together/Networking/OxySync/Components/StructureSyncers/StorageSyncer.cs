@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using KSerialization;
 using ONI_Together.Misc;
 using ONI_Together.Networking.Components;
+using ONI_Together.Networking.OxySync.Attributes;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using UnityEngine;
@@ -10,8 +11,11 @@ namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
     [SyncPriority(0)]
+    [EventDrivenSync]
     public class StorageSyncer : NetworkBehaviour
     {
+        private static readonly int StorageBlobHash = nameof(_storageBlob).GetHashCode();
+
         private Storage _storage;
         private bool _storageDirty;
         private float _syncTimer;
@@ -77,7 +81,11 @@ namespace ONI_Together.Networking.OxySync.Components
 
             _syncTimer = 0f;
             _storageDirty = false;
-            _storageBlob = BuildingUtils.EncodeStorageToBytes(_storage);
+            byte[] next = BuildingUtils.EncodeStorageToBytes(_storage);
+            if (Utils.ByteArraysEqual(_storageBlob, next))
+                return;
+            _storageBlob = next;
+            MarkSyncVarAsDirty(StorageBlobHash);
         }
 
         private void OnStorageChanged(byte[] oldValue, byte[] newValue)

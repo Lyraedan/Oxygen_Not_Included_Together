@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using ONI_Together.Misc;
 using Shared.OxySync;
 using UnityEngine;
 
@@ -11,6 +13,8 @@ namespace ONI_Together.Networking.OxySync
     public sealed class NativeSyncBehaviour : ISyncBehaviour
     {
         private readonly NetworkBehaviour _behaviour;
+        private SyncVarDescriptor[] _descriptors = Array.Empty<SyncVarDescriptor>();
+        private IReadOnlyList<NetworkBehaviour.SyncVarField> _cachedFields;
 
         public NativeSyncBehaviour(NetworkBehaviour behaviour)
         {
@@ -55,23 +59,56 @@ namespace ONI_Together.Networking.OxySync
         public Type UnderlyingType => _behaviour.GetType();
         public System.Reflection.Assembly SourceAssembly => _behaviour.GetType().Assembly;
 
-        public int SyncVarCount => _behaviour.SyncVarFields.Count;
+        public int SyncVarCount
+        {
+            get
+            {
+                EnsureDescriptorCount();
+                return _descriptors.Length;
+            }
+        }
 
         public void RefreshSyncVars()
         {
+            EnsureDescriptorCount();
+            var fields = _behaviour.SyncVarFields;
+            for (int i = 0; i < fields.Count; i++)
+            {
+                var lastSent = fields[i].LastSentValue;
+                if (Equals(_descriptors[i].LastSentValue, lastSent))
+                    continue;
+                _descriptors[i].LastSentValue = lastSent;
+                _descriptors[i].LastSentVariant = VariantHelper.ObjectToVariant(lastSent);
+            }
+        }
+
+        private void EnsureDescriptorCount()
+        {
+            var fields = _behaviour.SyncVarFields;
+            if (ReferenceEquals(_cachedFields, fields) && _descriptors.Length == fields.Count)
+                return;
+
+            _cachedFields = fields;
+            var descriptors = new SyncVarDescriptor[fields.Count];
+            for (int i = 0; i < fields.Count; i++)
+            {
+                var field = fields[i];
+                descriptors[i] = SyncVarDescriptor.FromField(
+                    _behaviour,
+                    field.Info,
+                    field.Hash,
+                    field.LastSentValue,
+                    field.Epsilon,
+                    field.InterestGroup,
+                    field.SendMode);
+            }
+            _descriptors = descriptors;
         }
 
         public SyncVarDescriptor GetSyncVar(int index)
         {
-            var field = _behaviour.SyncVarFields[index];
-            return SyncVarDescriptor.FromField(
-                _behaviour,
-                field.Info,
-                field.Hash,
-                field.LastSentValue,
-                field.Epsilon,
-                field.InterestGroup,
-                field.SendMode);
+            EnsureDescriptorCount();
+            return _descriptors[index];
         }
 
         public ulong GetAndClearDirtyBits() => _behaviour.GetAndClearDirtyBits();
@@ -89,11 +126,19 @@ namespace ONI_Together.Networking.OxySync
             return null;
         }
 
-        public void SyncLastSentValues() => _behaviour.SyncLastSentValues();
+        public void SyncLastSentValues()
+        {
+            _behaviour.SyncLastSentValues();
+            RefreshSyncVars();
+        }
+
         public ulong SyncVarDirtyBits => _behaviour.SyncVarDirtyBits;
 
         public void ApplySyncVar(int fieldHash, object value, long timestamp)
-            => _behaviour.ApplySyncVar(fieldHash, value, timestamp);
+        {
+            _behaviour.ApplySyncVar(fieldHash, value, timestamp);
+            RefreshSyncVars();
+        }
 
         public void InvokeCommand(int methodHash, byte[] args) => _behaviour.InvokeCommand(methodHash, args);
         public void InvokeClientRpc(int methodHash, byte[] args) => _behaviour.InvokeClientRpc(methodHash, args);

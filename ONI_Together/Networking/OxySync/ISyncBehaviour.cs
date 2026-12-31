@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq.Expressions;
 using System.Reflection;
+using ONI_Together.Misc;
 using UnityEngine;
 
 namespace ONI_Together.Networking.OxySync
@@ -17,15 +18,18 @@ namespace ONI_Together.Networking.OxySync
         public int Hash;
         public Type FieldType;
         public object LastSentValue;
+        public Variant LastSentVariant;
         public float Epsilon;
         public int InterestGroup;
         public int SendMode;
 
         private FieldInfo _field;
         private Func<object, object> _getter;
+        private Func<object, Variant> _variantGetter;
         private object _instance;
 
         private static readonly Dictionary<FieldInfo, Func<object, object>> _getterCache = new();
+        private static readonly Dictionary<FieldInfo, Func<object, Variant>> _variantGetterCache = new();
 
         private static Func<object, object> GetOrCreateGetter(FieldInfo field)
         {
@@ -50,6 +54,37 @@ namespace ONI_Together.Networking.OxySync
             return getter;
         }
 
+        private static Func<object, Variant> GetOrCreateVariantGetter(FieldInfo field)
+        {
+            if (field == null) return null;
+            if (_variantGetterCache.TryGetValue(field, out var getter))
+                return getter;
+
+            // Only non-nullable value types: object-to-Variant treats null references as TypeCode.Null,
+            // whereas the implicit Variant operators wrap a null reference as an empty value.
+            if (!field.FieldType.IsValueType || System.Nullable.GetUnderlyingType(field.FieldType) != null)
+            {
+                _variantGetterCache[field] = null;
+                return null;
+            }
+
+            try
+            {
+                var param = System.Linq.Expressions.Expression.Parameter(typeof(object), "obj");
+                var cast = System.Linq.Expressions.Expression.Convert(param, field.DeclaringType);
+                var access = System.Linq.Expressions.Expression.Field(cast, field);
+                var body = System.Linq.Expressions.Expression.Convert(access, typeof(Variant));
+                getter = System.Linq.Expressions.Expression.Lambda<Func<object, Variant>>(body, param).Compile();
+            }
+            catch
+            {
+                getter = null;
+            }
+
+            _variantGetterCache[field] = getter;
+            return getter;
+        }
+
         public static SyncVarDescriptor FromField(object instance, FieldInfo field, int hash,
             object lastSentValue, float epsilon, int interestGroup, int sendMode)
         {
@@ -59,22 +94,29 @@ namespace ONI_Together.Networking.OxySync
                 Hash = hash,
                 FieldType = field.FieldType,
                 LastSentValue = lastSentValue,
+                LastSentVariant = VariantHelper.ObjectToVariant(lastSentValue),
                 Epsilon = epsilon,
                 InterestGroup = interestGroup,
                 SendMode = sendMode,
                 _field = field,
                 _getter = GetOrCreateGetter(field),
+                _variantGetter = GetOrCreateVariantGetter(field),
                 _instance = instance,
             };
         }
 
         public object GetValue() => _getter != null ? _getter(_instance) : _field?.GetValue(_instance);
 
+        public Variant GetVariant() => _variantGetter != null
+            ? _variantGetter(_instance)
+            : VariantHelper.ObjectToVariant(GetValue());
+
         public void SetValue(object value)
         {
             if (_field != null)
                 _field.SetValue(_instance, value);
             LastSentValue = value;
+            LastSentVariant = VariantHelper.ObjectToVariant(value);
         }
     }
 

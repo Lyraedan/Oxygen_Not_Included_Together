@@ -4,6 +4,7 @@ using KSerialization;
 using ONI_Together.DebugTools;
 using ONI_Together.Misc;
 using ONI_Together.Networking.Components;
+using ONI_Together.Networking.OxySync.Attributes;
 using ONI_Together.Networking.OxySync.Codecs.Plants;
 using Shared.Intervals;
 using Shared.OxySync;
@@ -15,6 +16,7 @@ namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
     [SyncPriority(0)]
+    [EventDrivenSync]
     public class PlantSyncer : NetworkBehaviour, IIntervalTickable
     {
         private static readonly int StateBlobHash = nameof(_stateBlob).GetHashCode();
@@ -128,8 +130,7 @@ namespace ONI_Together.Networking.OxySync.Components
 
             _lastPublishedBlob = next;
             _stateBlob = next;
-            if (force)
-                MarkSyncVarAsDirty(StateBlobHash);
+            MarkSyncVarAsDirty(StateBlobHash);
         }
 
         internal static PlantStateData CaptureState(Growing growing)

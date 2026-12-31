@@ -3,6 +3,7 @@ using KSerialization;
 using ONI_Together.DebugTools;
 using ONI_Together.Misc;
 using ONI_Together.Networking.Components;
+using ONI_Together.Networking.OxySync.Attributes;
 using ONI_Together.Networking.OxySync.Codecs.Plants;
 using Shared.Intervals;
 using Shared.OxySync;
@@ -15,6 +16,7 @@ namespace ONI_Together.Networking.OxySync.Components
     [SkipSaveFileSerialization]
     [FixedInterestGroup]
     [SyncPriority(0)]
+    [EventDrivenSync]
     public class PlantPlotSyncer : NetworkBehaviour, IIntervalTickable
     {
         private static readonly int OrderBlobHash = nameof(_orderBlob).GetHashCode();
@@ -90,8 +92,7 @@ namespace ONI_Together.Networking.OxySync.Components
 
             _lastPublishedBlob = next;
             _orderBlob = next;
-            if (force)
-                MarkSyncVarAsDirty(OrderBlobHash);
+            MarkSyncVarAsDirty(OrderBlobHash);
         }
 
         private void OnOrderBlobChanged(byte[] oldValue, byte[] newValue)

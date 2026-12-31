@@ -865,6 +865,7 @@ namespace ONI_Together.DebugTools
             if (oxyManager != null)
             {
                 ImGui.Text($"OxySync ticks/frame: {oxyManager.LastTicksProcessed} | tick accumulator: {oxyManager.TickAccumulatorSeconds * 1000f:F1} ms | interval: {ONI_Together.Networking.GameServer.TickInterval * 1000f:F1} ms");
+                ImGui.Text($"OxySync lanes: normal {oxyManager.NormalLaneCount} visited {oxyManager.LastFrameNormalVisited} processed {oxyManager.LastFrameNormalProcessed} skipped {oxyManager.LastFrameNormalSkipped} | event-driven {oxyManager.EventDrivenCount} queued {oxyManager.DirtyQueueCount} processed {oxyManager.LastFrameDirtyProcessed} ({oxyManager.LastFrameNormalLaneMs:F2} ms, budget hit {(oxyManager.LastFrameNormalBudgetHit ? "yes" : "no")}) | priority processed {oxyManager.LastFramePriorityProcessed} ({oxyManager.LastFramePriorityLaneMs:F2} ms)");
             }
             ImGui.Text($"Registered navigators: {reconciler?.RegisteredCount ?? 0}");
             ImGui.Text($"Pending client snapshot requests: {reconciler?.PendingClientSnapshotRequestCount ?? 0} | pending region mismatches: {reconciler?.PendingRegionMismatchCount ?? 0}");
