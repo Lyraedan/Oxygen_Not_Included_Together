@@ -86,8 +86,12 @@ namespace ONI_Together
 				AddPersistentObjectWithComponent<GroundItemLifecycleSyncer>("GroundItemLifecycleSyncer");
 				AddPersistentObjectWithComponent<WorldTileLifecycleSyncer>("WorldTileLifecycleSyncer");
 				AddPersistentObjectWithComponent<NavigatorReconciliationSyncer>("NavigatorReconciliationSyncer");
+        AddPersistentObjectWithComponent<RadiationSyncer>("RadiationSyncer");
 				go.AddComponent<ConduitFlowSyncer>();
 				go.AddComponent<AnimSyncCoordinator>();
+				var radboltGo = new GameObject("RadboltSyncer");
+				UnityEngine.Object.DontDestroyOnLoad(radboltGo);
+				radboltGo.AddComponent<RadboltSyncer>();
 				go.AddComponent<AnimResyncRequester>();
 				AddPersistentObjectWithComponent<SkinSyncer>("SkinSyncer");
 				go.AddComponent<BulkPacketMonitor>();
@@ -96,6 +100,9 @@ namespace ONI_Together
 				go.AddComponent<OxySyncManager>();
 				go.AddComponent<ONI_Together.Networking.Synchronization.ResourceSyncer>();
 				go.AddComponent<NetIdActivityTracker>();
+				var reportGo = new GameObject("ReportSyncer");
+				UnityEngine.Object.DontDestroyOnLoad(reportGo);
+				reportGo.AddComponent<ReportSyncer>();
 				go.AddComponent<DiscordRichPresence>();
 				go.AddComponent<SteamPresenceUpdater>();
 				TestHarness.Init(go);
