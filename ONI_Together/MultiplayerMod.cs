@@ -92,6 +92,9 @@ namespace ONI_Together
 				AddPersistentObjectWithComponent<SkinSyncer>("SkinSyncer");
 				go.AddComponent<BulkPacketMonitor>();
 				go.AddComponent<IntervalTickScheduler>();
+				var stickerGo = new GameObject("StickerSyncer");
+				UnityEngine.Object.DontDestroyOnLoad(stickerGo);
+				stickerGo.AddComponent<StickerSyncer>();
 				go.AddComponent<LogicStateSyncer>();
 				go.AddComponent<OxySyncManager>();
 				go.AddComponent<ONI_Together.Networking.Synchronization.ResourceSyncer>();
