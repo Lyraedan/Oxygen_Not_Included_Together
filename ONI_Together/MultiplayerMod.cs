@@ -86,6 +86,7 @@ namespace ONI_Together
 				AddPersistentObjectWithComponent<GroundItemLifecycleSyncer>("GroundItemLifecycleSyncer");
 				AddPersistentObjectWithComponent<WorldTileLifecycleSyncer>("WorldTileLifecycleSyncer");
 				AddPersistentObjectWithComponent<NavigatorReconciliationSyncer>("NavigatorReconciliationSyncer");
+        AddPersistentObjectWithComponent<MenuButtonSyncer>("MenuButtonSyncer");
 				go.AddComponent<ConduitFlowSyncer>();
 				go.AddComponent<AnimSyncCoordinator>();
 				go.AddComponent<AnimResyncRequester>();
