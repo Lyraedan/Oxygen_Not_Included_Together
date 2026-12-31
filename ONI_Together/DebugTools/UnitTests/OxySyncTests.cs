@@ -1532,23 +1532,24 @@ namespace ONI_Together.DebugTools.UnitTests
             finally { UnityEngine.Object.Destroy(go); }
         }
 
-        [UnitTest(name: "Entity facing and nav SyncVars are reliable", category: "OxySync")]
-        public static UnitTestResult EntityFacingSyncVarsAreReliable()
+        [UnitTest(name: "Navigator motion is unreliable and keyframe is reliable", category: "OxySync")]
+        public static UnitTestResult NavigatorStateSyncVarsUseCongestionSafeModes()
         {
             var flags = BindingFlags.NonPublic | BindingFlags.Instance;
-            foreach (string fieldName in new[] { "_netFlipX", "_netFlipY", "_netNavType" })
-            {
-                var field = typeof(OxySyncEntityPositionHandler).GetField(fieldName, flags);
-                if (field == null)
-                    return UnitTestResult.Fail($"Missing field {fieldName}");
-                var attr = field.GetCustomAttribute<SyncVarAttribute>();
-                if (attr == null)
-                    return UnitTestResult.Fail($"{fieldName} is not a SyncVar");
-                if (attr.SendMode != (int)PacketSendMode.ReliableImmediate)
-                    return UnitTestResult.Fail($"{fieldName} SendMode is {attr.SendMode}, expected ReliableImmediate");
-            }
+            var motion = typeof(NavigatorSyncer).GetField("_stateBlob", flags);
+            var keyframe = typeof(NavigatorSyncer).GetField("_keyframeBlob", flags);
+            if (motion == null || keyframe == null)
+                return UnitTestResult.Fail("Missing navigator SyncVar fields");
+            var motionAttr = motion.GetCustomAttribute<SyncVarAttribute>();
+            var keyframeAttr = keyframe.GetCustomAttribute<SyncVarAttribute>();
+            if (motionAttr == null || keyframeAttr == null)
+                return UnitTestResult.Fail("Navigator state fields are not SyncVars");
+            if (motionAttr.SendMode != (int)PacketSendMode.UnreliableNoDelay)
+                return UnitTestResult.Fail($"_stateBlob SendMode is {motionAttr.SendMode}, expected UnreliableNoDelay");
+            if (keyframeAttr.SendMode != (int)PacketSendMode.ReliableImmediate)
+                return UnitTestResult.Fail($"_keyframeBlob SendMode is {keyframeAttr.SendMode}, expected ReliableImmediate");
 
-            return UnitTestResult.Pass("Facing and nav SyncVars use ReliableImmediate");
+            return UnitTestResult.Pass("Navigator motion uses UnreliableNoDelay and keyframes use ReliableImmediate");
         }
     }
 

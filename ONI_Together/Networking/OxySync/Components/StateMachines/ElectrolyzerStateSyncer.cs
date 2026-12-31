@@ -9,6 +9,7 @@ namespace ONI_Together.Networking.OxySync.StateMachines
     /// Handles syncing for the bulk of Oxygen Diffuser's and Sublimator's function. (some of it is handled by the syncer for ElementConverters)
     /// </summary>
     [SkipSaveFileSerialization]
+    [SyncPriority(0)]
     public class ElectrolyzerStateSyncer : StateMachineSyncer
     {
         private Electrolyzer _electrolyzer;

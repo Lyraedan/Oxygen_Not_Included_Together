@@ -80,6 +80,9 @@ namespace ONI_Together.Networking.Components
 				var state = DetermineCurrentState();
 				int targetCell = DetermineTargetCell();
 				string animName = GetCurrentAnimName();
+				if (animController != null
+					&& NavigatorAnimationOwnership.ShouldSuppressHostAnimation(gameObject, animController.currentAnim.HashValue))
+					return;
 				bool isWorking = IsCurrentlyWorking();
 				string heldSymbol = DetermineHeldItemSymbol();
 				float animElapsedTime = animController != null ? animController.GetElapsedTime() : 0f;

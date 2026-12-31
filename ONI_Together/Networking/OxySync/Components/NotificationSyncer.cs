@@ -17,6 +17,7 @@ namespace ONI_Together.Networking.OxySync.Components
 {
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
+	[SyncPriority(220)]
 	public class NotificationSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float ClientRequestRetryInterval = 2f;

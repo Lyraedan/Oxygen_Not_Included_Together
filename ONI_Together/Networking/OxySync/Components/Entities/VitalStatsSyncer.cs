@@ -17,6 +17,7 @@ namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
     [FixedInterestGroup]
+    [SyncPriority(200)]
     public class VitalStatsSyncer : NetworkBehaviour, IIntervalTickable
     {
         private const byte ContinuousVersion = 2;

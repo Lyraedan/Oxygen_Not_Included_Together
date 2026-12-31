@@ -11,6 +11,7 @@ namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
     [FixedInterestGroup]
+    [SyncPriority(200)]
     public class WorkerToolEffectSyncer : NetworkBehaviour, IIntervalTickable
     {
         private const byte BlobVersion = 1;

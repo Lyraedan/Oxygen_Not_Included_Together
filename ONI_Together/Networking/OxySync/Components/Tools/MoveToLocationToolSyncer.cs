@@ -9,6 +9,7 @@ namespace ONI_Together.Networking.OxySync.Components.Tools
 {
     [SkipSaveFileSerialization]
     [FixedInterestGroup]
+    [SyncPriority(180)]
     public class MoveToLocationToolSyncer : NetworkBehaviour
     {
         internal static bool IsApplyingRemoteMove;

@@ -4,12 +4,12 @@ using ONI_Together.Networking.Packets.World;
 
 namespace ONI_Together.DebugTools.UnitTests
 {
-	public static class MinnowPacketTests
+	public static class MinionPacketTests
 	{
-		[UnitTest(name: "MinnowSpawnPacket: serialization roundtrip", category: "Networking")]
+		[UnitTest(name: "MinionSpawnPacket: serialization roundtrip", category: "Networking")]
 		public static UnitTestResult PacketRoundtrip()
 		{
-			var original = new MinnowSpawnPacket
+			var original = new MinionSpawnPacket
 			{
 				NetId = 424242,
 				Pos = new UnityEngine.Vector3(12.5f, 34.25f, -1f),
@@ -31,7 +31,7 @@ namespace ONI_Together.DebugTools.UnitTests
 			original.Serialize(writer);
 			ms.Position = 0;
 			using var reader = new BinaryReader(ms);
-			var copy = new MinnowSpawnPacket();
+			var copy = new MinionSpawnPacket();
 			copy.Deserialize(reader);
 
 			if (copy.NetId != original.NetId
@@ -42,10 +42,10 @@ namespace ONI_Together.DebugTools.UnitTests
 				|| copy.EntityData.PersonalityId != original.EntityData.PersonalityId
 				|| copy.EntityData.StartingLevels["Construction"] != 7)
 			{
-				return UnitTestResult.Fail("MinnowSpawnPacket did not roundtrip");
+				return UnitTestResult.Fail("MinionSpawnPacket did not roundtrip");
 			}
 
-			return UnitTestResult.Pass("MinnowSpawnPacket roundtrip OK");
+			return UnitTestResult.Pass("MinionSpawnPacket roundtrip OK");
 		}
 	}
 }

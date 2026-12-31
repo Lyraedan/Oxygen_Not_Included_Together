@@ -78,7 +78,7 @@ namespace ONI_Together.Networking.Packets.World
 
 					if (entity.GetComponent<MinionIdentity>() != null || entity.HasTag(GameTags.BaseMinion))
 					{
-						entity.AddOrGet<OxySyncEntityPositionHandler>();
+						entity.AddOrGet<NavigatorSyncer>();
 						entity.AddOrGet<AnimStateSyncer>();
 						entity.AddOrGet<MinionMultiplayerInitializer>();
 					}
