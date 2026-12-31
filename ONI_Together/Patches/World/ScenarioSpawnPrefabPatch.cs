@@ -1,5 +1,6 @@
 using HarmonyLib;
 using ONI_Together.Networking;
+using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Misc;
 using Shared.Profiling;
 using UnityEngine;
@@ -12,6 +13,13 @@ namespace ONI_Together.Patches.World
 		public static void Postfix(GameObject __result)
 		{
 			using var _ = Profiler.Scope();
+
+			if (LoreSyncer.SkipDatabank && __result != null)
+			{
+				// The caller activates it right after this, so null would crash. Garbage in, garbage collected.
+				Util.KDestroyGameObject(__result);
+				return;
+			}
 
 			if (!MultiplayerSession.IsHostInSession || __result == null)
 				return;
