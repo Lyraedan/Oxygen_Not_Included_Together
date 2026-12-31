@@ -81,6 +81,9 @@ namespace ONI_Together
 				go.AddComponent<CursorManager>();
 				go.AddComponent<PingManager>();
 				go.AddComponent<WorldStateSyncer>();
+				var powerGridGo = new GameObject("PowerGridSyncer");
+				UnityEngine.Object.DontDestroyOnLoad(powerGridGo);
+				powerGridGo.AddComponent<PowerGridSyncer>();
 				go.AddComponent<PlantLifecycleSyncer>();
 				AddPersistentObjectWithComponent<EntityLifecycleSyncer>("EntityLifecycleSyncer");
 				AddPersistentObjectWithComponent<GroundItemLifecycleSyncer>("GroundItemLifecycleSyncer");
