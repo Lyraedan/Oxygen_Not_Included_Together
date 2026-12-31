@@ -60,7 +60,7 @@ namespace ONI_Together.Patches.KleiPatches
 			// Doors too: a client's duplicants do not walk through doors, so its doors never open by themselves,
 			// and the building anim sync only checks each building about once a second and sends at most every 2 seconds
 			bool door = __instance.GetComponent<Door>() != null;
-			if (!id.HasTag(GameTags.BaseMinion) && !id.HasTag(GameTags.Creature) && !door) // Allow BaseMinion, Creature and doors
+			if (!id.HasTag(GameTags.BaseMinion) && !id.HasTag(GameTags.Creature) && !door && !AnimSyncEligibility.IsRemoteWorker(id)) // Allow BaseMinion, Creature and doors
 				return;
 
 			int netId = __instance.GetNetId();

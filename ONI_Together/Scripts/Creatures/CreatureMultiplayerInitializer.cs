@@ -60,7 +60,8 @@ namespace ONI_Together.Scripts.Creatures
 			bool isCreature = kpref?.HasTag(GameTags.Creature) ?? false;
 			bool isRover = go.GetComponent<RoverModifiers>() != null;
 			bool hasBrain = go.GetComponent<CreatureBrain>() != null;
-			if (!isCreature && !isRover && !hasBrain) return;
+			bool isRemoteWorker = go.GetComponent<RemoteWorkerSM>() != null;
+			if (!isCreature && !isRover && !hasBrain && !isRemoteWorker) return;
 			if (kpref?.HasTag(GameTags.BaseMinion) ?? false) return;
 
 			if (MultiplayerSession.IsClient)
@@ -92,9 +93,25 @@ namespace ONI_Together.Scripts.Creatures
 			if (go.TryGetComponent<ChoreConsumer>(out var consumer)) consumer.enabled = false;
 			if (go.TryGetComponent<ChoreDriver>(out var driver)) driver.enabled = false;
 			if (go.TryGetComponent<Navigator>(out var nav)) nav.enabled = false;
+			if (go.TryGetComponent<RemoteWorkerSM>(out var remoteWorker)) InitializeRemoteWorker(remoteWorker);
 
 			var statusReceiver = go.AddOrGet<ClientReceiver_StatusItems>();
 			statusReceiver.recieverType = ClientReceiver_StatusItems.StatusRecieverType.CREATURE;
+		}
+
+		// It has no brain to switch off. Its state machine does the thinking and would send it back into the dock.
+		private static void InitializeRemoteWorker(RemoteWorkerSM worker)
+		{
+			worker.smi?.StopSM("The host controls it");
+			if (worker.HomeDepot != null)
+				return;
+			int cell = Grid.PosToCell(worker);
+			var building = Grid.IsValidCell(cell) ? Grid.Objects[cell, (int)ObjectLayer.Building] : null;
+			if (building != null && building.TryGetComponent<RemoteWorkerDock>(out var dock) && dock.RemoteWorker == null)
+			{
+				worker.HomeDepot = dock;
+				dock.RemoteWorker = worker;
+			}
 		}
 	}
 }
