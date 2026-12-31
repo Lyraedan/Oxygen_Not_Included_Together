@@ -4,7 +4,6 @@ using KSerialization;
 using ONI_Together.DebugTools;
 using ONI_Together.Misc;
 using ONI_Together.Networking.Components;
-using ONI_Together.Networking.OxySync.Attributes;
 using ONI_Together.Networking.OxySync.Codecs.Plants;
 using Shared.Intervals;
 using Shared.OxySync;

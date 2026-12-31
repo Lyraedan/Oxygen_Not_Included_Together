@@ -1,5 +1,4 @@
 using KSerialization;
-using ONI_Together.Networking.OxySync.Attributes;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using UnityEngine;

@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using KSerialization;
 using ONI_Together.Misc;
 using ONI_Together.Networking.Components;
-using ONI_Together.Networking.OxySync.Attributes;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using UnityEngine;

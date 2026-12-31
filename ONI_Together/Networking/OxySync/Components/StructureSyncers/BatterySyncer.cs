@@ -1,6 +1,5 @@
 using KSerialization;
 using ONI_Together.DebugTools;
-using ONI_Together.Networking.OxySync.Attributes;
 using ONI_Together.Patches.World;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;

@@ -2,7 +2,6 @@ using Database;
 using Klei.AI;
 using KSerialization;
 using ONI_Together.Misc;
-using ONI_Together.Networking.OxySync.Attributes;
 using ONI_Together.Networking.Packets.World;
 using Shared.Intervals;
 using Shared.OxySync;

@@ -1,7 +1,6 @@
 using ONI_Together.Networking;
 using ONI_Together.Networking.Components;
 using ONI_Together.Networking.OxySync;
-using ONI_Together.Networking.OxySync.Attributes;
 using ONI_Together.Networking.OxySync.Components;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
