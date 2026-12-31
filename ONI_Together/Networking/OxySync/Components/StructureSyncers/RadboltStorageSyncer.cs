@@ -7,6 +7,7 @@ namespace ONI_Together.Networking.OxySync.Components
 {
 	// The radbolts stored in a building.
 	[SkipSaveFileSerialization]
+	[SyncPriority(0)]
 	public class RadboltStorageSyncer : NetworkBehaviour
 	{
 		[MyCmpGet]

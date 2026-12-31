@@ -166,6 +166,16 @@ namespace ONI_Together.DebugTools.UnitTests
 				return UnitTestResult.Fail("NavigatorReconciliationSyncer should be priority 300");
 			if (GetPriority(typeof(StatusItemsSyncer)) != 0)
 				return UnitTestResult.Fail("StatusItemsSyncer must stay in the normal lane (huge instance count)");
+			if (GetPriority(typeof(RadboltSyncer)) != 200)
+				return UnitTestResult.Fail("RadboltSyncer should be priority 200");
+			if (GetPriority(typeof(RadboltDirectionSyncer)) != 180)
+				return UnitTestResult.Fail("RadboltDirectionSyncer should be priority 180");
+			if (GetPriority(typeof(RadboltStorageSyncer)) != 0)
+				return UnitTestResult.Fail("RadboltStorageSyncer should be priority 0");
+			if (GetPriority(typeof(RadiationSyncer)) != 250)
+				return UnitTestResult.Fail("RadiationSyncer should be priority 250");
+			if (GetPriority(typeof(ReportSyncer)) != 0)
+				return UnitTestResult.Fail("ReportSyncer should be priority 0");
 			if (GetPriority(typeof(NetworkTransform)) != 100)
 				return UnitTestResult.Fail("NetworkTransform should retain legacy priority 100");
 			return UnitTestResult.Pass("Built-in sync priorities match scheduling policy");

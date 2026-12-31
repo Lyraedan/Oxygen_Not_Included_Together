@@ -14,6 +14,7 @@ namespace ONI_Together.Networking.OxySync.Components
 {
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
+	[SyncPriority(250)]
 	public class RadiationSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float HostInitialDelay = 2f;

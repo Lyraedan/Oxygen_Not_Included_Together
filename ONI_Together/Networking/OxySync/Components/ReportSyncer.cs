@@ -13,6 +13,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	// The daily report. A client asks for the day it is looking at, nothing is sent otherwise.
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
+	[SyncPriority(0)]
 	public class ReportSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		private const float RefreshInterval = 5f;

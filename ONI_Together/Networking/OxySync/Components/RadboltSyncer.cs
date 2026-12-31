@@ -10,6 +10,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	// Radbolts in flight. Clients fly copies that hit nothing by themselves, the host says when one hits.
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
+	[SyncPriority(200)]
 	public class RadboltSyncer : NetworkBehaviour
 	{
 		public static RadboltSyncer Instance { get; private set; }

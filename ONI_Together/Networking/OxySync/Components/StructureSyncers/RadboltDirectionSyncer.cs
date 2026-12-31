@@ -9,6 +9,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	// The direction radbolt generators and reflectors shoot in.
 	// One stupid little arrow, and it took us this long. Embarrassing as hell.
 	[SkipSaveFileSerialization]
+	[SyncPriority(180)]
 	public class RadboltDirectionSyncer : NetworkBehaviour
 	{
 		private IHighEnergyParticleDirection _building;
