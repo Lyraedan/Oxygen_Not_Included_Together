@@ -1,198 +1,153 @@
-# ONI Together Dedicated Server
-## Supplemental Dedicated Server Permission
+# ONI Together Dedicated Server License
 
-**Version 1.0 – Effective 2026-12-25**
+**Supplemental Dedicated Server Permission, version 1.1 (draft)**
 
-**Project:** ONI Together  
-**Base License:** Lyraedan ONI Together License v1.0 (`../LICENSE.md`)  
-**Effective Date:** 2026-12-25
+This document adds permissions to the [Lyraedan ONI Together License v1.0](../LICENSE.md) (the "Base License", in packages: `LICENSE-ONI-Together.md`). It covers the dedicated server only. The mod itself stays under the Base License alone.
 
-### 1. Scope and Definitions
+It has no effect until it is approved as described in section 14.
 
-This permission supplements the existing Lyraedan ONI Together License v1.0 and applies exclusively to the ONI Together Dedicated Server component.
+## 1. Definitions
 
-For the purposes of this permission, the following terms apply:
+- **Licensors:** Luke Rapkin (Lyraedan) and every other person who holds copyright in the Covered Materials.
+- **Covered Materials:**
+  - everything in the `ONI_Together_DedicatedServer` folder, including source code, scripts, packaging files, and documentation, but not the icon and other images,
+  - the files in `Shared/Networking/Dedicated`, only as part of the server,
+  - changes to these files and works based on them.
+- **Server Build:** a compiled program, package, archive, or container image made from the Covered Materials.
+- **You:** anyone who uses, changes, or shares the Covered Materials.
+- **Operator:** anyone who runs a server.
 
-**Covered Server Code** means:
+Not covered are the ONI Together mod, the ONI Together API, the rest of the `Shared` project, all images and logos, anything that belongs to Klei Entertainment or Valve, and third-party software.
 
-- Source files contained in the `ONI_Together_DedicatedServer` directory.
-- Source code from the `Shared` project to the extent required by and incorporated into the Dedicated Server build.
-- Modifications and derivative works of the aforementioned server-specific code.
+## 2. What you may do
 
-**Dedicated Server Distribution** means compiled executables, runtime libraries, packages, archives, container images, and other executable distributions containing the Covered Server Code.
+As long as you follow this document, the Licensors give you a worldwide, free, non-exclusive permission to:
 
-This permission includes the `Shared` runtime assembly only when distributed as a necessary dependency of the Dedicated Server.
+1. build and run the server,
+2. change it,
+3. share the source code, changed or unchanged,
+4. share and host Server Builds, changed or unchanged,
+5. put it into archives, container images, and similar formats.
 
-It does not authorize distributing the Shared library independently or using it as part of another project.
+The official icon may be shared as an unchanged part of an unchanged official build. For everything else in the Covered Materials this permission replaces the limits of the Base License on compiled builds.
 
-**Excluded Components** include, without limitation:
+Everyone who receives the Covered Materials gets these permissions directly from the Licensors. You may not take them away from others or add limits to them.
 
-- The ONI Together game modification.
-- ONI Together API.
-- Any other project or component outside the Dedicated Server scope.
-- Klei Entertainment game files, assets, assemblies, and proprietary materials.
-- Third-party software and libraries, which remain subject to their own licenses.
+If you only run or change the server for yourself and don't share a build, sections 3 and 4 don't apply to you.
 
-### 2. Additional Permission Grant
+## 3. When you share a build
 
-Notwithstanding the restrictions in the Lyraedan ONI Together License v1.0 concerning compiled builds, binaries, packages, and executable distributions, the Licensors grant each recipient of the Covered Server Code a non-exclusive, worldwide, royalty-free permission to:
+You must:
 
-1. Compile and build the Dedicated Server.
-2. Publish and distribute original and modified Dedicated Server builds.
-3. Host and provide downloads of Dedicated Server distributions.
-4. Install, configure, operate, and maintain the Dedicated Server.
-5. Create modifications and derivative works of the Covered Server Code.
-6. Distribute modified source code and corresponding compiled builds.
-7. Package the Dedicated Server into archives, container images, and other deployment formats.
-8. Allow other individuals to download, install, and operate their own Dedicated Server instances.
+1. include this license, the Base License, and all third-party notices,
+2. offer the complete source code of exactly this build for free, in public, and for as long as you offer the build,
+3. name the version or commit it was made from,
+4. include what is needed to build it again, without any game files,
+5. keep the code readable. No obfuscation, no hidden functions, no malware.
 
-These permissions apply solely to the Covered Server Code and do not extend to any excluded project component.
+A link to a public repository is enough for points 2 to 4.
 
-Each recipient receives these permissions directly from the Licensors under this document. Distributors must preserve this permission in every distribution and may not impose additional restrictions that remove or limit the rights expressly granted here.
+## 4. When you share a changed build
 
-### 3. Distribution and Source Availability Requirements
+You must also:
 
-Any person distributing a compiled Dedicated Server build must:
+1. say clearly that it is changed and not official, and who made it,
+2. turn off the automatic update or point it to your own releases,
+3. put this text where users can see it: "This is an unofficial version of the ONI Together Dedicated Server. It is not made or supported by the ONI Together team, Klei Entertainment, or Valve."
 
-- Make the complete corresponding source code freely available.
-- Identify the exact source version or commit corresponding to the distributed build.
-- Include sufficient build instructions and configuration information to reproduce the build without proprietary game files.
-- Preserve all copyright, license, and third-party notices.
-- Keep the Covered Server Code readable and auditable.
+## 5. No money
 
-Obfuscation, intentional concealment of functionality, or other measures that prevent reasonable inspection of the Covered Server Code are not permitted.
+You may not make money with the server. In particular, you may not:
 
-No person may impose a charge for obtaining the source code or for obtaining the rights granted under this permission.
+- sell or rent the server, a Server Build, or access to a running server,
+- offer paid slots, ranks, early access, advantages, or any other content for money,
+- show advertising on the server or have the server sponsored,
+- offer it as a paid game server or as part of a paid product,
+- ask for or accept donations for running a server, for access to it, or in return for anything on it.
 
-### 4. Non-Commercial Use
+Allowed are:
 
-The Dedicated Server and any service operated using it must remain non-commercial.
+- paying for your own computer, a rented general-purpose server, electricity, or internet access,
+- videos and streams that show the server being used, as far as Klei allows them.
 
-Without explicit written authorization from the relevant rights holders and any required third-party permission, recipients may not:
+Exceptions need written permission from the Licensors and, where their rights are affected, from Klei Entertainment. Klei Entertainment itself is not bound by this section.
 
-- Sell or rent the Dedicated Server or its distributions.
-- Charge players for access to a Dedicated Server.
-- Introduce paid subscriptions, supporter tiers, or paid access restrictions.
-- Offer paid gameplay advantages, priority access, additional player slots, or exclusive functionality.
-- Sell paid configurations, modifications, or server-related content.
-- Monetize access through advertisements, sponsorships, or financial contributions associated with the Dedicated Server.
-- Use the Dedicated Server as part of a paid commercial hosting or gaming service.
+## 6. Game files and game ownership
 
-Ordinary payments made by an operator to an independent infrastructure provider for general-purpose computing, storage, and network resources are not, by themselves, a grant of commercial rights under this permission. Whether a particular arrangement is permitted under Klei's rules remains a separate question.
+You may not share, upload, or bundle files of the game, its DLC, Unity, or Steam. This includes `Assembly-CSharp.dll`, `Assembly-CSharp-firstpass.dll`, and changed or publicized copies of them.
 
-Voluntary donations are not automatically exempt from the non-commercial restriction.
+Every player needs their own legal copy of Oxygen Not Included and of every DLC the colony uses. You may not use or change the server to get around this or any other ownership check.
 
-### 5. No Redistribution of Proprietary Game Content
+## 7. Mods and saves on the server
 
-This permission does not authorize the distribution, publication, hosting, or incorporation of proprietary materials belonging to Klei Entertainment or Valve Corporation.
+The server can store mods and colonies and send them to players. The Operator decides what is uploaded and is responsible for it.
 
-In particular, recipients must not distribute or bundle:
+An Operator may only offer a mod for download if its author allows that. If the author has not said anything, the answer is no. Then players have to get the mod from its original source. Paid mods and mods that get around ownership checks may not be offered at all.
 
-- `Assembly-CSharp.dll` or `Assembly-CSharp-firstpass.dll`.
-- Publicized or modified copies of proprietary game assemblies.
-- Oxygen Not Included game assets, executable files, or proprietary libraries.
-- Unity or other third-party proprietary components obtained from the game installation.
-- Game data or other materials that recipients are not independently authorized to redistribute.
+This license gives no rights to mods or saves made by others.
 
-Every player connecting to a server must independently possess a properly licensed copy of Oxygen Not Included.
+## 8. Players and their data
 
-The Dedicated Server must not be used to circumvent game ownership, DLC ownership, Steam entitlements, or other access restrictions.
+The server can process IP addresses, player names, and Discord names and IDs. The Operator is responsible for handling them lawfully and for informing players where the law requires it. The Licensors don't run these servers and don't receive this data through them.
 
-### 6. Third-Party Licenses
+## 9. Klei, Valve, and other third parties
 
-All third-party software incorporated into or distributed alongside a Dedicated Server build remains governed by its respective license.
+This license only covers what the Licensors own. It gives no rights to Oxygen Not Included, to names and logos, to Steam, or to any service or protocol of Klei or Valve.
 
-Recipients must retain and provide all required third-party copyright notices, license texts, and attribution requirements.
+You must follow the rules that apply to you, for example:
 
-This permission neither replaces nor modifies any third-party license.
+- the Oxygen Not Included EULA,
+- Klei's Player Creation Guidelines and its General Mod and UGC Guidelines,
+- the Steam Subscriber Agreement and the terms of Steam's web services.
 
-### 7. Klei Entertainment and Valve Requirements
+If one of these rules forbids something, this license doesn't allow it. This document is not the written consent of Valve that section 2.G of the Steam Subscriber Agreement requires in some cases. You may not change the server so that it imitates or redirects network protocols of Valve or Klei.
 
-This permission grants rights only to the Covered Server Code for which the Licensors hold the necessary rights.
+Third-party software keeps its own license, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-It does not grant any rights to:
+## 10. Names
 
-- Oxygen Not Included or any other Klei Entertainment game.
-- Klei Entertainment trademarks, copyrighted materials, or proprietary assets.
-- Steam services, Steamworks, Valve software, or Valve network infrastructure.
-- Any network protocol, service, or functionality belonging to Klei or Valve.
+You may use the names "ONI Together" and "Oxygen Not Included" only to say truthfully what the server is or works with. Don't suggest that Lyraedan, the ONI Together team, Klei, or Valve made, run, checked, or support your version or your server. Don't remove copyright notices, and don't claim work of others as your own.
 
-Recipients must comply independently with all applicable Klei Entertainment policies, the Oxygen Not Included EULA, the Steam Subscriber Agreement, and other applicable third-party terms.
+## 11. Contributions
 
-In particular, this permission does not constitute the prior written consent of Valve required under Section 2.G of the Steam Subscriber Agreement where such consent is necessary.
+If you submit a change to the Covered Materials to the official project, you allow the Licensors and everyone else to use it under this document and the Base License. You keep your copyright. You confirm that you have the right to submit it. The rules for contributions in the Base License still apply, including the one about generative AI.
 
-Operation of the Dedicated Server for ONI multiplayer traffic is permitted under this document only to the extent that the operation is independently permitted by the applicable third-party terms or the necessary written authorizations have been obtained.
+## 12. If you break the rules
 
-Nothing in this permission shall be interpreted as overriding, modifying, or extending any agreement with Klei Entertainment or Valve Corporation.
+Your permission ends automatically if you break this document. It comes back if you fix the problem within 14 days after you learned about it, for example through a message from a Licensor.
 
-### 8. Attribution and Project Independence
+There is no such period for selling the server, sharing game files, getting around ownership checks, or spreading malware, and also not for breaking the same rule again. Then only a Licensor can give the permission back, in writing.
 
-All original copyright notices and license references must remain intact.
+When your permission ends, you must stop using and sharing the server and take your downloads offline. People who got the server from you keep their permission as long as they follow the rules themselves. Sections 6 to 10, 13, and 15 still apply afterwards.
 
-Recipients must not:
+## 13. No warranty
 
-- Claim ownership of the original Covered Server Code.
-- Remove or alter existing copyright notices.
-- Claim that their modified versions are official releases.
-- Suggest that Klei Entertainment, Valve Corporation, or the original ONI Together maintainers endorse or operate their servers.
+The server is provided "AS IS", without warranty of any kind. As far as the law allows, the Licensors are not liable for any damage, including lost saves, downtime, and claims between Operators, players, and third parties. Nothing here limits liability that can't be limited by law, for example for intent.
 
-The names Oxygen Not Included and ONI Together may only be used as necessary to identify compatibility and project affiliation accurately.
+## 14. Approval
 
-No trademark or branding rights are granted under this permission.
+This document takes effect once both of these are done:
 
-### 9. Termination
+1. Luke Rapkin (Lyraedan) approved it himself, in a comment or review on the pull request that adds it, or in writing.
+2. Every other person whose work is in the Covered Materials and whose permission is needed has agreed in the same way.
 
-This permission is granted for the duration of the applicable copyrights, subject to compliance with its conditions.
+Merging the pull request into the official repository counts as approval by Lyraedan.
 
-A recipient's rights terminate upon a material breach of this permission.
+| Copyright holder | Part | Approval |
+|---|---|---|
+| Luke Rapkin (Lyraedan) | project owner, first version of the server | open |
+| Malionaro | most of the current server and the relay protocol | open |
+| Cappecasper03 | single lines in the server | open, if needed |
 
-Where a breach can reasonably be corrected, the recipient must be given written notice and fourteen (14) days to remedy the breach.
+The date it takes effect is the date of the last approval that is needed. Until then only the Base License applies.
 
-Violations involving unauthorized commercial exploitation, redistribution of proprietary game files, or infringement of third-party intellectual property may result in immediate termination.
+## 15. General
 
-Termination applies to the violating recipient only. It does not automatically terminate permissions independently granted to other recipients who remain compliant with this document.
+- **Order:** if this document and the Base License contradict each other, this document counts for the Covered Materials. Everything it doesn't mention follows the Base License.
+- **New versions:** the Licensors may publish new versions of this document. A new version only applies to server versions released after it. What you were allowed to do with an older version stays allowed.
+- **Invalid parts:** if one part is not valid, the rest still applies.
+- **No waiver:** if a Licensor doesn't act on a violation, that is not a permission.
+- **Law:** the law of the country where Luke Rapkin lives applies. Rights that the law of your own country gives you as a consumer and that can't be excluded are not affected.
+- **Language:** the English version counts. Translations are only for information.
 
-Following termination, the violating recipient must cease all activities that depend on the terminated permission.
-
-### 10. Disclaimer and Limitation of Liability
-
-The software and all associated distributions are provided "AS IS", without warranties or representations of any kind, express or implied.
-
-The existing disclaimer of warranty and limitation of liability in the Lyraedan ONI Together License v1.0 also apply to this permission and the Covered Server Code, to the extent permitted by applicable law.
-
-### 11. Relationship to the Existing License
-
-This document supplements the Lyraedan ONI Together License v1.0.
-
-In the event of a conflict, this permission takes precedence solely for the Covered Server Code and only to the extent necessary to authorize the activities expressly listed herein.
-
-All other terms and restrictions of the original license remain unchanged.
-
-This document does not relicense the entire ONI Together project and does not grant rights to any excluded component.
-
-### 12. Authorization and Effective Date
-
-This permission becomes effective only after written approval from all copyright holders whose permission is required for the Covered Server Code.
-
-The person signing on behalf of the project must have the legal authority to grant the permissions described in this document.
-
-**Authorized Licensor:**
-
-Legal Name: Luke Rapkin  
-Project Identity: Lyraedan  
-Authority to grant permission: Project Maintainer and Copyright Holder of ONI Together  
-Date: 2026-12-25  
-Signature / Written Approval: Approved by Lyraedan
-
-**Additional Copyright Holders:**
-
-Project Identity / Name: Malionaro  
-Covered Contributions: `ONI_Together_DedicatedServer` (and related dedicated server contributions)  
-Date: 2026-12-25  
-Signature / Written Approval: Approved via PR #319 (Malionaro)
-
-**Governing Law and Jurisdiction:** Applicable law of the Project Maintainer's jurisdiction, without prejudice to mandatory statutory provisions
-
----
-
-**End of Supplemental Dedicated Server Permission**
+This is a source-available license, not an open source license.

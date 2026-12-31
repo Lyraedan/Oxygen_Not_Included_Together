@@ -7,6 +7,9 @@
 **/*.user
 **/*.suo
 **/*.md
+!LICENSE.md
+!ONI_Together_DedicatedServer/LICENSE.md
+!ONI_Together_DedicatedServer/THIRD_PARTY_NOTICES.md
 **/README.md
 **/TODO.md
 graphify-out/
