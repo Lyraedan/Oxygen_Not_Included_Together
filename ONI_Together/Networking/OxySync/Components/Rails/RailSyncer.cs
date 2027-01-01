@@ -12,6 +12,7 @@ namespace ONI_Together.Networking.OxySync.Components
 	// Syncs items on conveyor rails. Only the host runs the flow, clients just show it.
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
+	[SyncPriority(250)]
 	public class RailSyncer : NetworkBehaviour, IIntervalTickable
 	{
 		public static RailSyncer Instance { get; private set; }
