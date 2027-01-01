@@ -233,6 +233,10 @@ namespace ONI_Together.Networking.OxySync.Building
 			if (!go.TryGetComponent<global::Building>(out var building) || building == null || building.Def == null)
 				return false;
 
+			// Rocket modules move (launch, landing, reordering), so a cell does not name one: RocketSyncer syncs them.
+			if (go.TryGetComponent<RocketModuleCluster>(out _))
+				return false;
+
 			int cell = Grid.PosToCell(go);
 			if (!Grid.IsValidCell(cell))
 				return false;
@@ -492,6 +496,10 @@ namespace ONI_Together.Networking.OxySync.Building
 			if (record == null)
 				return;
 
+			// Not yet here: a rocket is still in the way or its interior is still being made. The next manifest brings it.
+			if (Rockets.RocketSyncer.BlocksBuilding(record))
+				return;
+
 			if (record.Phase == BuildingLifecyclePhase.Complete)
 				ApplyCompleteBuilding(record);
 			else
@@ -626,9 +634,16 @@ namespace ONI_Together.Networking.OxySync.Building
 				return;
 			}
 
+			// A client-local optimistic ghost exists in the grid before its OnSpawn registers it.
+			if (TryAdoptGridObject(record, out _))
+				return;
+
 			var tags = ResolveTags(def, record.MaterialTags);
 			if (tags == null || tags.Count == 0)
 				return;
+
+			if (record.IsReplacement)
+				RemoveConflictingReplacementOccupants(def, record.Cell, orientation);
 
 			string facade = string.IsNullOrEmpty(record.FacadeId) ? "DEFAULT_FACADE" : record.FacadeId;
 			Vector3 pos = Grid.CellToPosCBC(record.Cell, Grid.SceneLayer.Building);
@@ -640,8 +655,6 @@ namespace ONI_Together.Networking.OxySync.Building
 				if (record.IsReplacement)
 				{
 					go = def.TryReplaceTile(visualizer, pos, orientation, tags, facade);
-					if (go != null && def.ReplacementLayer != ObjectLayer.NumLayers)
-						Grid.Objects[record.Cell, (int)def.ReplacementLayer] = go;
 				}
 				else
 				{
@@ -650,6 +663,9 @@ namespace ONI_Together.Networking.OxySync.Building
 
 				if (go == null && CanSpawnConstructableFallback(def, record, orientation))
 					go = InstantiateConstructableFallback(def, pos, orientation, tags, facade, record.IsReplacement);
+
+				if (go != null && record.IsReplacement && def.ReplacementLayer != ObjectLayer.NumLayers)
+					Grid.Objects[record.Cell, (int)def.ReplacementLayer] = go;
 			}
 			catch (Exception ex)
 			{
@@ -674,6 +690,123 @@ namespace ONI_Together.Networking.OxySync.Building
 
 			ApplySpawnedConnections(go, record);
 			ApplyMetadata(go, record);
+		}
+
+		internal static bool IsConstructableGridOwner(GameObject go)
+		{
+			if (go == null)
+				return false;
+			if (!go.TryGetComponent<Constructable>(out var constructable) || constructable == null)
+				return true;
+			if (!go.TryGetComponent<global::Building>(out var building) || building == null || building.Def == null)
+				return true;
+			if (!constructable.IsReplacementTile || building.Def.ReplacementLayer == ObjectLayer.NumLayers)
+				return true;
+			int cell = Grid.PosToCell(go);
+			if (!Grid.IsValidCell(cell))
+				return false;
+			return ReferenceEquals(Grid.Objects[cell, (int)building.Def.ReplacementLayer], go);
+		}
+
+		private static bool TryAdoptGridObject(BuildingLifecycleRecord record, out GameObject go)
+		{
+			go = null;
+			if (record == null || !Grid.IsValidCell(record.Cell))
+				return false;
+			var def = Assets.GetBuildingDef(record.PrefabId);
+			if (def == null)
+				return false;
+
+			if (TryAdoptCandidate(GetGridObject(record.Cell, record.Key.Layer), record, out go))
+				return true;
+			if (TryAdoptCandidate(GetGridObject(record.Cell, (int)def.ObjectLayer), record, out go))
+				return true;
+			if (def.TileLayer != ObjectLayer.NumLayers
+				&& TryAdoptCandidate(GetGridObject(record.Cell, (int)def.TileLayer), record, out go))
+				return true;
+			if (def.ReplacementLayer != ObjectLayer.NumLayers
+				&& TryAdoptCandidate(GetGridObject(record.Cell, (int)def.ReplacementLayer), record, out go))
+				return true;
+			if (def.EquivalentReplacementLayers != null)
+			{
+				for (int i = 0; i < def.EquivalentReplacementLayers.Count; i++)
+				{
+					if (TryAdoptCandidate(GetGridObject(record.Cell, (int)def.EquivalentReplacementLayers[i]), record, out go))
+						return true;
+				}
+			}
+			return false;
+		}
+
+		private static GameObject GetGridObject(int cell, int layer)
+		{
+			if (!Grid.IsValidCell(cell) || layer < 0 || layer >= (int)ObjectLayer.NumLayers)
+				return null;
+			return Grid.Objects[cell, layer];
+		}
+
+		private static bool TryAdoptCandidate(GameObject candidate, BuildingLifecycleRecord record, out GameObject go)
+		{
+			go = null;
+			if (candidate == null || !candidate.activeInHierarchy)
+				return false;
+			if (!TryCaptureRecord(candidate, out var local) || local.Key != record.Key)
+				return false;
+			if (BuildingLifecycleReconciler.NeedsStructuralReplacement(local, record))
+				return false;
+
+			RegisterBuildingInternal(candidate, notify: false);
+			var pe = candidate.GetComponent<PrimaryElement>();
+			if (pe != null && record.Temperature > 0f && !float.IsNaN(record.Temperature) && !float.IsInfinity(record.Temperature))
+				pe.Temperature = record.Temperature;
+			if (candidate.TryGetComponent<KAnimGraphTileVisualizer>(out var visualizer) && visualizer != null && !visualizer.isSpawned)
+				ApplySpawnedConnections(candidate, record);
+			ApplyMetadata(candidate, record);
+			go = candidate;
+			return true;
+		}
+
+		private static void RemoveConflictingReplacementOccupants(BuildingDef def, int cell, Orientation orientation)
+		{
+			if (def == null || def.ReplacementLayer == ObjectLayer.NumLayers || !Grid.IsValidCell(cell))
+				return;
+
+			var removed = new HashSet<GameObject>();
+			var layers = new List<int> { (int)def.ReplacementLayer };
+			if (def.EquivalentReplacementLayers != null)
+			{
+				for (int i = 0; i < def.EquivalentReplacementLayers.Count; i++)
+				{
+					int layer = (int)def.EquivalentReplacementLayers[i];
+					if (!layers.Contains(layer))
+						layers.Add(layer);
+				}
+			}
+
+			RemoveOccupantsAtCell(cell, layers, removed);
+			if (def.PlacementOffsets != null)
+			{
+				for (int i = 0; i < def.PlacementOffsets.Length; i++)
+				{
+					var rotated = Rotatable.GetRotatedCellOffset(def.PlacementOffsets[i], orientation);
+					int offsetCell = Grid.OffsetCell(cell, rotated);
+					if (offsetCell != cell && Grid.IsValidCell(offsetCell))
+						RemoveOccupantsAtCell(offsetCell, layers, removed);
+				}
+			}
+		}
+
+		private static void RemoveOccupantsAtCell(int cell, List<int> layers, HashSet<GameObject> removed)
+		{
+			for (int i = 0; i < layers.Count; i++)
+			{
+				var occupant = GetGridObject(cell, layers[i]);
+				if (occupant == null || !removed.Add(occupant))
+					continue;
+				var occupancy = CaptureGridOccupancy(occupant);
+				RemoveObject(occupant);
+				ClearGridOccupancy(occupancy, occupant);
+			}
 		}
 
 		private static bool CanSpawnConstructableFallback(BuildingDef def, BuildingLifecycleRecord record, Orientation orientation)
@@ -713,7 +846,7 @@ namespace ONI_Together.Networking.OxySync.Building
 			}
 		}
 
-		private static bool IsReplacementLayerOccupiedInArea(BuildingDef def, int cell, Orientation orientation)
+		internal static bool IsReplacementLayerOccupiedInArea(BuildingDef def, int cell, Orientation orientation)
 		{
 			if (def == null || def.ReplacementLayer == ObjectLayer.NumLayers)
 				return false;
@@ -765,13 +898,7 @@ namespace ONI_Together.Networking.OxySync.Building
 				var rotatable = go.GetComponent<Rotatable>();
 				if (rotatable != null && orientation != Orientation.Neutral)
 					rotatable.SetOrientation(orientation);
-				if (!string.IsNullOrEmpty(facade) && facade != "DEFAULT_FACADE")
-				{
-					var facadeComponent = go.GetComponent<BuildingFacade>();
-					var facadeResource = Db.GetBuildingFacades().Get(facade);
-					if (facadeComponent != null && facadeResource != null)
-						facadeComponent.ApplyBuildingFacade(facadeResource);
-				}
+				ApplyFacade(go, facade);
 			}
 
 			return go;
@@ -880,11 +1007,6 @@ namespace ONI_Together.Networking.OxySync.Building
 			if (!existing.TryGetComponent<KPrefabID>(out var kpid) || kpid == null || kpid.PrefabTag.Name != record.PrefabId)
 				return false;
 			if (complete.Orientation != orientation)
-				return false;
-
-			string existingFacade = existing.GetComponent<BuildingFacade>()?.CurrentFacade ?? "DEFAULT_FACADE";
-			string recordFacade = string.IsNullOrEmpty(record.FacadeId) ? "DEFAULT_FACADE" : record.FacadeId;
-			if (!string.Equals(existingFacade, recordFacade))
 				return false;
 
 			var recordMaterials = record.MaterialTags ?? new List<string>();
@@ -1002,10 +1124,42 @@ namespace ONI_Together.Networking.OxySync.Building
 			}
 		}
 
+		internal static bool ApplyFacade(GameObject go, string facadeId, bool shouldTryAnimate = false)
+		{
+			if (go == null)
+				return false;
+			if (!go.TryGetComponent<BuildingFacade>(out var facade) || facade == null)
+				return false;
+			if (!go.TryGetComponent<global::Building>(out var building) || building == null || building.Def == null)
+				return false;
+
+			const string defaultFacade = "DEFAULT_FACADE";
+			string requested = string.IsNullOrEmpty(facadeId) ? defaultFacade : facadeId;
+			var resource = requested == defaultFacade ? null : Db.GetBuildingFacades().TryGet(requested);
+			bool available = resource != null
+				&& building.Def.AvailableFacades != null
+				&& building.Def.AvailableFacades.Contains(requested);
+
+			if (!available)
+			{
+				if (facade.IsOriginal || string.Equals(facade.CurrentFacade, defaultFacade))
+					return false;
+				facade.ApplyDefaultFacade(shouldTryAnimate);
+				return true;
+			}
+
+			if (string.Equals(facade.CurrentFacade, requested))
+				return false;
+			facade.ApplyBuildingFacade(resource, shouldTryAnimate);
+			return true;
+		}
+
 		private static void ApplyCompleteMetadata(GameObject built, BuildingDef def, BuildingLifecycleRecord record)
 		{
 			if (built == null)
 				return;
+
+			ApplyFacade(built, record.FacadeId);
 
 			if (record.HasPriority)
 			{
@@ -1033,6 +1187,8 @@ namespace ONI_Together.Networking.OxySync.Building
 		{
 			if (go == null)
 				return;
+
+			ApplyFacade(go, record.FacadeId);
 
 			if (record.HasPriority)
 			{

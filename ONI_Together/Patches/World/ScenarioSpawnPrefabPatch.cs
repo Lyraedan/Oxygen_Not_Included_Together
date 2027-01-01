@@ -15,6 +15,9 @@ namespace ONI_Together.Patches.World
 
 			if (!MultiplayerSession.IsHostInSession || __result == null)
 				return;
+			// a client makes a rocket's interior itself, door included: a second door broke its next save
+			if (__result.GetComponent<ClustercraftInteriorDoor>() != null)
+				return;
 
 			// SpawnPrefab returns the object before it is activated: the callers (butcher and death
 			// drops, molts, rot piles, meteor resources, lockers, templates) call SetActive(true) right

@@ -7,8 +7,30 @@ using System;
 
 namespace ONI_Together.Networking.Transport.Lan
 {
+    // LiteNetLib 2.x, at last. We sat on 1.3.1 way too long, shame on us. What it gives us:
+    // - small reliable packets get merged on their own, nothing to do for that
+    // - NetManager.ResendFixedDelay / ResendRttMultiplier: tune resends for bad connections
+    // - NetManager.GetConnectedPeers(list): a thread safe peer list
+    // - LiteNetManager: lighter, but only one channel per delivery method, so not for us
     public class LiteNetLibPacketSender : TransportPacketSender
     {
+        internal int GetReliableQueueCount(object conn)
+        {
+            if (conn is not NetPeer peer)
+                return 0;
+            try
+            {
+                int total = 0;
+                for (byte channel = 0; channel < 4; channel++)
+                    total += peer.GetPacketsCountInReliableQueue(channel, true);
+                return total;
+            }
+            catch
+            {
+                return 0;
+            }
+        }
+
         public override bool SendPacket(object conn, IPacket packet, PacketSendMode sendType = PacketSendMode.ReliableImmediate)
         {
             using var _ = Profiler.Scope();

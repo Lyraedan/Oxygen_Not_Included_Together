@@ -15,7 +15,10 @@ namespace ONI_Together.Patches.Critters
 			{
 				using var _ = Profiler.Scope();
 				if (__result != null)
+				{
 					__result.AddOrGet<FetchDroneBatterySyncer>();
+					__result.AddOrGet<CarryStorageSyncer>();
+				}
 			}
 		}
 

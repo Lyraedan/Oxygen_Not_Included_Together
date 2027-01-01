@@ -27,6 +27,7 @@ using ONI_Together.Networking.OxySync;
 using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.OxySync.OxyRecon;
 using Shared.OxySync;
+using Shared.OxySync.Attributes;
 using System.Linq;
 using Shared;
 
@@ -65,6 +66,14 @@ namespace ONI_Together.DebugTools
         private float unitTestAutoRunTimer = 0f;
 
         private readonly OxyReconPanel _oxyReconPanel = new OxyReconPanel();
+
+        // Allocation / GC
+        private readonly List<Shared.Profiling.Profiler.AllocationInfo> _allocSnapshot = new();
+        private readonly List<AllocationMonitor.GcEvent> _gcEventSnapshot = new();
+        private string _allocFilter = string.Empty;
+        private int _allocSortColumn = 4;
+        private bool _allocSortAscending = false;
+        private bool _allocShowZero = false;
 
         // OxySync
         private string _oxySyncFilter = string.Empty;
@@ -203,6 +212,15 @@ namespace ONI_Together.DebugTools
                         OpenPopout("Profiler", () => Profiler.DrawImGuiInline());
                     ImGui.SameLine();
                     DisplayProfilers();
+                    ImGui.EndTabItem();
+                }
+
+                if (ImGui.BeginTabItem("GC / Alloc"))
+                {
+                    long allocBefore = GC.GetAllocatedBytesForCurrentThread();
+                    DrawAllocationTab();
+                    long allocAfter = GC.GetAllocatedBytesForCurrentThread();
+                    AllocationMonitor.ExcludeAllocations(allocAfter - allocBefore);
                     ImGui.EndTabItem();
                 }
 
@@ -383,6 +401,13 @@ namespace ONI_Together.DebugTools
             }
 
             DisplayNetworkStatistics();
+
+            if (ImGui.CollapsingHeader("Congestion Monitor"))
+            {
+                ImGui.Indent();
+                DrawNetworkCongestionSection();
+                ImGui.Unindent();
+            }
 
             if (ImGui.CollapsingHeader("Packet Tracker"))
             {
@@ -788,6 +813,258 @@ namespace ONI_Together.DebugTools
             }
         }
 
+        private void DrawNetworkCongestionSection()
+        {
+            using var _ = Profiler.Scope();
+
+            var probe = NetworkCongestion.GetActiveProbeKind();
+            ImGui.Text($"Transport: {NetworkConfig.TransportId} | Congestion probe: {DescribeCongestionProbe(probe)}");
+            if (NetworkCongestion.DebugOverride.HasValue)
+                ImGui.TextColored(new Vector4(1f, 0.8f, 0.3f, 1f), $"DEBUG OVERRIDE: {NetworkCongestion.DebugOverride.Value}");
+
+            if (ImGui.Button("Clear Congestion Cache"))
+                NetworkCongestion.ClearCache();
+            ImGui.SameLine();
+            if (ImGui.Button("Reset Navigator Counters"))
+                NavigatorSyncDiagnostics.Reset();
+            ImGui.SameLine();
+            if (ImGui.Button("Override Off"))
+                NetworkCongestion.DebugOverride = null;
+            ImGui.SameLine();
+            if (ImGui.Button("Force Soft"))
+                NetworkCongestion.DebugOverride = NetworkCongestionLevel.Soft;
+            ImGui.SameLine();
+            if (ImGui.Button("Force Hard"))
+                NetworkCongestion.DebugOverride = NetworkCongestionLevel.Hard;
+
+            ImGui.Spacing();
+            if (MultiplayerSession.IsHost)
+            {
+                ImGui.Text("Host outbound congestion per client");
+                DrawCongestionClientTable();
+            }
+            else
+            {
+                ImGui.Text("Local outbound congestion");
+                MultiplayerPlayer hostPlayer = null;
+                foreach (var player in MultiplayerSession.ConnectedPlayers.Values)
+                {
+                    if (player != null && player.PlayerId == MultiplayerSession.HostUserID)
+                    {
+                        hostPlayer = player;
+                        break;
+                    }
+                }
+                if (hostPlayer?.Connection != null)
+                    DrawLocalCongestionTable(NetworkCongestion.GetSnapshot(hostPlayer.Connection));
+                else
+                    ImGui.TextDisabled("Host connection unavailable.");
+            }
+
+            ImGui.Separator();
+            ImGui.Text("Navigator sync counters");
+            var reconciler = NavigatorReconciliationSyncer.Instance;
+            var oxyManager = OxySyncManager.Instance;
+            string bucketSummary = string.Empty;
+            if (oxyManager != null)
+            {
+                foreach (var bucket in oxyManager.PriorityBuckets)
+                {
+                    if (bucket.Value.Count == 0)
+                        continue;
+                    if (bucketSummary.Length > 0)
+                        bucketSummary += ", ";
+                    bucketSummary += $"{bucket.Key} x{bucket.Value.Count}";
+                }
+            }
+            ImGui.Text($"OxySync behaviours: {oxyManager?.RegisteredCount ?? 0} | priority lane: {oxyManager?.PriorityBehaviourCount ?? 0}" +
+                (bucketSummary.Length > 0 ? $" ({bucketSummary})" : string.Empty));
+            if (oxyManager != null)
+            {
+                ImGui.Text($"OxySync ticks/frame: {oxyManager.LastTicksProcessed} | tick accumulator: {oxyManager.TickAccumulatorSeconds * 1000f:F1} ms | interval: {ONI_Together.Networking.GameServer.TickInterval * 1000f:F1} ms");
+                ImGui.Text($"OxySync lanes: normal {oxyManager.NormalLaneCount} visited {oxyManager.LastFrameNormalVisited} processed {oxyManager.LastFrameNormalProcessed} skipped {oxyManager.LastFrameNormalSkipped} | event-driven {oxyManager.EventDrivenCount} queued {oxyManager.DirtyQueueCount} processed {oxyManager.LastFrameDirtyProcessed} ({oxyManager.LastFrameNormalLaneMs:F2} ms, budget hit {(oxyManager.LastFrameNormalBudgetHit ? "yes" : "no")}) | priority processed {oxyManager.LastFramePriorityProcessed} ({oxyManager.LastFramePriorityLaneMs:F2} ms)");
+            }
+            ImGui.Text($"Registered navigators: {reconciler?.RegisteredCount ?? 0}");
+            ImGui.Text($"Pending client snapshot requests: {reconciler?.PendingClientSnapshotRequestCount ?? 0} | pending region mismatches: {reconciler?.PendingRegionMismatchCount ?? 0}");
+            ImGui.Text($"Motion publishes: {NavigatorSyncDiagnostics.MotionPublishes} (heartbeats: {NavigatorSyncDiagnostics.MotionHeartbeats})");
+            ImGui.Text($"Keyframes: sent {NavigatorSyncDiagnostics.KeyframesSent} | deferred {NavigatorSyncDiagnostics.KeyframesDeferred} | flushed {NavigatorSyncDiagnostics.KeyframesFlushed}");
+            ImGui.Text($"State requests: sent {NavigatorSyncDiagnostics.StateRequestsSent} | deferred {NavigatorSyncDiagnostics.StateRequestsDeferred}");
+            ImGui.Text($"Recon manifests: published {NavigatorSyncDiagnostics.ManifestsPublished} | deferred {NavigatorSyncDiagnostics.ManifestsDeferred}");
+            ImGui.Text($"Recon requests deferred: region {NavigatorSyncDiagnostics.RegionManifestRequestsDeferred} | chunk manifest {NavigatorSyncDiagnostics.ChunkManifestRequestsDeferred} | snapshot {NavigatorSyncDiagnostics.ChunkSnapshotRequestsDeferred}");
+            ImGui.Text($"Client snapshot batches: {NavigatorSyncDiagnostics.ChunkSnapshotBatchesRequested} ({NavigatorSyncDiagnostics.ChunkSnapshotChunksRequested} chunks) | host snapshot parts sent: {NavigatorSyncDiagnostics.ChunkSnapshotChunksSent}");
+            ImGui.Text($"Client world manifest requests sent: {NavigatorSyncDiagnostics.WorldManifestRequestsSent}");
+            ImGui.Text($"Movement: target wait {NavigatorSyncDiagnostics.TargetWaitSeconds:F2}s | early arrivals {NavigatorSyncDiagnostics.EarlyArrivals} | non-bridged corrections {NavigatorSyncDiagnostics.NonBridgedCorrections} | catch-up activations {NavigatorSyncDiagnostics.CatchUpActivations} | max boost {NavigatorSyncDiagnostics.CatchUpMaxBoost:F2}");
+            DrawNavigatorSyncDiagnosticsTable();
+        }
+
+        private void DrawNavigatorSyncDiagnosticsTable()
+        {
+            var reconciler = NavigatorReconciliationSyncer.Instance;
+            if (reconciler == null || reconciler.RegisteredNavigators.Count == 0)
+                return;
+
+            ImGui.Spacing();
+            ImGui.Text("Navigator sync state");
+            if (!ImGui.BeginTable("NavigatorSyncDiagnostics", 11,
+                    ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.Resizable | ImGuiTableFlags.ScrollY,
+                    new Vector2(0f, 180f)))
+                return;
+            ImGui.TableSetupColumn("Dupe");
+            ImGui.TableSetupColumn("NetId");
+            ImGui.TableSetupColumn("Role");
+            ImGui.TableSetupColumn("Prio");
+            ImGui.TableSetupColumn("Auth");
+            ImGui.TableSetupColumn("Rev");
+            ImGui.TableSetupColumn("Proc ms");
+            ImGui.TableSetupColumn("Boost");
+            ImGui.TableSetupColumn("Local cell");
+            ImGui.TableSetupColumn("Auth cell");
+            ImGui.TableSetupColumn("Delta");
+            ImGui.TableHeadersRow();
+
+            string role = MultiplayerSession.IsHost ? "Host" : "Client";
+            int navPriority = (Attribute.GetCustomAttribute(typeof(NavigatorSyncer), typeof(SyncPriorityAttribute)) as SyncPriorityAttribute)?.Priority ?? 0;
+            var navigators = reconciler.RegisteredNavigators;
+            for (int i = 0; i < navigators.Count; i++)
+            {
+                var syncer = navigators[i];
+                if (syncer == null)
+                    continue;
+
+                int localCell = Grid.PosToCell(syncer.transform.position);
+                bool hasAuth = syncer.TryGetAuthoritativeCell(out int authCell);
+                float delta = hasAuth
+                    ? Vector3.Distance(syncer.transform.position, Grid.CellToPosCBC(authCell, Grid.SceneLayer.Move))
+                    : -1f;
+
+                ImGui.TableNextRow();
+                ImGui.TableNextColumn();
+                ImGui.Text(syncer.gameObject.name);
+                ImGui.TableNextColumn();
+                ImGui.Text(syncer.NetId.ToString());
+                ImGui.TableNextColumn();
+                ImGui.Text(role);
+                ImGui.TableNextColumn();
+                ImGui.Text(navPriority.ToString());
+                ImGui.TableNextColumn();
+                if (hasAuth)
+                    ImGui.Text("yes");
+                else
+                    ImGui.TextColored(new Vector4(1f, 0.85f, 0.3f, 1f), "no");
+                ImGui.TableNextColumn();
+                ImGui.Text($"{syncer.LastRevision} ({syncer.LocalPlaybackState})");
+                ImGui.TableNextColumn();
+                if (MultiplayerSession.IsHost && syncer._lastSyncTime > 0f)
+                    ImGui.Text($"{Mathf.Max(0f, Time.unscaledTime - syncer._lastSyncTime) * 1000f:F0}");
+                else
+                    ImGui.Text("-");
+                ImGui.TableNextColumn();
+                if (MultiplayerSession.IsClient)
+                    ImGui.Text($"{syncer.CatchUpBoost:F2}");
+                else
+                    ImGui.Text("-");
+                ImGui.TableNextColumn();
+                ImGui.Text(localCell.ToString());
+                ImGui.TableNextColumn();
+                ImGui.Text(hasAuth ? authCell.ToString() : "-");
+                ImGui.TableNextColumn();
+                bool mismatch = !hasAuth || localCell != authCell || delta > 1.0f;
+                if (mismatch)
+                    ImGui.TextColored(new Vector4(1f, 0.35f, 0.35f, 1f), hasAuth ? $"{delta:F2}" : "-");
+                else
+                    ImGui.Text($"{delta:F2}");
+            }
+            ImGui.EndTable();
+        }
+
+        private void SetupCongestionTableColumns()
+        {
+            ImGui.TableSetupColumn("Player");
+            ImGui.TableSetupColumn("Level");
+            ImGui.TableSetupColumn("Probe");
+            ImGui.TableSetupColumn("Reliable Q");
+            ImGui.TableSetupColumn("Pending Q");
+            ImGui.TableSetupColumn("Rel. Bytes");
+            ImGui.TableSetupColumn("Queue ms");
+            ImGui.TableSetupColumn("Age ms");
+            ImGui.TableHeadersRow();
+        }
+
+        private void DrawCongestionClientTable()
+        {
+            if (!ImGui.BeginTable("NetworkCongestionClients", 8,
+                    ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.Resizable))
+                return;
+            SetupCongestionTableColumns();
+
+            bool any = false;
+            foreach (var player in MultiplayerSession.ConnectedPlayers.Values)
+            {
+                if (player == null || player.Connection == null || player.PlayerId == MultiplayerSession.HostUserID)
+                    continue;
+                any = true;
+                var snapshot = NetworkCongestion.GetSnapshot(player.Connection);
+                DrawCongestionSnapshotRow(player.PlayerName ?? player.PlayerId.ToString(), snapshot);
+            }
+            ImGui.EndTable();
+            if (!any)
+                ImGui.TextDisabled("No connected clients.");
+        }
+
+        private void DrawLocalCongestionTable(NetworkCongestionSnapshot snapshot)
+        {
+            if (!ImGui.BeginTable("NetworkCongestionLocal", 8,
+                    ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.Resizable))
+                return;
+            SetupCongestionTableColumns();
+            DrawCongestionSnapshotRow("Host", snapshot);
+            ImGui.EndTable();
+        }
+
+        private void DrawCongestionSnapshotRow(string playerName, NetworkCongestionSnapshot snapshot)
+        {
+            ImGui.TableNextRow();
+            ImGui.TableNextColumn();
+            ImGui.Text(playerName);
+            ImGui.TableNextColumn();
+            Vector4 color = snapshot.Level == NetworkCongestionLevel.Hard
+                ? new Vector4(1f, 0.35f, 0.35f, 1f)
+                : snapshot.Level == NetworkCongestionLevel.Soft
+                    ? new Vector4(1f, 0.85f, 0.3f, 1f)
+                    : new Vector4(0.4f, 1f, 0.4f, 1f);
+            string level = snapshot.Level + (snapshot.Overridden ? " (forced)" : snapshot.Cached ? " (cached)" : string.Empty);
+            ImGui.TextColored(color, level);
+            ImGui.TableNextColumn();
+            ImGui.Text(DescribeCongestionProbe(snapshot.Probe));
+            ImGui.TableNextColumn();
+            ImGui.Text(snapshot.ReliableQueueCount.ToString());
+            ImGui.TableNextColumn();
+            ImGui.Text(snapshot.PendingQueueCount.ToString());
+            ImGui.TableNextColumn();
+            ImGui.Text(snapshot.PendingReliableBytes.ToString());
+            ImGui.TableNextColumn();
+            ImGui.Text((snapshot.QueueTimeUsec / 1000f).ToString("F1"));
+            ImGui.TableNextColumn();
+            ImGui.Text($"{Mathf.Max(0f, Time.unscaledTime - snapshot.SampleTime) * 1000f:F0}");
+        }
+
+        private static string DescribeCongestionProbe(NetworkCongestionProbeKind probe)
+        {
+            switch (probe)
+            {
+                case NetworkCongestionProbeKind.SteamNative:
+                    return "Steam native (retry + reliable bytes/time)";
+                case NetworkCongestionProbeKind.LiteNetLibNative:
+                    return "LiteNetLib native (reliable queues)";
+                case NetworkCongestionProbeKind.ExternalQueueOnly:
+                    return "External (queue depth only)";
+                case NetworkCongestionProbeKind.QueueOnly:
+                    return "Queue depth only";
+                default:
+                    return "None";
+            }
+        }
+
         private string netIdFilter = string.Empty;
 		public void DisplayNetIdHolders()
 		{
@@ -840,6 +1117,272 @@ namespace ONI_Together.DebugTools
 				}
 			}
 		}
+
+        private void DrawAllocationTab()
+        {
+            if (ImGui.Button(AllocationMonitor.Paused ? "Resume##alloc" : "Pause##alloc"))
+                AllocationMonitor.Paused = !AllocationMonitor.Paused;
+            ImGui.SameLine();
+            if (ImGui.Button("Reset##alloc"))
+            {
+                AllocationMonitor.ResetStats();
+                Profiler.ResetAllocationStats();
+            }
+            ImGui.SameLine();
+            if (ImGui.Button("Log Snapshot##alloc"))
+                LogAllocationSnapshot();
+
+            ImGui.SameLine();
+            ImGui.TextDisabled("Sampling: 0.5s  |  History: 150s");
+
+            ImGui.Separator();
+            ImGui.Text($"Allocation rate: {AllocationMonitor.AllocationRateMBs:F1} MB/s    Frame alloc: {FormatAllocationBytes(AllocationMonitor.LastFrameAllocationBytes)}/frame    FPS: {AllocationMonitor.Fps:F1}");
+            ImGui.Text($"Managed heap: {AllocationMonitor.ManagedHeapMB / 1024f:F2} GB    Mono used: {AllocationMonitor.MonoUsedMB:F0} MB / heap {AllocationMonitor.MonoHeapMB:F0} MB    Reserved: {AllocationMonitor.ReservedMB:F0} MB    Temp: {AllocationMonitor.TempAllocatorMB:F0} MB");
+            float sinceGc = AllocationMonitor.TimeSinceLastGc;
+            string gcLine = sinceGc < 0f
+                ? $"GC: Gen0 {AllocationMonitor.Gen0Collections}  Gen1 {AllocationMonitor.Gen1Collections}  Gen2 {AllocationMonitor.Gen2Collections}    No GC yet"
+                : $"GC: Gen0 {AllocationMonitor.Gen0Collections}  Gen1 {AllocationMonitor.Gen1Collections}  Gen2 {AllocationMonitor.Gen2Collections}    Last GC: {sinceGc:F1}s ago (Gen{AllocationMonitor.LastGcGeneration})  frame {AllocationMonitor.LastGcFrameMs:F0} ms";
+            ImGui.Text(gcLine);
+
+            if (ImGui.CollapsingHeader("Graphs##alloc", ImGuiTreeNodeFlags.DefaultOpen))
+            {
+                AllocationMonitor.GetHistory(out float[] allocRate, out float[] heap, out float[] gcEvents);
+                if (allocRate.Length == 0)
+                {
+                    ImGui.TextDisabled("No samples yet...");
+                }
+                else
+                {
+                    float graphWidth = ImGui.GetContentRegionAvail().x;
+                    const float graphHeight = 60f;
+
+                    float allocMax = 1f;
+                    float heapMax = 1f;
+                    float gcMax = 1f;
+                    for (int i = 0; i < allocRate.Length; i++)
+                    {
+                        if (allocRate[i] > allocMax) allocMax = allocRate[i];
+                        if (heap[i] > heapMax) heapMax = heap[i];
+                        if (gcEvents[i] > gcMax) gcMax = gcEvents[i];
+                    }
+
+                    ImGui.Text($"Allocation rate (MB/s)  peak: {allocMax:F1}");
+                    ImGui.PlotLines("##alloc_rate", ref allocRate[0], allocRate.Length, 0, null, 0f, allocMax * 1.2f, new Vector2(graphWidth, graphHeight));
+
+                    ImGui.Text("Managed heap (MB)");
+                    if (heap.Length > 0)
+                        ImGui.PlotLines("##alloc_heap", ref heap[0], heap.Length, 0, null, 0f, heapMax * 1.2f, new Vector2(graphWidth, graphHeight));
+
+                    ImGui.Text($"GC events / sample  peak: {gcMax:F0}");
+                    if (gcEvents.Length > 0)
+                        ImGui.PlotHistogram("##alloc_gc", ref gcEvents[0], gcEvents.Length, 0, null, 0f, gcMax * 1.2f, new Vector2(graphWidth, graphHeight));
+                }
+            }
+
+            if (ImGui.CollapsingHeader("GC events##alloc", ImGuiTreeNodeFlags.DefaultOpen))
+            {
+                AllocationMonitor.CopyGcEvents(_gcEventSnapshot);
+                if (_gcEventSnapshot.Count == 0)
+                {
+                    ImGui.TextDisabled("No GC events since reset.");
+                }
+                else
+                {
+                    if (ImGui.BeginTable("GcEventsTable", 6,
+                            ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.Resizable | ImGuiTableFlags.ScrollY,
+                            new Vector2(0, 130f)))
+                    {
+                        ImGui.TableSetupColumn("Time");
+                        ImGui.TableSetupColumn("Gen");
+                        ImGui.TableSetupColumn("Heap before");
+                        ImGui.TableSetupColumn("Heap after");
+                        ImGui.TableSetupColumn("Frame ms");
+                        ImGui.TableSetupColumn("Allocated");
+                        ImGui.TableHeadersRow();
+
+                        for (int i = 0; i < _gcEventSnapshot.Count; i++)
+                        {
+                            var evt = _gcEventSnapshot[i];
+                            ImGui.TableNextRow();
+                            ImGui.TableNextColumn();
+                            ImGui.Text($"{Time.unscaledTime - evt.Time:F1}s ago");
+                            ImGui.TableNextColumn();
+                            ImGui.Text($"G{evt.Generation}");
+                            ImGui.TableNextColumn();
+                            ImGui.Text($"{evt.HeapBeforeGB:F2} GB");
+                            ImGui.TableNextColumn();
+                            ImGui.Text($"{evt.HeapAfterGB:F2} GB");
+                            ImGui.TableNextColumn();
+                            ImGui.Text($"{evt.FrameMs:F0}");
+                            ImGui.TableNextColumn();
+                            ImGui.Text(FormatAllocationBytes(evt.AllocatedBytes));
+                        }
+                        ImGui.EndTable();
+                    }
+                }
+            }
+
+            ImGui.Spacing();
+            ImGui.Text("Top allocation sources (since reset)");
+            ImGui.InputText("Filter##alloc_filter", ref _allocFilter, 128);
+            ImGui.SameLine();
+            ImGui.Checkbox("Show zero-alloc scopes##alloc_zero", ref _allocShowZero);
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Sort: Total##alloc_sort"))
+            {
+                _allocSortColumn = 4;
+                _allocSortAscending = false;
+            }
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Sort: Calls##alloc_sort"))
+            {
+                _allocSortColumn = 1;
+                _allocSortAscending = false;
+            }
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Sort: Avg##alloc_sort"))
+            {
+                _allocSortColumn = 2;
+                _allocSortAscending = false;
+            }
+            ImGui.SameLine();
+            ImGui.Checkbox("Ascending##alloc_asc", ref _allocSortAscending);
+
+            Profiler.SnapshotAllocations(_allocSnapshot);
+            long trackedTotal = 0;
+            for (int i = 0; i < _allocSnapshot.Count; i++)
+                trackedTotal += _allocSnapshot[i].TotalAllocatedBytes;
+
+            _allocSnapshot.Sort((a, b) =>
+            {
+                int cmp;
+                switch (_allocSortColumn)
+                {
+                    case 0:
+                        cmp = string.Compare(a.Key, b.Key, StringComparison.OrdinalIgnoreCase);
+                        break;
+                    case 1:
+                        cmp = a.Calls.CompareTo(b.Calls);
+                        break;
+                    case 2:
+                        cmp = a.AvgAllocatedBytes.CompareTo(b.AvgAllocatedBytes);
+                        break;
+                    case 3:
+                        cmp = a.PeakAllocatedBytes.CompareTo(b.PeakAllocatedBytes);
+                        break;
+                    default:
+                        cmp = a.TotalAllocatedBytes.CompareTo(b.TotalAllocatedBytes);
+                        break;
+                }
+                return _allocSortAscending ? cmp : -cmp;
+            });
+
+            bool hasFilter = !string.IsNullOrEmpty(_allocFilter);
+            // No Resizable: with a stretch column + fixed numeric columns, ImGui's
+            // adjacent-column resize can collapse several columns when the first
+            // border is dragged. Keep deterministic widths instead.
+            const ImGuiTableFlags tableFlags =
+                ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg |
+                ImGuiTableFlags.ScrollY | ImGuiTableFlags.NoSavedSettings;
+
+            if (ImGui.BeginTable("AllocationSources", 6, tableFlags, new Vector2(0, 320f)))
+            {
+                ImGui.TableSetupColumn("Scope", ImGuiTableColumnFlags.WidthStretch);
+                ImGui.TableSetupColumn("Calls", ImGuiTableColumnFlags.WidthFixed, 70f);
+                ImGui.TableSetupColumn("Avg/call", ImGuiTableColumnFlags.WidthFixed, 85f);
+                ImGui.TableSetupColumn("Peak/call", ImGuiTableColumnFlags.WidthFixed, 85f);
+                ImGui.TableSetupColumn("Total", ImGuiTableColumnFlags.WidthFixed, 85f);
+                ImGui.TableSetupColumn("% tracked", ImGuiTableColumnFlags.WidthFixed, 75f);
+                ImGui.TableHeadersRow();
+
+                for (int i = 0; i < _allocSnapshot.Count; i++)
+                {
+                    var entry = _allocSnapshot[i];
+                    if (!_allocShowZero && entry.TotalAllocatedBytes == 0)
+                        continue;
+                    if (hasFilter)
+                    {
+                        bool matchesKey = entry.Key != null && entry.Key.IndexOf(_allocFilter, StringComparison.OrdinalIgnoreCase) >= 0;
+                        bool matchesFile = entry.FilePath != null && entry.FilePath.IndexOf(_allocFilter, StringComparison.OrdinalIgnoreCase) >= 0;
+                        bool matchesMember = entry.MemberName != null && entry.MemberName.IndexOf(_allocFilter, StringComparison.OrdinalIgnoreCase) >= 0;
+                        if (!matchesKey && !matchesFile && !matchesMember)
+                            continue;
+                    }
+
+                    ImGui.TableNextRow();
+                    ImGui.TableNextColumn();
+                    string shortFile = string.IsNullOrEmpty(entry.FilePath) ? null : Path.GetFileName(entry.FilePath);
+                    string location = shortFile != null && entry.LineNumber > 0 ? $"{shortFile}:{entry.LineNumber}" : shortFile;
+                    string displayKey = entry.Key ?? string.Empty;
+                    if (entry.LineNumber > 0)
+                        displayKey = displayKey.Replace($":{entry.LineNumber}", string.Empty);
+                    string displayName = location != null ? $"{displayKey}  [{location}]" : displayKey;
+                    ImGui.TextUnformatted(displayName);
+                    if (ImGui.IsItemHovered())
+                    {
+                        ImGui.BeginTooltip();
+                        ImGui.TextUnformatted(entry.FilePath ?? string.Empty);
+                        ImGui.TextUnformatted($"{entry.MemberName}() : line {entry.LineNumber}");
+                        ImGui.TextUnformatted($"Calls: {entry.Calls:N0}  Calls allocating: {entry.CallsWithAllocation:N0}");
+                        ImGui.TextUnformatted($"Total: {FormatAllocationBytes(entry.TotalAllocatedBytes)}  Avg: {FormatAllocationBytes((long)entry.AvgAllocatedBytes)}  Peak: {FormatAllocationBytes(entry.PeakAllocatedBytes)}");
+                        ImGui.EndTooltip();
+                    }
+                    ImGui.TableNextColumn();
+                    ImGui.TextUnformatted($"{entry.Calls:N0}");
+                    ImGui.TableNextColumn();
+                    ImGui.TextUnformatted(FormatAllocationBytes((long)entry.AvgAllocatedBytes));
+                    ImGui.TableNextColumn();
+                    ImGui.TextUnformatted(FormatAllocationBytes(entry.PeakAllocatedBytes));
+                    ImGui.TableNextColumn();
+                    ImGui.TextUnformatted(FormatAllocationBytes(entry.TotalAllocatedBytes));
+                    ImGui.TableNextColumn();
+                    ImGui.TextUnformatted(trackedTotal > 0 ? $"{entry.TotalAllocatedBytes * 100.0 / trackedTotal:F1}%" : "-");
+                }
+                ImGui.EndTable();
+            }
+
+            long totalSinceReset = AllocationMonitor.TotalAllocatedSinceResetBytes;
+            long untracked = Math.Max(0, totalSinceReset - trackedTotal);
+            float elapsed = Math.Max(0.01f, AllocationMonitor.ElapsedSinceReset);
+            ImGui.Text($"Tracked scopes: {FormatAllocationBytes(trackedTotal)}  |  Total sampled: {FormatAllocationBytes(totalSinceReset)}  |  Untracked / other (approx): {FormatAllocationBytes(untracked)} (~{untracked / (1024.0 * 1024.0) / elapsed:F1} MB/s)");
+        }
+
+        private static string FormatAllocationBytes(long bytes)
+        {
+            string[] sizes = { "B", "KB", "MB", "GB", "TB" };
+            double len = bytes;
+            int order = 0;
+            while (len >= 1024 && order < sizes.Length - 1)
+            {
+                order++;
+                len /= 1024;
+            }
+            return $"{len:0.##} {sizes[order]}";
+        }
+
+        private void LogAllocationSnapshot()
+        {
+            Profiler.SnapshotAllocations(_allocSnapshot);
+            _allocSnapshot.Sort((a, b) => b.TotalAllocatedBytes.CompareTo(a.TotalAllocatedBytes));
+
+            var sb = new StringBuilder();
+            sb.Append("[AllocSnapshot] ");
+            sb.Append($"rate={AllocationMonitor.AllocationRateMBs:F1}MB/s frame={AllocationMonitor.LastFrameAllocationBytes}B heap={AllocationMonitor.ManagedHeapMB / 1024f:F2}GB ");
+            sb.Append($"monoUsed={AllocationMonitor.MonoUsedMB:F0}MB monoHeap={AllocationMonitor.MonoHeapMB:F0}MB reserved={AllocationMonitor.ReservedMB:F0}MB temp={AllocationMonitor.TempAllocatorMB:F0}MB ");
+            sb.Append($"gc={AllocationMonitor.Gen0Collections}/{AllocationMonitor.Gen1Collections}/{AllocationMonitor.Gen2Collections} lastGc=G{AllocationMonitor.LastGcGeneration} {AllocationMonitor.TimeSinceLastGc:F1}s ago frame={AllocationMonitor.LastGcFrameMs:F0}ms ");
+            sb.Append($"total={FormatAllocationBytes(AllocationMonitor.TotalAllocatedSinceResetBytes)} elapsed={AllocationMonitor.ElapsedSinceReset:F1}s");
+            int shown = 0;
+            for (int i = 0; i < _allocSnapshot.Count && shown < 20; i++)
+            {
+                var entry = _allocSnapshot[i];
+                if (entry.TotalAllocatedBytes == 0)
+                    continue;
+                sb.AppendLine();
+                sb.Append($"[Alloc] {entry.Key} calls={entry.Calls} allocCalls={entry.CallsWithAllocation} avg={FormatAllocationBytes((long)entry.AvgAllocatedBytes)} peak={FormatAllocationBytes(entry.PeakAllocatedBytes)} total={FormatAllocationBytes(entry.TotalAllocatedBytes)}");
+                shown++;
+            }
+            DebugConsole.Log(sb.ToString());
+        }
 
         public void DisplayProfilers()
         {

@@ -7,6 +7,7 @@ namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
     [FixedInterestGroup]
+    [SyncPriority(400)]
     public class GameTimeSyncer : NetworkBehaviour
     {
         public static GameTimeSyncer? Instance { get; private set; }
@@ -21,9 +22,9 @@ namespace ONI_Together.Networking.OxySync.Components
 
         public override void OnSpawn()
         {
-            // Set NetId and InterestGroup BEFORE base.OnSpawn() so OxySyncManager registers
-            // this behaviour under the deterministic GameClock NetId instead of 0.
-            NetId = nameof(GameClock).GetHashCode();
+            // Set the shared SaveGame NetId and InterestGroup BEFORE base.OnSpawn() so OxySyncManager
+            // registers this behaviour under it instead of 0.
+            NetId = nameof(SaveGame).GetHashCode();
             InterestGroup = -1;
             base.OnSpawn();
             Instance = this;

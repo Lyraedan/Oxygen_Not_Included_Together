@@ -14,6 +14,10 @@ namespace ONI_Together.Patches.World.Buildings
 		public static void Postfix(Constructable __instance)
 		{
 			using var _ = Profiler.Scope();
+			if (__instance == null || __instance.gameObject == null)
+				return;
+			if (!BuildingLifecycleApplier.IsConstructableGridOwner(__instance.gameObject))
+				return;
 			BuildingLifecycleApplier.RegisterBuilding(__instance.gameObject);
 		}
 	}

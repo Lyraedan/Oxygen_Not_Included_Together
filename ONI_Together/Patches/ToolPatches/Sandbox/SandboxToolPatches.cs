@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using HarmonyLib;
 using ONI_Together.DebugTools;
 using ONI_Together.Networking;
@@ -14,6 +16,9 @@ namespace ONI_Together.Patches.ToolPatches.Sandbox
 {
     internal static class SandboxToolSync
     {
+        private const int FloodCellsPerPacket = 128;
+        private static List<int> _floodCells;
+
         public static void Send(
             SandboxToolAction action,
             int cell,
@@ -27,6 +32,42 @@ namespace ONI_Together.Patches.ToolPatches.Sandbox
 
             PacketSender.SendToAllOtherPeers(
                 SandboxToolPacket.Capture(action, cell, distanceFromOrigin, position));
+        }
+
+        public static void BeginFloodBatch()
+        {
+            _floodCells = MultiplayerSession.InActiveSession && !SandboxToolPacket.ProcessingIncoming
+                ? new List<int>()
+                : null;
+        }
+
+        public static void RecordFloodCell(int cell)
+        {
+            if (_floodCells == null)
+            {
+                Send(SandboxToolAction.Flood, cell);
+                return;
+            }
+
+            if (Grid.IsValidCell(cell))
+                _floodCells.Add(cell);
+        }
+
+        public static void EndFloodBatch()
+        {
+            List<int> cells = _floodCells;
+            _floodCells = null;
+            if (cells == null || cells.Count == 0 || !MultiplayerSession.InActiveSession || SandboxToolPacket.ProcessingIncoming)
+                return;
+
+            for (int offset = 0; offset < cells.Count; offset += FloodCellsPerPacket)
+            {
+                int count = Math.Min(FloodCellsPerPacket, cells.Count - offset);
+                int[] chunk = new int[count];
+                cells.CopyTo(offset, chunk, 0, count);
+                PacketSender.SendToAllOtherPeers(
+                    SandboxToolPacket.Capture(SandboxToolAction.Flood, chunk[0], cells: chunk));
+            }
         }
     }
 
@@ -47,7 +88,15 @@ namespace ONI_Together.Patches.ToolPatches.Sandbox
     [HarmonyPatch(typeof(SandboxFloodTool), nameof(SandboxFloodTool.PaintCell))]
     internal static class SandboxFloodToolPatch
     {
-        private static void Postfix(int cell) => SandboxToolSync.Send(SandboxToolAction.Flood, cell);
+        private static void Postfix(int cell) => SandboxToolSync.RecordFloodCell(cell);
+    }
+
+    [HarmonyPatch(typeof(SandboxFloodTool), nameof(SandboxFloodTool.OnLeftClickDown))]
+    internal static class SandboxFloodToolClickPatch
+    {
+        private static void Prefix() => SandboxToolSync.BeginFloodBatch();
+
+        private static void Postfix() => SandboxToolSync.EndFloodBatch();
     }
 
     [HarmonyPatch(typeof(SandboxSampleTool), nameof(SandboxSampleTool.Sample))]
@@ -150,7 +199,7 @@ namespace ONI_Together.Patches.ToolPatches.Sandbox
                         var minionIdentity = spawned.GetComponent<MinionIdentity>();
                         if (minionIdentity != null)
                         {
-                            spawned.AddOrGet<OxySyncEntityPositionHandler>();
+                            spawned.AddOrGet<NavigatorSyncer>();
                             spawned.AddOrGet<AnimStateSyncer>();
                             spawned.AddOrGet<Scripts.Duplicants.MinionMultiplayerInitializer>();
 
@@ -208,7 +257,7 @@ namespace ONI_Together.Patches.ToolPatches.Sandbox
 
                         if (spawned.GetComponent<CreatureBrain>() != null || spawned.HasTag(GameTags.Creature))
                         {
-                            spawned.AddOrGet<OxySyncEntityPositionHandler>();
+                            spawned.AddOrGet<NavigatorSyncer>();
                             spawned.AddOrGet<AnimStateSyncer>();
                             spawned.AddOrGet<CreatureMultiplayerInitializer>();
                         }

@@ -219,6 +219,9 @@ namespace ONI_Together.UI
 
 		public void SendNewChatMessage(string sender, string timestamp, string message, Color borderColor = default)
 		{
+			if (Game.IsQuitting() || !gameObject.activeInHierarchy)
+				return;
+
 			//Debug.Log("ChatScroll.verticalNormalizedPosition: " + ChatScroll.verticalNormalizedPosition);
 			//if its roughly at the bottom, automatically scroll down
 			bool scrollDown = ChatScroll.verticalNormalizedPosition <= 0.01f || ChatScroll.verticalNormalizedPosition == 1;

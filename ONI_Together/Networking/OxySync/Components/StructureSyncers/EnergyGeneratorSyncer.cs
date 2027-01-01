@@ -6,8 +6,13 @@ using UnityEngine;
 namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
+    [SyncPriority(0)]
+    [EventDrivenSync]
     public class EnergyGeneratorSyncer : NetworkBehaviour
     {
+        private static readonly int JoulesHash = nameof(_joulesAvailable).GetHashCode();
+        private static readonly int InputMassHash = nameof(_inputMassPercent).GetHashCode();
+
         private Generator _generator;
         private EnergyGenerator _energyGen;
         private Storage _storage;
@@ -38,13 +43,23 @@ namespace ONI_Together.Networking.OxySync.Components
             
             if (!isServer) return;
 
-            _joulesAvailable = _generator.JoulesAvailable;
+            float joules = _generator.JoulesAvailable;
+            if (Mathf.Abs(joules - _joulesAvailable) > 0.01f)
+            {
+                _joulesAvailable = joules;
+                MarkSyncVarAsDirty(JoulesHash);
+            }
 
             if (_energyGen != null && _energyGen.hasMeter && _storage != null)
             {
                 var inputItem = _energyGen.formula.inputs[0];
                 float availableMass = _storage.GetMassAvailable(inputItem.tag);
-                _inputMassPercent = Mathf.Clamp01(availableMass / inputItem.maxStoredMass);
+                float percent = Mathf.Clamp01(availableMass / inputItem.maxStoredMass);
+                if (Mathf.Abs(percent - _inputMassPercent) > 0.01f)
+                {
+                    _inputMassPercent = percent;
+                    MarkSyncVarAsDirty(InputMassHash);
+                }
             }
         }
 

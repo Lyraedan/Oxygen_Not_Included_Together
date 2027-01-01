@@ -345,7 +345,10 @@ namespace ONI_Together.Networking.Transport.Steamworks
 					p.Connection = null;
 
 				if (userId != MultiplayerSession.HostUserID)
+				{
+					SaveFileTransferManager.CancelTransfersForClient(userId);
 					MultiplayerSession.ConnectedPlayers.Remove(userId);
+				}
 
 				RefreshLobbyMembers();
 				DebugConsole.Log($"[SteamLobby] {name} left the lobby.");

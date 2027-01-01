@@ -19,6 +19,29 @@ namespace ONI_Together.Networking.Transport.Steam
         private readonly List<uint> _emptyRetryKeys = new();
         private const int MAX_RELIABLE_RETRY_QUEUE = 2048;
 
+        internal int GetReliableRetryCount(object conn)
+        {
+            if (conn is not HSteamNetConnection s_conn)
+                return 0;
+            return _reliableRetryQueues.TryGetValue(s_conn.m_HSteamNetConnection, out var queue) ? queue.Count : 0;
+        }
+
+        internal bool TryGetSteamQueueStatus(object conn, out int pendingReliableBytes, out long queueTimeUsec)
+        {
+            pendingReliableBytes = 0;
+            queueTimeUsec = 0;
+            if (conn is not HSteamNetConnection s_conn)
+                return false;
+            SteamNetConnectionRealTimeStatus_t status = default;
+            SteamNetConnectionRealTimeLaneStatus_t laneStatus = default;
+            var result = SteamNetworkingSockets.GetConnectionRealTimeStatus(s_conn, ref status, 0, ref laneStatus);
+            if (result != EResult.k_EResultOK)
+                return false;
+            pendingReliableBytes = status.m_cbPendingReliable;
+            queueTimeUsec = (long)status.m_usecQueueTime;
+            return true;
+        }
+
         public override bool SendPacket(object conn, IPacket packet, PacketSendMode sendType = PacketSendMode.ReliableImmediate)
         {
             using var _ = Profiler.Scope();
@@ -133,6 +156,13 @@ namespace ONI_Together.Networking.Transport.Steam
 
             for (int i = 0; i < _emptyRetryKeys.Count; i++)
                 _reliableRetryQueues.Remove(_emptyRetryKeys[i]);
+        }
+
+        public override void DropPendingPackets(object conn)
+        {
+            base.DropPendingPackets(conn);
+            if (conn is HSteamNetConnection s_conn)
+                _reliableRetryQueues.Remove(s_conn.m_HSteamNetConnection);
         }
 
         public int ConvertSendType(PacketSendMode mode)

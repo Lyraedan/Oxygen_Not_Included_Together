@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using KSerialization;
 using ONI_Together.Misc;
+using ONI_Together.Networking.Components;
 using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using UnityEngine;
@@ -7,8 +9,12 @@ using UnityEngine;
 namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
+    [SyncPriority(0)]
+    [EventDrivenSync]
     public class StorageSyncer : NetworkBehaviour
     {
+        private static readonly int StorageBlobHash = nameof(_storageBlob).GetHashCode();
+
         private Storage _storage;
         private bool _storageDirty;
         private float _syncTimer;
@@ -45,6 +51,18 @@ namespace ONI_Together.Networking.OxySync.Components
             _storageDirty = true;
         }
 
+        /// <summary>A building's Empty Storage button (a cargo bay's): the host drops. On the host CallCommand runs it here.</summary>
+        public void Empty()
+        {
+            CallCommand(nameof(CmdEmpty));
+        }
+
+        [Command]
+        private void CmdEmpty() => CallClientRpc(nameof(RpcDropped), BuildingUtils.EmptyStorage(_storage));
+
+        [ClientRpc]
+        private void RpcDropped(int[] ids) => BuildingUtils.DropMirrored(_storage, ids);
+
         private void Update()
         {
             if (isClient)
@@ -62,7 +80,11 @@ namespace ONI_Together.Networking.OxySync.Components
 
             _syncTimer = 0f;
             _storageDirty = false;
-            _storageBlob = BuildingUtils.EncodeStorageToBytes(_storage);
+            byte[] next = BuildingUtils.EncodeStorageToBytes(_storage);
+            if (Utils.ByteArraysEqual(_storageBlob, next))
+                return;
+            _storageBlob = next;
+            MarkSyncVarAsDirty(StorageBlobHash);
         }
 
         private void OnStorageChanged(byte[] oldValue, byte[] newValue)

@@ -19,15 +19,35 @@ namespace ONI_Together.Networking.OxySync.Components
         public static OxySyncManager? Instance { get; private set; }
 
         private readonly List<ISyncBehaviour> _behaviours = new();
+        private readonly Dictionary<ISyncBehaviour, int> _behaviourIndices = new();
+        private readonly HashSet<ISyncBehaviour> _behaviourSet = new();
+        private readonly Dictionary<NetworkBehaviour, NativeSyncBehaviour> _nativeWrappers = new();
+        private readonly List<ISyncBehaviour> _normalBehaviours = new();
+        private readonly Dictionary<ISyncBehaviour, int> _normalIndices = new();
+        private readonly HashSet<ISyncBehaviour> _eventDrivenBehaviours = new();
+        private readonly Queue<ISyncBehaviour> _dirtyQueue = new();
+        private readonly HashSet<ISyncBehaviour> _dirtySet = new();
+        private readonly List<ISyncBehaviour> _pendingRemovals = new();
+        private readonly HashSet<ISyncBehaviour> _pendingRemovalSet = new();
         private readonly Dictionary<(int Group, PacketSendMode Mode), List<(int Hash, Variant Value)>> _changedByGroup = new();
+        private readonly List<(int Group, PacketSendMode Mode)> _activeChangeKeys = new();
         private readonly HashSet<Type> _explicitGroupTypes = new();
         private readonly Dictionary<int, HashSet<ISyncBehaviour>> _behavioursByGroup = new();
+        private readonly Dictionary<Type, int> _typePriorityCache = new();
+        private readonly Dictionary<Type, bool> _typeEventDrivenCache = new();
+        private readonly Dictionary<ISyncBehaviour, int> _behaviourPriorities = new();
+        private readonly SortedDictionary<int, List<ISyncBehaviour>> _priorityBuckets =
+            new SortedDictionary<int, List<ISyncBehaviour>>(Comparer<int>.Create((a, b) => b.CompareTo(a)));
 
         private readonly Dictionary<(int, int), ISyncBehaviour> _behaviourLookup = new();
         private readonly Dictionary<(int NetId, int TypeHash), int> _typeOrdinals = new();
+        private readonly Stopwatch _statsStopwatch = new();
+        private readonly Stopwatch _normalBudgetStopwatch = new();
+        private readonly Stopwatch _priorityLaneStopwatch = new();
 
         private float _tickAccumulator;
         private int _nonTransformCursor;
+        private bool _isProcessing;
         private const double NON_TRANSFORM_BUDGET_MS = 2.5;
 
         public int RegisteredCount => _behaviours.Count;
@@ -150,6 +170,7 @@ namespace ONI_Together.Networking.OxySync.Components
 
             NetworkBehaviour.OnSpawned += Register;
             NetworkBehaviour.OnBehaviourCleanUp += Unregister;
+            NetworkBehaviour.OnSyncVarDirty += NotifyDirty;
 
             NetworkBehaviour.NetIdQuery = (behaviour) => behaviour.GetComponent<NetworkIdentity>()?.NetId ?? 0;
 
@@ -224,6 +245,7 @@ namespace ONI_Together.Networking.OxySync.Components
         {
             NetworkBehaviour.OnSpawned -= Register;
             NetworkBehaviour.OnBehaviourCleanUp -= Unregister;
+            NetworkBehaviour.OnSyncVarDirty -= NotifyDirty;
 
             if (Instance == this)
                 Instance = null;
@@ -232,6 +254,7 @@ namespace ONI_Together.Networking.OxySync.Components
 		private void Register(NetworkBehaviour behaviour)
 		{
             if (behaviour == null) return;
+            if (_nativeWrappers.ContainsKey(behaviour)) return;
             RegisterSyncBehaviour(new NativeSyncBehaviour(behaviour));
 		}
 
@@ -242,13 +265,15 @@ namespace ONI_Together.Networking.OxySync.Components
         public void RegisterSyncBehaviour(ISyncBehaviour behaviour)
         {
             if (behaviour == null) return;
+            if (_behaviourSet.Contains(behaviour)) return;
+            if (behaviour is NativeSyncBehaviour duplicateNative &&
+                _nativeWrappers.ContainsKey(duplicateNative.Native))
+                return;
 
             EnsureIdentityRegistered(behaviour);
 
-            if (!_behaviours.Contains(behaviour))
-                _behaviours.Add(behaviour);
-
             behaviour.RefreshSyncVars();
+            IndexSyncPriority(behaviour);
 
             ResolveBehaviourId(behaviour);
             _behaviourLookup[(behaviour.NetId, behaviour.BehaviourId)] = behaviour;
@@ -273,6 +298,13 @@ namespace ONI_Together.Networking.OxySync.Components
             }
 
             IndexBehaviour(behaviour);
+
+            _behaviourSet.Add(behaviour);
+            _behaviourIndices[behaviour] = _behaviours.Count;
+            _behaviours.Add(behaviour);
+
+            if (behaviour is NativeSyncBehaviour native)
+                _nativeWrappers[native.Native] = native;
         }
 
         private void Unregister(NetworkBehaviour behaviour)
@@ -280,14 +312,8 @@ namespace ONI_Together.Networking.OxySync.Components
             if (behaviour == null) return;
             if (Instance == null) return;
 
-            for (int i = 0; i < _behaviours.Count; i++)
-            {
-                if (_behaviours[i] is NativeSyncBehaviour native && native.Native == behaviour)
-                {
-                    UnregisterSyncBehaviour(_behaviours[i]);
-                    return;
-                }
-            }
+            if (_nativeWrappers.TryGetValue(behaviour, out var native))
+                UnregisterSyncBehaviour(native);
         }
 
         /// <summary>
@@ -297,9 +323,44 @@ namespace ONI_Together.Networking.OxySync.Components
         {
             if (behaviour == null) return;
 
-            _behaviours.Remove(behaviour);
+            if (_isProcessing)
+            {
+                QueueRemoval(behaviour);
+                return;
+            }
 
+            RemoveSyncBehaviourNow(behaviour);
+        }
+
+        private void QueueRemoval(ISyncBehaviour behaviour)
+        {
+            if (behaviour == null) return;
+            if (_pendingRemovalSet.Add(behaviour))
+                _pendingRemovals.Add(behaviour);
+        }
+
+        private void FlushPendingRemovals()
+        {
+            if (_pendingRemovals.Count == 0) return;
+
+            for (int i = 0; i < _pendingRemovals.Count; i++)
+                RemoveSyncBehaviourNow(_pendingRemovals[i]);
+
+            _pendingRemovals.Clear();
+            _pendingRemovalSet.Clear();
+        }
+
+        private void RemoveSyncBehaviourNow(ISyncBehaviour behaviour)
+        {
+            if (behaviour == null) return;
+            if (!_behaviourSet.Remove(behaviour)) return;
+
+            RemoveFromBehaviourList(behaviour);
+            RemoveSyncPriority(behaviour);
             _behaviourLookup.Remove((behaviour.NetId, behaviour.BehaviourId));
+
+            if (behaviour is NativeSyncBehaviour native)
+                _nativeWrappers.Remove(native.Native);
 
             RemoveBehaviourFromGroupIndex(behaviour, behaviour.InterestGroup);
             behaviour.RefreshSyncVars();
@@ -312,70 +373,378 @@ namespace ONI_Together.Networking.OxySync.Components
             }
         }
 
-        private void Update()
+        private void RemoveFromBehaviourList(ISyncBehaviour behaviour)
         {
-            if (!MultiplayerSession.IsHost) return;
-            if (_behaviours.Count == 0) return;
-
-            _tickAccumulator += Time.unscaledDeltaTime;
-            _tickAccumulator = Mathf.Min(_tickAccumulator, GameServer.TickInterval * GameServer.MaxMissedTicks);
-            if (_tickAccumulator < GameServer.TickInterval)
+            if (!_behaviourIndices.TryGetValue(behaviour, out int idx))
                 return;
-            _tickAccumulator -= GameServer.TickInterval;
 
-            var sw = Stopwatch.StartNew();
-            int totalChanges = 0;
-            float now = Time.unscaledTime;
-
-            // Pass 1: Always process NetworkTransform behaviours first so duplicants and critters
-            // never stall behind large numbers of building/plant syncers in mid/late-game colonies.
-            for (int i = _behaviours.Count - 1; i >= 0; i--)
+            int last = _behaviours.Count - 1;
+            if (idx != last)
             {
-                var behaviour = _behaviours[i];
-                if (behaviour.IsDestroyed)
+                var moved = _behaviours[last];
+                _behaviours[idx] = moved;
+                _behaviourIndices[moved] = idx;
+            }
+            _behaviours.RemoveAt(last);
+            _behaviourIndices.Remove(behaviour);
+        }
+
+        private void IndexSyncPriority(ISyncBehaviour behaviour)
+        {
+            if (behaviour == null) return;
+            RemoveSyncPriority(behaviour);
+            int priority = ResolveSyncPriority(behaviour);
+            _behaviourPriorities[behaviour] = priority;
+            if (priority <= 0)
+            {
+                if (IsEventDriven(behaviour))
                 {
-                    _behaviours.RemoveAt(i);
-                    continue;
+                    _eventDrivenBehaviours.Add(behaviour);
+                    // Catch state changed during OnSpawn (after DiscoverSyncVars took its
+                    // initial snapshot) without polling the behaviour every frame.
+                    MarkEventDrivenDirty(behaviour);
+                    return;
                 }
 
-                if (behaviour is NativeSyncBehaviour native && native.Native is NetworkTransform)
-                {
-                    totalChanges += ProcessBehaviourTick(behaviour, now);
-                }
+                _normalIndices[behaviour] = _normalBehaviours.Count;
+                _normalBehaviours.Add(behaviour);
+                return;
             }
 
-            // Pass 2: Process remaining behaviours with a fair rotating cursor and per-tick time budget.
-            int count = _behaviours.Count;
-            if (count > 0)
+            if (!_priorityBuckets.TryGetValue(priority, out var bucket))
             {
-                if (_nonTransformCursor >= count)
-                    _nonTransformCursor = 0;
+                bucket = new List<ISyncBehaviour>();
+                _priorityBuckets[priority] = bucket;
+            }
+            bucket.Add(behaviour);
+        }
 
-                int visited = 0;
-                while (visited < count)
+        private void RemoveSyncPriority(ISyncBehaviour behaviour)
+        {
+            if (behaviour == null) return;
+            if (!_behaviourPriorities.TryGetValue(behaviour, out int priority))
+                return;
+            _behaviourPriorities.Remove(behaviour);
+            if (priority <= 0)
+            {
+                if (_eventDrivenBehaviours.Remove(behaviour))
+                    _dirtySet.Remove(behaviour);
+                else
+                    RemoveFromNormalLane(behaviour);
+                return;
+            }
+            if (_priorityBuckets.TryGetValue(priority, out var bucket))
+            {
+                bucket.Remove(behaviour);
+                if (bucket.Count == 0)
+                    _priorityBuckets.Remove(priority);
+            }
+        }
+
+        private bool IsEventDriven(ISyncBehaviour behaviour)
+        {
+            var type = behaviour.UnderlyingType;
+            if (_typeEventDrivenCache.TryGetValue(type, out bool cached))
+                return cached;
+
+            bool eventDriven = type.GetCustomAttribute<EventDrivenSyncAttribute>(inherit: true) != null;
+            _typeEventDrivenCache[type] = eventDriven;
+            return eventDriven;
+        }
+
+        private void NotifyDirty(NetworkBehaviour behaviour)
+        {
+            if (behaviour == null) return;
+            if (!_nativeWrappers.TryGetValue(behaviour, out var native)) return;
+            MarkEventDrivenDirty(native);
+        }
+
+        private void MarkEventDrivenDirty(ISyncBehaviour behaviour)
+        {
+            if (behaviour == null) return;
+            if (!MultiplayerSession.IsHost) return;
+            if (!_eventDrivenBehaviours.Contains(behaviour)) return;
+            if (_dirtySet.Add(behaviour))
+                _dirtyQueue.Enqueue(behaviour);
+        }
+
+        internal bool IsEventDrivenQueued(ISyncBehaviour behaviour)
+        {
+            return behaviour != null && _dirtySet.Contains(behaviour);
+        }
+
+        private void RemoveFromNormalLane(ISyncBehaviour behaviour)
+        {
+            if (!_normalIndices.TryGetValue(behaviour, out int idx))
+                return;
+
+            int last = _normalBehaviours.Count - 1;
+            if (idx != last)
+            {
+                var moved = _normalBehaviours[last];
+                _normalBehaviours[idx] = moved;
+                _normalIndices[moved] = idx;
+            }
+            _normalBehaviours.RemoveAt(last);
+            _normalIndices.Remove(behaviour);
+
+            if (idx < _nonTransformCursor)
+                _nonTransformCursor--;
+            if (_nonTransformCursor < 0)
+                _nonTransformCursor = 0;
+        }
+
+        private int ResolveSyncPriority(ISyncBehaviour behaviour)
+        {
+            var type = behaviour.UnderlyingType;
+            if (_typePriorityCache.TryGetValue(type, out int cached))
+                return cached;
+
+            int priority = 0;
+            var attr = type.GetCustomAttribute<SyncPriorityAttribute>(inherit: true);
+            if (attr != null)
+            {
+                priority = Math.Max(0, attr.Priority);
+            }
+            else if (behaviour is NativeSyncBehaviour native && native.Native is NetworkTransform)
+            {
+                // Legacy behavior: native NetworkTransform syncers ran ahead of the budget pass.
+                priority = 100;
+            }
+            _typePriorityCache[type] = priority;
+            return priority;
+        }
+
+        internal int PriorityBehaviourCount
+        {
+            get
+            {
+                int count = 0;
+                foreach (var bucket in _priorityBuckets.Values)
+                    count += bucket.Count;
+                return count;
+            }
+        }
+
+        internal IEnumerable<KeyValuePair<int, List<ISyncBehaviour>>> PriorityBuckets => _priorityBuckets;
+        internal int LastTicksProcessed { get; private set; }
+        internal float TickAccumulatorSeconds => _tickAccumulator;
+        internal int NormalLaneCount => _normalBehaviours.Count;
+        internal int EventDrivenCount => _eventDrivenBehaviours.Count;
+        internal int DirtyQueueCount => _dirtyQueue.Count;
+        internal int LastFrameNormalVisited { get; private set; }
+        internal int LastFrameNormalProcessed { get; private set; }
+        internal int LastFrameNormalSkipped { get; private set; }
+        internal int LastFrameDirtyProcessed { get; private set; }
+        internal bool LastFrameNormalBudgetHit { get; private set; }
+        internal int LastFramePriorityProcessed { get; private set; }
+        internal double LastFrameNormalLaneMs { get; private set; }
+        internal double LastFramePriorityLaneMs { get; private set; }
+
+        private void ResetFrameMetrics()
+        {
+            LastTicksProcessed = 0;
+            LastFrameNormalVisited = 0;
+            LastFrameNormalProcessed = 0;
+            LastFrameNormalSkipped = 0;
+            LastFrameDirtyProcessed = 0;
+            LastFrameNormalBudgetHit = false;
+            LastFramePriorityProcessed = 0;
+            LastFrameNormalLaneMs = 0;
+            LastFramePriorityLaneMs = 0;
+        }
+
+        private void Update()
+        {
+            ResetFrameMetrics();
+            if (!MultiplayerSession.IsHost)
+                return;
+            if (_behaviours.Count == 0)
+                return;
+
+            _tickAccumulator += Time.unscaledDeltaTime;
+            float maxAccumulator = GameServer.TickInterval * GameServer.MaxMissedTicks;
+            if (_tickAccumulator > maxAccumulator)
+                _tickAccumulator = maxAccumulator;
+            if (_tickAccumulator < GameServer.TickInterval)
+                return;
+
+            int ticksToRun = (int)(_tickAccumulator / GameServer.TickInterval);
+            if (ticksToRun < 1)
+                ticksToRun = 1;
+            if (ticksToRun > (int)GameServer.MaxMissedTicks)
+                ticksToRun = (int)GameServer.MaxMissedTicks;
+            _tickAccumulator -= ticksToRun * GameServer.TickInterval;
+            LastTicksProcessed = ticksToRun;
+
+            _statsStopwatch.Restart();
+            int totalChanges = 0;
+            float frameNow = Time.unscaledTime;
+
+            // Catch up missed OxySync ticks after low-FPS frames. The priority lane runs each
+            // logical tick; the budgeted normal lane runs once per frame against the latest tick.
+            _isProcessing = true;
+            try
+            {
+                for (int tick = 0; tick < ticksToRun; tick++)
                 {
-                    int idx = _nonTransformCursor;
-                    _nonTransformCursor = (_nonTransformCursor + 1) % count;
-                    visited++;
-
-                    var behaviour = _behaviours[idx];
-                    if (behaviour.IsDestroyed)
-                        continue;
-
-                    if (behaviour is NativeSyncBehaviour native && native.Native is NetworkTransform)
-                        continue;
-
-                    totalChanges += ProcessBehaviourTick(behaviour, now);
-
-                    if (sw.Elapsed.TotalMilliseconds >= NON_TRANSFORM_BUDGET_MS)
-                        break;
+                    float tickNow = frameNow - (ticksToRun - 1 - tick) * GameServer.TickInterval;
+                    ProcessPriorityLane(tickNow, ref totalChanges);
+                    if (tick == ticksToRun - 1)
+                        ProcessNormalLane(tickNow, ref totalChanges);
                 }
+            }
+            finally
+            {
+                _isProcessing = false;
+                FlushPendingRemovals();
             }
 
             if (totalChanges > 0)
             {
-                sw.Stop();
-                SyncStats.RecordSync(SyncStats.OxySync, totalChanges, totalChanges * 16, sw.ElapsedMilliseconds);
+                _statsStopwatch.Stop();
+                SyncStats.RecordSync(SyncStats.OxySync, totalChanges, totalChanges * 16, _statsStopwatch.ElapsedMilliseconds);
+            }
+        }
+
+        private void ProcessPriorityLane(float now, ref int totalChanges)
+        {
+            // Priority lane: [SyncPriority(n)] (n > 0) runs every tick, highest first.
+            // Prevents critical state (navigator/game clock/etc.) from stalling behind
+            // large numbers of building/plant/status syncers in mid/late-game colonies.
+            _priorityLaneStopwatch.Restart();
+            foreach (var bucket in _priorityBuckets.Values)
+            {
+                for (int i = bucket.Count - 1; i >= 0; i--)
+                {
+                    var behaviour = bucket[i];
+                    if (behaviour == null)
+                    {
+                        bucket.RemoveAt(i);
+                        continue;
+                    }
+                    if (behaviour.IsDestroyed)
+                    {
+                        QueueRemoval(behaviour);
+                        continue;
+                    }
+                    LastFramePriorityProcessed++;
+                    totalChanges += ProcessBehaviourTick(behaviour, now);
+                }
+            }
+            _priorityLaneStopwatch.Stop();
+            LastFramePriorityLaneMs += _priorityLaneStopwatch.Elapsed.TotalMilliseconds;
+        }
+
+        private void ProcessNormalLane(float now, ref int totalChanges)
+        {
+            // Normal lane: dirty event-driven behaviours first, then the polled rotation,
+            // sharing one per-frame time budget.
+            _normalBudgetStopwatch.Restart();
+            bool budgetHit = ProcessDirtyEventLane(now, ref totalChanges);
+            if (!budgetHit)
+                ProcessPolledNormalLane(now, ref totalChanges);
+            _normalBudgetStopwatch.Stop();
+            LastFrameNormalLaneMs += _normalBudgetStopwatch.Elapsed.TotalMilliseconds;
+        }
+
+        private bool ProcessDirtyEventLane(float now, ref int totalChanges)
+        {
+            int batch = _dirtyQueue.Count;
+            for (int i = 0; i < batch; i++)
+            {
+                if ((i & 7) == 0 && i > 0 &&
+                    _normalBudgetStopwatch.Elapsed.TotalMilliseconds >= NON_TRANSFORM_BUDGET_MS)
+                {
+                    LastFrameNormalBudgetHit = true;
+                    return true;
+                }
+
+                var behaviour = _dirtyQueue.Dequeue();
+                if (behaviour == null)
+                    continue;
+
+                if (!_eventDrivenBehaviours.Contains(behaviour))
+                {
+                    _dirtySet.Remove(behaviour);
+                    continue;
+                }
+                if (behaviour.IsDestroyed)
+                {
+                    _dirtySet.Remove(behaviour);
+                    QueueRemoval(behaviour);
+                    continue;
+                }
+
+                if (now - behaviour.LastSyncTime < behaviour.SyncInterval)
+                {
+                    // Still inside its sync interval: keep it queued without losing
+                    // the dirty bit until the next eligible tick.
+                    _dirtyQueue.Enqueue(behaviour);
+                    continue;
+                }
+
+                _dirtySet.Remove(behaviour);
+                LastFrameDirtyProcessed++;
+                totalChanges += ProcessBehaviourTick(behaviour, now);
+
+                if (_normalBudgetStopwatch.Elapsed.TotalMilliseconds >= NON_TRANSFORM_BUDGET_MS)
+                {
+                    LastFrameNormalBudgetHit = true;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private void ProcessPolledNormalLane(float now, ref int totalChanges)
+        {
+            // Normal lane: fair rotating cursor and per-frame time budget.
+            int count = _normalBehaviours.Count;
+            if (count <= 0)
+            {
+                _nonTransformCursor = 0;
+                return;
+            }
+            if (_nonTransformCursor >= count)
+                _nonTransformCursor = 0;
+
+            int visited = 0;
+            while (visited < count)
+            {
+                if ((visited & 7) == 0 && visited > 0 &&
+                    _normalBudgetStopwatch.Elapsed.TotalMilliseconds >= NON_TRANSFORM_BUDGET_MS)
+                {
+                    LastFrameNormalBudgetHit = true;
+                    break;
+                }
+
+                int idx = _nonTransformCursor;
+                _nonTransformCursor = (_nonTransformCursor + 1) % count;
+                visited++;
+                LastFrameNormalVisited++;
+
+                var behaviour = _normalBehaviours[idx];
+                if (behaviour == null)
+                {
+                    LastFrameNormalSkipped++;
+                    continue;
+                }
+                if (behaviour.IsDestroyed)
+                {
+                    LastFrameNormalSkipped++;
+                    QueueRemoval(behaviour);
+                    continue;
+                }
+
+                LastFrameNormalProcessed++;
+                totalChanges += ProcessBehaviourTick(behaviour, now);
+
+                if (_normalBudgetStopwatch.Elapsed.TotalMilliseconds >= NON_TRANSFORM_BUDGET_MS)
+                {
+                    LastFrameNormalBudgetHit = true;
+                    break;
+                }
             }
         }
 
@@ -389,81 +758,114 @@ namespace ONI_Together.Networking.OxySync.Components
 
             ulong manualDirty = behaviour.GetAndClearDirtyBits();
 
-            _changedByGroup.Clear();
-            CollectChanges(behaviour, manualDirty, _changedByGroup);
-
-            if (_changedByGroup.Count == 0)
-                return 0;
-
-            int netId = behaviour.NetId;
-            if (netId == 0)
-                return 0;
-
-            int behaviourId = behaviour.BehaviourId;
-            long timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            int changesCount = 0;
-
-            foreach (var kvp in _changedByGroup)
+            try
             {
-                int groupId = kvp.Key.Group;
-                var sendMode = kvp.Key.Mode;
-                var updates = kvp.Value;
-                changesCount += updates.Count;
+                CollectChangesToBuffer(behaviour, manualDirty);
 
-                if (updates.Count == 1)
+                if (_activeChangeKeys.Count == 0)
+                    return 0;
+
+                int netId = behaviour.NetId;
+                if (netId == 0)
+                    return 0;
+
+                int behaviourId = behaviour.BehaviourId;
+                long timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                int changesCount = 0;
+
+                for (int i = 0; i < _activeChangeKeys.Count; i++)
                 {
-                    var update = updates[0];
-                    PacketSender.SendToGroup(groupId, new SyncVarPacket
+                    var key = _activeChangeKeys[i];
+                    int groupId = key.Group;
+                    var sendMode = key.Mode;
+                    var updates = _changedByGroup[key];
+                    changesCount += updates.Count;
+
+                    if (updates.Count == 1)
                     {
-                        NetId = netId,
-                        BehaviourId = behaviourId,
-                        FieldHash = update.Hash,
-                        Value = update.Value,
-                        Timestamp = timestamp,
-                    }, sendMode);
-                }
-                else
-                {
-                    var batch = new SyncVarBatchPacket(netId, behaviourId, updates)
+                        var update = updates[0];
+                        PacketSender.SendToGroup(groupId, new SyncVarPacket
+                        {
+                            NetId = netId,
+                            BehaviourId = behaviourId,
+                            FieldHash = update.Hash,
+                            Value = update.Value,
+                            Timestamp = timestamp,
+                        }, sendMode);
+                    }
+                    else
                     {
-                        Timestamp = timestamp,
-                    };
-                    PacketSender.SendToGroup(groupId, batch, sendMode);
-                }
-            }
-
-            bool hasSubscribers = false;
-            foreach (var key in _changedByGroup.Keys)
-            {
-                if (InterestGroupManager.GetPlayersInGroup(key.Group).Count > 0)
-                {
-                    hasSubscribers = true;
-                    break;
-                }
-            }
-
-            if (hasSubscribers)
-                behaviour.LastActiveSyncTime = now;
-
-            behaviour.SyncLastSentValues();
-
-            if (behaviour.InterestGroup != -1 && !_explicitGroupTypes.Contains(behaviour.UnderlyingType))
-            {
-                int currentWorld = behaviour.GetMyWorldId();
-                if (currentWorld >= 0 && behaviour.GameObject != null)
-                {
-                    int newGroup = WorldChunkHelper.GetGroupId(currentWorld, Grid.PosToCell(behaviour.GameObject.transform.position));
-                    if (newGroup != behaviour.InterestGroup)
-                    {
-                        RemoveBehaviourFromGroupIndex(behaviour, behaviour.InterestGroup);
-                        behaviour.InterestGroup = newGroup;
-                        AddBehaviourToGroupIndex(behaviour, newGroup);
-                        behaviour.MarkAllDirty();
+                        var batch = new SyncVarBatchPacket(netId, behaviourId, updates)
+                        {
+                            Timestamp = timestamp,
+                        };
+                        PacketSender.SendToGroup(groupId, batch, sendMode);
                     }
                 }
-            }
 
-            return changesCount;
+                bool hasSubscribers = false;
+                for (int i = 0; i < _activeChangeKeys.Count; i++)
+                {
+                    if (InterestGroupManager.HasPlayersInGroup(_activeChangeKeys[i].Group))
+                    {
+                        hasSubscribers = true;
+                        break;
+                    }
+                }
+
+                if (hasSubscribers)
+                    behaviour.LastActiveSyncTime = now;
+
+                behaviour.SyncLastSentValues();
+                RefreshInterestGroup(behaviour);
+
+                return changesCount;
+            }
+            finally
+            {
+                ClearChangeBuffer();
+            }
+        }
+
+        internal static void RefreshInterestGroup(NetworkBehaviour behaviour)
+        {
+            if (behaviour == null || Instance == null) return;
+            if (!Instance._nativeWrappers.TryGetValue(behaviour, out var wrapper)) return;
+            Instance.RefreshInterestGroup(wrapper);
+        }
+
+        private void RefreshInterestGroup(ISyncBehaviour behaviour)
+        {
+            if (behaviour.InterestGroup == -1 || _explicitGroupTypes.Contains(behaviour.UnderlyingType))
+                return;
+
+            int currentWorld = behaviour.GetMyWorldId();
+            if (currentWorld < 0 || behaviour.GameObject == null)
+                return;
+
+            int newGroup = WorldChunkHelper.GetGroupId(currentWorld, Grid.PosToCell(behaviour.GameObject.transform.position));
+            if (newGroup == behaviour.InterestGroup)
+                return;
+
+            RemoveBehaviourFromGroupIndex(behaviour, behaviour.InterestGroup);
+            behaviour.InterestGroup = newGroup;
+            AddBehaviourToGroupIndex(behaviour, newGroup);
+            behaviour.MarkAllDirty();
+        }
+
+        private void ClearChangeBuffer()
+        {
+            for (int i = 0; i < _activeChangeKeys.Count; i++)
+            {
+                if (_changedByGroup.TryGetValue(_activeChangeKeys[i], out var list))
+                    list.Clear();
+            }
+            _activeChangeKeys.Clear();
+        }
+
+        private void CollectChangesToBuffer(ISyncBehaviour behaviour, ulong manualDirty)
+        {
+            CollectChangesCore(behaviour, manualDirty, _changedByGroup, _activeChangeKeys);
         }
 
         internal static void CollectChanges(NetworkBehaviour behaviour, ulong manualDirty, Dictionary<(int Group, PacketSendMode Mode), List<(int Hash, Variant Value)>> changes)
@@ -472,6 +874,15 @@ namespace ONI_Together.Networking.OxySync.Components
         }
 
         internal static void CollectChanges(ISyncBehaviour behaviour, ulong manualDirty, Dictionary<(int Group, PacketSendMode Mode), List<(int Hash, Variant Value)>> changes)
+        {
+            CollectChangesCore(behaviour, manualDirty, changes, activeKeys: null);
+        }
+
+        private static void CollectChangesCore(
+            ISyncBehaviour behaviour,
+            ulong manualDirty,
+            Dictionary<(int Group, PacketSendMode Mode), List<(int Hash, Variant Value)>> changes,
+            List<(int Group, PacketSendMode Mode)> activeKeys)
         {
             int fieldCount = behaviour.SyncVarCount;
 
@@ -484,7 +895,7 @@ namespace ONI_Together.Networking.OxySync.Components
                 if (index >= fieldCount) continue;
 
                 var field = behaviour.GetSyncVar(index);
-                AddChange(changes, behaviour, field, VariantHelper.ObjectToVariant(field.GetValue()));
+                AddChange(changes, behaviour, field, field.GetVariant(), activeKeys);
             }
 
             for (int j = 0; j < fieldCount; j++)
@@ -492,17 +903,20 @@ namespace ONI_Together.Networking.OxySync.Components
                 if ((manualDirty & (1UL << j)) != 0) continue;
 
                 var field = behaviour.GetSyncVar(j);
-                var currentValue = field.GetValue();
-                var currentVariant = VariantHelper.ObjectToVariant(currentValue);
-                var lastVariant = VariantHelper.ObjectToVariant(field.LastSentValue);
-                if (!VariantHelper.ValuesDiffer(currentVariant, lastVariant, field.Epsilon))
+                var currentVariant = field.GetVariant();
+                if (!VariantHelper.ValuesDiffer(currentVariant, field.LastSentVariant, field.Epsilon))
                     continue;
 
-                AddChange(changes, behaviour, field, currentVariant);
+                AddChange(changes, behaviour, field, currentVariant, activeKeys);
             }
         }
 
-        private static void AddChange(Dictionary<(int Group, PacketSendMode Mode), List<(int Hash, Variant Value)>> changes, ISyncBehaviour behaviour, SyncVarDescriptor field, Variant value)
+        private static void AddChange(
+            Dictionary<(int Group, PacketSendMode Mode), List<(int Hash, Variant Value)>> changes,
+            ISyncBehaviour behaviour,
+            SyncVarDescriptor field,
+            Variant value,
+            List<(int Group, PacketSendMode Mode)> activeKeys)
         {
             int group = field.InterestGroup;
             if (group == -1) group = behaviour.InterestGroup;
@@ -511,6 +925,11 @@ namespace ONI_Together.Networking.OxySync.Components
             {
                 list = new List<(int Hash, Variant Value)>();
                 changes[key] = list;
+                activeKeys?.Add(key);
+            }
+            else if (activeKeys != null && list.Count == 0)
+            {
+                activeKeys.Add(key);
             }
             list.Add((field.Hash, value));
         }

@@ -77,8 +77,6 @@ namespace ONI_Together.Scripts.Creatures
 
 		void InitializeHost(GameObject go)
 		{
-			go.AddOrGet<StatusItemsSyncer>();
-
 			if (MultiplayerSession.IsHostInSession && Game.Instance != null && Game.Instance.isSpawned && !GameServerHardSync.IsHardSyncInProgress && !SpawnPrefabPacket.ProcessingIncoming)
 			{
 				SpawnUtils.BroadcastSpawn(go, go.activeSelf);
@@ -92,9 +90,6 @@ namespace ONI_Together.Scripts.Creatures
 			if (go.TryGetComponent<ChoreConsumer>(out var consumer)) consumer.enabled = false;
 			if (go.TryGetComponent<ChoreDriver>(out var driver)) driver.enabled = false;
 			if (go.TryGetComponent<Navigator>(out var nav)) nav.enabled = false;
-
-			var statusReceiver = go.AddOrGet<ClientReceiver_StatusItems>();
-			statusReceiver.recieverType = ClientReceiver_StatusItems.StatusRecieverType.CREATURE;
 		}
 	}
 }

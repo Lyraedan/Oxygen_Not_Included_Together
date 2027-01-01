@@ -20,6 +20,7 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 		private sealed class RegionManifestAccumulator
 		{
 			public int TotalParts = 1;
+			public int Revision;
 			public readonly HashSet<int> Parts = new HashSet<int>();
 			public readonly Dictionary<ReconRegionKey, ulong> Expected = new Dictionary<ReconRegionKey, ulong>();
 			public float LastTime;
@@ -40,6 +41,7 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 
 		public string DomainName { get; }
 		public ReconciliationEngineDiagnostics Diagnostics { get; }
+		public ReconciliationEngineMonitor<TKey, TRecord> Monitor { get; }
 
 		private readonly Dictionary<int, RegionManifestAccumulator> _regionManifestAccumulators =
 			new Dictionary<int, RegionManifestAccumulator>();
@@ -61,6 +63,8 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 			_localIndex = new ChunkPresenceIndex<TKey>(domain.HashKey);
 			DomainName = domain.GetType().Name;
 			Diagnostics = ReconciliationDiagnostics.GetOrCreate(DomainName);
+			Monitor = new ReconciliationEngineMonitor<TKey, TRecord>(
+				DomainName, _hostIndex, _localIndex, chunk => _suppressedClientChunks.Contains(chunk));
 		}
 
 		private static long Timestamp()
@@ -108,6 +112,7 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 		{
 			_hostRecords.Clear();
 			_hostIndex.Clear();
+			Monitor.ResetHostState();
 			_revision++;
 			_manifestRevision++;
 			UpdateHostCounts();
@@ -118,6 +123,7 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 		{
 			_hostRecords.Clear();
 			_hostIndex.Clear();
+			Monitor.MarkHostStateKnown();
 			if (records != null)
 			{
 				for (int i = 0; i < records.Count; i++)
@@ -339,7 +345,7 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 			return PresenceChunkManifestBatchCodec.Instance.Encode(batch);
 		}
 
-		public List<ChunkSnapshotPacket> BuildChunkSnapshotPackets(ReconChunkKey chunk, int maxBytes)
+		public List<ChunkSnapshotPacket> BuildChunkSnapshotPackets(ReconChunkKey chunk, int maxBytes, ulong recipientId = 0)
 		{
 			long start = Timestamp();
 			var keys = _hostIndex.GetKeysForChunk(chunk);
@@ -356,6 +362,7 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 			{
 				var emptyPayload = _domain.SnapshotCodec.Encode(new List<TRecord>());
 				Diagnostics.RecordSnapshotsSent(chunk, 1, 0, emptyPayload.Length, ElapsedMs(start));
+				Monitor.ObserveHostSnapshotSent(chunk, recipientId, 1, 0, _revision);
 				return new List<ChunkSnapshotPacket>
 				{
 					new ChunkSnapshotPacket
@@ -397,6 +404,7 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 			for (int i = 0; i < result.Count; i++)
 				totalBytes += result[i].Payload?.Length ?? 0;
 			Diagnostics.RecordSnapshotsSent(chunk, result.Count, records.Count, totalBytes, ElapsedMs(start));
+			Monitor.ObserveHostSnapshotSent(chunk, recipientId, result.Count, records.Count, _revision);
 			return result;
 		}
 
@@ -408,6 +416,7 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 			_regionManifestAccumulators.Clear();
 			_snapshotAccumulators.Clear();
 			_suppressedClientChunks.Clear();
+			Monitor.ResetClientState();
 			_appliedRevision = -1;
 			Diagnostics.RecordLocalCounts(0, 0, 0, 0, _appliedRevision);
 			Diagnostics.SetPendingAccumulators(0, 0);
@@ -419,6 +428,7 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 			long start = Timestamp();
 			var descriptors = _domain.CaptureLocalPresence();
 			_localIndex.Clear();
+			Monitor.ObserveLocalPresenceCaptured();
 			int recordCount = descriptors?.Count ?? 0;
 			if (descriptors != null)
 			{
@@ -517,6 +527,7 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 			}
 
 			RefreshLocalPresence();
+			Monitor.ObserveWorldManifest(manifest);
 
 			var expected = new Dictionary<int, ulong>();
 			if (manifest.Worlds != null)
@@ -566,6 +577,7 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 					_regionManifestAccumulators[world.WorldId] = accumulator;
 				}
 				accumulator.TotalParts = world.TotalParts;
+				accumulator.Revision = batch.Revision;
 				accumulator.Parts.Add(world.PartIndex);
 				accumulator.LastTime = Time.unscaledTime;
 				for (int j = 0; j < world.Regions.Count; j++)
@@ -578,6 +590,7 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 					continue;
 
 				_regionManifestAccumulators.Remove(world.WorldId);
+				Monitor.ObserveRegionManifest(world.WorldId, accumulator.Expected, accumulator.Revision);
 				CompareRegionManifest(world.WorldId, accumulator.Expected, mismatchedRegions);
 			}
 			mismatchedRegions?.Sort();
@@ -622,6 +635,7 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 					var entry = regionEntry.Chunks[j];
 					expected[entry.LocalChunkIndex] = entry.Hash;
 				}
+				Monitor.ObserveChunkManifest(region, expected, batch.Revision);
 
 				var localChunks = _localIndex.GetChunks(region);
 				var seenLocal = new HashSet<byte>();
@@ -674,6 +688,7 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 			if (!_domain.SnapshotCodec.TryDecode(blob, out var partRecords))
 			{
 				Diagnostics.RecordMalformed("Chunk snapshot");
+				Monitor.RecordError(chunk, "Malformed snapshot part");
 				return false;
 			}
 
@@ -689,6 +704,7 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 			if (accumulator.Chunk != chunk)
 			{
 				Diagnostics.RecordMalformed("Snapshot chunk mismatch");
+				Monitor.RecordError(chunk, "Snapshot chunk mismatch");
 				return false;
 			}
 
@@ -696,12 +712,14 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 			accumulator.Revision = Math.Max(accumulator.Revision, revision);
 			if (partRecords != null && partRecords.Count > 0)
 				accumulator.Records.AddRange(partRecords);
+			Monitor.ObserveSnapshotPartReceived(chunk);
 			UpdatePendingCounts();
 
 			if (!isLast)
 				return true;
 
 			_snapshotAccumulators.Remove(snapshotId);
+			Monitor.ObserveSnapshotCompleted(accumulator.Chunk);
 			UpdatePendingCounts();
 			if (accumulator.Revision < _appliedRevision)
 			{
@@ -717,12 +735,14 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 			if (localChunkHash == snapshotChunkHash)
 			{
 				_appliedRevision = accumulator.Revision;
+				Monitor.ObserveSnapshotSettled(accumulator.Chunk);
 				Diagnostics.RecordSnapshotSkippedUnchanged(accumulator.Chunk, accumulator.Records.Count);
 				Diagnostics.RecordRevisions(_revision, _manifestRevision, _appliedRevision);
 				return true;
 			}
 
 			long applyStart = Timestamp();
+			Monitor.BeginApply(accumulator.Chunk);
 			try
 			{
 				_domain.ApplyChunkSnapshot(accumulator.Chunk, accumulator.Records);
@@ -730,10 +750,16 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 			catch (System.Exception ex)
 			{
 				Diagnostics.RecordError($"Apply failed: {ex.Message}");
+				Monitor.RecordError(accumulator.Chunk, $"Apply failed: {ex.Message}");
 				throw;
+			}
+			finally
+			{
+				Monitor.EndApply();
 			}
 			float applyMs = ElapsedMs(applyStart);
 			_appliedRevision = accumulator.Revision;
+			Monitor.ObserveSnapshotSettled(accumulator.Chunk);
 			Diagnostics.RecordSnapshotApplied(accumulator.Chunk, accumulator.Records.Count, blobBytes, applyMs);
 			RefreshLocalPresence();
 			Diagnostics.RecordRevisions(_revision, _manifestRevision, _appliedRevision);
@@ -755,7 +781,12 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 			if (staleSnapshots != null)
 			{
 				for (int i = 0; i < staleSnapshots.Count; i++)
-					_snapshotAccumulators.Remove(staleSnapshots[i]);
+				{
+					int id = staleSnapshots[i];
+					if (_snapshotAccumulators.TryGetValue(id, out var stale))
+						Monitor.ObserveSnapshotTimeout(stale.Chunk);
+					_snapshotAccumulators.Remove(id);
+				}
 			}
 
 			List<int> staleRegions = null;
@@ -774,5 +805,6 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 			}
 			UpdatePendingCounts();
 		}
+
 	}
 }

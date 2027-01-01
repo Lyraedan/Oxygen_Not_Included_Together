@@ -4,6 +4,7 @@ using ONI_Together.Misc;
 using ONI_Together.Networking.Packets;
 using ONI_Together.Networking.Packets.Architecture;
 using ONI_Together.Networking.Packets.Core;
+using ONI_Together.Networking.Packets.World;
 using ONI_Together.Networking.Transport;
 using ONI_Together.Networking.Transport.Steam;
 using Shared.Interfaces.Networking;
@@ -210,9 +211,26 @@ namespace ONI_Together.Networking
 		/// </summary>
 		///
 
+		internal static void DropPendingPacketsForConnection(object conn)
+		{
+			if (conn == null) return;
+
+			WaitingBulkPacketsPerReceiver.Remove(conn);
+			WaitingBulkPacketBytes.Remove(conn);
+			NetworkConfig.TransportPacketSender?.DropPendingPackets(conn);
+		}
+
 		public static bool SendToConnection(object conn, IPacket packet, PacketSendMode sendType = PacketSendMode.ReliableImmediate)
 		{
 			using var _ = Profiler.Scope();
+
+			if (MultiplayerSession.IsHost && SaveFileTransferManager.HasActiveTransfers
+				&& !SaveFileTransferManager.IsAllowedDuringTransfer(packet)
+				&& MultiplayerSession.TryGetPlayerByConnection(conn, out var transferPlayer)
+				&& SaveFileTransferManager.IsTransferActive(transferPlayer.PlayerId))
+			{
+				return false;
+			}
 
 			PacketTracker.TrackLogicalOutgoing(packet, sendType);
 
@@ -245,10 +263,13 @@ namespace ONI_Together.Networking
 				return false;
 			}
 
+			if (SaveFileTransferManager.BlocksOutbound(steamID, packet))
+				return false;
+
 			return SendToConnection(player.Connection, packet, sendType);
 		}
 
-		private static bool CanBroadcastTo(MultiplayerPlayer player)
+		private static bool CanBroadcastTo(MultiplayerPlayer player, IPacket packet)
 		{
 			using var _ = Profiler.Scope();
 
@@ -262,7 +283,10 @@ namespace ONI_Together.Networking
 				return true;
 			}
 
-			return player.ProtocolVerified;
+			if (!player.ProtocolVerified)
+				return false;
+
+			return !SaveFileTransferManager.BlocksOutbound(player.PlayerId, packet);
 		}
 
 		public static void SendToHost(IPacket packet, PacketSendMode sendType = PacketSendMode.ReliableImmediate)
@@ -311,7 +335,7 @@ namespace ONI_Together.Networking
                 foreach (var player in MultiplayerSession.ConnectedPlayers.Values)
                 {
                     if (exclude.HasValue && player.PlayerId == exclude.Value) continue;
-                    if (!CanBroadcastTo(player)) continue;
+                    if (!CanBroadcastTo(player, packet)) continue;
                     if (WorldStateSyncer.Instance.IsCellInPlayerViewport(player.PlayerId, cell))
                         TrySendToConnection(player, packet, sendType);
                 }
@@ -323,7 +347,7 @@ namespace ONI_Together.Networking
 				if (exclude.HasValue && player.PlayerId == exclude.Value)
 					continue;
 
-				if (CanBroadcastTo(player))
+				if (CanBroadcastTo(player, packet))
 					TrySendToConnection(player, packet, sendType);
 			}
 		}
@@ -348,7 +372,7 @@ namespace ONI_Together.Networking
             {
                 if (playerId == MultiplayerSession.HostUserID) continue;
                 if (!MultiplayerSession.ConnectedPlayers.TryGetValue(playerId, out var player)) continue;
-                if (!CanBroadcastTo(player)) continue;
+                if (!CanBroadcastTo(player, packet)) continue;
                 TrySendToConnection(player, packet, sendType);
             }
         }
@@ -375,7 +399,7 @@ namespace ONI_Together.Networking
                 foreach (var player in MultiplayerSession.ConnectedPlayers.Values)
                 {
                     if (excludedIds != null && excludedIds.Contains(player.PlayerId)) continue;
-                    if (!CanBroadcastTo(player)) continue;
+                    if (!CanBroadcastTo(player, packet)) continue;
                     if (WorldStateSyncer.Instance.IsCellInPlayerViewport(player.PlayerId, cell))
                         TrySendToConnection(player, packet, sendType);
                 }
@@ -387,7 +411,7 @@ namespace ONI_Together.Networking
 				if (excludedIds != null && excludedIds.Contains(player.PlayerId))
 					continue;
 
-				if (CanBroadcastTo(player))
+				if (CanBroadcastTo(player, packet))
 					TrySendToConnection(player, packet, sendType);
 			}
 		}

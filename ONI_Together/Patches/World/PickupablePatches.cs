@@ -1,5 +1,7 @@
 using HarmonyLib;
+using ONI_Together.Misc;
 using ONI_Together.Networking;
+using ONI_Together.Networking.OxySync.Codecs.CarriedItems;
 using ONI_Together.Networking.OxySync.Components;
 using Shared.Profiling;
 using UnityEngine;
@@ -26,7 +28,16 @@ namespace ONI_Together.Patches.World
 			public static void Postfix(Pickupable __instance)
 			{
 				using var _ = Profiler.Scope();
-				if (__instance == null || GroundItemLifecycleSyncer.Instance == null)
+				if (__instance == null)
+					return;
+				if (MultiplayerSession.IsHost && MultiplayerSession.InActiveSession
+					&& __instance.storage != null && CarryStorageHelper.IsCarryStorage(__instance.storage))
+				{
+					CarryStorageHelper.NotifyDeparted(__instance.storage, __instance.gameObject,
+						CarrierItemDepartureReason.Destroyed, __instance.transform.position);
+					CarryStorageHelper.MarkDirty(__instance.storage);
+				}
+				if (GroundItemLifecycleSyncer.Instance == null)
 					return;
 				GroundItemLifecycleSyncer.Instance.NotifyItemRemoved(__instance.gameObject);
 			}
@@ -40,6 +51,8 @@ namespace ONI_Together.Patches.World
 			public static bool Prefix(bool allow_cross_storage)
 			{
 				using var _ = Profiler.Scope();
+				if (CarryStorageItemApplier.IsApplying)
+					return false;
 				return !MultiplayerSession.IsClient || allow_cross_storage;
 			}
 

@@ -367,6 +367,7 @@ namespace ONI_Together.Networking.Transport.External
             {
                 DebugConsole.LogError($"[Transport-API] '{_provider.Id}' server Kick failed: {ex}");
             }
+            SaveFileTransferManager.CancelTransfersForClient(clientId);
         }
 
         public override IReadOnlyList<ulong> GetConnectedPlayerIds()
@@ -461,6 +462,7 @@ namespace ONI_Together.Networking.Transport.External
             foreach (ulong id in removed)
             {
                 _knownPlayers.Remove(id);
+                SaveFileTransferManager.CancelTransfersForClient(id);
 
                 if (MultiplayerSession.ConnectedPlayers.TryGetValue(id, out var player))
                 {

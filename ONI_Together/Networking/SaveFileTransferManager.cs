@@ -1,7 +1,9 @@
 using ONI_Together.DebugTools;
+using ONI_Together.Networking.Packets.Architecture;
 using ONI_Together.Networking.Packets.World;
 using Steamworks;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using Shared.Profiling;
@@ -47,7 +49,86 @@ namespace ONI_Together.Networking
             }
         }
 
+        private const double LOST_CHUNK_TIMEOUT_SECONDS = 20.0;
+        private const int LOST_CHUNK_SCAN_AHEAD = 16;
+
         private static readonly Dictionary<string, ClientTransfer> ActiveTransfers = new Dictionary<string, ClientTransfer>();
+        private static readonly ConcurrentDictionary<ulong, byte> TransferringClients = new ConcurrentDictionary<ulong, byte>();
+
+        public static bool HasActiveTransfers => !TransferringClients.IsEmpty;
+
+        public static bool IsTransferActive(ulong clientID) => TransferringClients.ContainsKey(clientID);
+
+        public static bool HasTransfer(ulong clientID, string transferId)
+        {
+            return ActiveTransfers.ContainsKey(GetTransferKey(clientID, transferId));
+        }
+
+        public static int GetUnackedChunkCount(ulong clientID, string transferId)
+        {
+            if (!ActiveTransfers.TryGetValue(GetTransferKey(clientID, transferId), out var transfer))
+                return 0;
+
+            int count = 0;
+            for (int i = 0; i < transfer.TotalChunks; i++)
+            {
+                if (transfer.ChunkSent[i] && !transfer.ChunkAcked[i])
+                    count++;
+            }
+            return count;
+        }
+
+        public static bool IsAllowedDuringTransfer(IPacket packet)
+        {
+            return packet is SecureTransferPacket
+                || packet is SaveFileChunkPacket
+                || packet is TcpTransferStartPacket;
+        }
+
+        public static bool BlocksOutbound(ulong clientID, IPacket packet)
+        {
+            return HasActiveTransfers
+                && IsTransferActive(clientID)
+                && !IsAllowedDuringTransfer(packet);
+        }
+
+        public static void BeginTransfer(ulong clientID)
+        {
+            if (!TransferringClients.TryAdd(clientID, 0))
+                return;
+
+            DebugConsole.Log($"[TransferManager] Outbound gate active for {clientID}");
+            if (MultiplayerSession.ConnectedPlayers.TryGetValue(clientID, out var player) && player.Connection != null)
+                PacketSender.DropPendingPacketsForConnection(player.Connection);
+        }
+
+        public static void EndTransfer(ulong clientID)
+        {
+            if (TransferringClients.TryRemove(clientID, out _))
+                DebugConsole.Log($"[TransferManager] Outbound gate cleared for {clientID}");
+        }
+
+        public static void CancelTransfersForClient(ulong clientID)
+        {
+            EndTransfer(clientID);
+
+            List<string> keys = null;
+            foreach (var kvp in ActiveTransfers)
+            {
+                if (kvp.Value.ClientID == clientID)
+                    (keys ??= new List<string>()).Add(kvp.Key);
+            }
+            if (keys == null)
+                return;
+            for (int i = 0; i < keys.Count; i++)
+                ActiveTransfers.Remove(keys[i]);
+        }
+
+        public static void Clear()
+        {
+            ActiveTransfers.Clear();
+            TransferringClients.Clear();
+        }
 
         private static string GetTransferKey(ulong clientID, string transferId)
         {
@@ -63,6 +144,7 @@ namespace ONI_Together.Networking
         {
             using var _ = Profiler.Scope();
 
+            BeginTransfer(clientID);
             string key = GetTransferKey(clientID, transferId);
             var transfer = new ClientTransfer(clientID, transferId, fileName, data, chunkSize);
             ActiveTransfers[key] = transfer;
@@ -122,6 +204,7 @@ namespace ONI_Together.Networking
                 {
                     DebugConsole.Log($"[TransferManager] ✅ Transfer {transferId} to {clientID} COMPLETE - all chunks ACKed");
                     ActiveTransfers.Remove(key);
+                    EndTransfer(clientID);
                 }
             }
         }
@@ -137,11 +220,13 @@ namespace ONI_Together.Networking
 
             foreach (var transfer in ActiveTransfers.Values.ToArray())
             {
-                // Check chunks that were sent but haven't received ACK for more than 5 seconds
-                for (int i = 0; i <= Math.Min(transfer.HighestAckReceived + 10, transfer.TotalChunks - 1); i++) // Only check window near last ACK
+                // Only flag chunks well beyond the transport queue window as lost. Reliable
+                // transports will deliver queued chunks; a short timeout just creates duplicate
+                // resends while the save is still draining through the send buffer.
+                for (int i = 0; i <= Math.Min(transfer.HighestAckReceived + LOST_CHUNK_SCAN_AHEAD, transfer.TotalChunks - 1); i++)
                 {
                     if (transfer.ChunkSent[i] && !transfer.ChunkAcked[i] &&
-                        (now - transfer.ChunkSentTime[i]).TotalSeconds > 5.0)
+                        (now - transfer.ChunkSentTime[i]).TotalSeconds > LOST_CHUNK_TIMEOUT_SECONDS)
                     {
                         DebugConsole.LogWarning($"[TransferManager] Chunk {i} lost for {transfer.ClientID} - resending specific chunk");
                         ResendSpecificChunk(transfer, i);
@@ -153,6 +238,7 @@ namespace ONI_Together.Networking
                 {
                     DebugConsole.LogWarning($"[TransferManager] Transfer {transfer.TransferId} to {transfer.ClientID} timed out");
                     ActiveTransfers.Remove(GetTransferKey(transfer.ClientID, transfer.TransferId));
+                    EndTransfer(transfer.ClientID);
                 }
             }
         }

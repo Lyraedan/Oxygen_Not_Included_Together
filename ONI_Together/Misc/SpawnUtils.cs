@@ -2,6 +2,7 @@ using ONI_Together.Networking;
 using ONI_Together.Networking.Components;
 using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.OxySync.OxyRecon;
+using ONI_Together.Networking.Packets.Social;
 using ONI_Together.Networking.Packets.World;
 using UnityEngine;
 
@@ -71,6 +72,81 @@ public static class SpawnUtils
         packet.SetPrimaryData(go.GetComponent<PrimaryElement>());
         PacketSender.SendToAllClients(packet);
         return identity.NetId;
+    }
+
+    /// <summary>
+    /// Spawns a duplicant from a personality ID on the host and replicates it to all clients.
+    /// </summary>
+    [API_Method]
+    public static GameObject SpawnMinion(string personalityId, Vector3 position, string name = null, int voiceIdx = -1)
+    {
+        if (!MultiplayerSession.IsHost || string.IsNullOrEmpty(personalityId))
+            return null;
+
+        var personalities = Db.Get()?.Personalities;
+        if (personalities == null)
+            return null;
+        var personality = personalities.TryGet(personalityId);
+        if (personality == null)
+            personality = personalities.TryGet(new HashedString(personalityId));
+        if (personality == null)
+            return null;
+
+        var stats = new MinionStartingStats(personality);
+        if (!string.IsNullOrEmpty(name))
+            stats.Name = name;
+        if (voiceIdx >= 0)
+            stats.voiceIdx = voiceIdx;
+        return SpawnMinion(stats, position);
+    }
+
+    /// <summary>
+    /// Spawns a duplicant from <see cref="MinionStartingStats"/> on the host with multiplayer components
+    /// and broadcasts an exact-stats spawn to all clients. Entity lifecycle reconciliation remains the
+    /// fallback/adoption path if the broadcast is missed.
+    /// </summary>
+    [API_Method]
+    public static GameObject SpawnMinion(MinionStartingStats stats, Vector3 position)
+    {
+        if (!MultiplayerSession.IsHost || stats == null || stats.personality == null)
+            return null;
+
+        GameObject prefab = Assets.GetPrefab(BaseMinionConfig.GetMinionIDForModel(stats.personality.model));
+        if (prefab == null)
+            return null;
+
+        GameObject go = Util.KInstantiate(prefab);
+        if (go == null)
+            return null;
+
+        go.name = prefab.name;
+        if (Immigration.Instance != null)
+            Immigration.Instance.ApplyDefaultPersonalPriorities(go);
+        go.transform.SetLocalPosition(position);
+
+        go.SetActive(true);
+        stats.Apply(go);
+
+        var identity = go.AddOrGet<NetworkIdentity>();
+        if (identity.NetId == 0)
+            identity.RegisterIdentity();
+        if (identity.NetId == 0)
+            return go;
+
+        var entry = ImmigrantOptionEntry.FromGameDeliverable(stats);
+        if (!entry.IsValid)
+            return go;
+
+        var minionIdentity = go.GetComponent<MinionIdentity>();
+        PacketSender.SendToAllClients(new MinionSpawnPacket
+        {
+            NetId = identity.NetId,
+            Pos = go.transform.position,
+            ArrivalTime = minionIdentity != null ? minionIdentity.arrivalTime : 0f,
+            SkillPoints = 0,
+            EntityData = entry
+        });
+        return go;
     }
 
     /// <summary>

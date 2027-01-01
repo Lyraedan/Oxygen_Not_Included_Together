@@ -73,6 +73,8 @@ namespace ONI_Together.Networking.Components
 
 			try
 			{
+				if (NavigatorAnimationOwnership.HasNavigatorSyncer(gameObject))
+					return false;
 				if (networkIdentity.NetId == 0)
 				{
 					// Late-spawned entities may not have a NetId on the first coordinator tick.

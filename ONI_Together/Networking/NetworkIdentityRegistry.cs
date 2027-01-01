@@ -95,6 +95,16 @@ namespace ONI_Together.Networking
 		}
 		public static bool Exists(int netId) => identities.ContainsKey(netId);
 
+		internal static void CollectAll(List<NetworkIdentity> result)
+		{
+			result.Clear();
+			foreach (var kvp in identities)
+			{
+				if (kvp.Value != null && kvp.Value.gameObject != null)
+					result.Add(kvp.Value);
+			}
+		}
+
 		/// <summary>
 		/// Re-index every live NetworkIdentity in the scene under the NetId it carries.
 		/// NetworkConfig.Stop clears this registry, but the objects of a loaded world stay,

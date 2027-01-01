@@ -6,6 +6,7 @@ using Shared.OxySync.Attributes;
 namespace Shared.OxySync
 {
     [SkipSaveFileSerialization]
+    [SyncPriority(0)]
     public abstract class StateMachineSyncer : NetworkBehaviour
     {
         [SyncVar(SendMode = (int) PacketSendMode.ReliableImmediate)]

@@ -70,6 +70,20 @@ namespace ONI_Together.Networking.Transport
 
         public abstract bool SendPacket(object conn, IPacket packet, PacketSendMode sendType = PacketSendMode.ReliableImmediate);
 
+        internal int GetPendingPacketCount(object conn)
+        {
+            return conn != null && _pendingQueues.TryGetValue(conn, out var queue) ? queue.Count : 0;
+        }
+
+        /// <summary>
+        /// Drops any packets buffered in the shared send queue for a connection.
+        /// </summary>
+        public virtual void DropPendingPackets(object conn)
+        {
+            if (conn != null)
+                _pendingQueues.Remove(conn);
+        }
+
         private const int MAX_PAYLOAD_BYTES = 1000;
 
         /// <summary>

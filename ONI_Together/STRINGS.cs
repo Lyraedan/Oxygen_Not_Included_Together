@@ -368,6 +368,8 @@ namespace ONI_Together
 			}
 			public class MP_OVERLAY
 			{
+				public static LocString SYNCED_ATTRIBUTE = "Multiplayer Sync";
+
 				public class HOST
 				{
 					public static LocString STARTINGHOSTING = "Hosting game...";

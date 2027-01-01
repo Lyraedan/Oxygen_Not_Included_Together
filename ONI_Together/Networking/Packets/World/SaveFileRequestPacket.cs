@@ -60,6 +60,7 @@ namespace ONI_Together.Networking.Packets.World
 				NetworkConfig.TransportServer?.MarkClientLoading(requester, player.PlayerName);
 			}
 
+			SaveFileTransferManager.BeginTransfer(requester);
 			try
 			{
 				string name = SaveHelper.WorldName;
@@ -78,6 +79,7 @@ namespace ONI_Together.Networking.Packets.World
 			}
 			catch (Exception ex)
 			{
+				SaveFileTransferManager.EndTransfer(requester);
 				DebugConsole.LogError($"[SaveFileRequest] Failed to send save file: {ex}");
 			}
 		}
@@ -89,6 +91,7 @@ namespace ONI_Together.Networking.Packets.World
 			if (!MultiplayerSession.IsHost)
 				return;
 
+			SaveFileTransferManager.BeginTransfer(requester);
 			try
 			{
 				string name = SaveHelper.WorldName;
@@ -100,6 +103,7 @@ namespace ONI_Together.Networking.Packets.World
 			}
 			catch (Exception ex)
 			{
+				SaveFileTransferManager.EndTransfer(requester);
 				DebugConsole.LogError($"[SaveFileRequest] Failed to send save file via UDP fallback: {ex}");
 			}
 		}
@@ -172,8 +176,9 @@ namespace ONI_Together.Networking.Packets.World
 			int chunkSize = SaveHelper.SAVEFILE_CHUNKSIZE_KB * 1024;
 			int totalChunks = (int)Math.Ceiling((double)data.Length / chunkSize);
 
-			// Optimization: Send multiple chunks per frame to maximize throughput
+			// Optimization: Send multiple chunks per frame up to a bounded in-flight window.
 			// 2 chunks * 256KB = 512KB per frame. At 60FPS -> ~30MB/s theoretical max.
+			const int maxInFlightChunks = 8;
 			int chunksPerFrame = 2;
 			int chunksSentThisFrame = 0;
 
@@ -185,6 +190,17 @@ namespace ONI_Together.Networking.Packets.World
 
 			for (int offset = 0; offset < data.Length; /* increments manually */)
 			{
+				while (SaveFileTransferManager.GetUnackedChunkCount(steamID, transferId) >= maxInFlightChunks)
+				{
+					if (!SaveFileTransferManager.HasTransfer(steamID, transferId))
+					{
+						DebugConsole.LogWarning($"[SaveFileRequest] Transfer {transferId} to {steamID} ended before all chunks were sent");
+						yield break;
+					}
+					chunksSentThisFrame = 0;
+					yield return null;
+				}
+
 				int size = Math.Min(chunkSize, data.Length - offset);
 				byte[] chunk = new byte[size];
 				Buffer.BlockCopy(data, offset, chunk, 0, size);

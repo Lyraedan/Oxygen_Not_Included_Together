@@ -12,6 +12,7 @@ namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
     [FixedInterestGroup]
+    [SyncPriority(220)]
     public class ResearchSyncer : NetworkBehaviour
     {
         private const float PROGRESS_SYNC_DELAY = 0.2f;
@@ -34,7 +35,8 @@ namespace ONI_Together.Networking.OxySync.Components
 
         public override void OnSpawn()
         {
-            NetId = nameof(Research).GetHashCode();
+            // Shared with the other syncers on the SaveGame object.
+            NetId = nameof(SaveGame).GetHashCode();
             InterestGroup = -1;
             base.OnSpawn();
 

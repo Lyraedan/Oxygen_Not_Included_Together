@@ -96,6 +96,9 @@ GameObject spawned = SpawnUtilsAPI.KNetInstantiate(somePrefab, position);
 
 // Spawn an element resource (e.g. ore) with mass, temperature and disease data preserved
 GameObject ore = SpawnUtilsAPI.KNetInstantiate((int)SimHashes.IronOre, position, 100f, 293.15f, 0, 0);
+
+// Spawn a duplicant with exact stats synced to clients
+GameObject minion = SpawnUtilsAPI.SpawnMinion("HASSAN", position);
 ```
 
 ### Looking up networked entities

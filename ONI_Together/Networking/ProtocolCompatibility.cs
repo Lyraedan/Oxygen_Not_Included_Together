@@ -5,9 +5,7 @@ namespace ONI_Together.Networking
 {
 	internal static class ProtocolCompatibility
 	{
-		// Version 3 repacks the cursor packet flags ushort so CursorState uses 6 bits
-		// (DragMode uses 2) to make room for management-menu cursor states.
-		public const int CurrentProtocolVersion = 3;
+		public const int CurrentProtocolVersion = 4;
 
 		private static int? _packetFingerprint;
 		private static string _modVersion;

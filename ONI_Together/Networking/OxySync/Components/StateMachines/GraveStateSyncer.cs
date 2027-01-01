@@ -4,6 +4,7 @@ using Shared.OxySync.Attributes;
 namespace ONI_Together.Networking.OxySync.StateMachines
 {
     [SkipSaveFileSerialization]
+    [SyncPriority(0)]
     public class GraveStateSyncer : StateMachineSyncer
     {
         private Grave _grave;

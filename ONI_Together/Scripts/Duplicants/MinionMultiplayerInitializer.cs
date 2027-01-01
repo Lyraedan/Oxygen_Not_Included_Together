@@ -62,15 +62,12 @@ namespace ONI_Together.Scripts.Duplicants
 			// In Klei's engine, StateMachineController drives visual animation and rendering of the Duplicant.
 
 			go.AddOrGet<ClientReceiver_ChoreErrands>();
-			var statusSync = go.AddOrGet<StatusItemsSyncer>();
-			statusSync.recieverType = StatusItemsSyncer.StatusRecieverType.DUPLICANT;
 		}
 
 		void InitializeHost(GameObject go)
 		{
 			go.AddOrGet<DuplicantStateSender>();
 			go.AddOrGet<DuplicantChoreBroadcaster>();
-			go.AddOrGet<StatusItemsSyncer>();
 		}
 	}
 }

@@ -82,27 +82,34 @@ namespace ONI_Together
 				go.AddComponent<PingManager>();
 				go.AddComponent<WorldStateSyncer>();
 				go.AddComponent<PlantLifecycleSyncer>();
-				var entitySyncGo = new GameObject("EntityLifecycleSyncer");
-				UnityEngine.Object.DontDestroyOnLoad(entitySyncGo);
-				entitySyncGo.AddComponent<EntityLifecycleSyncer>();
-				var groundItemSyncGo = new GameObject("GroundItemLifecycleSyncer");
-				UnityEngine.Object.DontDestroyOnLoad(groundItemSyncGo);
-				groundItemSyncGo.AddComponent<GroundItemLifecycleSyncer>();
-				var worldTileSyncGo = new GameObject("WorldTileLifecycleSyncer");
-				UnityEngine.Object.DontDestroyOnLoad(worldTileSyncGo);
-				worldTileSyncGo.AddComponent<WorldTileLifecycleSyncer>();
+				AddPersistentObjectWithComponent<EntityLifecycleSyncer>("EntityLifecycleSyncer");
+				AddPersistentObjectWithComponent<GroundItemLifecycleSyncer>("GroundItemLifecycleSyncer");
+				AddPersistentObjectWithComponent<WorldTileLifecycleSyncer>("WorldTileLifecycleSyncer");
+				AddPersistentObjectWithComponent<NavigatorReconciliationSyncer>("NavigatorReconciliationSyncer");
+        AddPersistentObjectWithComponent<RadiationSyncer>("RadiationSyncer");
 				go.AddComponent<ConduitFlowSyncer>();
 				var railSyncGo = new GameObject("RailSyncer");
 				UnityEngine.Object.DontDestroyOnLoad(railSyncGo);
 				railSyncGo.AddComponent<RailSyncer>();
 				go.AddComponent<AnimSyncCoordinator>();
+				var radboltGo = new GameObject("RadboltSyncer");
+				UnityEngine.Object.DontDestroyOnLoad(radboltGo);
+				radboltGo.AddComponent<RadboltSyncer>();
 				go.AddComponent<AnimResyncRequester>();
+				AddPersistentObjectWithComponent<SkinSyncer>("SkinSyncer");
 				go.AddComponent<BulkPacketMonitor>();
 				go.AddComponent<IntervalTickScheduler>();
 				go.AddComponent<LogicStateSyncer>();
+#if DEBUG
+				go.AddComponent<AllocationMonitor>();
+#endif
+				go.AddComponent<StatusItemsSyncService>();
 				go.AddComponent<OxySyncManager>();
 				go.AddComponent<ONI_Together.Networking.Synchronization.ResourceSyncer>();
 				go.AddComponent<NetIdActivityTracker>();
+				var reportGo = new GameObject("ReportSyncer");
+				UnityEngine.Object.DontDestroyOnLoad(reportGo);
+				reportGo.AddComponent<ReportSyncer>();
 				go.AddComponent<DiscordRichPresence>();
 				go.AddComponent<SteamPresenceUpdater>();
 				TestHarness.Init(go);
@@ -148,6 +155,13 @@ namespace ONI_Together
 			{
 				DebugConsole.LogError($"[AppDomain] Unhandled exception: {args.ExceptionObject}");
 			};
+        }
+
+        void AddPersistentObjectWithComponent<T>(string name) where T : Component
+        {
+	        var gameObject = new GameObject(name);
+	        UnityEngine.Object.DontDestroyOnLoad(gameObject);
+	        gameObject.AddComponent<T>();
         }
 
         void LoadNetworkRelay()

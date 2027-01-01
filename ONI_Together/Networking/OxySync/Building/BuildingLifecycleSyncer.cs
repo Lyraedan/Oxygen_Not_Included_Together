@@ -18,6 +18,7 @@ namespace ONI_Together.Networking.OxySync.Building
 	[SkipSaveFileSerialization]
 	[FixedInterestGroup]
 	[OxyReconSource("Buildings")]
+	[SyncPriority(250)]
 	public class BuildingLifecycleSyncer : NetworkBehaviour
 	{
 		private const float RebuildDelay = 0.05f;
@@ -42,8 +43,16 @@ namespace ONI_Together.Networking.OxySync.Building
 		private readonly Dictionary<BuildingLifecycleKey, BuildingLifecycleOp> _pendingOps =
 			new Dictionary<BuildingLifecycleKey, BuildingLifecycleOp>();
 
+		private sealed class HostFacadeOverride
+		{
+			public GameObject Object;
+			public string FacadeId;
+		}
+
 		private readonly HashSet<GameObject> _dirtyObjects = new HashSet<GameObject>();
 		private readonly HashSet<BuildingLifecycleKey> _removedKeys = new HashSet<BuildingLifecycleKey>();
+		private readonly Dictionary<BuildingLifecycleKey, HostFacadeOverride> _logicalFacades =
+			new Dictionary<BuildingLifecycleKey, HostFacadeOverride>();
 
 		private BuildingPresenceDomain _domain;
 		private ChunkReconciliationEngine<BuildingLifecycleKey, BuildingLifecycleRecord> _engine;
@@ -89,6 +98,7 @@ namespace ONI_Together.Networking.OxySync.Building
 			_pendingOps.Clear();
 			_dirtyObjects.Clear();
 			_removedKeys.Clear();
+			_logicalFacades.Clear();
 			BuildingLifecycleApplier.PrepareWorldTracking();
 			_domain = new BuildingPresenceDomain();
 			_engine = new ChunkReconciliationEngine<BuildingLifecycleKey, BuildingLifecycleRecord>(_domain);
@@ -106,6 +116,7 @@ namespace ONI_Together.Networking.OxySync.Building
 			_pendingOps.Clear();
 			_dirtyObjects.Clear();
 			_removedKeys.Clear();
+			_logicalFacades.Clear();
 			_pendingWorldManifestBlob = null;
 			_revealedChunkKeys.Clear();
 			_engine?.ResetClientState();
@@ -162,6 +173,56 @@ namespace ONI_Together.Networking.OxySync.Building
 				return;
 			if (instance.isServer)
 				instance._dirtyObjects.Add(go);
+		}
+
+		internal static string ResolveLogicalFacade(string capturedFacade, string requestedFacade)
+		{
+			return BuildingLifecycleReconciler.NormalizeFacade(requestedFacade ?? capturedFacade);
+		}
+
+		internal static void NotifyFacadeChanged(GameObject go, string facadeId = null)
+		{
+			var instance = Instance;
+			if (instance == null || go == null || IsApplyingLifecycle)
+				return;
+			if (!instance.isServer || !instance.inSession || !instance._hostInitialized)
+				return;
+			if (!BuildingLifecycleApplier.TryCaptureRecord(go, out var record))
+				return;
+
+			string logicalFacade = ResolveLogicalFacade(record.FacadeId, facadeId);
+			instance._logicalFacades[record.Key] = new HostFacadeOverride
+			{
+				Object = go,
+				FacadeId = logicalFacade,
+			};
+			record.FacadeId = logicalFacade;
+			instance.ApplyHostRecordChange(record);
+		}
+
+		private void ApplyLogicalFacade(BuildingLifecycleRecord record, GameObject go)
+		{
+			if (record == null || go == null)
+				return;
+			if (!_logicalFacades.TryGetValue(record.Key, out var entry))
+				return;
+			if (entry == null || entry.Object != go)
+			{
+				_logicalFacades.Remove(record.Key);
+				return;
+			}
+			record.FacadeId = entry.FacadeId;
+		}
+
+		private void RemoveLogicalFacadeIfUnused(BuildingLifecycleKey key)
+		{
+			if (!_logicalFacades.TryGetValue(key, out var entry))
+				return;
+			if (entry != null && entry.Object != null
+				&& BuildingLifecycleApplier.TryFindLocalObject(key, out var current)
+				&& current == entry.Object)
+				return;
+			_logicalFacades.Remove(key);
 		}
 
 		internal void RefreshClientPresenceForKeys(IEnumerable<BuildingLifecycleKey> keys)
@@ -249,12 +310,13 @@ namespace ONI_Together.Networking.OxySync.Building
 			using var _ = Profiler.Scope();
 
 			var next = new Dictionary<BuildingLifecycleKey, BuildingLifecycleRecord>();
-			var currentRecords = BuildingLifecycleApplier.CaptureAllRecords();
-			for (int i = 0; i < currentRecords.Count; i++)
+			var localObjects = BuildingLifecycleApplier.CaptureLocalMap();
+			foreach (var kvp in localObjects)
 			{
-				var record = currentRecords[i];
-				if (record != null)
-					next[record.Key] = record;
+				if (!BuildingLifecycleApplier.TryCaptureRecord(kvp.Value, out var record) || record == null)
+					continue;
+				ApplyLogicalFacade(record, kvp.Value);
+				next[record.Key] = record;
 			}
 
 			var removed = new List<BuildingLifecycleKey>();
@@ -268,6 +330,7 @@ namespace ONI_Together.Networking.OxySync.Building
 				var key = removed[i];
 				_authoritative.Remove(key);
 				_engine.RemoveHostRecord(key);
+				RemoveLogicalFacadeIfUnused(key);
 				QueueOp(BuildingLifecycleOp.Remove(key));
 			}
 
@@ -304,6 +367,7 @@ namespace ONI_Together.Networking.OxySync.Building
 					if (_authoritative.Remove(key))
 					{
 						_engine.RemoveHostRecord(key);
+						RemoveLogicalFacadeIfUnused(key);
 						QueueOp(BuildingLifecycleOp.Remove(key));
 					}
 				}
@@ -318,6 +382,7 @@ namespace ONI_Together.Networking.OxySync.Building
 						continue;
 					if (!BuildingLifecycleApplier.TryCaptureRecord(go, out var record))
 						continue;
+					ApplyLogicalFacade(record, go);
 					ApplyHostRecordChange(record);
 				}
 				_dirtyObjects.Clear();
@@ -459,6 +524,7 @@ namespace ONI_Together.Networking.OxySync.Building
 				{
 					var requests = new List<long>(_revealedChunkKeys);
 					_revealedChunkKeys.Clear();
+					_engine.Monitor.MarkSnapshotsRequested(requests);
 					CallCommand(nameof(CmdRequestChunkSnapshots), MultiplayerSession.LocalUserID, requests);
 				}
 			}
@@ -518,6 +584,7 @@ namespace ONI_Together.Networking.OxySync.Building
 			if (mismatches.Count > 0)
 			{
 				mismatches.Sort();
+				_engine.Monitor.MarkSnapshotsRequested(mismatches);
 				CallCommand(nameof(CmdRequestChunkSnapshots), MultiplayerSession.LocalUserID, mismatches);
 			}
 		}
@@ -604,7 +671,7 @@ namespace ONI_Together.Networking.OxySync.Building
 			if (_nextChunkSnapshotId <= 0)
 				_nextChunkSnapshotId = 1;
 
-			var packets = _engine.BuildChunkSnapshotPackets(chunk, MaxSnapshotBlobBytes);
+			var packets = _engine.BuildChunkSnapshotPackets(chunk, MaxSnapshotBlobBytes, playerId);
 			for (int i = 0; i < packets.Count; i++)
 			{
 				var packet = packets[i];
@@ -663,6 +730,44 @@ namespace ONI_Together.Networking.OxySync.Building
 				(int)priority.priority_class,
 				priority.priority_value,
 				instantBuild);
+		}
+
+		internal static bool RequestAutoPlumb(global::Building building, AutoPlumberOperation operation)
+		{
+			var instance = Instance;
+			if (instance == null)
+			{
+				DebugConsole.LogWarning($"[BuildingLifecycleSyncer] RequestAutoPlumb failed: syncer missing for op={operation}");
+				return false;
+			}
+			if (building == null)
+			{
+				DebugConsole.LogWarning($"[BuildingLifecycleSyncer] RequestAutoPlumb failed: building missing for op={operation}");
+				return false;
+			}
+
+			var identity = building.GetComponent<NetworkIdentity>();
+			if (identity != null && identity.NetId == 0)
+				identity.RegisterIdentity();
+			int netId = identity != null ? identity.NetId : 0;
+
+			bool hasKey = BuildingLifecycleApplier.TryGetKey(building.gameObject, out var key);
+			if (netId == 0 && !hasKey)
+			{
+				DebugConsole.LogWarning($"[BuildingLifecycleSyncer] RequestAutoPlumb failed: no NetId or lifecycle key for {building.name} op={operation}");
+				return false;
+			}
+
+			instance.CallCommand(
+				nameof(CmdAutoPlumb),
+				MultiplayerSession.LocalUserID,
+				netId,
+				hasKey ? key.WorldId : -1,
+				hasKey ? key.Cell : -1,
+				hasKey ? key.Layer : -1,
+				(int)operation);
+			DebugConsole.Log($"[BuildingLifecycleSyncer] RequestAutoPlumb sent: netId={netId} key={(hasKey ? key.Cell.ToString() : "none")} op={operation} building={building.name}");
+			return true;
 		}
 
 		public static void RequestDeconstructCell(int cell)
@@ -762,10 +867,9 @@ namespace ONI_Together.Networking.OxySync.Building
 			{
 				var priority = new PrioritySetting((PriorityScreen.PriorityClass)priorityClass, priorityValue);
 				var result = BuildingLifecycleApplier.HostPlaceBuilding(
-					prefabId, cell, (Orientation)orientation, materialTags, facadeId, priority, instantBuild, out bool wasReplacement);
+					prefabId, cell, (Orientation)orientation, materialTags, facadeId, priority, instantBuild, out _);
 				ProcessHostDirty();
-				if (result == HostPlacementResult.Rejected
-					|| (result == HostPlacementResult.Applied && wasReplacement))
+				if (result == HostPlacementResult.Rejected)
 				{
 					ReconcileRequesterChunks(
 						requesterId, prefabId, new[] { cell }, (Orientation)orientation);
@@ -844,6 +948,52 @@ namespace ONI_Together.Networking.OxySync.Building
 			}
 			foreach (var chunk in chunks)
 				SendChunkSnapshotToPlayer(requesterId, new ReconChunkKey(chunk.WorldId, chunk.ChunkX, chunk.ChunkY));
+		}
+
+		[Command(SendMode = (int)PacketSendMode.ReliableImmediatePriority)]
+		private void CmdAutoPlumb(ulong requesterId, int netId, int worldId, int cell, int layer, int operation)
+		{
+			if (!isServer)
+				return;
+			if (!MultiplayerSession.ConnectedPlayers.ContainsKey(requesterId))
+				return;
+
+			DebugConsole.Log($"[BuildingLifecycleSyncer] CmdAutoPlumb received: requester={requesterId} netId={netId} world={worldId} cell={cell} layer={layer} op={operation}");
+
+			GameObject go = null;
+			if (netId != 0 && NetworkIdentityRegistry.TryGet(netId, out var identity) && identity != null)
+				go = identity.gameObject;
+
+			if ((go == null || go.GetComponent<global::Building>() == null)
+				&& worldId >= 0 && cell >= 0 && layer >= 0)
+			{
+				var key = new BuildingLifecycleKey(worldId, cell, layer);
+				if (BuildingLifecycleApplier.TryFindLocalObject(key, out var keyedGo))
+					go = keyedGo;
+			}
+
+			if (go == null || !go.TryGetComponent<global::Building>(out var building) || building == null)
+			{
+				DebugConsole.LogWarning($"[BuildingLifecycleSyncer] CmdAutoPlumb target missing: netId={netId} world={worldId} cell={cell} layer={layer} op={operation}");
+				if (cell >= 0)
+					ReconcileRequesterChunks(requesterId, string.Empty, new[] { cell }, Orientation.Neutral);
+				return;
+			}
+
+			try
+			{
+				DebugConsole.Log($"[BuildingLifecycleSyncer] CmdAutoPlumb running op={operation} on {building.Def?.PrefabID} at cell {Grid.PosToCell(building)}");
+				if (!AutoPlumberSync.RunOnHost(building, (AutoPlumberOperation)operation))
+				{
+					DebugConsole.LogWarning($"[BuildingLifecycleSyncer] CmdAutoPlumb rejected operation {operation} for {building.Def?.PrefabID}");
+					return;
+				}
+				ProcessHostDirty();
+			}
+			catch (Exception ex)
+			{
+				DebugConsole.LogError($"[BuildingLifecycleSyncer] CmdAutoPlumb failed: {ex}");
+			}
 		}
 
 		[Command(SendMode = (int)PacketSendMode.ReliableImmediatePriority)]

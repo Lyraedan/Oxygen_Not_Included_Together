@@ -7,6 +7,7 @@ using UnityEngine;
 namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
+    [SyncPriority(0)]
     public class ToiletStructureSyncer : NetworkBehaviour
     {
         private FlushToilet _flushToilet;

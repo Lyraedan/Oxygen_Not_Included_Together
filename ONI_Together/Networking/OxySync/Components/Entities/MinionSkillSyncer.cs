@@ -15,6 +15,7 @@ namespace ONI_Together.Networking.OxySync.Components
 {
     [SkipSaveFileSerialization]
     [FixedInterestGroup]
+    [SyncPriority(200)]
     public class MinionSkillSyncer : NetworkBehaviour, IIntervalTickable
     {
         private const byte BlobVersion = 1;

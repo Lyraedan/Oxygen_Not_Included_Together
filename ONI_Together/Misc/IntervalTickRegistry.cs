@@ -14,19 +14,22 @@ namespace ONI_Together.Misc
     internal sealed class IntervalTickRegistry
     {
         private const BindingFlags MethodFlags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        private const float DueEpsilon = 1e-5f;
         private static readonly Dictionary<Type, TimerBinding[]> BindingsByType = new Dictionary<Type, TimerBinding[]>();
 
         private struct TimerBinding
         {
             public MethodInfo Method;
             public float Interval;
+            public float OffsetMin;
+            public float OffsetMax;
         }
 
         private struct TimerRuntime
         {
             public System.Action Callback;
             public float Interval;
-            public float Elapsed;
+            public float NextDue;
         }
 
         private sealed class Registration
@@ -36,13 +39,23 @@ namespace ONI_Together.Misc
             public bool Removed;
         }
 
+        private struct HeapEntry
+        {
+            public float NextDue;
+            public Registration Registration;
+            public int TimerIndex;
+        }
+
         private readonly Dictionary<IIntervalTickable, Registration> _byTarget = new Dictionary<IIntervalTickable, Registration>();
-        private readonly List<Registration> _ordered = new List<Registration>();
+        private readonly List<HeapEntry> _heap = new List<HeapEntry>();
         private readonly List<Registration> _pendingAdds = new List<Registration>();
-        private readonly List<Registration> _pendingRemovals = new List<Registration>();
+        private readonly System.Random _random = new System.Random();
+        private float _now;
+        private int _liveTimers;
+        private int _registrationCount;
         private bool _ticking;
 
-        public int Count => _ordered.Count;
+        public int Count => _registrationCount;
 
         public void Register(IIntervalTickable target)
         {
@@ -68,10 +81,12 @@ namespace ONI_Together.Misc
                     continue;
                 }
 
+                float offset = ResolveOffset(bindings[i]);
                 timers[timerCount++] = new TimerRuntime
                 {
                     Callback = callback,
                     Interval = bindings[i].Interval,
+                    NextDue = _now + bindings[i].Interval + offset,
                 };
             }
 
@@ -86,10 +101,12 @@ namespace ONI_Together.Misc
                 Timers = timers,
             };
             _byTarget[target] = registration;
+            _registrationCount++;
+            _liveTimers += timers.Length;
             if (_ticking)
                 _pendingAdds.Add(registration);
             else
-                _ordered.Add(registration);
+                PushRegistration(registration);
         }
 
         public void Unregister(IIntervalTickable target)
@@ -104,9 +121,11 @@ namespace ONI_Together.Misc
         public void Clear()
         {
             _byTarget.Clear();
-            _ordered.Clear();
+            _heap.Clear();
             _pendingAdds.Clear();
-            _pendingRemovals.Clear();
+            _now = 0f;
+            _liveTimers = 0;
+            _registrationCount = 0;
         }
 
         public void Tick(float deltaTime)
@@ -114,16 +133,27 @@ namespace ONI_Together.Misc
             if (!(deltaTime > 0f))
                 return;
 
+            _now += deltaTime;
             _ticking = true;
             try
             {
-                int count = _ordered.Count;
-                for (int i = 0; i < count; i++)
+                while (_heap.Count > 0)
                 {
-                    var registration = _ordered[i];
-                    if (registration.Removed)
+                    var entry = _heap[0];
+                    var registration = entry.Registration;
+                    if (registration == null || registration.Removed)
+                    {
+                        PopHeap();
+                        continue;
+                    }
+                    if (entry.NextDue > _now + DueEpsilon)
+                        break;
+
+                    PopHeap();
+                    if (entry.TimerIndex < 0 || entry.TimerIndex >= registration.Timers.Length)
                         continue;
 
+                    ref var timer = ref registration.Timers[entry.TimerIndex];
                     var target = registration.Target;
                     if (target is UnityEngine.Object unityTarget && unityTarget == null)
                     {
@@ -132,28 +162,35 @@ namespace ONI_Together.Misc
                     }
 
                     if (target is Behaviour behaviour && !behaviour.isActiveAndEnabled)
-                        continue;
-
-                    var timers = registration.Timers;
-                    for (int j = 0; j < timers.Length; j++)
                     {
-                        ref var timer = ref timers[j];
-                        timer.Elapsed += deltaTime;
-                        if (timer.Elapsed < timer.Interval)
-                            continue;
-
-                        timer.Elapsed = 0f;
-                        try
+                        timer.NextDue = _now + timer.Interval;
+                        PushHeap(new HeapEntry
                         {
-                            timer.Callback();
-                        }
-                        catch (Exception ex)
-                        {
-                            DebugConsole.LogException(ex);
-                        }
+                            NextDue = timer.NextDue,
+                            Registration = registration,
+                            TimerIndex = entry.TimerIndex,
+                        });
+                        continue;
+                    }
 
-                        if (registration.Removed)
-                            break;
+                    timer.NextDue = _now + timer.Interval;
+                    try
+                    {
+                        timer.Callback();
+                    }
+                    catch (Exception ex)
+                    {
+                        DebugConsole.LogException(ex);
+                    }
+
+                    if (!registration.Removed)
+                    {
+                        PushHeap(new HeapEntry
+                        {
+                            NextDue = timer.NextDue,
+                            Registration = registration,
+                            TimerIndex = entry.TimerIndex,
+                        });
                     }
                 }
             }
@@ -161,6 +198,7 @@ namespace ONI_Together.Misc
             {
                 _ticking = false;
                 FlushPending();
+                CompactIfNeeded();
             }
         }
 
@@ -173,30 +211,92 @@ namespace ONI_Together.Misc
             if (_byTarget.TryGetValue(registration.Target, out var existing) && ReferenceEquals(existing, registration))
                 _byTarget.Remove(registration.Target);
 
-            if (_ticking)
-                _pendingRemovals.Add(registration);
-            else
-                _ordered.Remove(registration);
+            _registrationCount--;
+            _liveTimers -= registration.Timers.Length;
         }
 
         private void FlushPending()
         {
-            if (_pendingRemovals.Count > 0)
-            {
-                for (int i = 0; i < _pendingRemovals.Count; i++)
-                    _ordered.Remove(_pendingRemovals[i]);
-                _pendingRemovals.Clear();
-            }
+            if (_pendingAdds.Count == 0)
+                return;
 
-            if (_pendingAdds.Count > 0)
+            for (int i = 0; i < _pendingAdds.Count; i++)
             {
-                for (int i = 0; i < _pendingAdds.Count; i++)
+                var registration = _pendingAdds[i];
+                if (!registration.Removed)
+                    PushRegistration(registration);
+            }
+            _pendingAdds.Clear();
+        }
+
+        private void PushRegistration(Registration registration)
+        {
+            for (int i = 0; i < registration.Timers.Length; i++)
+            {
+                var timer = registration.Timers[i];
+                PushHeap(new HeapEntry
                 {
-                    var registration = _pendingAdds[i];
-                    if (!registration.Removed)
-                        _ordered.Add(registration);
-                }
-                _pendingAdds.Clear();
+                    NextDue = timer.NextDue,
+                    Registration = registration,
+                    TimerIndex = i,
+                });
+            }
+        }
+
+        private void PushHeap(HeapEntry entry)
+        {
+            int index = _heap.Count;
+            _heap.Add(entry);
+            while (index > 0)
+            {
+                int parent = (index - 1) / 2;
+                if (_heap[parent].NextDue <= entry.NextDue)
+                    break;
+                _heap[index] = _heap[parent];
+                index = parent;
+            }
+            _heap[index] = entry;
+        }
+
+        private void PopHeap()
+        {
+            int last = _heap.Count - 1;
+            _heap[0] = _heap[last];
+            _heap.RemoveAt(last);
+            if (_heap.Count == 0)
+                return;
+
+            var entry = _heap[0];
+            int index = 0;
+            while (true)
+            {
+                int left = index * 2 + 1;
+                if (left >= _heap.Count)
+                    break;
+
+                int right = left + 1;
+                int child = right < _heap.Count && _heap[right].NextDue < _heap[left].NextDue
+                    ? right
+                    : left;
+                if (_heap[child].NextDue >= entry.NextDue)
+                    break;
+
+                _heap[index] = _heap[child];
+                index = child;
+            }
+            _heap[index] = entry;
+        }
+
+        private void CompactIfNeeded()
+        {
+            if (_heap.Count <= _liveTimers * 4 + 256)
+                return;
+
+            _heap.Clear();
+            foreach (var registration in _byTarget.Values)
+            {
+                if (!registration.Removed)
+                    PushRegistration(registration);
             }
         }
 
@@ -238,30 +338,47 @@ namespace ONI_Together.Misc
             return bindings;
         }
 
+        private float ResolveOffset(TimerBinding binding)
+        {
+            if (binding.OffsetMax <= binding.OffsetMin)
+                return binding.OffsetMin;
+            return binding.OffsetMin + (float)(_random.NextDouble() * (binding.OffsetMax - binding.OffsetMin));
+        }
+
         private static void AddBinding(List<TimerBinding> list, MethodInfo method, EveryAttribute attribute)
         {
             list.Add(new TimerBinding
             {
                 Method = method,
                 Interval = attribute.Seconds,
+                OffsetMin = attribute.OffsetMinSeconds,
+                OffsetMax = attribute.OffsetMaxSeconds,
             });
         }
 
         private static bool Validate(Type type, MethodInfo method, EveryAttribute attribute)
         {
+            bool validInterval = attribute.Seconds > 0f
+                && !float.IsNaN(attribute.Seconds)
+                && !float.IsInfinity(attribute.Seconds);
+            bool validOffset = attribute.OffsetMinSeconds >= 0f
+                && attribute.OffsetMaxSeconds >= attribute.OffsetMinSeconds
+                && !float.IsNaN(attribute.OffsetMinSeconds)
+                && !float.IsNaN(attribute.OffsetMaxSeconds)
+                && !float.IsInfinity(attribute.OffsetMinSeconds)
+                && !float.IsInfinity(attribute.OffsetMaxSeconds);
             bool valid = method.ReturnType == typeof(void)
                 && method.GetParameters().Length == 0
                 && !method.IsAbstract
                 && !method.IsStatic
                 && !method.IsGenericMethodDefinition
                 && !method.ContainsGenericParameters
-                && attribute.Seconds > 0f
-                && !float.IsNaN(attribute.Seconds)
-                && !float.IsInfinity(attribute.Seconds);
+                && validInterval
+                && validOffset;
 
             if (!valid)
             {
-                DebugConsole.LogWarning($"[IntervalTick] Ignoring {type.Name}.{method.Name}: [Every] methods must be parameterless void instance methods with a positive interval.");
+                DebugConsole.LogWarning($"[IntervalTick] Ignoring {type.Name}.{method.Name}: [Every] methods must be parameterless void instance methods with a positive interval and a valid non-negative offset range.");
             }
 
             return valid;

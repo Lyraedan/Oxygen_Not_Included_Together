@@ -31,8 +31,8 @@ namespace ONI_Together.DebugTools.UnitTests
 				if (prefabId == null || !prefabId.HasTag(GameTags.BaseMinion))
 					continue;
 
-				if (!identity.gameObject.TryGetComponent<OxySyncEntityPositionHandler>(out var handler))
-					return UnitTestResult.Fail($"Minion '{identity.gameObject.name}' has no EntityPositionHandler");
+				if (!identity.gameObject.TryGetComponent<NavigatorSyncer>(out var syncer))
+					return UnitTestResult.Fail($"Minion '{identity.gameObject.name}' has no NavigatorSyncer");
 
 				minionsChecked++;
 
@@ -41,7 +41,7 @@ namespace ONI_Together.DebugTools.UnitTests
 
 				// A minion that has not moved since this client joined has nothing to sync, so
 				// a zero timestamp on its own is not a fault - only every minion being silent is.
-				if (handler._lastSyncTime != 0)
+				if (syncer._lastSyncTime != 0)
 					minionsSynced++;
 
 				//float delta = Vector3.Distance(identity.gameObject.transform.position, handler.);
