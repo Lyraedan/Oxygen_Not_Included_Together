@@ -37,7 +37,16 @@ namespace ONI_Together.Networking.Components
         private readonly Dictionary<int, HashSet<TrackedGroup>> _byInterestGroup = new();
         private readonly List<NetworkIdentity> _identityBuffer = new();
         private readonly List<StatusItemEntry> _scratch = new();
+        private sealed class PartialClientSnapshot
+        {
+            public int PartCount;
+            public List<StatusItemEntry>[] Parts;
+            public int Received;
+            public float LastUpdateTime;
+        }
+
         private readonly Dictionary<int, List<StatusItemEntry>> _pendingClient = new();
+        private readonly Dictionary<int, PartialClientSnapshot> _clientPartial = new();
         private readonly List<int> _pendingDone = new();
         private bool _wasHost;
 
@@ -53,6 +62,11 @@ namespace ONI_Together.Networking.Components
         public static void QueuePendingClient(int netId, List<StatusItemEntry> entries)
         {
             Instance?.QueuePendingClientInternal(netId, entries);
+        }
+
+        public static void ReceiveClientPacket(int netId, List<StatusItemEntry> entries, ushort partIndex, ushort partCount)
+        {
+            Instance?.ReceiveClientPacketInternal(netId, entries, partIndex, partCount);
         }
 
         internal static void ClearForTests()
@@ -82,6 +96,7 @@ namespace ONI_Together.Networking.Components
             Instance = null;
             ClearTracking();
             _pendingClient.Clear();
+            _clientPartial.Clear();
             _pendingDone.Clear();
         }
 
@@ -114,7 +129,10 @@ namespace ONI_Together.Networking.Components
             if (MultiplayerSession.InActiveSession)
                 FlushClientPending();
             else
+            {
                 _pendingClient.Clear();
+                _clientPartial.Clear();
+            }
         }
 
         private void BootstrapFromWorld()
@@ -257,12 +275,9 @@ namespace ONI_Together.Networking.Components
             {
                 if (tracked.InterestGroup == -1 || InterestGroupManager.HasPlayersInGroup(tracked.InterestGroup))
                 {
-                    var packet = new StatusItemsPacket
-                    {
-                        DupeNetId = tracked.NetId,
-                        Entries = new List<StatusItemEntry>(_scratch),
-                    };
-                    PacketSender.SendToGroup(tracked.InterestGroup, packet, PacketSendMode.ReliableImmediate);
+                    var packets = StatusItemsPacket.BuildPackets(tracked.NetId, _scratch);
+                    for (int i = 0; i < packets.Count; i++)
+                        PacketSender.SendToGroup(tracked.InterestGroup, packets[i], PacketSendMode.ReliableImmediate);
                 }
                 StatusItemSyncUtility.CopyEntries(_scratch, tracked.SentEntries);
                 tracked.ForceSend = false;
@@ -298,13 +313,65 @@ namespace ONI_Together.Networking.Components
 
                 // Do not mark these as globally sent: existing subscribers may still have
                 // an older snapshot, and the next tick needs to broadcast any difference.
-                var packet = new StatusItemsPacket
-                {
-                    DupeNetId = tracked.Identity.NetId,
-                    Entries = new List<StatusItemEntry>(_scratch),
-                };
-                PacketSender.SendToPlayer(playerId, packet, PacketSendMode.Reliable);
+                var packets = StatusItemsPacket.BuildPackets(tracked.Identity.NetId, _scratch);
+                for (int i = 0; i < packets.Count; i++)
+                    PacketSender.SendToPlayer(playerId, packets[i], PacketSendMode.Reliable);
             }
+        }
+
+        private void ReceiveClientPacketInternal(int netId, List<StatusItemEntry> entries, ushort partIndex, ushort partCount)
+        {
+            if (partCount <= 1)
+            {
+                ApplyOrQueueClient(netId, entries);
+                return;
+            }
+            if (partCount > StatusItemsPacket.MaxEntries || partIndex >= partCount)
+                return;
+
+            if (!_clientPartial.TryGetValue(netId, out var partial) || partial.PartCount != partCount)
+            {
+                partial = new PartialClientSnapshot
+                {
+                    PartCount = partCount,
+                    Parts = new List<StatusItemEntry>[partCount],
+                    Received = 0,
+                    LastUpdateTime = Time.unscaledTime,
+                };
+                _clientPartial[netId] = partial;
+            }
+
+            partial.LastUpdateTime = Time.unscaledTime;
+            if (partial.Parts[partIndex] == null)
+            {
+                partial.Parts[partIndex] = entries != null
+                    ? new List<StatusItemEntry>(entries)
+                    : new List<StatusItemEntry>();
+                partial.Received++;
+            }
+
+            if (partial.Received < partCount)
+                return;
+
+            var combined = new List<StatusItemEntry>();
+            for (int i = 0; i < partial.Parts.Length; i++)
+            {
+                if (partial.Parts[i] != null)
+                    combined.AddRange(partial.Parts[i]);
+            }
+            _clientPartial.Remove(netId);
+            ApplyOrQueueClient(netId, combined);
+        }
+
+        private void ApplyOrQueueClient(int netId, List<StatusItemEntry> entries)
+        {
+            if (NetworkIdentityRegistry.Exists(netId))
+            {
+                if (NetworkIdentityRegistry.TryGetComponent<KSelectable>(netId, out var selectable) && selectable != null)
+                    StatusItemSyncUtility.Apply(selectable, entries);
+                return;
+            }
+            QueuePendingClientInternal(netId, entries);
         }
 
         private void QueuePendingClientInternal(int netId, List<StatusItemEntry> entries)
@@ -316,6 +383,19 @@ namespace ONI_Together.Networking.Components
 
         private void FlushClientPending()
         {
+            if (_clientPartial.Count > 0)
+            {
+                _pendingDone.Clear();
+                foreach (var kvp in _clientPartial)
+                {
+                    if (Time.unscaledTime - kvp.Value.LastUpdateTime > 5f)
+                        _pendingDone.Add(kvp.Key);
+                }
+                for (int i = 0; i < _pendingDone.Count; i++)
+                    _clientPartial.Remove(_pendingDone[i]);
+                _pendingDone.Clear();
+            }
+
             if (_pendingClient.Count == 0)
                 return;
 

@@ -3,6 +3,7 @@ using Klei.AI;
 using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.Packets.World;
 using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
 
 namespace ONI_Together.Networking.Components
@@ -38,6 +39,12 @@ namespace ONI_Together.Networking.Components
             return ReceiverType.MISC;
         }
 
+        private const int MaxItemIdBytes = 96;
+        private const int MaxCategoryIdBytes = 48;
+        private const int MaxDisplayNameBytes = 160;
+        private const int MaxTooltipBytes = 320;
+        private const int MaxIconNameBytes = 64;
+
         public static void CollectEntries(StatusItemGroup group, List<StatusItemEntry> result)
         {
             result.Clear();
@@ -48,16 +55,52 @@ namespace ONI_Together.Networking.Components
             {
                 if (entry.item == null)
                     continue;
+                var statusItem = entry.item;
+                ushort flags = 0;
+                if (statusItem.allowMultiples)
+                    flags |= StatusItemEntry.FlagAllowMultiples;
+                if (statusItem.showShowWorldIcon)
+                    flags |= StatusItemEntry.FlagShowWorldIcon;
+                if (statusItem.showInHoverCardOnly)
+                    flags |= StatusItemEntry.FlagShowInHoverCardOnly;
+
                 result.Add(new StatusItemEntry
                 {
-                    ItemId = entry.item.Id ?? string.Empty,
-                    CategoryId = entry.category?.Id ?? string.Empty,
-                    DisplayName = entry.GetName() ?? string.Empty,
-                    Tooltip = entry.item.GetTooltip(entry.data) ?? string.Empty,
+                    ItemId = TruncateUtf8(statusItem.Id, MaxItemIdBytes),
+                    CategoryId = TruncateUtf8(entry.category?.Id, MaxCategoryIdBytes),
+                    DisplayName = TruncateUtf8(entry.GetName(), MaxDisplayNameBytes),
+                    Tooltip = TruncateUtf8(statusItem.GetTooltip(entry.data), MaxTooltipBytes),
+                    IconType = (byte)statusItem.iconType,
+                    NotificationType = (byte)statusItem.notificationType,
+                    Flags = flags,
+                    RenderOverlayHash = statusItem.render_overlay.hash,
+                    StatusOverlays = statusItem.status_overlays,
+                    IconName = TruncateUtf8(statusItem.iconName, MaxIconNameBytes),
                 });
                 if (result.Count >= StatusItemsPacket.MaxEntries)
                     break;
             }
+        }
+
+        private static string TruncateUtf8(string value, int maxBytes)
+        {
+            if (string.IsNullOrEmpty(value))
+                return string.Empty;
+            if (Encoding.UTF8.GetByteCount(value) <= maxBytes)
+                return value;
+
+            int bytes = 0;
+            int end = 0;
+            while (end < value.Length)
+            {
+                int charLen = char.IsHighSurrogate(value[end]) && end + 1 < value.Length ? 2 : 1;
+                int charBytes = Encoding.UTF8.GetByteCount(value, end, charLen);
+                if (bytes + charBytes > maxBytes)
+                    break;
+                bytes += charBytes;
+                end += charLen;
+            }
+            return end > 0 ? value.Substring(0, end) : string.Empty;
         }
 
         public static bool EntriesEqual(List<StatusItemEntry> a, List<StatusItemEntry> b)
@@ -69,7 +112,13 @@ namespace ONI_Together.Networking.Components
                 if (a[i].ItemId != b[i].ItemId
                     || a[i].CategoryId != b[i].CategoryId
                     || a[i].DisplayName != b[i].DisplayName
-                    || a[i].Tooltip != b[i].Tooltip)
+                    || a[i].Tooltip != b[i].Tooltip
+                    || a[i].IconType != b[i].IconType
+                    || a[i].NotificationType != b[i].NotificationType
+                    || a[i].Flags != b[i].Flags
+                    || a[i].RenderOverlayHash != b[i].RenderOverlayHash
+                    || a[i].StatusOverlays != b[i].StatusOverlays
+                    || a[i].IconName != b[i].IconName)
                     return false;
             }
             return true;
@@ -92,7 +141,6 @@ namespace ONI_Together.Networking.Components
             if (group == null)
                 return;
 
-            var receiverType = ResolveReceiverType(selectable.gameObject);
             var existing = new List<StatusItemGroup.Entry>();
             foreach (var entry in group)
                 existing.Add(entry);
@@ -103,7 +151,7 @@ namespace ONI_Together.Networking.Components
                 for (int i = 0; i < entries.Count; i++)
                 {
                     var entry = entries[i];
-                    var syncedItem = BuildSyncedItem(receiverType, entry);
+                    var syncedItem = BuildSyncedItem(entry);
                     if (syncedItem == null)
                         continue;
 
@@ -175,78 +223,29 @@ namespace ONI_Together.Networking.Components
             target.showInHoverCardOnly = source.showInHoverCardOnly;
         }
 
-        private static StatusItem BuildSyncedItem(ReceiverType receiverType, StatusItemEntry entry)
+        private static StatusItem BuildSyncedItem(StatusItemEntry entry)
         {
             if (string.IsNullOrEmpty(entry.ItemId))
                 return null;
 
-            StatusItem original = ResolveOriginal(receiverType, entry.ItemId);
-            if (original != null)
-            {
-                var item = new StatusItem(
-                    "ONIT_Sync_" + entry.ItemId,
-                    entry.DisplayName ?? original.Name,
-                    entry.Tooltip ?? original.tooltipText,
-                    original.iconName,
-                    original.iconType,
-                    original.notificationType,
-                    original.allowMultiples,
-                    original.render_overlay,
-                    original.status_overlays,
-                    original.showShowWorldIcon
-                );
-                item.sprite = original.sprite;
-                item.showInHoverCardOnly = original.showInHoverCardOnly;
-                return item;
-            }
+            bool allowMultiples = (entry.Flags & StatusItemEntry.FlagAllowMultiples) != 0;
+            bool showWorldIcon = (entry.Flags & StatusItemEntry.FlagShowWorldIcon) != 0;
+            bool showInHoverCardOnly = (entry.Flags & StatusItemEntry.FlagShowInHoverCardOnly) != 0;
 
-            var effect = Db.Get().effects.TryGet(entry.ItemId);
-            return effect != null ? BuildFromEffect(entry, effect) : null;
-        }
-
-        private static StatusItem ResolveOriginal(ReceiverType receiverType, string itemId)
-        {
-            StatusItem preferred = receiverType switch
-            {
-                ReceiverType.DUPLICANT => Db.Get().DuplicantStatusItems.TryGet(itemId),
-                ReceiverType.CREATURE => Db.Get().CreatureStatusItems.TryGet(itemId),
-                ReceiverType.BUILDING => Db.Get().BuildingStatusItems.TryGet(itemId),
-                ReceiverType.ROBOT => Db.Get().RobotStatusItems.TryGet(itemId),
-                _ => Db.Get().MiscStatusItems.TryGet(itemId),
-            };
-
-            return preferred
-                ?? Db.Get().MiscStatusItems.TryGet(itemId)
-                ?? Db.Get().BuildingStatusItems.TryGet(itemId)
-                ?? Db.Get().CreatureStatusItems.TryGet(itemId)
-                ?? Db.Get().DuplicantStatusItems.TryGet(itemId)
-                ?? Db.Get().RobotStatusItems.TryGet(itemId);
-        }
-
-        private static StatusItem BuildFromEffect(StatusItemEntry entry, Effect effect)
-        {
-            var iconType = effect.isBad ? StatusItem.IconType.Exclamation : StatusItem.IconType.Info;
-            var notificationType = effect.isBad ? NotificationType.Bad : NotificationType.Neutral;
-            string iconName = effect.isBad ? "status_item_exclamation" : "dash";
-
-            if (!effect.customIcon.IsNullOrWhiteSpace())
-            {
-                iconType = StatusItem.IconType.Custom;
-                iconName = effect.customIcon;
-            }
-
-            return new StatusItem(
+            var item = new StatusItem(
                 "ONIT_Sync_" + entry.ItemId,
-                entry.DisplayName ?? effect.Name,
-                entry.Tooltip ?? effect.description,
-                iconName,
-                iconType,
-                notificationType,
-                false,
-                OverlayModes.None.ID,
-                2,
-                false
+                entry.DisplayName ?? string.Empty,
+                entry.Tooltip ?? string.Empty,
+                entry.IconName ?? string.Empty,
+                (StatusItem.IconType)entry.IconType,
+                (NotificationType)entry.NotificationType,
+                allowMultiples,
+                new HashedString(entry.RenderOverlayHash),
+                entry.StatusOverlays,
+                showWorldIcon
             );
+            item.showInHoverCardOnly = showInHoverCardOnly;
+            return item;
         }
 
         private static StatusItemCategory ResolveCategory(string id)
