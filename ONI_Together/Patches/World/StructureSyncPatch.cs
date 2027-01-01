@@ -63,6 +63,10 @@ namespace ONI_Together.Patches.World
             yield return AccessTools.Method(typeof(RationBox), name);
 			yield return AccessTools.Method(typeof(Refrigerator), name);
             yield return AccessTools.Method(typeof(CargoBay), name);
+            yield return AccessTools.Method(typeof(CargoBayCluster), name);
+            // No SolidConduitDropper: clients would drop a copy of every item on the floor.
+            yield return AccessTools.Method(typeof(SolidConduitInbox), name);
+            yield return AccessTools.Method(typeof(SolidConduitOutbox), name);
             yield return AccessTools.Method(typeof(RailGun), name);
             //yield return AccessTools.Method(typeof(LiquidReservoir), name); // LiquidReservoir needs its actual class setting here
         }
