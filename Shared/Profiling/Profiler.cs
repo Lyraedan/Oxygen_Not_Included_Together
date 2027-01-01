@@ -1,9 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 
 #if DEBUG
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -60,7 +60,31 @@ namespace Shared.Profiling
             public double AvgNetwork;
             public bool   HasNetworkData;
 
+            public long   TotalAllocatedBytes;
+            public long   PeakAllocatedBytes;
+            public double AvgAllocatedBytes;
+            public long   CallsWithAllocation;
+            public bool   HasAllocationData;
+
             private const double SectionAlpha = 0.08;
+
+            public void RecordAllocation( long bytes )
+            {
+                if( bytes < 0 )
+                    bytes = 0;
+
+                HasAllocationData = true;
+                TotalAllocatedBytes += bytes;
+                if( bytes > PeakAllocatedBytes )
+                    PeakAllocatedBytes = bytes;
+                if( bytes > 0 )
+                    CallsWithAllocation++;
+
+                if( Calls == 1 )
+                    AvgAllocatedBytes = bytes;
+                else
+                    AvgAllocatedBytes += SectionAlpha * ( bytes - AvgAllocatedBytes );
+            }
 
             public void Record( double ms )
             {
@@ -89,7 +113,24 @@ namespace Shared.Profiling
             }
         }
 
+        private const int MaxAllocationScopeDepth = 128;
+        [ThreadStatic] private static long[]? _allocationScopeStack;
+        [ThreadStatic] private static int _allocationScopeDepth;
+
         private static readonly Dictionary< string, HotPathEntry > _hotPaths = new( 64 );
+
+        public struct AllocationInfo
+        {
+            public string Key;
+            public string FilePath;
+            public string MemberName;
+            public int    LineNumber;
+            public long   Calls;
+            public long   CallsWithAllocation;
+            public long   TotalAllocatedBytes;
+            public long   PeakAllocatedBytes;
+            public double AvgAllocatedBytes;
+        }
 
         private static List< HotPathEntry > _hotPathsSorted = new();
 
@@ -112,6 +153,8 @@ namespace Shared.Profiling
             private readonly string  _filePath;
             private readonly int     _lineNumber;
             private          long    _startTicks;
+            private          long    _startAllocatedBytes;
+            private          int     _allocDepth;
 
             [MethodImpl( MethodImplOptions.AggressiveInlining )]
             internal ProfileScope( string? key, string memberName, string filePath, int lineNumber )
@@ -121,6 +164,19 @@ namespace Shared.Profiling
                 _filePath = filePath;
                 _lineNumber = lineNumber;
                 _startTicks = Stopwatch.GetTimestamp();
+                _startAllocatedBytes = 0;
+                _allocDepth = BeginAllocationScope( out _startAllocatedBytes );
+            }
+
+            [MethodImpl( MethodImplOptions.AggressiveInlining )]
+            private long EndAllocationScope()
+            {
+                if( _allocDepth < 0 )
+                    return 0;
+
+                long allocated = FinishAllocationScope( _allocDepth, _startAllocatedBytes );
+                _allocDepth = -1;
+                return allocated;
             }
 
             [MethodImpl( MethodImplOptions.AggressiveInlining )]
@@ -131,9 +187,10 @@ namespace Shared.Profiling
 
                 long   ticks = Stopwatch.GetTimestamp() - _startTicks;
                 double ms = ticks * 1000.0 / Stopwatch.Frequency;
+                long   allocated = EndAllocationScope();
 
                 string key = ResolveKey();
-                RecordHotPath( key, ms, _memberName, _filePath, _lineNumber );
+                RecordHotPath( key, ms, allocated, _memberName, _filePath, _lineNumber );
 
                 _startTicks = 0;
             }
@@ -153,9 +210,10 @@ namespace Shared.Profiling
 
                 long   ticks = Stopwatch.GetTimestamp() - _startTicks;
                 double ms = ticks * 1000.0 / Stopwatch.Frequency;
+                long   allocated = EndAllocationScope();
 
                 string resolvedKey = ResolveKey( key );
-                RecordHotPath( resolvedKey, ms, _memberName, _filePath, _lineNumber );
+                RecordHotPath( resolvedKey, ms, allocated, _memberName, _filePath, _lineNumber );
 
                 _startTicks = 0;
             }
@@ -168,9 +226,10 @@ namespace Shared.Profiling
 
                 long   ticks = Stopwatch.GetTimestamp() - _startTicks;
                 double ms = ticks * 1000.0 / Stopwatch.Frequency;
+                long   allocated = EndAllocationScope();
 
                 string resolvedKey = ResolveKey( key );
-                RecordHotPath( resolvedKey, ms, bytes, _memberName, _filePath, _lineNumber );
+                RecordHotPath( resolvedKey, ms, bytes, allocated, _memberName, _filePath, _lineNumber );
 
                 _startTicks = 0;
             }
@@ -186,9 +245,10 @@ namespace Shared.Profiling
 
                 long   ticks = Stopwatch.GetTimestamp() - _startTicks;
                 double ms = ticks * 1000.0 / Stopwatch.Frequency;
+                long   allocated = EndAllocationScope();
 
                 string resolvedKey = ResolveKey( key );
-                RecordHotPath( resolvedKey, ms, _memberName, _filePath, _lineNumber );
+                RecordHotPath( resolvedKey, ms, allocated, _memberName, _filePath, _lineNumber );
                 RecordNetworkStats( resolvedKey, ticks, messageCount, bytes );
 
                 _startTicks = 0;
@@ -196,6 +256,48 @@ namespace Shared.Profiling
 
             [MethodImpl( MethodImplOptions.AggressiveInlining )]
             public void Dispose() => End();
+        }
+
+        [MethodImpl( MethodImplOptions.AggressiveInlining )]
+        private static int BeginAllocationScope( out long startBytes )
+        {
+            startBytes = 0;
+            if( !Enabled )
+                return -1;
+
+            var stack = _allocationScopeStack;
+            if( stack == null )
+            {
+                stack = new long[MaxAllocationScopeDepth];
+                _allocationScopeStack = stack;
+                _allocationScopeDepth = 0;
+            }
+
+            int depth = _allocationScopeDepth;
+            if( depth >= MaxAllocationScopeDepth )
+                return -1;
+
+            startBytes = GC.GetAllocatedBytesForCurrentThread();
+            stack[depth] = 0;
+            _allocationScopeDepth = depth + 1;
+            return depth;
+        }
+
+        [MethodImpl( MethodImplOptions.AggressiveInlining )]
+        private static long FinishAllocationScope( int depth, long startBytes )
+        {
+            long total = GC.GetAllocatedBytesForCurrentThread() - startBytes;
+            if( total < 0 )
+                total = 0;
+
+            long child = depth >= 0 && _allocationScopeStack != null ? _allocationScopeStack[depth] : 0;
+            if( _allocationScopeDepth > depth )
+                _allocationScopeDepth = depth;
+            if( depth > 0 && _allocationScopeStack != null )
+                _allocationScopeStack[depth - 1] += total;
+
+            long exclusive = total - child;
+            return exclusive < 0 ? 0 : exclusive;
         }
 
         [MethodImpl( MethodImplOptions.AggressiveInlining )]
@@ -210,7 +312,7 @@ namespace Shared.Profiling
             return Enabled ? new ProfileScope( key, memberName, filePath, lineNumber ) : default;
         }
 
-        private static void RecordHotPath( string key, double ms, string memberName, string filePath, int lineNumber )
+        private static void RecordHotPath( string key, double ms, long allocatedBytes, string memberName, string filePath, int lineNumber )
         {
             if( !Enabled )
                 return;
@@ -229,10 +331,11 @@ namespace Shared.Profiling
             }
 
             entry.Record( ms );
+            entry.RecordAllocation( allocatedBytes );
             _hotPathSortDirty = 1;
         }
 
-        private static void RecordHotPath( string key, double ms, int bytes, string memberName, string filePath, int lineNumber )
+        private static void RecordHotPath( string key, double ms, int bytes, long allocatedBytes, string memberName, string filePath, int lineNumber )
         {
             if( !Enabled )
                 return;
@@ -252,6 +355,7 @@ namespace Shared.Profiling
 
             entry.Record( ms );
             entry.RecordBytes( bytes );
+            entry.RecordAllocation( allocatedBytes );
             _hotPathSortDirty = 1;
         }
 
@@ -338,6 +442,42 @@ namespace Shared.Profiling
             _hotPaths.Clear();
             _hotPathsSorted.Clear();
             _hotPathSortDirty = 1;
+        }
+
+        public static void ResetAllocationStats()
+        {
+            foreach( var entry in _hotPaths.Values )
+            {
+                entry.TotalAllocatedBytes = 0;
+                entry.PeakAllocatedBytes = 0;
+                entry.AvgAllocatedBytes = 0;
+                entry.CallsWithAllocation = 0;
+            }
+        }
+
+        public static void SnapshotAllocations( List<AllocationInfo> result )
+        {
+            if( result == null )
+                return;
+
+            result.Clear();
+            foreach( var entry in _hotPaths.Values )
+            {
+                if( !entry.HasAllocationData )
+                    continue;
+                result.Add( new AllocationInfo
+                {
+                    Key = entry.Key,
+                    FilePath = entry.FilePath,
+                    MemberName = entry.MemberName,
+                    LineNumber = entry.LineNumber,
+                    Calls = entry.Calls,
+                    CallsWithAllocation = entry.CallsWithAllocation,
+                    TotalAllocatedBytes = entry.TotalAllocatedBytes,
+                    PeakAllocatedBytes = entry.PeakAllocatedBytes,
+                    AvgAllocatedBytes = entry.AvgAllocatedBytes,
+                } );
+            }
         }
 
         private static float[] GetOrderedHistory( float[] ring )
@@ -680,6 +820,28 @@ namespace Shared.Profiling
 
         [MethodImpl( MethodImplOptions.AggressiveInlining )]
         public static ProfileScope Scope( string key, [CallerMemberName] string memberName = "", [CallerFilePath] string filePath = "", [CallerLineNumber] int lineNumber = 0 ) => default;
+
+        public struct AllocationInfo
+        {
+            public string Key;
+            public string FilePath;
+            public string MemberName;
+            public int LineNumber;
+            public long Calls;
+            public long CallsWithAllocation;
+            public long TotalAllocatedBytes;
+            public long PeakAllocatedBytes;
+            public double AvgAllocatedBytes;
+        }
+
+        public static void ResetAllocationStats()
+        {
+        }
+
+        public static void SnapshotAllocations( List<AllocationInfo> result )
+        {
+            result?.Clear();
+        }
     }
 }
 #endif

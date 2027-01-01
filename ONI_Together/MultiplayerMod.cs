@@ -97,6 +97,9 @@ namespace ONI_Together
 				go.AddComponent<BulkPacketMonitor>();
 				go.AddComponent<IntervalTickScheduler>();
 				go.AddComponent<LogicStateSyncer>();
+#if DEBUG
+				go.AddComponent<AllocationMonitor>();
+#endif
 				go.AddComponent<StatusItemsSyncService>();
 				go.AddComponent<OxySyncManager>();
 				go.AddComponent<ONI_Together.Networking.Synchronization.ResourceSyncer>();
