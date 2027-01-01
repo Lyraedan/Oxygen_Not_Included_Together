@@ -164,8 +164,6 @@ namespace ONI_Together.DebugTools.UnitTests
 				return UnitTestResult.Fail("NavigatorSyncer should be priority 350");
 			if (GetPriority(typeof(NavigatorReconciliationSyncer)) != 300)
 				return UnitTestResult.Fail("NavigatorReconciliationSyncer should be priority 300");
-			if (GetPriority(typeof(StatusItemsSyncer)) != 0)
-				return UnitTestResult.Fail("StatusItemsSyncer must stay in the normal lane (huge instance count)");
 			if (GetPriority(typeof(RadboltSyncer)) != 200)
 				return UnitTestResult.Fail("RadboltSyncer should be priority 200");
 			if (GetPriority(typeof(RadboltDirectionSyncer)) != 180)

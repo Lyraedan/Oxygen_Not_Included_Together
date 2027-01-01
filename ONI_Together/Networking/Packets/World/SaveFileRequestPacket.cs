@@ -60,6 +60,7 @@ namespace ONI_Together.Networking.Packets.World
 				NetworkConfig.TransportServer?.MarkClientLoading(requester, player.PlayerName);
 			}
 
+			SaveFileTransferManager.BeginTransfer(requester);
 			try
 			{
 				string name = SaveHelper.WorldName;
@@ -78,6 +79,7 @@ namespace ONI_Together.Networking.Packets.World
 			}
 			catch (Exception ex)
 			{
+				SaveFileTransferManager.EndTransfer(requester);
 				DebugConsole.LogError($"[SaveFileRequest] Failed to send save file: {ex}");
 			}
 		}
@@ -89,6 +91,7 @@ namespace ONI_Together.Networking.Packets.World
 			if (!MultiplayerSession.IsHost)
 				return;
 
+			SaveFileTransferManager.BeginTransfer(requester);
 			try
 			{
 				string name = SaveHelper.WorldName;
@@ -100,6 +103,7 @@ namespace ONI_Together.Networking.Packets.World
 			}
 			catch (Exception ex)
 			{
+				SaveFileTransferManager.EndTransfer(requester);
 				DebugConsole.LogError($"[SaveFileRequest] Failed to send save file via UDP fallback: {ex}");
 			}
 		}

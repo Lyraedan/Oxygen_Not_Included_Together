@@ -348,6 +348,7 @@ namespace ONI_Together.Networking.Transport.Steam
             using var _ = Profiler.Scope();
 
             SteamNetworkingSockets.CloseConnection(conn, 0, null, false);
+            SaveFileTransferManager.CancelTransfersForClient(clientId.m_SteamID);
 
             if (MultiplayerSession.ConnectedPlayers.TryGetValue(clientId.m_SteamID, out var playerToRemove))
             {

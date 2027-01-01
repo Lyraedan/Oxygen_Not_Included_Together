@@ -158,6 +158,13 @@ namespace ONI_Together.Networking.Transport.Steam
                 _reliableRetryQueues.Remove(_emptyRetryKeys[i]);
         }
 
+        public override void DropPendingPackets(object conn)
+        {
+            base.DropPendingPackets(conn);
+            if (conn is HSteamNetConnection s_conn)
+                _reliableRetryQueues.Remove(s_conn.m_HSteamNetConnection);
+        }
+
         public int ConvertSendType(PacketSendMode mode)
         {
             int result = 0;

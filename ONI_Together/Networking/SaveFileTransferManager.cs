@@ -1,7 +1,9 @@
 using ONI_Together.DebugTools;
+using ONI_Together.Networking.Packets.Architecture;
 using ONI_Together.Networking.Packets.World;
 using Steamworks;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using Shared.Profiling;
@@ -48,6 +50,63 @@ namespace ONI_Together.Networking
         }
 
         private static readonly Dictionary<string, ClientTransfer> ActiveTransfers = new Dictionary<string, ClientTransfer>();
+        private static readonly ConcurrentDictionary<ulong, byte> TransferringClients = new ConcurrentDictionary<ulong, byte>();
+
+        public static bool HasActiveTransfers => !TransferringClients.IsEmpty;
+
+        public static bool IsTransferActive(ulong clientID) => TransferringClients.ContainsKey(clientID);
+
+        public static bool IsAllowedDuringTransfer(IPacket packet)
+        {
+            return packet is SecureTransferPacket
+                || packet is SaveFileChunkPacket
+                || packet is TcpTransferStartPacket;
+        }
+
+        public static bool BlocksOutbound(ulong clientID, IPacket packet)
+        {
+            return HasActiveTransfers
+                && IsTransferActive(clientID)
+                && !IsAllowedDuringTransfer(packet);
+        }
+
+        public static void BeginTransfer(ulong clientID)
+        {
+            if (!TransferringClients.TryAdd(clientID, 0))
+                return;
+
+            DebugConsole.Log($"[TransferManager] Outbound gate active for {clientID}");
+            if (MultiplayerSession.ConnectedPlayers.TryGetValue(clientID, out var player) && player.Connection != null)
+                PacketSender.DropPendingPacketsForConnection(player.Connection);
+        }
+
+        public static void EndTransfer(ulong clientID)
+        {
+            if (TransferringClients.TryRemove(clientID, out _))
+                DebugConsole.Log($"[TransferManager] Outbound gate cleared for {clientID}");
+        }
+
+        public static void CancelTransfersForClient(ulong clientID)
+        {
+            EndTransfer(clientID);
+
+            List<string> keys = null;
+            foreach (var kvp in ActiveTransfers)
+            {
+                if (kvp.Value.ClientID == clientID)
+                    (keys ??= new List<string>()).Add(kvp.Key);
+            }
+            if (keys == null)
+                return;
+            for (int i = 0; i < keys.Count; i++)
+                ActiveTransfers.Remove(keys[i]);
+        }
+
+        public static void Clear()
+        {
+            ActiveTransfers.Clear();
+            TransferringClients.Clear();
+        }
 
         private static string GetTransferKey(ulong clientID, string transferId)
         {
@@ -63,6 +122,7 @@ namespace ONI_Together.Networking
         {
             using var _ = Profiler.Scope();
 
+            BeginTransfer(clientID);
             string key = GetTransferKey(clientID, transferId);
             var transfer = new ClientTransfer(clientID, transferId, fileName, data, chunkSize);
             ActiveTransfers[key] = transfer;
@@ -122,6 +182,7 @@ namespace ONI_Together.Networking
                 {
                     DebugConsole.Log($"[TransferManager] ✅ Transfer {transferId} to {clientID} COMPLETE - all chunks ACKed");
                     ActiveTransfers.Remove(key);
+                    EndTransfer(clientID);
                 }
             }
         }
@@ -153,6 +214,7 @@ namespace ONI_Together.Networking
                 {
                     DebugConsole.LogWarning($"[TransferManager] Transfer {transfer.TransferId} to {transfer.ClientID} timed out");
                     ActiveTransfers.Remove(GetTransferKey(transfer.ClientID, transfer.TransferId));
+                    EndTransfer(transfer.ClientID);
                 }
             }
         }

@@ -69,6 +69,7 @@ namespace ONI_Together.Networking.Transfer
 			using var _ = Profiler.Scope();
 
 			string token = Guid.NewGuid().ToString("N");
+			SaveFileTransferManager.BeginTransfer(clientId);
 			_pending[clientId] = new PendingTransfer { FileName = fileName, Data = data, Token = token };
 			DebugConsole.Log($"[TcpFileTransfer] Queued transfer '{fileName}' ({data.Length} bytes) for client {clientId}");
 			return token;
@@ -80,6 +81,7 @@ namespace ONI_Together.Networking.Transfer
 			using var _ = Profiler.Scope();
 
 			_pending.TryRemove(clientId, out var _removed);
+			SaveFileTransferManager.EndTransfer(clientId);
 		}
 
 		private void AcceptLoop()
@@ -114,6 +116,8 @@ namespace ONI_Together.Networking.Transfer
 		{
 			using var _ = Profiler.Scope();
 
+			ulong clientId = 0;
+			bool ownsTransfer = false;
 			try
 			{
 				using (client)
@@ -123,7 +127,7 @@ namespace ONI_Together.Networking.Transfer
 					stream.ReadTimeout = 10000;
 
 					byte[] idBuffer = ReadExact(stream, 8);
-					ulong clientId = BitConverter.ToUInt64(idBuffer, 0);
+					clientId = BitConverter.ToUInt64(idBuffer, 0);
 
 					byte[] tokenLengthBuffer = ReadExact(stream, 4);
 					int tokenLength = BitConverter.ToInt32(tokenLengthBuffer, 0);
@@ -149,6 +153,7 @@ namespace ONI_Together.Networking.Transfer
 					}
 
 					_pending.TryRemove(clientId, out var _removed);
+					ownsTransfer = true;
 
 					byte[] fileNameBytes = Encoding.UTF8.GetBytes(transfer.FileName);
 					byte[] fileNameLenBytes = BitConverter.GetBytes(fileNameBytes.Length);
@@ -166,6 +171,11 @@ namespace ONI_Together.Networking.Transfer
 			catch (Exception ex)
 			{
 				DebugConsole.LogError($"[TcpFileTransfer] Handler error: {ex.Message}", false);
+			}
+			finally
+			{
+				if (ownsTransfer)
+					SaveFileTransferManager.EndTransfer(clientId);
 			}
 		}
 
@@ -200,6 +210,8 @@ namespace ONI_Together.Networking.Transfer
 			catch (Exception) { }
 
 			_listener = null;
+			foreach (ulong clientId in _pending.Keys)
+				SaveFileTransferManager.EndTransfer(clientId);
 			_pending.Clear();
 			DebugConsole.Log("[TcpFileTransfer] Server stopped");
 		}

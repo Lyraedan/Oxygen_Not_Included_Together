@@ -867,10 +867,9 @@ namespace ONI_Together.Networking.OxySync.Building
 			{
 				var priority = new PrioritySetting((PriorityScreen.PriorityClass)priorityClass, priorityValue);
 				var result = BuildingLifecycleApplier.HostPlaceBuilding(
-					prefabId, cell, (Orientation)orientation, materialTags, facadeId, priority, instantBuild, out bool wasReplacement);
+					prefabId, cell, (Orientation)orientation, materialTags, facadeId, priority, instantBuild, out _);
 				ProcessHostDirty();
-				if (result == HostPlacementResult.Rejected
-					|| (result == HostPlacementResult.Applied && wasReplacement))
+				if (result == HostPlacementResult.Rejected)
 				{
 					ReconcileRequesterChunks(
 						requesterId, prefabId, new[] { cell }, (Orientation)orientation);

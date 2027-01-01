@@ -806,7 +806,7 @@ namespace ONI_Together.Networking.OxySync.Components
                 bool hasSubscribers = false;
                 for (int i = 0; i < _activeChangeKeys.Count; i++)
                 {
-                    if (InterestGroupManager.GetPlayersInGroup(_activeChangeKeys[i].Group).Count > 0)
+                    if (InterestGroupManager.HasPlayersInGroup(_activeChangeKeys[i].Group))
                     {
                         hasSubscribers = true;
                         break;
@@ -817,22 +817,7 @@ namespace ONI_Together.Networking.OxySync.Components
                     behaviour.LastActiveSyncTime = now;
 
                 behaviour.SyncLastSentValues();
-
-                if (behaviour.InterestGroup != -1 && !_explicitGroupTypes.Contains(behaviour.UnderlyingType))
-                {
-                    int currentWorld = behaviour.GetMyWorldId();
-                    if (currentWorld >= 0 && behaviour.GameObject != null)
-                    {
-                        int newGroup = WorldChunkHelper.GetGroupId(currentWorld, Grid.PosToCell(behaviour.GameObject.transform.position));
-                        if (newGroup != behaviour.InterestGroup)
-                        {
-                            RemoveBehaviourFromGroupIndex(behaviour, behaviour.InterestGroup);
-                            behaviour.InterestGroup = newGroup;
-                            AddBehaviourToGroupIndex(behaviour, newGroup);
-                            behaviour.MarkAllDirty();
-                        }
-                    }
-                }
+                RefreshInterestGroup(behaviour);
 
                 return changesCount;
             }
@@ -840,6 +825,32 @@ namespace ONI_Together.Networking.OxySync.Components
             {
                 ClearChangeBuffer();
             }
+        }
+
+        internal static void RefreshInterestGroup(NetworkBehaviour behaviour)
+        {
+            if (behaviour == null || Instance == null) return;
+            if (!Instance._nativeWrappers.TryGetValue(behaviour, out var wrapper)) return;
+            Instance.RefreshInterestGroup(wrapper);
+        }
+
+        private void RefreshInterestGroup(ISyncBehaviour behaviour)
+        {
+            if (behaviour.InterestGroup == -1 || _explicitGroupTypes.Contains(behaviour.UnderlyingType))
+                return;
+
+            int currentWorld = behaviour.GetMyWorldId();
+            if (currentWorld < 0 || behaviour.GameObject == null)
+                return;
+
+            int newGroup = WorldChunkHelper.GetGroupId(currentWorld, Grid.PosToCell(behaviour.GameObject.transform.position));
+            if (newGroup == behaviour.InterestGroup)
+                return;
+
+            RemoveBehaviourFromGroupIndex(behaviour, behaviour.InterestGroup);
+            behaviour.InterestGroup = newGroup;
+            AddBehaviourToGroupIndex(behaviour, newGroup);
+            behaviour.MarkAllDirty();
         }
 
         private void ClearChangeBuffer()

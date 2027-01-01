@@ -196,8 +196,8 @@ namespace ONI_Together.DebugTools.UnitTests
 		[UnitTest(name: "Known issues: status receiver tolerates helper objects", category: "KnownIssues")]
 		public static UnitTestResult StatusReceiverHelperObjectGuard()
 		{
-			var receiver = StatusItemGroupSyncPatch.ResolveReceiverType(null);
-			if (receiver != StatusItemsSyncer.StatusRecieverType.MISC)
+			var receiver = StatusItemSyncUtility.ResolveReceiverType(null);
+			if (receiver != StatusItemSyncUtility.ReceiverType.MISC)
 				return UnitTestResult.Fail("A helper object without KPrefabID was not classified safely");
 			return UnitTestResult.Pass("Status receiver classification tolerates objects without KPrefabID");
 		}

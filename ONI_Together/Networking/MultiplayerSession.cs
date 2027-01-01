@@ -89,10 +89,28 @@ namespace ONI_Together.Networking
 		}
 		
 
+		public static bool TryGetPlayerByConnection(object connection, out MultiplayerPlayer player)
+		{
+			if (connection != null)
+			{
+				foreach (var candidate in ConnectedPlayers.Values)
+				{
+					if (candidate != null && ReferenceEquals(candidate.Connection, connection))
+					{
+						player = candidate;
+						return true;
+					}
+				}
+			}
+			player = null;
+			return false;
+		}
+
 		public static void Clear()
 		{
 			using var _ = Profiler.Scope();
 
+			SaveFileTransferManager.Clear();
 			ConnectedPlayers.Clear();
 			KnownPlayerNames.Clear();
 			HostUserID = Utils.NilUlong();

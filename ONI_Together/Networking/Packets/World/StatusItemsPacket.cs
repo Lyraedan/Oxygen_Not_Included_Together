@@ -1,4 +1,3 @@
-using ONI_Together.DebugTools;
 using ONI_Together.Networking.Components;
 using ONI_Together.Networking.Packets.Architecture;
 using Shared.Profiling;
@@ -45,12 +44,15 @@ namespace ONI_Together.Networking.Packets.World
             using var _ = Profiler.Scope();
             if (!MultiplayerSession.IsClient)
                 return;
-            if (!NetworkIdentityRegistry.TryGet(DupeNetId, out var entity))
-                return;
-            if (!entity.TryGetComponent<ClientReceiver_StatusItems>(out var receiver))
-                return;
 
-            receiver.Apply(Entries);
+            if (!NetworkIdentityRegistry.Exists(DupeNetId))
+            {
+                StatusItemsSyncService.QueuePendingClient(DupeNetId, Entries);
+                return;
+            }
+
+            if (NetworkIdentityRegistry.TryGetComponent<KSelectable>(DupeNetId, out var selectable) && selectable != null)
+                StatusItemSyncUtility.Apply(selectable, Entries);
         }
     }
 }

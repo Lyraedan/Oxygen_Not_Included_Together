@@ -62,6 +62,22 @@ namespace ONI_Together.Networking.OxySync
             }
         }
 
+        /// <summary>
+        /// Allocation-free check for whether any player currently subscribes to the group.
+        /// </summary>
+        public static bool HasPlayersInGroup(int groupId)
+        {
+            if (groupId == -1)
+                return MultiplayerSession.ConnectedPlayers.Count > 0;
+
+            foreach (var kvp in _playerGroups)
+            {
+                if (kvp.Value.Contains(groupId))
+                    return true;
+            }
+            return false;
+        }
+
         public static List<ulong> GetPlayersInGroup(int groupId)
         {
             var result = new List<ulong>();

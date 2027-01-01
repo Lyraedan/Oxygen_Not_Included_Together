@@ -240,7 +240,6 @@ namespace ONI_Together.DebugTools.UnitTests
         {
             System.Type[] types =
             {
-                typeof(StatusItemsSyncer),
                 typeof(PlantSyncer),
                 typeof(PlantPlotSyncer),
                 typeof(BatterySyncer),

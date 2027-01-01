@@ -1,4 +1,5 @@
 ﻿using ONI_Together.DebugTools;
+using ONI_Together.Networking.OxySync.Building;
 using ONI_Together.Networking.Packets.Architecture;
 using Steamworks;
 using System.Collections.Generic;
@@ -163,7 +164,7 @@ namespace ONI_Together.Networking.Packets.Tools.Build
         private GameObject HandleReplacementQueued(BuildingDef def, Vector3 pos, List<Tag> selected_elements)
         {
             GameObject replacementCandidate = def.GetReplacementCandidate(Cell);
-            if (replacementCandidate == null || def.IsReplacementLayerOccupied(Cell))
+            if (replacementCandidate == null || BuildingLifecycleApplier.IsReplacementLayerOccupiedInArea(def, Cell, Orientation))
                 return null;
 
             BuildingComplete component = replacementCandidate.GetComponent<BuildingComplete>();
@@ -214,7 +215,7 @@ namespace ONI_Together.Networking.Packets.Tools.Build
                 return null;
 
             GameObject replacementCandidate = def.GetReplacementCandidate(Cell);
-            if (replacementCandidate == null || def.IsReplacementLayerOccupied(Cell))
+            if (replacementCandidate == null || BuildingLifecycleApplier.IsReplacementLayerOccupiedInArea(def, Cell, Orientation))
                 return null;
 
             BuildingComplete component = replacementCandidate.GetComponent<BuildingComplete>();
