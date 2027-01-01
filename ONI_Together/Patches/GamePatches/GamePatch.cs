@@ -72,8 +72,6 @@ namespace ONI_Together.Patches.GamePatches
         GameClient.ReconnectFromCache();
       }
 
-      Game.Instance.gameObject.AddComponent<LogicPortManager>();
-
       MoveToLocationToolSyncer.RegisterNetId(Game.Instance.gameObject);
       BuildingLifecycleSyncer.RegisterNetId(Game.Instance.gameObject);
 

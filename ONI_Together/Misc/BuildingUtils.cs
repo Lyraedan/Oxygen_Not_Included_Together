@@ -2,11 +2,9 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
-using HarmonyLib;
 using ONI_Together.DebugTools;
 using ONI_Together.Networking.Components;
 using UnityEngine;
-using static LogicGateVisualizer;
 
 namespace ONI_Together.Misc
 {
@@ -464,46 +462,5 @@ namespace ONI_Together.Misc
 
             return cells.ToArray();
         }
-
-        [HarmonyPatch(typeof(LogicPorts), nameof(LogicPorts.OnSpawn))]
-		public class LogicPorts_OnSpawn_Patch
-		{
-			public static void Postfix(LogicPorts __instance) => LogicPortsCmps.Add(__instance);
-		}
-		[HarmonyPatch(typeof(LogicPorts), nameof(LogicPorts.OnCleanUp))]
-		public class LogicPorts_OnCleanUp_Patch
-		{
-			public static void Prefix(LogicPorts __instance) => LogicPortsCmps.Remove(__instance);
-		}
-
-		static readonly global::Components.Cmps<LogicPorts> LogicPortsCmps = new();
-		static readonly HashSet<ILogicUIElement> AllLogicPortCells = [];
-		/// <summary>
-		/// Iterates every ILogicUIElement in uiVisElements and removes any whose
-		/// cell has no Building component on any object layer. Called periodically
-		/// to sweep up orphaned port entries that survive the normal cleanup path.
-		/// </summary>
-		public static void CleanupOrphanedLogicVisElements()
-		{
-			var mgr = Game.Instance.logicCircuitManager;
-			foreach (var portVis in mgr.GetVisElements())
-			{
-				AllLogicPortCells.Add(portVis);
-			}
-			foreach (LogicPorts portsComponent in LogicPortsCmps.Items)
-			{
-				if (portsComponent.IsNullOrDestroyed())
-					continue;
-
-				foreach (var inPort in portsComponent.inputPorts)
-					AllLogicPortCells.Remove(inPort);
-
-				foreach (var inPort in portsComponent.outputPorts)
-					AllLogicPortCells.Remove(inPort);
-			}
-			foreach (var orphan in AllLogicPortCells)
-				mgr.RemoveVisElem(orphan);
-		}
-
     }
 }
