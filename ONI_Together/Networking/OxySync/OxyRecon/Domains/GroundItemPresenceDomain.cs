@@ -64,11 +64,17 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 
 		internal static bool IsGroundItemCandidate(GameObject go)
 		{
+			return IsLooseItem(go) && !IsFalling(go);
+		}
+
+		// On the ground or on its way there.
+		internal static bool IsLooseItem(GameObject go)
+		{
 			if (go == null)
 				return false;
 			if (!go.TryGetComponent<Pickupable>(out var pickupable) || pickupable == null)
 				return false;
-			if (pickupable.wasAbsorbed || IsStoredOrEquipped(go, pickupable) || IsFalling(go))
+			if (pickupable.wasAbsorbed || IsStoredOrEquipped(go, pickupable))
 				return false;
 
 			if (go.TryGetComponent<CreatureBrain>(out _)
@@ -468,7 +474,7 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 			return true;
 		}
 
-		private bool BuildRecord(GameObject go, out GroundItemReconRecord record)
+		internal bool BuildRecord(GameObject go, out GroundItemReconRecord record)
 		{
 			record = default;
 			if (go == null || Grid.WidthInCells <= 0 || Grid.HeightInCells <= 0)

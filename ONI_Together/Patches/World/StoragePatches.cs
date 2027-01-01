@@ -142,6 +142,10 @@ namespace ONI_Together.Patches.World
 						return;
 					}
 
+					// What goes into a chute comes off a rail, so clients have no item to remove (SolidConduitConsumer.ConduitUpdate).
+					if (__instance.GetComponent<SolidConduitDropper>() != null)
+						return;
+
 					var identity = go.GetNetIdentity();
 					var pe = go.GetComponent<PrimaryElement>();
 					int itemNetId = (identity != null) ? identity.NetId : 0;

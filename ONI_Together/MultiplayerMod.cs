@@ -88,6 +88,9 @@ namespace ONI_Together
 				AddPersistentObjectWithComponent<NavigatorReconciliationSyncer>("NavigatorReconciliationSyncer");
         AddPersistentObjectWithComponent<RadiationSyncer>("RadiationSyncer");
 				go.AddComponent<ConduitFlowSyncer>();
+				var railSyncGo = new GameObject("RailSyncer");
+				UnityEngine.Object.DontDestroyOnLoad(railSyncGo);
+				railSyncGo.AddComponent<RailSyncer>();
 				go.AddComponent<AnimSyncCoordinator>();
 				var radboltGo = new GameObject("RadboltSyncer");
 				UnityEngine.Object.DontDestroyOnLoad(radboltGo);
