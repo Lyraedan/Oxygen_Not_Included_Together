@@ -40,9 +40,9 @@ namespace ONI_Together.Networking.Rockets
 
 		public override void OnSpawn()
 		{
-			// SpacecraftManager sits on the clock's object, whose NetId GameTimeSyncer sets in its OnSpawn: that one is
-			// added at GameClock.OnPrefabInit and this one at SpacecraftManager.OnSpawn, so the NetId is there by now.
-			// Both behaviours go under it; their BehaviourIds tell them apart.
+			// SpacecraftManager sits on the same "SaveGame" object as GameClock, Research and
+			// ColonyDiagnosticUtility, so this behaviour shares their root NetId; BehaviourIds tell them apart.
+			NetId = nameof(SaveGame).GetHashCode();
 			base.OnSpawn();
 			SyncInterval = 1f;
 			RocketLog.Info($"starmap sync under NetId {NetId}");

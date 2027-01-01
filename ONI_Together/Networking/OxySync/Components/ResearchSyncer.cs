@@ -35,7 +35,8 @@ namespace ONI_Together.Networking.OxySync.Components
 
         public override void OnSpawn()
         {
-            NetId = nameof(Research).GetHashCode();
+            // Shared with the other syncers on the SaveGame object.
+            NetId = nameof(SaveGame).GetHashCode();
             InterestGroup = -1;
             base.OnSpawn();
 

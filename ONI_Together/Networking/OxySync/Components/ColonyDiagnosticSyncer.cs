@@ -55,7 +55,8 @@ namespace ONI_Together.Networking.OxySync.Components
 		{
 			using var _ = Profiler.Scope();
 
-			NetId = nameof(ColonyDiagnosticUtility).GetHashCode();
+			// Shared with the other syncers on the SaveGame object.
+			NetId = nameof(SaveGame).GetHashCode();
 			InterestGroup = -1;
 			base.OnSpawn();
 
