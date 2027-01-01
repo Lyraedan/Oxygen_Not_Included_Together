@@ -1,4 +1,5 @@
 ﻿using ONI_Together.DebugTools;
+using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.Packets.Architecture;
 using System.Collections.Generic;
 using System.IO;
@@ -98,6 +99,7 @@ namespace ONI_Together.Networking.Packets.World
             // re-spawning it, so destroying it here makes the critter vanish permanently on clients.
             if (isLivingCritter)
             {
+                CarryStorageItemApplier.DetachFromCarrierStorage(pickupable.gameObject);
                 if (storage.TryGetComponent<CreatureDeliveryPoint>(out var deliveryPoint))
                 {
                     pickupable.gameObject.SetActive(true);
@@ -121,6 +123,7 @@ namespace ONI_Together.Networking.Packets.World
             // (SuitLockerEquipPacket), so it has to be there.
             if (storage.GetComponent<SuitLocker>() != null && pickupable.GetComponent<Equippable>() != null)
             {
+                CarryStorageItemApplier.DetachFromCarrierStorage(pickupable.gameObject);
                 storage.Store(pickupable.gameObject, true);
                 return;
             }

@@ -26,6 +26,7 @@ namespace ONI_Together.Patches.Critters
 				__result.AddOrGet<NavigatorSyncer>();
 				__result.AddOrGet<AnimStateSyncer>();
 				__result.AddOrGet<WorkerToolEffectSyncer>();
+				__result.AddOrGet<CarryStorageSyncer>();
 				__result.AddOrGet<CreatureMultiplayerInitializer>();
 			}
 		}

@@ -325,6 +325,8 @@ namespace ONI_Together.Networking.OxySync.Components
 			using var _ = Profiler.Scope();
 			if (_domain == null || go == null)
 				return;
+			if (CarryStorageItemApplier.IsApplying)
+				return;
 			if (!_domain.Register(go))
 				return;
 
@@ -344,7 +346,8 @@ namespace ONI_Together.Networking.OxySync.Components
 			{
 				if (_domain.TryGetItemKey(go, out int key, out bool hasIdentity) && hasIdentity && key != 0)
 				{
-					bool expectedSpawn = _clientLocalSpawnTimes.ContainsKey(key);
+					bool expectedSpawn = _clientLocalSpawnTimes.ContainsKey(key)
+						|| CarryStorageItemApplier.IsExpectedGroundSpawn(key);
 					_clientLocalSpawnTimes[key] = Time.unscaledTime;
 					if (_clientHasManifest && !IsApplyingReconciliation && !expectedSpawn)
 						DebugConsole.LogWarning($"[GroundItemLifecycle] Client spawned local ground item outside reconciliation: NetId={key} prefab='{go.PrefabID().Name}' world={go.GetMyWorldId()} cell={Grid.PosToCell(go)}");
@@ -380,6 +383,8 @@ namespace ONI_Together.Networking.OxySync.Components
 		{
 			using var _ = Profiler.Scope();
 			if (_domain == null || go == null)
+				return;
+			if (CarryStorageItemApplier.IsApplying)
 				return;
 			if (!GroundItemPresenceDomain.IsGroundItem(go))
 			{
@@ -448,7 +453,7 @@ namespace ONI_Together.Networking.OxySync.Components
 				return;
 			if (!GroundItemPresenceDomain.IsGroundItem(go))
 			{
-				// StorageItemPacket / DuplicantCarryItemPacket / storage syncers own the
+				// StorageItemPacket / CarryStorageSyncer / storage syncers own the
 				// visual transition into a container. Presence is updated here, and the
 				// chunk snapshot removes any client ground copy that those paths missed.
 				NotifyItemRemoved(go, broadcastRemoval: false);
@@ -960,6 +965,8 @@ namespace ONI_Together.Networking.OxySync.Components
 		{
 			if (record.NetId == 0 || string.IsNullOrEmpty(record.PrefabTag))
 				return null;
+			if (CarryStorageItemApplier.IsSpawnSuppressed(record.NetId))
+				return null;
 
 			if (_domain.TryFindItemByNetId(record.NetId, out var existing, allowPending: true) && existing != null)
 			{
@@ -976,6 +983,17 @@ namespace ONI_Together.Networking.OxySync.Components
 			if (NetworkIdentityRegistry.TryGet(record.NetId, out var identity) && identity != null && identity.gameObject != null)
 			{
 				var existingGo = identity.gameObject;
+				// The client kept the real item object in a carrier Storage; the host says it is
+				// on the ground now (dropped/emptied), so put the same object back in the world.
+				if (existingGo.TryGetComponent<Pickupable>(out var existingPickupable) && existingPickupable != null
+					&& existingPickupable.storage != null && GroundItemMatches(existingGo, record))
+				{
+					CarryStorageItemApplier.MoveToWorld(existingGo, record.Position);
+					UpdateExistingItem(existingGo, record);
+					if (_domain.Register(existingGo))
+						_domain.UpdateEntryFromRecord(existingGo, record);
+					return existingGo;
+				}
 				if (GroundItemPresenceDomain.IsFalling(existingGo) && GroundItemMatches(existingGo, record))
 				{
 					return TryAdoptStuckFallingItem(record, out var landedGo) ? landedGo : null;

@@ -2,267 +2,194 @@ using HarmonyLib;
 using ONI_Together.DebugTools;
 using ONI_Together.Misc;
 using ONI_Together.Networking;
-using ONI_Together.Networking.Components;
-using ONI_Together.Networking.Packets.DuplicantActions;
+using ONI_Together.Networking.OxySync.Codecs.CarriedItems;
+using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.Packets.World;
 using Shared.Profiling;
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace ONI_Together.Patches.World
 {
 	public static class StoragePatches
 	{
-        // The storage a worker carries pickups in (Pickupable.OnCompleteWork): dupes, rovers, Flydos.
-        private static bool IsCarryStorage(Storage storage)
-        {
-            if (storage.TryGetComponent<MinionBrain>(out _))
-                return true;
-            return IsWorkerStorage(storage);
-        }
+		// Every Storage drop path (Drop, DropAll, DropSome, DropUnless*) funnels through the private
+		// MakeWorldActive, so this catches carrier drops without depending on each caller.
+		[HarmonyPatch(typeof(Storage), "MakeWorldActive")]
+		public static class StorageMakeWorldActivePatch
+		{
+			public static void Postfix(Storage __instance, GameObject go)
+			{
+				using var _ = Profiler.Scope();
+				if (!MultiplayerSession.IsHost || !MultiplayerSession.InActiveSession)
+					return;
+				if (__instance == null || go == null || !CarryStorageHelper.IsCarryStorage(__instance))
+					return;
+				CarryStorageHelper.NotifyDeparted(__instance, go, CarrierItemDepartureReason.Dropped, go.transform.position);
+				CarryStorageHelper.MarkDirty(__instance);
+			}
+		}
 
-        private static bool IsWorkerStorage(Storage storage)
-        {
-            return storage.TryGetComponent<StandardWorker>(out var worker) && worker.GetComponent<Storage>() == storage;
-        }
+		// A direct Remove (including Pickupable.OnCleanUp, which removes before destroying) leaves the
+		// carrier; the client detaches and lets the destruction/transfer/drop path finish.
+		[HarmonyPatch(typeof(Storage), nameof(Storage.Remove))]
+		public static class StorageRemovePatch
+		{
+			public static void Postfix(Storage __instance, GameObject go)
+			{
+				using var _ = Profiler.Scope();
 
-        // A carrier dropped the item: clients put their copy down at the carrier, as on delivery. A client that never
-        // had it (a stack split by Take is stored before it spawns) gets it from the spawn.
-        private static void SendDropped(Storage carrier, GameObject go)
-        {
-            if (go == null || !go.activeInHierarchy || !go.TryGetComponent<Pickupable>(out var pickupable) || pickupable.storage != null)
-                return;
+				if (!MultiplayerSession.IsHost || !MultiplayerSession.InActiveSession) return;
+				if (__instance == null || go == null) return;
+				if (!CarryStorageHelper.IsCarryStorage(__instance)) return;
 
-            var carrierIdentity = carrier.GetNetIdentity();
-            if (carrierIdentity != null && carrierIdentity.NetId != 0 && go.TryGetComponent<NetworkIdentity>(out var item) && item.NetId != 0)
-            {
-                PacketSender.SendToAllClients(new DuplicantCarryItemPacket
-                {
-                    NetId = carrierIdentity.NetId,
-                    PickupableNetId = item.NetId,
-                    IsCarrying = false
-                });
-            }
-        }
+				CarryStorageHelper.NotifyDeparted(__instance, go, CarrierItemDepartureReason.Unknown, go.transform.position);
+				CarryStorageHelper.MarkDirty(__instance);
+			}
+		}
 
-        // Storage.Drop and DropAll skip Storage.Remove, so a carrier's drop needs its own put-down.
-        [HarmonyPatch(typeof(Storage), nameof(Storage.Drop), typeof(GameObject), typeof(bool))]
-        public static class StorageDropPatch
-        {
-            public static void Prefix(Storage __instance, GameObject go, out bool __state)
-            {
-                using var _ = Profiler.Scope();
-                __state = MultiplayerSession.IsHost && MultiplayerSession.InActiveSession && go != null
-                    && SuitLockerEquipPacket.InHostCall == 0 && IsWorkerStorage(__instance) && __instance.items.Contains(go);
-            }
+		public struct StorePopFXState
+		{
+			public bool Show;
+			public bool Delivered;
+			public int PrefabHash;
+			public float Units;
+			public Vector3 Position;
+			public Storage OldCarryStorage;
+			public int OldCarryNetId;
+			public Vector3 OldCarryPosition;
+		}
 
-            public static void Postfix(Storage __instance, GameObject go, bool __state)
-            {
-                if (__state)
-                    SendDropped(__instance, go);
-            }
-        }
+		// Pickupable.OnCleanUp only fires when the object is destroyed. Items that are
+		// reparented into Storage (seeds into planters, eggs into incubators, live
+		// critters, non-stackable items) stay alive and never trigger OnCleanUp, so
+		// clients keep rendering them on the ground.
+		[HarmonyPatch(typeof(Storage), nameof(Storage.Store), new System.Type[] { typeof(GameObject), typeof(bool), typeof(bool), typeof(bool), typeof(bool) })]
+		public static class StorageStorePatch
+		{
+			public static void Prefix(Storage __instance, GameObject go, bool hide_popups, bool is_deserializing, out StorePopFXState __state)
+			{
+				using var _ = Profiler.Scope();
+				__state = default;
 
-        [HarmonyPatch(typeof(Storage), nameof(Storage.DropAll), typeof(Vector3), typeof(bool), typeof(bool), typeof(Vector3), typeof(bool), typeof(List<GameObject>))]
-        public static class StorageDropAllPatch
-        {
-            public static void Prefix(Storage __instance, out List<GameObject> __state)
-            {
-                using var _ = Profiler.Scope();
-                __state = null;
-                if (MultiplayerSession.IsHost && MultiplayerSession.InActiveSession && __instance.items.Count > 0
-                    && SuitLockerEquipPacket.InHostCall == 0 && IsWorkerStorage(__instance))
-                    __state = new List<GameObject>(__instance.items);
-            }
+				if (!MultiplayerSession.IsHost || !MultiplayerSession.InActiveSession)
+					return;
+				if (__instance == null || go == null)
+					return;
 
-            public static void Postfix(Storage __instance, List<GameObject> __state)
-            {
-                if (__state == null)
-                    return;
-                foreach (var go in __state)
-                    if (go != null && !__instance.items.Contains(go))
-                        SendDropped(__instance, go);
-            }
-        }
+				// Capture a transfer out of a carrier before Store mutates Pickupable.storage.
+				if (SuitLockerEquipPacket.InHostCall == 0 && !Networking.Rockets.LanderDeploySyncer.HostDeploying
+					&& go.TryGetComponent<Pickupable>(out var transferPickupable) && transferPickupable != null
+					&& transferPickupable.storage != null && transferPickupable.storage != __instance
+					&& CarryStorageHelper.IsCarryStorage(transferPickupable.storage))
+				{
+					__state.OldCarryStorage = transferPickupable.storage;
+					__state.OldCarryNetId = go.GetExistingNetIdentity()?.NetId ?? 0;
+					__state.OldCarryPosition = go.transform.GetPosition();
+				}
 
-        [HarmonyPatch(typeof(Storage), nameof(Storage.Remove))]
-        public static class StorageRemovePatch
-        {
-            public static void Postfix(Storage __instance, GameObject go)
-            {
-                using var _ = Profiler.Scope();
+				// Capture the popup at the same point vanilla does, before Store moves or absorbs go.
+				if (hide_popups || is_deserializing || PopFXManager.Instance == null)
+					return;
+				if (SuitLockerEquipPacket.InHostCall > 0)
+					return;
+				if (!go.TryGetComponent<PrimaryElement>(out var pe) || pe == null)
+					return;
 
-                if (!MultiplayerSession.IsHost || !MultiplayerSession.InActiveSession) return;
-                if (__instance == null || go == null) return;
+				bool delivered = __instance.fxPrefix == Storage.FXPrefix.Delivered;
+				Vector3 position = (delivered ? __instance.transform.GetPosition() : go.transform.GetPosition())
+					+ __instance.storageFXOffset;
 
-                var storageIdentity = __instance.GetNetIdentity();
-                if (storageIdentity == null || storageIdentity.NetId == 0) return;
-                
-                // If this is a carrier's storage, notify clients to remove the carried item visual.
-                // Storage.Remove has no vanilla popup; storage popups are synced from Store/SpawnStorePopFX.
-                if (IsCarryStorage(__instance))
-                {
-                    var goIdentity = go.GetNetIdentity();
-                    int removedItemNetId = (goIdentity != null) ? goIdentity.NetId : 0;
-                    PacketSender.SendToAllClients(new DuplicantCarryItemPacket
-                    {
-                        NetId = storageIdentity.NetId,
-                        PickupableNetId = removedItemNetId,
-                        IsCarrying = false
-                    });
-                }
-            }
-        }
+				__state.Show = true;
+				__state.Delivered = delivered;
+				__state.PrefabHash = go.PrefabID().GetHashCode();
+				__state.Units = pe.Units;
+				__state.Position = position;
+			}
 
-        // Edible.StopConsuming is called when a dupe finishes eating food.
-        // The food GameObject is destroyed directly, bypassing Storage.Remove,
-        // so we need a separate patch to clean up the carried item proxy.
-        // However, I believe doing it in StartConsuming makes sense since they are removing it from their back
-        [HarmonyPatch(typeof(Edible), nameof(Edible.StartConsuming))]
-        public static class EdibleStopConsumingPatch
-        {
-            public static void Postfix(Edible __instance)
-            {
-                using var _ = Profiler.Scope();
+			public static void Postfix(Storage __instance, GameObject go, bool hide_popups, bool block_events, bool do_disease_transfer, bool is_deserializing, StorePopFXState __state)
+			{
+				using var _ = Profiler.Scope();
+				try
+				{
+					if (__state.Show)
+						ItemPopFXSync.SendStoragePopFX(__state.PrefabHash, __state.Units, __state.Delivered, __state.Position);
 
-                if (!MultiplayerSession.IsHost || !MultiplayerSession.InActiveSession) return;
-                if (__instance == null || __instance.worker == null) return;
+					if (!MultiplayerSession.IsHost || !MultiplayerSession.InActiveSession)
+						return;
+					if (SuitLockerEquipPacket.InHostCall > 0)
+						return; // a suit moving between a locker and a dupe; SuitLockerEquipPacket covers it
 
-                var dupeStorage = __instance.worker.GetComponent<Storage>();
-                if (dupeStorage == null) return;
+					if (__state.OldCarryStorage != null && __state.OldCarryNetId != 0)
+					{
+						CarryStorageHelper.NotifyDeparted(__state.OldCarryStorage, __state.OldCarryNetId,
+							CarrierItemDepartureReason.Transferred, __state.OldCarryPosition);
+						CarryStorageHelper.MarkDirty(__state.OldCarryStorage);
+					}
 
-                var storageIdentity = dupeStorage.GetNetIdentity();
-                if (storageIdentity == null || storageIdentity.NetId == 0) return;
+					if (go == null)
+						return;
+					if (Networking.Rockets.LanderDeploySyncer.HostDeploying)
+						return; // a module's rover moving into its lander; the lander's clients move theirs (LanderDeploySyncer)
 
-                var goIdentity = __instance.gameObject.GetNetIdentity();
-                int consumedItemNetId = (goIdentity != null) ? goIdentity.NetId : 0;
-                PacketSender.SendToAllClients(new DuplicantCarryItemPacket
-                {
-                    NetId = storageIdentity.NetId,
-                    PickupableNetId = consumedItemNetId,
-                    IsCarrying = false
-                });
-            }
-        }
+					var storageIdentity = __instance.GetNetIdentity();
+					if (storageIdentity == null || storageIdentity.NetId == 0)
+						return;
 
-        public struct StorePopFXState
-        {
-            public bool Show;
-            public bool Delivered;
-            public int PrefabHash;
-            public float Units;
-            public Vector3 Position;
-        }
+					if (CarryStorageHelper.IsCarryStorage(__instance))
+					{
+						// Content is mirrored through CarryStorageSyncer; popup FX above is already synced.
+						CarryStorageHelper.MarkDirty(__instance);
+						return;
+					}
 
-        // Pickupable.OnCleanUp only fires when the object is destroyed. Items that are
-        // reparented into Storage (seeds into planters, eggs into incubators, live
-        // critters, non-stackable items) stay alive and never trigger OnCleanUp, so
-        // clients keep rendering them on the ground.
-        [HarmonyPatch(typeof(Storage), nameof(Storage.Store), new System.Type[] { typeof(GameObject), typeof(bool), typeof(bool), typeof(bool), typeof(bool) })]
-        public static class StorageStorePatch
-        {
-            public static void Prefix(Storage __instance, GameObject go, bool hide_popups, bool is_deserializing, out StorePopFXState __state)
-            {
-                using var _ = Profiler.Scope();
-                __state = default;
+					var identity = go.GetNetIdentity();
+					var pe = go.GetComponent<PrimaryElement>();
+					int itemNetId = (identity != null) ? identity.NetId : 0;
 
-                // Capture the popup at the same point vanilla does, before Store moves or absorbs go.
-                if (!MultiplayerSession.IsHost || !MultiplayerSession.InActiveSession)
-                    return;
-                if (hide_popups || is_deserializing || __instance == null || go == null)
-                    return;
-                if (SuitLockerEquipPacket.InHostCall > 0)
-                    return;
-                if (PopFXManager.Instance == null)
-                    return;
-                if (!go.TryGetComponent<PrimaryElement>(out var pe) || pe == null)
-                    return;
+					PacketSender.SendToAllClients(new StorageItemPacket
+					{
+						NetId = itemNetId,
+						StorageNetId = storageIdentity.NetId,
+						DoDiseaseTransfer = do_disease_transfer,
+						FxPrefix = Storage.FXPrefix.Delivered,
+						ConsumedPrefabHash = go.PrefabID().GetHashCode(),
+						ConsumedAmount = pe?.Mass ?? 0
+					});
+				}
+				catch (System.Exception ex)
+				{
+					DebugConsole.LogError($"[StorageStorePatch] Exception: {ex}");
+				}
+			}
+		}
 
-                bool delivered = __instance.fxPrefix == Storage.FXPrefix.Delivered;
-                Vector3 position = (delivered ? __instance.transform.GetPosition() : go.transform.GetPosition())
-                    + __instance.storageFXOffset;
+		// SpawnStorePopFX is private in Storage; nameof cannot reference it from outside.
+		[HarmonyPatch(typeof(Storage), "SpawnStorePopFX")]
+		public static class StorageSpawnStorePopFXPatch
+		{
+			public static void Postfix(Storage __instance, GameObject go, float units)
+			{
+				using var _ = Profiler.Scope();
+				if (__instance == null || go == null)
+					return;
+				ItemPopFXSync.SendStoragePopFX(__instance, go, units);
+			}
+		}
 
-                __state.Show = true;
-                __state.Delivered = delivered;
-                __state.PrefabHash = go.PrefabID().GetHashCode();
-                __state.Units = pe.Units;
-                __state.Position = position;
-            }
-
-            public static void Postfix(Storage __instance, GameObject go, bool hide_popups, bool block_events, bool do_disease_transfer, bool is_deserializing, StorePopFXState __state)
-            {
-                using var _ = Profiler.Scope();
-                try
-                {
-                    if (__state.Show)
-                        ItemPopFXSync.SendStoragePopFX(__state.PrefabHash, __state.Units, __state.Delivered, __state.Position);
-
-                    if (!MultiplayerSession.IsHost || !MultiplayerSession.InActiveSession)
-                        return;
-                    if (go == null)
-                        return;
-                    if (SuitLockerEquipPacket.InHostCall > 0)
-                        return; // a suit moving between a locker and a dupe; SuitLockerEquipPacket covers it
-                    if (Networking.Rockets.LanderDeploySyncer.HostDeploying)
-                        return; // a module's rover moving into its lander; the lander's clients move theirs (LanderDeploySyncer)
-
-                    var storageIdentity = __instance.GetNetIdentity();
-                    if (storageIdentity == null || storageIdentity.NetId == 0)
-                        return;
-
-                    var identity = go.GetNetIdentity();
-                    var pe = go.GetComponent<PrimaryElement>();
-                    int itemNetId = (identity != null) ? identity.NetId : 0;
-                    
-                    // If this is a carrier's storage, notify clients to show the item on their back
-                    // Works even for container-origin items that may lack a NetworkIdentity
-                    if (IsCarryStorage(__instance))
-                    {
-                        var itemAnimCtrl = go.GetComponentInChildren<KBatchedAnimController>();
-                        var animFile = itemAnimCtrl?.AnimFiles?[0]?.name;
-                        if (animFile != null)
-                        {
-                            PacketSender.SendToAllClients(new DuplicantCarryItemPacket
-                            {
-                                NetId = storageIdentity.NetId,
-                                PickupableNetId = itemNetId,
-                                AnimFileName = animFile,
-                                ItemPrefabHash = go.PrefabID().GetHashCode(),
-                                IsCarrying = true
-                            });
-                        }
-                    }
-                    else
-                    {
-                        PacketSender.SendToAllClients(new StorageItemPacket
-                        {
-                            NetId = itemNetId,
-                            StorageNetId = storageIdentity.NetId,
-                            DoDiseaseTransfer = do_disease_transfer,
-                            FxPrefix = Storage.FXPrefix.Delivered,
-                            ConsumedPrefabHash = go.PrefabID().GetHashCode(),
-                            ConsumedAmount = pe?.Mass ?? 0
-                        });
-                    }
-                }
-                catch (System.Exception ex)
-                {
-                    DebugConsole.LogError($"[StorageStorePatch] Exception: {ex}");
-                }
-            }
-        }
-
-        // SpawnStorePopFX is private in Storage; nameof cannot reference it from outside.
-        [HarmonyPatch(typeof(Storage), "SpawnStorePopFX")]
-        public static class StorageSpawnStorePopFXPatch
-        {
-            public static void Postfix(Storage __instance, GameObject go, float units)
-            {
-                using var _ = Profiler.Scope();
-                if (__instance == null || go == null)
-                    return;
-                ItemPopFXSync.SendStoragePopFX(__instance, go, units);
-            }
-        }
-    }
+		// Attach the carrier storage mirror to carriers not created through the prefab patches.
+		[HarmonyPatch(typeof(Storage), nameof(Storage.OnSpawn))]
+		public static class StorageCarrySpawnPatch
+		{
+			public static void Postfix(Storage __instance)
+			{
+				using var scope = Profiler.Scope();
+				if (__instance == null || __instance.gameObject == null)
+					return;
+				if (!CarryStorageHelper.IsCarryStorage(__instance))
+					return;
+				if (!__instance.TryGetComponent<CarryStorageSyncer>(out var existing))
+					__instance.gameObject.AddOrGet<CarryStorageSyncer>();
+			}
+		}
+	}
 }
