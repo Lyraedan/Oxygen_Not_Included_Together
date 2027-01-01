@@ -32,6 +32,31 @@ namespace ONI_Together.DebugTools.UnitTests
 			return UnitTestResult.Pass("VitalStatsSyncer uses separate unreliable continuous and reliable discrete lanes");
 		}
 
+		[UnitTest(name: "Vital sync: critter attributes are included in the attribute table", category: "OxySync")]
+		public static UnitTestResult CritterAttributesIndexed()
+		{
+			var ensure = typeof(VitalStatsSyncer).GetMethod("EnsureAttributeTable", BindingFlags.NonPublic | BindingFlags.Static);
+			var field = typeof(VitalStatsSyncer).GetField("_attributeTable", BindingFlags.NonPublic | BindingFlags.Static);
+			if (ensure == null || field == null)
+				return UnitTestResult.Fail("VitalStatsSyncer attribute table is missing");
+			ensure.Invoke(null, null);
+			if (field.GetValue(null) is not System.Collections.IEnumerable table)
+				return UnitTestResult.Fail("Attribute table was not initialized");
+
+			bool foundHappiness = false;
+			foreach (var item in table)
+			{
+				if (item is Klei.AI.Attribute attribute && attribute.Id == "Happiness")
+				{
+					foundHappiness = true;
+					break;
+				}
+			}
+			if (!foundHappiness)
+				return UnitTestResult.Fail("Critter Happiness attribute is not in the sync index");
+			return UnitTestResult.Pass("Critter attributes are part of the VitalStatsSyncer sync index");
+		}
+
 		[UnitTest(name: "Vital sync: client health damage is blocked for synced entities", category: "OxySync")]
 		public static UnitTestResult ClientHealthDamageGate()
 		{

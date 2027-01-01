@@ -12,6 +12,7 @@ using Shared.OxySync;
 using Shared.OxySync.Attributes;
 using Shared.Profiling;
 using UnityEngine;
+using AIAttribute = Klei.AI.Attribute;
 
 namespace ONI_Together.Networking.OxySync.Components
 {
@@ -20,10 +21,11 @@ namespace ONI_Together.Networking.OxySync.Components
     [SyncPriority(200)]
     public class VitalStatsSyncer : NetworkBehaviour, IIntervalTickable
     {
-        private const byte ContinuousVersion = 2;
+        private const byte ContinuousVersion = 3;
         private const byte StateVersion = 1;
 
         private const int MaxAmounts = 128;
+        private const int MaxAttributes = 160;
         private const int MaxSicknesses = 16;
 
         private const byte FlagDead = 1 << 0;
@@ -37,6 +39,8 @@ namespace ONI_Together.Networking.OxySync.Components
 
         private static List<string> _amountIds;
         private static Dictionary<string, ushort> _amountIndexById;
+        private static List<AIAttribute> _attributeTable;
+        private static Dictionary<string, ushort> _attributeIndexById;
 
         // Client-side patches check this to allow sync writes through SetValue / Sicknesses.
         public static bool IsApplyingVitals { get; private set; }
@@ -56,6 +60,8 @@ namespace ONI_Together.Networking.OxySync.Components
         private Amounts _amounts;
         private Sicknesses _sicknesses;
         private List<(AmountInstance instance, ushort index)> _syncedAmounts;
+        private readonly List<(AttributeInstance instance, ushort index)> _syncedAttributeScratch = new();
+        private readonly Dictionary<int, AttributeModifier> _attributeSyncModifiers = new();
 
         private PlayerJoinReconciler _joinReconciler;
         private bool _publishedInitial;
@@ -65,6 +71,7 @@ namespace ONI_Together.Networking.OxySync.Components
         private byte[] _lastStateBlob = Array.Empty<byte>();
 
         private readonly List<(string id, float value)> _authoritativeAmounts = new List<(string, float)>();
+        private readonly List<(int index, float value)> _authoritativeAttributes = new List<(int, float)>();
         private float _authoritativeTemperature;
         private bool _hasOxygenData;
         private bool _authoritativeHasOxygen;
@@ -194,6 +201,37 @@ namespace ONI_Together.Networking.OxySync.Components
             }
         }
 
+        private static void EnsureAttributeTable()
+        {
+            if (_attributeTable != null)
+                return;
+
+            _attributeTable = new List<AIAttribute>();
+            _attributeIndexById = new Dictionary<string, ushort>();
+            AddAttributeResources(Db.Get().Attributes.resources);
+            AddAttributeResources(Db.Get().CritterAttributes.resources);
+            AddAttributeResources(Db.Get().BuildingAttributes.resources);
+            AddAttributeResources(Db.Get().PlantAttributes.resources);
+        }
+
+        private static void AddAttributeResources(List<AIAttribute> resources)
+        {
+            if (resources == null)
+                return;
+            for (int i = 0; i < resources.Count; i++)
+            {
+                var attribute = resources[i];
+                if (attribute == null || string.IsNullOrEmpty(attribute.Id))
+                    continue;
+                if (_attributeIndexById.ContainsKey(attribute.Id))
+                    continue;
+                if (_attributeTable.Count >= MaxAttributes)
+                    break;
+                _attributeIndexById[attribute.Id] = (ushort)_attributeTable.Count;
+                _attributeTable.Add(attribute);
+            }
+        }
+
         private void CacheSyncedAmounts()
         {
             EnsureAmountTable();
@@ -277,6 +315,30 @@ namespace ONI_Together.Networking.OxySync.Components
 
                 writer.Write(entry.index);
                 writer.Write(entry.instance.value);
+            }
+
+            EnsureAttributeTable();
+            _syncedAttributeScratch.Clear();
+            var attributes = gameObject.GetAttributes();
+            if (attributes != null)
+            {
+                for (int i = 0; i < attributes.AttributeTable.Count; i++)
+                {
+                    var instance = attributes.AttributeTable[i];
+                    if (instance?.Attribute == null)
+                        continue;
+                    if (_attributeIndexById.TryGetValue(instance.Attribute.Id, out ushort attrIndex))
+                        _syncedAttributeScratch.Add((instance, attrIndex));
+                }
+            }
+
+            int attrCount = Mathf.Min(_syncedAttributeScratch.Count, MaxAttributes);
+            writer.Write((ushort)attrCount);
+            for (int i = 0; i < attrCount; i++)
+            {
+                var entry = _syncedAttributeScratch[i];
+                writer.Write(entry.index);
+                writer.Write(entry.instance != null ? entry.instance.GetTotalDisplayValue() : 0f);
             }
 
             writer.Write(_element != null ? _element.Temperature : 0f);
@@ -427,6 +489,19 @@ namespace ONI_Together.Networking.OxySync.Components
                 entries.Add((index, value));
             }
 
+            int attrCount = reader.ReadUInt16();
+            if (attrCount > MaxAttributes)
+                return;
+            var attrEntries = new List<(ushort index, float value)>(attrCount);
+            for (int i = 0; i < attrCount; i++)
+            {
+                ushort index = reader.ReadUInt16();
+                float value = reader.ReadSingle();
+                if (float.IsNaN(value) || float.IsInfinity(value))
+                    continue;
+                attrEntries.Add((index, value));
+            }
+
             float temperature = reader.ReadSingle();
             if (float.IsNaN(temperature) || float.IsInfinity(temperature))
                 temperature = 0f;
@@ -440,9 +515,11 @@ namespace ONI_Together.Networking.OxySync.Components
                 co2Rate = 0f;
 
             EnsureAmountTable();
+            EnsureAttributeTable();
             var amounts = _amounts ?? gameObject.GetAmounts();
             if (amounts == null)
                 return;
+            var attributes = gameObject.GetAttributes();
 
             bool previous = IsApplyingVitals;
             IsApplyingVitals = true;
@@ -463,6 +540,19 @@ namespace ONI_Together.Networking.OxySync.Components
                     instance.SetValue(entry.value);
                 }
 
+                _authoritativeAttributes.Clear();
+                for (int i = 0; i < attrEntries.Count; i++)
+                {
+                    var entry = attrEntries[i];
+                    if (entry.index >= _attributeTable.Count)
+                        continue;
+                    _authoritativeAttributes.Add((entry.index, entry.value));
+                    var attribute = _attributeTable[entry.index];
+                    var instance = attributes.Get(attribute.Id) ?? attributes.Add(attribute);
+                    if (instance != null)
+                        ApplyAttributeValue(entry.index, instance, entry.value);
+                }
+
                 var element = _element ?? GetComponent<PrimaryElement>();
                 if (element != null && temperature > 0f)
                 {
@@ -480,6 +570,21 @@ namespace ONI_Together.Networking.OxySync.Components
             {
                 IsApplyingVitals = previous;
             }
+        }
+
+        private void ApplyAttributeValue(int index, AttributeInstance instance, float targetDisplayValue)
+        {
+            if (!_attributeSyncModifiers.TryGetValue(index, out var modifier))
+            {
+                modifier = new AttributeModifier(instance.Id, 0f, ONI_Together.STRINGS.UI.MP_OVERLAY.SYNCED_ATTRIBUTE, is_multiplier: false, uiOnly: false, is_readonly: false);
+                _attributeSyncModifiers[index] = modifier;
+                instance.Add(modifier);
+            }
+
+            modifier.SetValue(0f);
+            float baseline = instance.GetTotalDisplayValue();
+            modifier.SetValue(targetDisplayValue - baseline);
+            instance.OnDirty?.Invoke();
         }
 
         private void ApplyBreathingState()
@@ -742,6 +847,22 @@ namespace ONI_Together.Networking.OxySync.Components
                     var element = _element ?? GetComponent<PrimaryElement>();
                     if (element != null && Mathf.Abs(element.Temperature - _authoritativeTemperature) > 0.01f)
                         element.Temperature = _authoritativeTemperature;
+                }
+
+                var attributes = gameObject.GetAttributes();
+                if (attributes != null && _authoritativeAttributes.Count > 0)
+                {
+                    for (int i = 0; i < _authoritativeAttributes.Count; i++)
+                    {
+                        var entry = _authoritativeAttributes[i];
+                        if (entry.index >= _attributeTable.Count)
+                            continue;
+                        var attribute = _attributeTable[entry.index];
+                        var instance = attributes.Get(attribute.Id) ?? attributes.Add(attribute);
+                        if (instance != null
+                            && Mathf.Abs(instance.GetTotalDisplayValue() - entry.value) > 0.0001f)
+                            ApplyAttributeValue(entry.index, instance, entry.value);
+                    }
                 }
 
                 if (_hasState)
