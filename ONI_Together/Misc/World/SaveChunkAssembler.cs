@@ -93,6 +93,14 @@ namespace ONI_Together.Misc.World
 
 			if (!InProgress.TryGetValue(chunk.FileName, out var save))
 			{
+				// A new download always starts at offset 0. A late resend arriving after
+				// completion must not create a new partial transfer and flip isDownloading back on.
+				if (chunk.Offset != 0)
+				{
+					DebugConsole.LogWarning($"[ChunkAssembler] Ignoring stray chunk at offset {chunk.Offset} for '{chunk.FileName}' - no active download");
+					return;
+				}
+
 				// Determine chunk size from first received chunk
 				int chunkSize = chunk.Chunk.Length;
 				save = new InProgressSave(chunk.TotalSize, chunkSize);

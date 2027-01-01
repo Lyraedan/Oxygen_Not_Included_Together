@@ -49,12 +49,34 @@ namespace ONI_Together.Networking
             }
         }
 
+        private const double LOST_CHUNK_TIMEOUT_SECONDS = 20.0;
+        private const int LOST_CHUNK_SCAN_AHEAD = 16;
+
         private static readonly Dictionary<string, ClientTransfer> ActiveTransfers = new Dictionary<string, ClientTransfer>();
         private static readonly ConcurrentDictionary<ulong, byte> TransferringClients = new ConcurrentDictionary<ulong, byte>();
 
         public static bool HasActiveTransfers => !TransferringClients.IsEmpty;
 
         public static bool IsTransferActive(ulong clientID) => TransferringClients.ContainsKey(clientID);
+
+        public static bool HasTransfer(ulong clientID, string transferId)
+        {
+            return ActiveTransfers.ContainsKey(GetTransferKey(clientID, transferId));
+        }
+
+        public static int GetUnackedChunkCount(ulong clientID, string transferId)
+        {
+            if (!ActiveTransfers.TryGetValue(GetTransferKey(clientID, transferId), out var transfer))
+                return 0;
+
+            int count = 0;
+            for (int i = 0; i < transfer.TotalChunks; i++)
+            {
+                if (transfer.ChunkSent[i] && !transfer.ChunkAcked[i])
+                    count++;
+            }
+            return count;
+        }
 
         public static bool IsAllowedDuringTransfer(IPacket packet)
         {
@@ -198,11 +220,13 @@ namespace ONI_Together.Networking
 
             foreach (var transfer in ActiveTransfers.Values.ToArray())
             {
-                // Check chunks that were sent but haven't received ACK for more than 5 seconds
-                for (int i = 0; i <= Math.Min(transfer.HighestAckReceived + 10, transfer.TotalChunks - 1); i++) // Only check window near last ACK
+                // Only flag chunks well beyond the transport queue window as lost. Reliable
+                // transports will deliver queued chunks; a short timeout just creates duplicate
+                // resends while the save is still draining through the send buffer.
+                for (int i = 0; i <= Math.Min(transfer.HighestAckReceived + LOST_CHUNK_SCAN_AHEAD, transfer.TotalChunks - 1); i++)
                 {
                     if (transfer.ChunkSent[i] && !transfer.ChunkAcked[i] &&
-                        (now - transfer.ChunkSentTime[i]).TotalSeconds > 5.0)
+                        (now - transfer.ChunkSentTime[i]).TotalSeconds > LOST_CHUNK_TIMEOUT_SECONDS)
                     {
                         DebugConsole.LogWarning($"[TransferManager] Chunk {i} lost for {transfer.ClientID} - resending specific chunk");
                         ResendSpecificChunk(transfer, i);
