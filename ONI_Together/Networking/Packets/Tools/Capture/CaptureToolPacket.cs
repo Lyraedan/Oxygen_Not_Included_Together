@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using HarmonyLib;
 using ONI_Together.DebugTools;
 using ONI_Together.Networking.Packets.Architecture;
@@ -10,6 +10,7 @@ namespace ONI_Together.Networking.Packets.Tools.Capture;
 
 public class CaptureToolPacket : IPacket
 {
+    public static bool ProcessingIncoming;
     private ulong        SenderId = MultiplayerSession.LocalUserID;
     private Vector2         Min;
     private Vector2         Max;
@@ -54,6 +55,9 @@ public class CaptureToolPacket : IPacket
     public void OnDispatched()
     {
         using var _ = Profiler.Scope();
+        ProcessingIncoming = true;
+        try
+        {
 
         var priorityScreen = ToolMenu.Instance?.PriorityScreen;
         if (priorityScreen == null)
@@ -74,6 +78,11 @@ public class CaptureToolPacket : IPacket
         finally
         {
             lastSelectedPriority.SetValue(prioritySetting);
+        }
+        }
+        finally
+        {
+            ProcessingIncoming = false;
         }
     }
 }

@@ -346,7 +346,7 @@ namespace ONI_Together.Networking.Orders
 		public static bool TryGetLiveColor(ulong playerId, out Color color)
 		{
 			color = Color.white;
-			if (playerId == 0 || !MultiplayerSession.InActiveSession)
+			if (playerId == 0)
 				return false;
 
 			if (playerId == MultiplayerSession.LocalUserID && CursorManager.Instance != null)
@@ -354,6 +354,9 @@ namespace ONI_Together.Networking.Orders
 				color = SanitizeColor(CursorManager.Instance.color);
 				return true;
 			}
+
+			if (!MultiplayerSession.InActiveSession)
+				return false;
 
 			if (MultiplayerSession.TryGetPlayerColor(playerId, out color))
 			{

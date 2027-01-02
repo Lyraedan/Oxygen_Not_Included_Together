@@ -2,6 +2,7 @@ using Database;
 using Klei.AI;
 using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.Packets.World;
+using ONI_Together.Networking.Orders;
 using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
@@ -64,6 +65,8 @@ namespace ONI_Together.Networking.Components
                 if (statusItem.showInHoverCardOnly)
                     flags |= StatusItemEntry.FlagShowInHoverCardOnly;
 
+                PlanningStatusOwners.TryGetSavedEntry(group.gameObject, statusItem.Id, out ulong ownerId, out Color ownerColor);
+
                 result.Add(new StatusItemEntry
                 {
                     ItemId = TruncateUtf8(statusItem.Id, MaxItemIdBytes),
@@ -76,6 +79,9 @@ namespace ONI_Together.Networking.Components
                     RenderOverlayHash = statusItem.render_overlay.hash,
                     StatusOverlays = statusItem.status_overlays,
                     IconName = TruncateUtf8(statusItem.iconName, MaxIconNameBytes),
+                    HasOwner = ownerId != 0,
+                    OwnerId = ownerId,
+                    OwnerColor = ownerColor,
                 });
                 if (result.Count >= StatusItemsPacket.MaxEntries)
                     break;
@@ -118,7 +124,10 @@ namespace ONI_Together.Networking.Components
                     || a[i].Flags != b[i].Flags
                     || a[i].RenderOverlayHash != b[i].RenderOverlayHash
                     || a[i].StatusOverlays != b[i].StatusOverlays
-                    || a[i].IconName != b[i].IconName)
+                    || a[i].IconName != b[i].IconName
+                    || a[i].HasOwner != b[i].HasOwner
+                    || a[i].OwnerId != b[i].OwnerId
+                    || a[i].OwnerColor != b[i].OwnerColor)
                     return false;
             }
             return true;
@@ -186,6 +195,15 @@ namespace ONI_Together.Networking.Components
             {
                 if (!reused[i])
                     group.RemoveStatusItem(existing[i].id, immediate: true);
+            }
+
+            if (entries != null)
+            {
+                for (int i = 0; i < entries.Count; i++)
+                {
+                    var entry = entries[i];
+                    PlanningStatusOwners.ApplyAuthoritative(selectable.gameObject, entry.ItemId, entry.HasOwner, entry.OwnerId, entry.OwnerColor);
+                }
             }
         }
 

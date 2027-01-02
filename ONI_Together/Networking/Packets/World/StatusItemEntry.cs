@@ -1,5 +1,6 @@
 using Shared.Profiling;
 using System.IO;
+using UnityEngine;
 
 namespace ONI_Together.Networking.Packets.World
 {
@@ -19,6 +20,9 @@ namespace ONI_Together.Networking.Packets.World
         public int RenderOverlayHash;
         public int StatusOverlays;
         public string IconName;
+        public bool HasOwner;
+        public ulong OwnerId;
+        public Color OwnerColor;
 
         public void Serialize(BinaryWriter writer)
         {
@@ -44,6 +48,12 @@ namespace ONI_Together.Networking.Packets.World
             writer.Write(RenderOverlayHash);
             writer.Write(StatusOverlays);
             writer.Write(IconName ?? string.Empty);
+            writer.Write(HasOwner);
+            writer.Write(OwnerId);
+            writer.Write(OwnerColor.r);
+            writer.Write(OwnerColor.g);
+            writer.Write(OwnerColor.b);
+            writer.Write(OwnerColor.a);
         }
 
         public static StatusItemEntry Read(BinaryReader reader)
@@ -60,6 +70,9 @@ namespace ONI_Together.Networking.Packets.World
                 RenderOverlayHash = reader.ReadInt32(),
                 StatusOverlays = reader.ReadInt32(),
                 IconName = reader.ReadString(),
+                HasOwner = reader.ReadBoolean(),
+                OwnerId = reader.ReadUInt64(),
+                OwnerColor = new Color(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle()),
             };
         }
 
@@ -70,7 +83,8 @@ namespace ONI_Together.Networking.Packets.World
                 + StringSize(DisplayName)
                 + StringSize(Tooltip)
                 + 1 + 1 + 2 + 4 + 4
-                + StringSize(IconName);
+                + StringSize(IconName)
+                + 1 + 8 + 16;
         }
 
         private static int StringSize(string value)
