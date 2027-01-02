@@ -28,16 +28,10 @@ namespace ONI_Together.DebugTools.UnitTests
 				Orientation = (int)Orientation.R90,
 				FacadeId = "DEFAULT_FACADE",
 				MaterialTags = new List<string> { "SandStone" },
-				HasPriority = true,
-				PriorityClass = 2,
-				PriorityValue = 5,
 				IsReplacement = false,
 				Temperature = 300f,
 				WorkTimeRemaining = 4.5f,
 				WorkTimeTotal = 10f,
-				HasOwner = true,
-				OwnerId = 76561198000000001UL,
-				OwnerColor = new Color(0.2f, 0.4f, 0.6f, 1f),
 			});
 			snapshot.Records.Add(new BuildingLifecycleRecord
 			{
@@ -48,11 +42,9 @@ namespace ONI_Together.DebugTools.UnitTests
 				PrefabId = "ManualGenerator",
 				Orientation = (int)Orientation.Neutral,
 				MaterialTags = new List<string> { "Copper", "SandStone" },
-				HasPriority = false,
 				Temperature = 293.15f,
 				UtilityConnections = 5,
 				CreationTime = 12f,
-				IsMarkedForDeconstruction = true,
 				AllowDeconstruction = false,
 			});
 
@@ -67,17 +59,14 @@ namespace ONI_Together.DebugTools.UnitTests
 				|| under.Phase == BuildingLifecyclePhase.Complete
 				|| under.Orientation != (int)Orientation.R90
 				|| under.MaterialTags.Count != 1 || under.MaterialTags[0] != "SandStone"
-				|| under.WorkTimeRemaining != 4.5f || under.WorkTimeTotal != 10f
-				|| !under.HasPriority || under.PriorityClass != 2 || under.PriorityValue != 5
-				|| !under.HasOwner || under.OwnerId != 76561198000000001UL
-				|| under.OwnerColor != new Color(0.2f, 0.4f, 0.6f, 1f))
+				|| under.WorkTimeRemaining != 4.5f || under.WorkTimeTotal != 10f)
 				return UnitTestResult.Fail("Under-construction record fields changed");
 
 			var complete = decoded.Records[1];
 			if (complete.PrefabId != "ManualGenerator" || complete.Phase != BuildingLifecyclePhase.Complete
 				|| complete.WorkTimeRemaining != 0f
 				|| complete.UtilityConnections != 5 || complete.CreationTime != 12f
-				|| !complete.IsMarkedForDeconstruction || complete.AllowDeconstruction)
+				|| complete.AllowDeconstruction)
 				return UnitTestResult.Fail("Complete record fields changed");
 
 			return UnitTestResult.Pass("Building lifecycle snapshot round-trips");
@@ -111,7 +100,7 @@ namespace ONI_Together.DebugTools.UnitTests
 				Phase = BuildingLifecyclePhase.Complete,
 				PrefabId = "Door",
 				Temperature = 295f,
-				IsMarkedForDeconstruction = true,
+				AllowDeconstruction = false,
 			}));
 			delta.Ops.Add(BuildingLifecycleOp.Remove(new BuildingLifecycleKey(0, 6, 1)));
 
@@ -121,7 +110,7 @@ namespace ONI_Together.DebugTools.UnitTests
 			if (decoded.Revision != 9 || decoded.Ops.Count != 2)
 				return UnitTestResult.Fail("Delta revision/op count mismatch");
 			if (decoded.Ops[0].Kind != BuildingLifecycleOpKind.Upsert || decoded.Ops[0].Record.PrefabId != "Door"
-				|| !decoded.Ops[0].Record.IsMarkedForDeconstruction)
+				|| decoded.Ops[0].Record.AllowDeconstruction)
 				return UnitTestResult.Fail("Upsert op fields changed");
 			if (decoded.Ops[1].Kind != BuildingLifecycleOpKind.Remove
 				|| decoded.Ops[1].Record.Cell != 6 || decoded.Ops[1].Record.Layer != 1)
@@ -151,9 +140,7 @@ namespace ONI_Together.DebugTools.UnitTests
 					Layer = 2,
 					Phase = BuildingLifecyclePhase.UnderConstruction,
 					PrefabId = "Ladder",
-					HasPriority = true,
-					PriorityClass = 2,
-					PriorityValue = 5,
+					AllowDeconstruction = false,
 				},
 			};
 			byte[] blob = BuildingLifecycleRecordListCodec.Instance.Encode(records);
@@ -161,7 +148,7 @@ namespace ONI_Together.DebugTools.UnitTests
 				return UnitTestResult.Fail("Building record list codec failed to decode");
 			if (copy.Count != 2 || copy[0].PrefabId != "Tile" || copy[0].Cell != 1234
 				|| copy[1].PrefabId != "Ladder" || copy[1].Phase != BuildingLifecyclePhase.UnderConstruction
-				|| !copy[1].HasPriority || copy[1].PriorityValue != 5)
+				|| copy[1].AllowDeconstruction)
 				return UnitTestResult.Fail("Building record list codec roundtrip changed data");
 			return UnitTestResult.Pass("Building record list codec roundtrips");
 		}
@@ -197,13 +184,13 @@ namespace ONI_Together.DebugTools.UnitTests
 				new BuildingLifecycleRecord { WorldId = 0, Cell = 1, Layer = 1, PrefabId = "Keep", Phase = BuildingLifecyclePhase.Complete },
 				new BuildingLifecycleRecord { WorldId = 0, Cell = 2, Layer = 1, PrefabId = "Phantom", Phase = BuildingLifecyclePhase.Complete },
 				new BuildingLifecycleRecord { WorldId = 0, Cell = 3, Layer = 1, PrefabId = "Old", Phase = BuildingLifecyclePhase.Complete },
-				new BuildingLifecycleRecord { WorldId = 0, Cell = 4, Layer = 1, PrefabId = "Mark", Phase = BuildingLifecyclePhase.Complete, IsMarkedForDeconstruction = false },
+				new BuildingLifecycleRecord { WorldId = 0, Cell = 4, Layer = 1, PrefabId = "Mark", Phase = BuildingLifecyclePhase.Complete, AllowDeconstruction = true },
 			};
 			var authoritative = new List<BuildingLifecycleRecord>
 			{
 				new BuildingLifecycleRecord { WorldId = 0, Cell = 1, Layer = 1, PrefabId = "Keep", Phase = BuildingLifecyclePhase.Complete },
 				new BuildingLifecycleRecord { WorldId = 0, Cell = 3, Layer = 1, PrefabId = "New", Phase = BuildingLifecyclePhase.Complete },
-				new BuildingLifecycleRecord { WorldId = 0, Cell = 4, Layer = 1, PrefabId = "Mark", Phase = BuildingLifecyclePhase.Complete, IsMarkedForDeconstruction = true },
+				new BuildingLifecycleRecord { WorldId = 0, Cell = 4, Layer = 1, PrefabId = "Mark", Phase = BuildingLifecyclePhase.Complete, AllowDeconstruction = false },
 				new BuildingLifecycleRecord { WorldId = 0, Cell = 5, Layer = 1, PrefabId = "Missing", Phase = BuildingLifecyclePhase.UnderConstruction },
 			};
 
@@ -215,7 +202,7 @@ namespace ONI_Together.DebugTools.UnitTests
 			if (plan.Spawn.Count != 1 || plan.Spawn[0].PrefabId != "Missing")
 				return UnitTestResult.Fail("Missing building was not classified");
 			if (plan.Update.Count != 1 || plan.Update[0].Cell != 4)
-				return UnitTestResult.Fail("Deconstruction mark update was not classified");
+				return UnitTestResult.Fail("Deconstruction permission update was not classified");
 
 			var previous = new BuildingLifecycleRecord { WorldId = 0, Cell = 9, Layer = 1, PrefabId = "Keep", Temperature = 300f, WorkTimeRemaining = 5f };
 			var current = new BuildingLifecycleRecord { WorldId = 0, Cell = 9, Layer = 1, PrefabId = "Keep", Temperature = 320f, WorkTimeRemaining = 2f };
@@ -233,23 +220,13 @@ namespace ONI_Together.DebugTools.UnitTests
 			var implicitDefault = new BuildingLifecycleRecord { WorldId = 0, Cell = 10, Layer = 1, PrefabId = "Tile", FacadeId = "" };
 			if (BuildingLifecycleReconciler.NeedsMetadataUpdate(implicitDefault, defaultFacade))
 				return UnitTestResult.Fail("Empty and DEFAULT_FACADE should be equivalent");
-			var unowned = new BuildingLifecycleRecord { WorldId = 0, Cell = 11, Layer = 1, PrefabId = "Ladder" };
-			var owned = new BuildingLifecycleRecord
-			{
-				WorldId = 0,
-				Cell = 11,
-				Layer = 1,
-				PrefabId = "Ladder",
-				HasOwner = true,
-				OwnerId = 42UL,
-				OwnerColor = new Color(0.8f, 0.3f, 0.1f, 1f),
-			};
-			if (BuildingLifecycleReconciler.NeedsStructuralReplacement(unowned, owned))
-				return UnitTestResult.Fail("Owner changes should not replace the building");
-			if (!BuildingLifecycleReconciler.NeedsMetadataUpdate(unowned, owned))
-				return UnitTestResult.Fail("Owner changes should be metadata updates");
-			if (!BuildingLifecycleReconciler.NeedsHostOp(unowned, owned))
-				return UnitTestResult.Fail("Owner changes should emit lifecycle deltas");
+			var allowDeconstruct = new BuildingLifecycleRecord { WorldId = 0, Cell = 11, Layer = 1, PrefabId = "Ladder", AllowDeconstruction = false };
+			if (BuildingLifecycleReconciler.NeedsStructuralReplacement(defaultFacade, allowDeconstruct))
+				return UnitTestResult.Fail("Permission changes should not replace the building");
+			if (!BuildingLifecycleReconciler.NeedsMetadataUpdate(defaultFacade, allowDeconstruct))
+				return UnitTestResult.Fail("Permission changes should be metadata updates");
+			if (!BuildingLifecycleReconciler.NeedsHostOp(defaultFacade, allowDeconstruct))
+				return UnitTestResult.Fail("Permission changes should emit lifecycle deltas");
 			if (BuildingLifecycleSyncer.ResolveLogicalFacade("DEFAULT_FACADE", "BlueprintFacade") != "BlueprintFacade")
 				return UnitTestResult.Fail("Requested logical facade should override host fallback");
 			if (BuildingLifecycleSyncer.ResolveLogicalFacade("", null) != "DEFAULT_FACADE")
@@ -324,9 +301,9 @@ namespace ONI_Together.DebugTools.UnitTests
 			b.FacadeId = "Blue";
 			if (BuildingLifecyclePresenceHash.HashRecord(b) != hashA)
 				return UnitTestResult.Fail("Presence hash changed with facade");
-			b.IsMarkedForDeconstruction = true;
+			b.AllowDeconstruction = false;
 			if (BuildingLifecyclePresenceHash.HashRecord(b) == hashA)
-				return UnitTestResult.Fail("Presence hash did not change for deconstruction mark");
+				return UnitTestResult.Fail("Presence hash did not change for deconstruction permission");
 			var c = new BuildingLifecycleRecord
 			{
 				WorldId = 0, Cell = 10, Layer = 1, PrefabId = "Tile", Phase = BuildingLifecyclePhase.Complete,

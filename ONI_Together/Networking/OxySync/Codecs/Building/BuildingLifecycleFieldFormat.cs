@@ -72,23 +72,13 @@ namespace ONI_Together.Networking.OxySync.Codecs.Building
 			for (int i = 0; i < materialCount; i++)
 				writer.Write(materials[i] ?? string.Empty);
 
-			writer.Write(record.HasPriority);
-			writer.Write(record.PriorityClass);
-			writer.Write(record.PriorityValue);
 			writer.Write(record.IsReplacement);
 			writer.Write(SanitizeFloat(record.Temperature, 293.15f));
 			writer.Write(SanitizeFloat(record.WorkTimeRemaining, 0f));
 			writer.Write(SanitizeFloat(record.WorkTimeTotal, 0f));
 			writer.Write(record.UtilityConnections);
 			writer.Write(SanitizeFloat(record.CreationTime, -1f));
-			writer.Write(record.IsMarkedForDeconstruction);
 			writer.Write(record.AllowDeconstruction);
-			writer.Write(record.HasOwner);
-			writer.Write(record.OwnerId);
-			writer.Write(record.OwnerColor.r);
-			writer.Write(record.OwnerColor.g);
-			writer.Write(record.OwnerColor.b);
-			writer.Write(record.OwnerColor.a);
 		}
 
 		public static bool TryReadRecord(BinaryReader reader, out BuildingLifecycleRecord record)
@@ -135,20 +125,13 @@ namespace ONI_Together.Networking.OxySync.Codecs.Building
 				Orientation = orientation,
 				FacadeId = string.IsNullOrEmpty(facadeId) ? "DEFAULT_FACADE" : facadeId,
 				MaterialTags = materials,
-				HasPriority = reader.ReadBoolean(),
-				PriorityClass = reader.ReadInt32(),
-				PriorityValue = reader.ReadInt32(),
 				IsReplacement = reader.ReadBoolean(),
 				Temperature = reader.ReadSingle(),
 				WorkTimeRemaining = reader.ReadSingle(),
 				WorkTimeTotal = reader.ReadSingle(),
 				UtilityConnections = reader.ReadInt32(),
 				CreationTime = reader.ReadSingle(),
-				IsMarkedForDeconstruction = reader.ReadBoolean(),
 				AllowDeconstruction = reader.ReadBoolean(),
-				HasOwner = reader.ReadBoolean(),
-				OwnerId = reader.ReadUInt64(),
-				OwnerColor = new Color(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle()),
 			};
 
 			if (float.IsNaN(result.Temperature) || float.IsInfinity(result.Temperature))
@@ -159,12 +142,6 @@ namespace ONI_Together.Networking.OxySync.Codecs.Building
 				return false;
 			if (float.IsNaN(result.CreationTime) || float.IsInfinity(result.CreationTime))
 				return false;
-			if (float.IsNaN(result.OwnerColor.r) || float.IsInfinity(result.OwnerColor.r)
-				|| float.IsNaN(result.OwnerColor.g) || float.IsInfinity(result.OwnerColor.g)
-				|| float.IsNaN(result.OwnerColor.b) || float.IsInfinity(result.OwnerColor.b)
-				|| float.IsNaN(result.OwnerColor.a) || float.IsInfinity(result.OwnerColor.a))
-				return false;
-
 			record = result;
 			return true;
 		}

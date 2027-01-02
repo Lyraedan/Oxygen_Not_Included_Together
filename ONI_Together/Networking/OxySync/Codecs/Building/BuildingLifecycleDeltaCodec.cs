@@ -10,7 +10,7 @@ namespace ONI_Together.Networking.OxySync.Codecs.Building
 	{
 		public static readonly BuildingLifecycleDeltaCodec Instance = new BuildingLifecycleDeltaCodec();
 
-		private const byte CurrentVersion = 2;
+		private const byte CurrentVersion = 3;
 
 		public byte[] Encode(BuildingLifecycleDelta delta)
 		{

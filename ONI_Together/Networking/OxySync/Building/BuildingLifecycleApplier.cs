@@ -297,7 +297,6 @@ namespace ONI_Together.Networking.OxySync.Building
 				FacadeId = go.GetComponent<BuildingFacade>()?.CurrentFacade ?? "DEFAULT_FACADE",
 				IsReplacement = constructable != null && constructable.IsReplacementTile,
 				CreationTime = complete != null ? complete.creationTime : -1f,
-				IsMarkedForDeconstruction = deconstructable != null && deconstructable.IsMarkedForDeconstruction(),
 				AllowDeconstruction = deconstructable == null || deconstructable.allowDeconstruction,
 			};
 
@@ -330,15 +329,6 @@ namespace ONI_Together.Networking.OxySync.Building
 				}
 			}
 
-			var prioritizable = go.GetComponent<Prioritizable>();
-			if (prioritizable != null)
-			{
-				var priority = prioritizable.GetMasterPriority();
-				result.HasPriority = true;
-				result.PriorityClass = (int)priority.priority_class;
-				result.PriorityValue = priority.priority_value;
-			}
-
 			var pe = go.GetComponent<PrimaryElement>();
 			float temperature = pe != null ? pe.Temperature : def.Temperature;
 			result.Temperature = SanitizeFloat(temperature, def.Temperature);
@@ -352,14 +342,6 @@ namespace ONI_Together.Networking.OxySync.Building
 			var visualizer = go.GetComponent<KAnimGraphTileVisualizer>();
 			if (visualizer != null)
 				result.UtilityConnections = (int)visualizer.Connections;
-
-			var owner = constructable != null ? go.GetComponent<PlanningOrderOwner>() : null;
-			if (owner != null && owner.HasOwner)
-			{
-				result.HasOwner = true;
-				result.OwnerId = owner.OwnerId;
-				result.OwnerColor = owner.SavedColor;
-			}
 
 			record = result;
 			return true;
@@ -1170,26 +1152,13 @@ namespace ONI_Together.Networking.OxySync.Building
 
 			ApplyFacade(built, record.FacadeId);
 
-			if (record.HasPriority)
-			{
-				var prioritizable = built.GetComponent<Prioritizable>();
-				if (prioritizable != null)
-					prioritizable.SetMasterPriority(new PrioritySetting((PriorityScreen.PriorityClass)record.PriorityClass, record.PriorityValue));
-			}
-
 			var complete = built.GetComponent<BuildingComplete>();
 			if (complete != null && complete.creationTime != record.CreationTime)
 				complete.SetCreationTime(record.CreationTime);
 
 			var deconstructable = built.GetComponent<Deconstructable>();
 			if (deconstructable != null)
-			{
 				deconstructable.allowDeconstruction = record.AllowDeconstruction;
-				if (record.IsMarkedForDeconstruction && !deconstructable.IsMarkedForDeconstruction())
-					deconstructable.QueueDeconstruction(false);
-				else if (!record.IsMarkedForDeconstruction && deconstructable.IsMarkedForDeconstruction())
-					deconstructable.CancelDeconstruction();
-			}
 		}
 
 		private static void ApplyMetadata(GameObject go, BuildingLifecycleRecord record)
@@ -1199,22 +1168,9 @@ namespace ONI_Together.Networking.OxySync.Building
 
 			ApplyFacade(go, record.FacadeId);
 
-			if (record.HasPriority)
-			{
-				var prioritizable = go.GetComponent<Prioritizable>();
-				if (prioritizable != null)
-					prioritizable.SetMasterPriority(new PrioritySetting((PriorityScreen.PriorityClass)record.PriorityClass, record.PriorityValue));
-			}
-
 			var deconstructable = go.GetComponent<Deconstructable>();
 			if (deconstructable != null)
-			{
 				deconstructable.allowDeconstruction = record.AllowDeconstruction;
-				if (record.IsMarkedForDeconstruction && !deconstructable.IsMarkedForDeconstruction())
-					deconstructable.QueueDeconstruction(false);
-				else if (!record.IsMarkedForDeconstruction && deconstructable.IsMarkedForDeconstruction())
-					deconstructable.CancelDeconstruction();
-			}
 
 			var constructable = go.GetComponent<Constructable>();
 			if (constructable != null)
@@ -1226,9 +1182,6 @@ namespace ONI_Together.Networking.OxySync.Building
 					constructable.WorkTimeRemaining = record.WorkTimeRemaining;
 					constructable.ShowProgressBar(record.WorkTimeRemaining > 0f && record.WorkTimeRemaining < constructable.GetWorkTime());
 				}
-
-				if (record.HasOwner)
-					PlanningOrderOwnership.Attach(go, record.OwnerId, record.OwnerColor, onlyIfMissing: false);
 			}
 
 			var complete = go.GetComponent<BuildingComplete>();

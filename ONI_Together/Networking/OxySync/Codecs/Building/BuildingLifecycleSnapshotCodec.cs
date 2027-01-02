@@ -10,7 +10,7 @@ namespace ONI_Together.Networking.OxySync.Codecs.Building
 	{
 		public static readonly BuildingLifecycleSnapshotCodec Instance = new BuildingLifecycleSnapshotCodec();
 
-		private const byte CurrentVersion = 2;
+		private const byte CurrentVersion = 3;
 
 		public byte[] Encode(BuildingLifecycleSnapshot snapshot)
 		{

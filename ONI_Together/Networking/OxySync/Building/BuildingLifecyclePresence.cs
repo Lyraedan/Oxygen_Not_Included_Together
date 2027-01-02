@@ -28,12 +28,8 @@ namespace ONI_Together.Networking.OxySync.Building
 			for (int i = 0; i < materialCount; i++)
 				HashString(ref hash, materials[i]);
 
-			HashByte(ref hash, record.HasPriority ? (byte)1 : (byte)0);
-			HashInt(ref hash, record.PriorityClass);
-			HashInt(ref hash, record.PriorityValue);
 			HashByte(ref hash, record.IsReplacement ? (byte)1 : (byte)0);
 			HashFloat(ref hash, record.CreationTime);
-			HashByte(ref hash, record.IsMarkedForDeconstruction ? (byte)1 : (byte)0);
 			HashByte(ref hash, record.AllowDeconstruction ? (byte)1 : (byte)0);
 			return Mix(hash);
 		}

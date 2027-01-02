@@ -275,8 +275,8 @@ namespace ONI_Together.Networking.Components
 					_lastSyncTime = Time.unscaledTime;
 					switch (_syncCycleIndex++ % 4)
 					{
-						case 0: SyncDigging(); break;
-						case 1: SyncChores(); break;
+						case 0: break; // Dig orders are synced by PlanningOrderSyncer.
+						case 1: break; // Mop orders are synced by PlanningOrderSyncer.
 						case 2: break; // Research is synced via OxySync
 						case 3: SteamLobby.UpdateGameInfo(); break; // Update lobby metadata
 					}

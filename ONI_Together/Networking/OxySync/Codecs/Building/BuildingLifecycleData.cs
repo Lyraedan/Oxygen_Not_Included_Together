@@ -64,20 +64,13 @@ namespace ONI_Together.Networking.OxySync.Codecs.Building
 		public int Orientation;
 		public string FacadeId = "DEFAULT_FACADE";
 		public List<string> MaterialTags = new List<string>();
-		public bool HasPriority;
-		public int PriorityClass;
-		public int PriorityValue;
 		public bool IsReplacement;
 		public float Temperature = 293.15f;
 		public float WorkTimeRemaining;
 		public float WorkTimeTotal;
 		public int UtilityConnections;
 		public float CreationTime = -1f;
-		public bool IsMarkedForDeconstruction;
 		public bool AllowDeconstruction = true;
-		public bool HasOwner;
-		public ulong OwnerId;
-		public Color OwnerColor = Color.white;
 
 		public BuildingLifecycleKey Key => new BuildingLifecycleKey(WorldId, Cell, Layer);
 	}

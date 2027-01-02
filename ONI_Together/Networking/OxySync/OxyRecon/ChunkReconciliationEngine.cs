@@ -56,6 +56,14 @@ namespace ONI_Together.Networking.OxySync.OxyRecon
 		public int Revision => _revision;
 		public int AppliedRevision => _appliedRevision;
 
+		public void ObserveAppliedRevision(int revision)
+		{
+			if (revision <= _appliedRevision)
+				return;
+			_appliedRevision = revision;
+			Diagnostics.RecordRevisions(_revision, _manifestRevision, _appliedRevision);
+		}
+
 		public ChunkReconciliationEngine(IReconciliationDomain<TKey, TRecord> domain)
 		{
 			_domain = domain ?? throw new ArgumentNullException(nameof(domain));

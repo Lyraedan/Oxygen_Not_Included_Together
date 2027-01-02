@@ -74,6 +74,7 @@ namespace ONI_Together.Patches.GamePatches
 
       MoveToLocationToolSyncer.RegisterNetId(Game.Instance.gameObject);
       BuildingLifecycleSyncer.RegisterNetId(Game.Instance.gameObject);
+      ONI_Together.Networking.OxySync.Orders.PlanningOrderSyncer.RegisterNetId(Game.Instance.gameObject);
 
       PingManager.Instance?.LoadSavedTrails();
     }
