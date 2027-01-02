@@ -88,7 +88,6 @@ namespace ONI_Together
 				AddPersistentObjectWithComponent<WorldTileLifecycleSyncer>("WorldTileLifecycleSyncer");
 				AddPersistentObjectWithComponent<NavigatorReconciliationSyncer>("NavigatorReconciliationSyncer");
 				AddPersistentObjectWithComponent<RadiationSyncer>("RadiationSyncer");
-				go.AddComponent<ConduitFlowSyncer>();
 				AddPersistentObjectWithComponent<RailSyncer>("RailSyncer");
 				go.AddComponent<AnimSyncCoordinator>();
 				AddPersistentObjectWithComponent<RadboltSyncer>("RadboltSyncer");

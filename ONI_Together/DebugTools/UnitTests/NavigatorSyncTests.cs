@@ -176,6 +176,8 @@ namespace ONI_Together.DebugTools.UnitTests
 				return UnitTestResult.Fail("ReportSyncer should be priority 0");
 			if (GetPriority(typeof(RailSyncer)) != 250)
 				return UnitTestResult.Fail("RailSyncer should be priority 250");
+			if (GetPriority(typeof(ConduitContentsSyncer)) != 250)
+				return UnitTestResult.Fail("ConduitContentsSyncer should be priority 250");
 			if (GetPriority(typeof(NetworkTransform)) != 100)
 				return UnitTestResult.Fail("NetworkTransform should retain legacy priority 100");
 			return UnitTestResult.Pass("Built-in sync priorities match scheduling policy");
