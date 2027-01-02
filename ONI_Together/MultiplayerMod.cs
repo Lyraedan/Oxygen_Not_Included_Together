@@ -105,6 +105,9 @@ namespace ONI_Together
 				go.AddComponent<NetIdActivityTracker>();
 				AddPersistentObjectWithComponent<ReportSyncer>("ReportSyncer");
 				go.AddComponent<DiscordRichPresence>();
+				var achievementGo = new GameObject("AchievementSyncer");
+				UnityEngine.Object.DontDestroyOnLoad(achievementGo);
+				achievementGo.AddComponent<AchievementSyncer>();
 				go.AddComponent<SteamPresenceUpdater>();
 				TestHarness.Init(go);
 
