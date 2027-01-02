@@ -663,3 +663,6 @@ ONI_Together_DedicatedServer/testing/
 
 # Local AI agent memory
 /AGENTS.local.md
+
+# Decompiled game code (local reference only, never commit)
+Decompiled/
