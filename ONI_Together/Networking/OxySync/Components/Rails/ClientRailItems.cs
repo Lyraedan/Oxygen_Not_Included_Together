@@ -21,6 +21,7 @@ namespace ONI_Together.Networking.OxySync.Components
 		private readonly Dictionary<int, int> _cellOfItem = new Dictionary<int, int>();
 		private readonly Dictionary<int, Copy> _copies = new Dictionary<int, Copy>();
 		private readonly HashSet<HandleVector<int>.Handle> _copyHandles = new HashSet<HandleVector<int>.Handle>();
+		private readonly HashSet<int> _incomingCells = new HashSet<int>();
 		private readonly List<int> _scratch = new List<int>();
 
 		private static SolidConduitFlow Flow => Game.Instance.solidConduitFlow;
@@ -33,6 +34,7 @@ namespace ONI_Together.Networking.OxySync.Components
 			_cellOfItem.Clear();
 			_copies.Clear();
 			_copyHandles.Clear();
+			_incomingCells.Clear();
 		}
 
 		public void Apply(List<RailItem> items, List<RailCell> cells)
@@ -82,6 +84,7 @@ namespace ONI_Together.Networking.OxySync.Components
 		public void OnRailRemoved(int cell)
 		{
 			_cells.Remove(cell);
+			_incomingCells.Remove(cell);
 			var flow = Flow;
 			var handle = flow.grid[cell].contents.pickupableHandle;
 			if (!handle.IsValid())
@@ -166,7 +169,7 @@ namespace ONI_Together.Networking.OxySync.Components
 			_copyHandles.Add(handle);
 		}
 
-		private static void ApplyDirections(List<RailCell> cells)
+		private void ApplyDirections(List<RailCell> cells)
 		{
 			var flow = Flow;
 			var soa = flow.soaInfo;
@@ -187,9 +190,58 @@ namespace ONI_Together.Networking.OxySync.Components
 				soa.initialContents[conduit.idx] = Grid.IsValidCell(shown)
 					? flow.GetContents(shown)
 					: SolidConduitFlow.ConduitContents.EmptyContents();
+				if (direction != SolidConduitFlow.FlowDirection.None && Grid.IsValidCell(shown))
+					_incomingCells.Add(shown);
 			}
+
+			// Keep destination cells empty in initialContents while a neighbor flows into them
+			// so SolidConduitFlowVisualizer does not draw an extra static box alongside the moving one.
+			_scratch.Clear();
+			foreach (int target in _incomingCells)
+			{
+				if (!Grid.IsValidCell(target))
+				{
+					_scratch.Add(target);
+					continue;
+				}
+				var conduit = flow.GetConduit(target);
+				if (conduit.idx == -1)
+				{
+					_scratch.Add(target);
+					continue;
+				}
+				if (HasIncomingFlow(flow, soa, target))
+				{
+					if (soa.GetLastFlowInfo(conduit.idx).direction == SolidConduitFlow.FlowDirection.None)
+						soa.initialContents[conduit.idx] = SolidConduitFlow.ConduitContents.EmptyContents();
+				}
+				else
+				{
+					_scratch.Add(target);
+					if (soa.GetLastFlowInfo(conduit.idx).direction == SolidConduitFlow.FlowDirection.None)
+						soa.initialContents[conduit.idx] = flow.GetContents(target);
+				}
+			}
+			for (int i = 0; i < _scratch.Count; i++)
+				_incomingCells.Remove(_scratch[i]);
+
 			// restarts the movement in RenderEveryTick
 			flow.lastUpdateTime = Time.time;
+		}
+
+		private static bool HasIncomingFlow(SolidConduitFlow flow, SolidConduitFlow.SOAInfo soa, int targetCell)
+		{
+			for (int d = 1; d <= 4; d++)
+			{
+				var dir = (SolidConduitFlow.FlowDirection)d;
+				int neighbor = SolidConduitFlow.GetCellFromDirection(targetCell, dir);
+				if (!Grid.IsValidCell(neighbor))
+					continue;
+				var conduit = flow.GetConduit(neighbor);
+				if (conduit.idx != -1 && soa.GetLastFlowInfo(conduit.idx).direction == SolidConduitFlow.InverseFlow(dir))
+					return true;
+			}
+			return false;
 		}
 
 		private static void SetHandle(SolidConduitFlow flow, int cell, HandleVector<int>.Handle handle)
