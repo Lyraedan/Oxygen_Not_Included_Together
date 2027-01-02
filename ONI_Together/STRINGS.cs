@@ -54,6 +54,7 @@ namespace ONI_Together
                     {
 						public static LocString RANDOM_COLOR = "Use Random Color";
 						public static LocString CURSOR_COLOR = "Cursor Color";
+						public static LocString ENABLE_PLAYER_TINTS = "Enable Player Tints";
                     }
 
                     public class MISC_SETTINGS
@@ -105,6 +106,7 @@ namespace ONI_Together
                     {
 						public static LocString RANDOM_COLOR = "Select a random color for your cursor during online sessions.";
 						public static LocString CURSOR_COLOR = "The color of your player cursor for yourself during an online session\n(visible to other players in the session)";
+						public static LocString ENABLE_PLAYER_TINTS = "Tint planning visualizers, status icons, construction ghosts, dig orders, and mop orders with the issuing player's cursor color.\nWhen disabled, local visuals use the vanilla appearance.";
                     }
 
                     public class MISC_SETTINGS

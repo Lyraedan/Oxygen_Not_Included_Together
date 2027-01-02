@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Text;
@@ -142,6 +142,14 @@ namespace ONI_Together
             set => Client.PlayerColor.SetFromColor32(value);
         }
 
+        [Option("STRINGS.UI.CONFIGURATION.TITLES.CURSOR_SETTINGS.ENABLE_PLAYER_TINTS", "STRINGS.UI.CONFIGURATION.TOOLTIPS.CURSOR_SETTINGS.ENABLE_PLAYER_TINTS", "STRINGS.UI.CONFIGURATION.HEADERS.D_CURSOR_SETTINGS")]
+        [JsonIgnore]
+        public bool EnablePlayerTints
+        {
+            get => Client.EnablePlayerTints;
+            set => Client.EnablePlayerTints = value;
+        }
+
         [Option("STRINGS.UI.CONFIGURATION.TITLES.MISC_SETTINGS.PUFT_LOADINGSCREEN", "STRINGS.UI.CONFIGURATION.TOOLTIPS.MISC_SETTINGS.PUFT_LOADINGSCREEN", "STRINGS.UI.CONFIGURATION.HEADERS.E_MISC_SETTINGS")]
         [JsonIgnore]
         public bool PuftAsLoadingIcon
@@ -267,6 +275,7 @@ namespace ONI_Together
         [JsonProperty] public Dictionary<string, Dictionary<string, string>> CustomTransportSettings { get; set; } = new();
         [JsonProperty] public bool UseRandomPlayerColor { get; set; } = true;
         [JsonProperty] public ColorRGB PlayerColor { get; set; } = new ColorRGB(255, 255, 255);
+        [JsonProperty] public bool EnablePlayerTints { get; set; } = true;
         [JsonProperty] public LanSettings LanSettings { get; set; } = new LanSettings();
         [JsonProperty] public bool PuftAsLoadingIcon { get; set; } = true;
         [JsonProperty] public bool UseCustomLoadingScreenColor { get; set; } = true;

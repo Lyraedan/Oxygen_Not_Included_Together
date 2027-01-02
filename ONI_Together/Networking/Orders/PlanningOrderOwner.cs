@@ -110,6 +110,11 @@ namespace ONI_Together.Networking.Orders
 				return;
 
 			bool hasColor = TryResolveColor(out Color ownerColor);
+			if (!PlanningOrderOwnership.PlayerTintsEnabled)
+			{
+				hasColor = false;
+				ownerColor = Color.white;
+			}
 			if (hasColor)
 				ownerColor = PlanningOrderOwnership.GetVisualTint(ownerColor);
 
@@ -319,6 +324,8 @@ namespace ONI_Together.Networking.Orders
 		}
 
 		private static readonly Stack<PlacementContext> Contexts = new Stack<PlacementContext>();
+
+		public static bool PlayerTintsEnabled => Configuration.Instance == null || Configuration.GetClientProperty<bool>("EnablePlayerTints");
 
 		public static Color SanitizeColor(Color color)
 		{

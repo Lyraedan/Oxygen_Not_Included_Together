@@ -258,6 +258,8 @@ namespace ONI_Together.Networking.Orders
 		public static bool TryGetVisual(Transform transform, string statusId, out Color color)
 		{
 			color = Color.white;
+			if (!PlanningOrderOwnership.PlayerTintsEnabled)
+				return false;
 			if (transform == null || !TryGetInstanceId(transform.gameObject, out int instanceId))
 				return false;
 			var key = new PlanningStatusKey { InstanceId = instanceId, StatusId = CanonicalStatusId(statusId) };
