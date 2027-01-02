@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using KSerialization;
 using ONI_Together.DebugTools;
 using ONI_Together.Networking.Components;
+using ONI_Together.Networking.Orders;
 using ONI_Together.Networking.OxySync.OxyRecon;
 using ONI_Together.Networking.OxySync.OxyRecon.Codecs;
 using Shared.OxySync;
@@ -1277,8 +1278,12 @@ namespace ONI_Together.Networking.OxySync.Orders
 			_affectedKeys.Clear();
 			bool previousGuard = IsApplyingOrders;
 			IsApplyingOrders = true;
+			bool pushedOwner = false;
 			try
 			{
+				Color ownerColor = PlanningOrderOwnership.ResolvePlayerColor(requesterId);
+				PlanningOrderOwnership.PushPlacement(requesterId, ownerColor);
+				pushedOwner = true;
 				for (int i = 0; i < batch.Ops.Count; i++)
 				{
 					var op = batch.Ops[i];
@@ -1300,6 +1305,8 @@ namespace ONI_Together.Networking.OxySync.Orders
 			}
 			finally
 			{
+				if (pushedOwner)
+					PlanningOrderOwnership.PopPlacement();
 				IsApplyingOrders = previousGuard;
 			}
 

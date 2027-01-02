@@ -4,6 +4,7 @@ using ONI_Together.Networking;
 using ONI_Together.Networking.Components;
 using ONI_Together.Networking.OxySync.Building;
 using ONI_Together.Networking.OxySync.Components;
+using ONI_Together.Networking.OxySync.Orders;
 using ONI_Together.Networking.Orders;
 using ONI_Together.Networking.Packets.Tools;
 using ONI_Together.Networking.Packets.Tools.Attack;
@@ -23,6 +24,8 @@ namespace ONI_Together.Patches.World
 		public static bool TryPushLocal()
 		{
 			if (!MultiplayerSession.InActiveSession || !MultiplayerSession.LocalUserID.IsValid())
+				return false;
+			if (PlanningOrderSyncer.IsApplyingOrders)
 				return false;
 			if (PlanningOrderOwnership.HasPlacementContext)
 				return false;
