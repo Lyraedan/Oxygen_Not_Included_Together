@@ -276,6 +276,12 @@ namespace ONI_Together.Networking.Orders
 			Game.Instance.statusItemRenderer?.MarkAllDirty();
 		}
 
+		public static void RefreshAllRendererEntries()
+		{
+			if (Game.Instance != null)
+				Game.Instance.statusItemRenderer?.MarkAllDirty();
+		}
+
 		public static void RefreshAllLoaded()
 		{
 			if (Entries.Count == 0 || KPrefabIDTracker.Get() == null)

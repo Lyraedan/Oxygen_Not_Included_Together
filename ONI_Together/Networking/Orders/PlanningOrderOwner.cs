@@ -34,6 +34,14 @@ namespace ONI_Together.Networking.Orders
 		private BuildingDef tileOverlayDef;
 		private bool rebuildTileOverlay;
 		private readonly List<SpriteRenderer> tileOverlayRenderers = new List<SpriteRenderer>();
+		private Color nativeOverlayColor = Color.white;
+		private bool hasNativeOverlayColor;
+		private Color nativeAnimTint = Color.white;
+		private bool hasNativeAnimTint;
+		private Color lastAppliedOverlayColor = Color.white;
+		private bool hasAppliedOverlayColor;
+		private Color lastAppliedAnimTint = Color.white;
+		private bool hasAppliedAnimTint;
 
 		public bool HasOwner => hasOwner;
 
@@ -144,32 +152,106 @@ namespace ONI_Together.Networking.Orders
 				owner.RefreshVisual();
 		}
 
-		private static void RefreshDiggableTint(Diggable diggable, bool hasColor, Color ownerColor)
+		public static void RefreshNativeIfPresent(GameObject go)
 		{
-			if (!hasColor || Game.Instance == null)
+			if (go == null)
 				return;
+			if (go.TryGetComponent(out PlanningOrderOwner owner) && owner != null && owner.HasOwner)
+			{
+				owner.CaptureNativeVisual();
+				owner.RefreshVisual();
+			}
+		}
 
+		private void CaptureNativeVisual()
+		{
+			if (gameObject.TryGetComponent(out Diggable diggable) && diggable != null)
+			{
+				MeshRenderer renderer = GetOverlayRenderer(diggable);
+				if (renderer != null)
+					CaptureNativeOverlayColor(renderer.material.color);
+				return;
+			}
+			if (gameObject.TryGetComponent(out Moppable moppable) && moppable != null)
+			{
+				MeshRenderer renderer = GetOverlayRenderer(moppable);
+				if (renderer != null)
+					CaptureNativeOverlayColor(renderer.material.color);
+				return;
+			}
+			if (gameObject.TryGetComponent(out Constructable constructable) && constructable != null)
+			{
+				var anim = constructable.GetComponent<KAnimControllerBase>();
+				if (anim != null)
+					CaptureNativeAnimTint(anim.TintColour);
+			}
+		}
+
+		private void CaptureNativeOverlayColor(Color current)
+		{
+			if (hasAppliedOverlayColor && current == lastAppliedOverlayColor)
+				return;
+			nativeOverlayColor = current;
+			hasNativeOverlayColor = true;
+		}
+
+		private void CaptureNativeAnimTint(Color current)
+		{
+			if (hasAppliedAnimTint && current == lastAppliedAnimTint)
+				return;
+			nativeAnimTint = current;
+			hasNativeAnimTint = true;
+		}
+
+		private static MeshRenderer GetOverlayRenderer(Diggable diggable)
+		{
 			MeshRenderer renderer = diggable.materialDisplay;
 			if (renderer == null)
 				renderer = diggable.GetComponentInChildren<MeshRenderer>();
-			ApplyOverlayMaterialTint(renderer, ownerColor);
+			return renderer;
 		}
 
-		private static void RefreshMoppableTint(Moppable moppable, bool hasColor, Color ownerColor)
+		private static MeshRenderer GetOverlayRenderer(Moppable moppable)
 		{
-			if (!hasColor || Game.Instance == null)
-				return;
-
-			MeshRenderer renderer = moppable.GetComponentInChildren<MeshRenderer>();
-			ApplyOverlayMaterialTint(renderer, ownerColor);
+			return moppable.GetComponentInChildren<MeshRenderer>();
 		}
 
-		private static void ApplyOverlayMaterialTint(MeshRenderer renderer, Color ownerColor)
+		private void RefreshDiggableTint(Diggable diggable, bool hasColor, Color ownerColor)
+		{
+			if (Game.Instance == null)
+				return;
+			RefreshOverlayMaterialTint(GetOverlayRenderer(diggable), hasColor, ownerColor);
+		}
+
+		private void RefreshMoppableTint(Moppable moppable, bool hasColor, Color ownerColor)
+		{
+			if (Game.Instance == null)
+				return;
+			RefreshOverlayMaterialTint(GetOverlayRenderer(moppable), hasColor, ownerColor);
+		}
+
+		private void RefreshOverlayMaterialTint(MeshRenderer renderer, bool hasColor, Color ownerColor)
 		{
 			if (renderer == null)
 				return;
-
-			renderer.material.color = ownerColor;
+			Material material = renderer.material;
+			if (hasColor)
+			{
+				if (!hasNativeOverlayColor)
+				{
+					nativeOverlayColor = material.color;
+					hasNativeOverlayColor = true;
+				}
+				material.color = ownerColor;
+				lastAppliedOverlayColor = ownerColor;
+				hasAppliedOverlayColor = true;
+			}
+			else
+			{
+				if (hasNativeOverlayColor)
+					material.color = nativeOverlayColor;
+				hasAppliedOverlayColor = false;
+			}
 		}
 
 		private void RefreshConstructableTint(Constructable constructable, bool hasColor, Color ownerColor)
@@ -178,8 +260,26 @@ namespace ONI_Together.Networking.Orders
 				return;
 
 			var anim = constructable.GetComponent<KAnimControllerBase>();
-			if (hasColor && anim != null)
-				anim.TintColour = ownerColor;
+			if (anim != null)
+			{
+				if (hasColor)
+				{
+					if (!hasNativeAnimTint)
+					{
+						nativeAnimTint = anim.TintColour;
+						hasNativeAnimTint = true;
+					}
+					anim.TintColour = ownerColor;
+					lastAppliedAnimTint = ownerColor;
+					hasAppliedAnimTint = true;
+				}
+				else
+				{
+					if (hasNativeAnimTint)
+						anim.TintColour = nativeAnimTint;
+					hasAppliedAnimTint = false;
+				}
+			}
 
 			RefreshTileOverlay(constructable, hasColor, ownerColor);
 		}
@@ -331,7 +431,8 @@ namespace ONI_Together.Networking.Orders
 			? MultiplayerSession.LocalUserID
 			: LocalSinglePlayerId;
 
-		public static bool PlayerTintsEnabled => Configuration.Instance == null || Configuration.GetClientProperty<bool>("EnablePlayerTints");
+		public static bool PlayerTintsEnabled => MultiplayerSession.InActiveSession
+			&& (Configuration.Instance == null || Configuration.GetClientProperty<bool>("EnablePlayerTints"));
 
 		public static Color SanitizeColor(Color color)
 		{
@@ -362,8 +463,31 @@ namespace ONI_Together.Networking.Orders
 			if (playerId == 0)
 				return false;
 
-			if ((playerId == LocalSinglePlayerId
-				|| (MultiplayerSession.LocalUserID.IsValid() && playerId == MultiplayerSession.LocalUserID))
+			if (playerId == LocalSinglePlayerId)
+			{
+				if (MultiplayerSession.InActiveSession)
+				{
+					if (MultiplayerSession.IsHost && CursorManager.Instance != null)
+					{
+						color = SanitizeColor(CursorManager.Instance.color);
+						return true;
+					}
+					if (MultiplayerSession.TryGetPlayerColor(MultiplayerSession.HostUserID, out color))
+					{
+						color = SanitizeColor(color);
+						return true;
+					}
+					return false;
+				}
+				if (CursorManager.Instance != null)
+				{
+					color = SanitizeColor(CursorManager.Instance.color);
+					return true;
+				}
+				return false;
+			}
+
+			if (MultiplayerSession.LocalUserID.IsValid() && playerId == MultiplayerSession.LocalUserID
 				&& CursorManager.Instance != null)
 			{
 				color = SanitizeColor(CursorManager.Instance.color);
@@ -438,6 +562,35 @@ namespace ONI_Together.Networking.Orders
 				owner.SetOwnerIfMissing(ownerId, color);
 			else
 				owner.SetOwner(ownerId, color);
+		}
+
+		public static void RefreshAllVisuals()
+		{
+			var owners = Resources.FindObjectsOfTypeAll<PlanningOrderOwner>();
+			for (int i = 0; i < owners.Length; i++)
+			{
+				PlanningOrderOwner owner = owners[i];
+				if (owner == null || !owner.HasOwner || !owner.isSpawned || !owner.gameObject.scene.IsValid())
+					continue;
+				owner.RefreshVisual();
+			}
+		}
+	}
+
+	public sealed class PlanningOrderTintWatcher : MonoBehaviour
+	{
+		private bool _lastEnabled;
+		private bool _initialized;
+
+		private void Update()
+		{
+			bool enabled = PlanningOrderOwnership.PlayerTintsEnabled;
+			if (_initialized && enabled == _lastEnabled)
+				return;
+			_initialized = true;
+			_lastEnabled = enabled;
+			PlanningOrderOwnership.RefreshAllVisuals();
+			PlanningStatusOwners.RefreshAllRendererEntries();
 		}
 	}
 }

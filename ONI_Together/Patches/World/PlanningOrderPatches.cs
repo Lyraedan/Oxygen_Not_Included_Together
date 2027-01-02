@@ -28,13 +28,13 @@ namespace ONI_Together.Patches.World
 	[HarmonyPatch(typeof(Diggable), nameof(Diggable.OnSpawn))]
 	public static class Diggable_PlanningOrderSpawnPatch
 	{
-		public static void Postfix(Diggable __instance) => PlanningOrderOwner.RefreshIfPresent(__instance != null ? __instance.gameObject : null);
+		public static void Postfix(Diggable __instance) => PlanningOrderOwner.RefreshNativeIfPresent(__instance != null ? __instance.gameObject : null);
 	}
 
 	[HarmonyPatch(typeof(Diggable), nameof(Diggable.UpdateColor))]
 	public static class Diggable_PlanningOrderColorPatch
 	{
-		public static void Postfix(Diggable __instance) => PlanningOrderOwner.RefreshIfPresent(__instance != null ? __instance.gameObject : null);
+		public static void Postfix(Diggable __instance) => PlanningOrderOwner.RefreshNativeIfPresent(__instance != null ? __instance.gameObject : null);
 	}
 
 	[HarmonyPatch(typeof(Moppable), nameof(Moppable.OnPrefabInit))]
@@ -46,13 +46,13 @@ namespace ONI_Together.Patches.World
 	[HarmonyPatch(typeof(Moppable), nameof(Moppable.OnSpawn))]
 	public static class Moppable_PlanningOrderSpawnPatch
 	{
-		public static void Postfix(Moppable __instance) => PlanningOrderOwner.RefreshIfPresent(__instance != null ? __instance.gameObject : null);
+		public static void Postfix(Moppable __instance) => PlanningOrderOwner.RefreshNativeIfPresent(__instance != null ? __instance.gameObject : null);
 	}
 
 	[HarmonyPatch(typeof(Moppable), nameof(Moppable.OnReachableChanged))]
 	public static class Moppable_PlanningOrderReachablePatch
 	{
-		public static void Postfix(Moppable __instance) => PlanningOrderOwner.RefreshIfPresent(__instance != null ? __instance.gameObject : null);
+		public static void Postfix(Moppable __instance) => PlanningOrderOwner.RefreshNativeIfPresent(__instance != null ? __instance.gameObject : null);
 	}
 
 	[HarmonyPatch(typeof(Constructable), nameof(Constructable.OnPrefabInit))]
@@ -106,7 +106,7 @@ namespace ONI_Together.Patches.World
 	[HarmonyPatch(typeof(Constructable), nameof(Constructable.OnReachableChanged))]
 	public static class Constructable_PlanningOrderReachablePatch
 	{
-		public static void Postfix(Constructable __instance) => PlanningOrderOwner.RefreshIfPresent(__instance != null ? __instance.gameObject : null);
+		public static void Postfix(Constructable __instance) => PlanningOrderOwner.RefreshNativeIfPresent(__instance != null ? __instance.gameObject : null);
 	}
 
 	// Local tool placement creates Constructables inside these calls. Carry the local player through

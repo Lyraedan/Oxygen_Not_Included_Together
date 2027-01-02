@@ -79,6 +79,7 @@ namespace ONI_Together
 				go.AddComponent<UIVisibilityController>();
 				go.AddComponent<MainThreadExecutor>();
 				go.AddComponent<CursorManager>();
+				go.AddComponent<ONI_Together.Networking.Orders.PlanningOrderTintWatcher>();
 				go.AddComponent<PingManager>();
 				go.AddComponent<WorldStateSyncer>();
 				go.AddComponent<PlantLifecycleSyncer>();
