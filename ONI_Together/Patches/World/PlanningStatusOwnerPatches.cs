@@ -23,8 +23,6 @@ namespace ONI_Together.Patches.World
 	{
 		public static bool TryPushLocal()
 		{
-			if (!MultiplayerSession.InActiveSession || !MultiplayerSession.LocalUserID.IsValid())
-				return false;
 			if (PlanningOrderSyncer.IsApplyingOrders)
 				return false;
 			if (PlanningOrderOwnership.HasPlacementContext)

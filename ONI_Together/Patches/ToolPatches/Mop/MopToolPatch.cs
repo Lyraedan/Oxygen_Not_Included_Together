@@ -14,14 +14,14 @@ namespace ONI_Together.Patches.ToolPatches.Mop
 		{
 			using var _ = Profiler.Scope();
 
-			if (!MultiplayerSession.InActiveSession || PlanningOrderSyncer.IsApplyingOrders || !Grid.IsValidCell(cell))
+			if (PlanningOrderSyncer.IsApplyingOrders || !Grid.IsValidCell(cell))
 				return;
 
 			GameObject mopObject = Grid.Objects[cell, 8];
 			if (mopObject == null || mopObject.GetComponent<Moppable>() == null)
 				return;
 
-			ulong ownerId = MultiplayerSession.LocalUserID;
+			ulong ownerId = PlanningOrderOwnership.LocalPlayerId;
 			Color ownerColor = PlanningOrderOwnership.ResolvePlayerColor(ownerId);
 			PlanningOrderOwnership.Attach(mopObject, ownerId, ownerColor, onlyIfMissing: true);
 		}

@@ -14,7 +14,7 @@ namespace ONI_Together.Patches.ToolPatches.Dig
         {
             using var _ = Profiler.Scope();
 
-            if (!MultiplayerSession.InActiveSession || PlanningOrderSyncer.IsApplyingOrders)
+            if (PlanningOrderSyncer.IsApplyingOrders)
                 return;
 
             if (__result != null)
@@ -22,7 +22,7 @@ namespace ONI_Together.Patches.ToolPatches.Dig
                 PlanningOrderOwner existingOwner = __result.GetComponent<PlanningOrderOwner>();
                 if (existingOwner == null || !existingOwner.HasOwner)
                 {
-                    ulong ownerId = MultiplayerSession.LocalUserID;
+                    ulong ownerId = PlanningOrderOwnership.LocalPlayerId;
                     Color ownerColor = PlanningOrderOwnership.ResolvePlayerColor(ownerId);
                     PlanningOrderOwnership.Attach(__result, ownerId, ownerColor, onlyIfMissing: true);
                 }

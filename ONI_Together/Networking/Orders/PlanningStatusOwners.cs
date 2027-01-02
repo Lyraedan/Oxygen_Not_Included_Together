@@ -150,8 +150,6 @@ namespace ONI_Together.Networking.Orders
 			if (group == null || item == null || !IsOrderStatus(item.Id))
 				return;
 			string canonicalStatusId = CanonicalStatusId(item.Id);
-			if (!MultiplayerSession.InActiveSession)
-				return;
 			bool hasContext = PlanningOrderOwnership.TryGetPlacementOwner(out ulong ownerId, out Color color);
 #if DEBUG
 			DebugConsole.Log($"[StatusOwner] Record {item.Id} on {group.gameObject?.name} hasContext={hasContext} owner={ownerId} color={color} isHost={MultiplayerSession.IsHost}");
@@ -174,7 +172,7 @@ namespace ONI_Together.Networking.Orders
 				netId = identity.NetId;
 
 			// Host keeps the registry and distributes ownership with the normal status-item sync.
-			if (!MultiplayerSession.IsHost)
+			if (MultiplayerSession.InActiveSession && !MultiplayerSession.IsHost)
 			{
 				PacketSender.SendToHost(new PlanningStatusOwnerPacket
 				{

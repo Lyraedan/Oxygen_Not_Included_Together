@@ -72,7 +72,7 @@ namespace ONI_Together.Patches.World
 		{
 			using var _ = Profiler.Scope();
 
-			if (__result == null || !MultiplayerSession.InActiveSession || BuildingLifecycleSyncer.IsApplyingLifecycle)
+			if (__result == null || BuildingLifecycleSyncer.IsApplyingLifecycle)
 				return;
 
 			if (PlanningOrderOwnership.TryGetPlacementOwner(out ulong ownerId, out Color color))
@@ -87,7 +87,7 @@ namespace ONI_Together.Patches.World
 		{
 			using var _ = Profiler.Scope();
 
-			if (__instance == null || !MultiplayerSession.InActiveSession || BuildingLifecycleSyncer.IsApplyingLifecycle)
+			if (__instance == null || BuildingLifecycleSyncer.IsApplyingLifecycle)
 				return;
 			PlanningOrderOwnership.AttachFromPlacementContext(__instance.gameObject);
 		}
@@ -117,8 +117,7 @@ namespace ONI_Together.Patches.World
 		public static void Prefix(out bool __state)
 		{
 			__state = false;
-			if (!MultiplayerSession.InActiveSession || BuildingLifecycleSyncer.IsApplyingLifecycle
-				|| PlanningOrderOwnership.HasPlacementContext || !MultiplayerSession.LocalUserID.IsValid())
+			if (BuildingLifecycleSyncer.IsApplyingLifecycle || PlanningOrderOwnership.HasPlacementContext)
 				return;
 
 			PlanningOrderOwnership.PushLocalPlacement();
@@ -139,9 +138,8 @@ namespace ONI_Together.Patches.World
 		public static void Prefix(out bool __state)
 		{
 			__state = false;
-			if (!MultiplayerSession.InActiveSession || BuildingLifecycleSyncer.IsApplyingLifecycle
-				|| UtilityBuildPacket.ProcessingIncoming || PlanningOrderOwnership.HasPlacementContext
-				|| !MultiplayerSession.LocalUserID.IsValid())
+			if (BuildingLifecycleSyncer.IsApplyingLifecycle || UtilityBuildPacket.ProcessingIncoming
+				|| PlanningOrderOwnership.HasPlacementContext)
 				return;
 
 			PlanningOrderOwnership.PushLocalPlacement();

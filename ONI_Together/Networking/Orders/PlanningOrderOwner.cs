@@ -325,6 +325,12 @@ namespace ONI_Together.Networking.Orders
 
 		private static readonly Stack<PlacementContext> Contexts = new Stack<PlacementContext>();
 
+		public const ulong LocalSinglePlayerId = ulong.MaxValue;
+
+		public static ulong LocalPlayerId => MultiplayerSession.InActiveSession && MultiplayerSession.LocalUserID.IsValid()
+			? MultiplayerSession.LocalUserID
+			: LocalSinglePlayerId;
+
 		public static bool PlayerTintsEnabled => Configuration.Instance == null || Configuration.GetClientProperty<bool>("EnablePlayerTints");
 
 		public static Color SanitizeColor(Color color)
@@ -356,7 +362,9 @@ namespace ONI_Together.Networking.Orders
 			if (playerId == 0)
 				return false;
 
-			if (playerId == MultiplayerSession.LocalUserID && CursorManager.Instance != null)
+			if ((playerId == LocalSinglePlayerId
+				|| (MultiplayerSession.LocalUserID.IsValid() && playerId == MultiplayerSession.LocalUserID))
+				&& CursorManager.Instance != null)
 			{
 				color = SanitizeColor(CursorManager.Instance.color);
 				return true;
@@ -378,7 +386,7 @@ namespace ONI_Together.Networking.Orders
 
 		public static void PushLocalPlacement()
 		{
-			ulong ownerId = MultiplayerSession.LocalUserID;
+			ulong ownerId = LocalPlayerId;
 			Color color = CursorManager.Instance != null ? CursorManager.Instance.color : Color.white;
 			PushPlacement(ownerId, color);
 		}
