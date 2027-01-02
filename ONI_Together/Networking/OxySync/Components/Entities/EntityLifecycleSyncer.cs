@@ -1041,7 +1041,7 @@ namespace ONI_Together.Networking.OxySync.Components
 			return go;
 		}
 
-		private static GameObject SpawnPrefabEntity(EntityReconRecord record)
+		internal static GameObject SpawnPrefabEntity(EntityReconRecord record)
 		{
 			GameObject prefab = Assets.GetPrefab(new Tag(record.PrefabTag));
 			if (prefab == null)
