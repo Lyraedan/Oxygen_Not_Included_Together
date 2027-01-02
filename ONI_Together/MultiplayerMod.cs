@@ -77,6 +77,9 @@ namespace ONI_Together
 				System.IO.File.AppendAllText(logPath, "[Trace] Checkpoint 4: Pre-Components\n");
 				go.AddComponent<NetworkingComponent>();
 				go.AddComponent<UIVisibilityController>();
+				var artifactGo = new GameObject("ArtifactSyncer");
+				UnityEngine.Object.DontDestroyOnLoad(artifactGo);
+				artifactGo.AddComponent<ArtifactSyncer>();
 				go.AddComponent<MainThreadExecutor>();
 				go.AddComponent<CursorManager>();
 				go.AddComponent<PingManager>();
