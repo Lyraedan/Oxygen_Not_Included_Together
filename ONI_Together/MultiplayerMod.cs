@@ -102,6 +102,9 @@ namespace ONI_Together
 				go.AddComponent<StatusItemsSyncService>();
 				go.AddComponent<OxySyncManager>();
 				go.AddComponent<ONI_Together.Networking.Synchronization.ResourceSyncer>();
+				var mutationGo = new GameObject("MutationSyncer");
+				UnityEngine.Object.DontDestroyOnLoad(mutationGo);
+				mutationGo.AddComponent<MutationSyncer>();
 				go.AddComponent<NetIdActivityTracker>();
 				AddPersistentObjectWithComponent<ReportSyncer>("ReportSyncer");
 				go.AddComponent<DiscordRichPresence>();
