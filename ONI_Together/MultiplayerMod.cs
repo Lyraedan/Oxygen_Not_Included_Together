@@ -95,6 +95,9 @@ namespace ONI_Together
 				AddPersistentObjectWithComponent<SkinSyncer>("SkinSyncer");
 				go.AddComponent<BulkPacketMonitor>();
 				go.AddComponent<IntervalTickScheduler>();
+				var meteorGo = new GameObject("MeteorSyncer");
+				UnityEngine.Object.DontDestroyOnLoad(meteorGo);
+				meteorGo.AddComponent<MeteorSyncer>();
 				go.AddComponent<LogicStateSyncer>();
 #if DEBUG
 				go.AddComponent<AllocationMonitor>();
