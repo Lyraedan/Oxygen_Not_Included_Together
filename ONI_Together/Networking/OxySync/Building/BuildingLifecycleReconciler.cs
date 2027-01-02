@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using ONI_Together.Networking.OxySync.Codecs.Building;
+using UnityEngine;
 
 namespace ONI_Together.Networking.OxySync.Building
 {
@@ -95,6 +96,8 @@ namespace ONI_Together.Networking.OxySync.Building
 				return true;
 			if (local.HasPriority && (local.PriorityClass != remote.PriorityClass || local.PriorityValue != remote.PriorityValue))
 				return true;
+			if (!OwnersEqual(local, remote))
+				return true;
 			if (local.Phase == BuildingLifecyclePhase.UnderConstruction)
 			{
 				if (local.WorkTimeTotal != remote.WorkTimeTotal)
@@ -129,7 +132,29 @@ namespace ONI_Together.Networking.OxySync.Building
 				return true;
 			if (previous.HasPriority && (previous.PriorityClass != current.PriorityClass || previous.PriorityValue != current.PriorityValue))
 				return true;
+			if (!OwnersEqual(previous, current))
+				return true;
 			return false;
+		}
+
+		private static bool OwnersEqual(BuildingLifecycleRecord left, BuildingLifecycleRecord right)
+		{
+			if (left.HasOwner != right.HasOwner)
+				return false;
+			if (!left.HasOwner)
+				return true;
+			if (left.OwnerId != right.OwnerId)
+				return false;
+			return ColorsEqual(left.OwnerColor, right.OwnerColor);
+		}
+
+		private static bool ColorsEqual(Color left, Color right)
+		{
+			const float epsilon = 0.0001f;
+			return Mathf.Abs(left.r - right.r) <= epsilon
+				&& Mathf.Abs(left.g - right.g) <= epsilon
+				&& Mathf.Abs(left.b - right.b) <= epsilon
+				&& Mathf.Abs(left.a - right.a) <= epsilon;
 		}
 
 		private static bool FacadesEqual(string left, string right)

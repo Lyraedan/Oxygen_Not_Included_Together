@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using UnityEngine;
 
 namespace ONI_Together.Networking.OxySync.Codecs.Building
 {
@@ -82,6 +83,12 @@ namespace ONI_Together.Networking.OxySync.Codecs.Building
 			writer.Write(SanitizeFloat(record.CreationTime, -1f));
 			writer.Write(record.IsMarkedForDeconstruction);
 			writer.Write(record.AllowDeconstruction);
+			writer.Write(record.HasOwner);
+			writer.Write(record.OwnerId);
+			writer.Write(record.OwnerColor.r);
+			writer.Write(record.OwnerColor.g);
+			writer.Write(record.OwnerColor.b);
+			writer.Write(record.OwnerColor.a);
 		}
 
 		public static bool TryReadRecord(BinaryReader reader, out BuildingLifecycleRecord record)
@@ -139,6 +146,9 @@ namespace ONI_Together.Networking.OxySync.Codecs.Building
 				CreationTime = reader.ReadSingle(),
 				IsMarkedForDeconstruction = reader.ReadBoolean(),
 				AllowDeconstruction = reader.ReadBoolean(),
+				HasOwner = reader.ReadBoolean(),
+				OwnerId = reader.ReadUInt64(),
+				OwnerColor = new Color(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle()),
 			};
 
 			if (float.IsNaN(result.Temperature) || float.IsInfinity(result.Temperature))
@@ -148,6 +158,11 @@ namespace ONI_Together.Networking.OxySync.Codecs.Building
 			if (float.IsNaN(result.WorkTimeTotal) || float.IsInfinity(result.WorkTimeTotal))
 				return false;
 			if (float.IsNaN(result.CreationTime) || float.IsInfinity(result.CreationTime))
+				return false;
+			if (float.IsNaN(result.OwnerColor.r) || float.IsInfinity(result.OwnerColor.r)
+				|| float.IsNaN(result.OwnerColor.g) || float.IsInfinity(result.OwnerColor.g)
+				|| float.IsNaN(result.OwnerColor.b) || float.IsInfinity(result.OwnerColor.b)
+				|| float.IsNaN(result.OwnerColor.a) || float.IsInfinity(result.OwnerColor.a))
 				return false;
 
 			record = result;

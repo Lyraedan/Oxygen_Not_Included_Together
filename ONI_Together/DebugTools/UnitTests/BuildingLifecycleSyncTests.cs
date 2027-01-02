@@ -8,6 +8,7 @@ using ONI_Together.Networking.OxySync.Codecs.Building;
 using ONI_Together.Networking.OxySync.OxyRecon.Codecs;
 using ONI_Together.Networking.OxySync.Components;
 using Shared.OxySync.Attributes;
+using UnityEngine;
 
 namespace ONI_Together.DebugTools.UnitTests
 {
@@ -34,6 +35,9 @@ namespace ONI_Together.DebugTools.UnitTests
 				Temperature = 300f,
 				WorkTimeRemaining = 4.5f,
 				WorkTimeTotal = 10f,
+				HasOwner = true,
+				OwnerId = 76561198000000001UL,
+				OwnerColor = new Color(0.2f, 0.4f, 0.6f, 1f),
 			});
 			snapshot.Records.Add(new BuildingLifecycleRecord
 			{
@@ -64,7 +68,9 @@ namespace ONI_Together.DebugTools.UnitTests
 				|| under.Orientation != (int)Orientation.R90
 				|| under.MaterialTags.Count != 1 || under.MaterialTags[0] != "SandStone"
 				|| under.WorkTimeRemaining != 4.5f || under.WorkTimeTotal != 10f
-				|| !under.HasPriority || under.PriorityClass != 2 || under.PriorityValue != 5)
+				|| !under.HasPriority || under.PriorityClass != 2 || under.PriorityValue != 5
+				|| !under.HasOwner || under.OwnerId != 76561198000000001UL
+				|| under.OwnerColor != new Color(0.2f, 0.4f, 0.6f, 1f))
 				return UnitTestResult.Fail("Under-construction record fields changed");
 
 			var complete = decoded.Records[1];
@@ -169,7 +175,7 @@ namespace ONI_Together.DebugTools.UnitTests
 				return UnitTestResult.Fail("Empty snapshot should be rejected");
 			if (BuildingLifecycleSnapshotCodec.Instance.TryDecode(new byte[] { 99 }, out _))
 				return UnitTestResult.Fail("Unknown version should be rejected");
-			if (BuildingLifecycleDeltaCodec.Instance.TryDecode(new byte[] { 1, 0, 0, 0, 0, 255, 255, 255, 127 }, out _))
+			if (BuildingLifecycleDeltaCodec.Instance.TryDecode(new byte[] { 2, 0, 0, 0, 0, 255, 255, 255, 127 }, out _))
 				return UnitTestResult.Fail("Oversized delta count should be rejected");
 
 			var snapshot = new BuildingLifecycleSnapshot { Revision = 1 };
@@ -227,6 +233,23 @@ namespace ONI_Together.DebugTools.UnitTests
 			var implicitDefault = new BuildingLifecycleRecord { WorldId = 0, Cell = 10, Layer = 1, PrefabId = "Tile", FacadeId = "" };
 			if (BuildingLifecycleReconciler.NeedsMetadataUpdate(implicitDefault, defaultFacade))
 				return UnitTestResult.Fail("Empty and DEFAULT_FACADE should be equivalent");
+			var unowned = new BuildingLifecycleRecord { WorldId = 0, Cell = 11, Layer = 1, PrefabId = "Ladder" };
+			var owned = new BuildingLifecycleRecord
+			{
+				WorldId = 0,
+				Cell = 11,
+				Layer = 1,
+				PrefabId = "Ladder",
+				HasOwner = true,
+				OwnerId = 42UL,
+				OwnerColor = new Color(0.8f, 0.3f, 0.1f, 1f),
+			};
+			if (BuildingLifecycleReconciler.NeedsStructuralReplacement(unowned, owned))
+				return UnitTestResult.Fail("Owner changes should not replace the building");
+			if (!BuildingLifecycleReconciler.NeedsMetadataUpdate(unowned, owned))
+				return UnitTestResult.Fail("Owner changes should be metadata updates");
+			if (!BuildingLifecycleReconciler.NeedsHostOp(unowned, owned))
+				return UnitTestResult.Fail("Owner changes should emit lifecycle deltas");
 			if (BuildingLifecycleSyncer.ResolveLogicalFacade("DEFAULT_FACADE", "BlueprintFacade") != "BlueprintFacade")
 				return UnitTestResult.Fail("Requested logical facade should override host fallback");
 			if (BuildingLifecycleSyncer.ResolveLogicalFacade("", null) != "DEFAULT_FACADE")
@@ -411,8 +434,8 @@ namespace ONI_Together.DebugTools.UnitTests
 				return UnitTestResult.Fail("Chunk manifest round-trip failed");
 
 			if (PresenceWorldManifestCodec.Instance.TryDecode(null, out _)
-				|| PresenceRegionManifestBatchCodec.Instance.TryDecode(new byte[] { 1, 0, 0, 0, 0, 255, 255, 255, 127 }, out _)
-				|| PresenceChunkManifestBatchCodec.Instance.TryDecode(new byte[] { 1, 0, 0, 0, 0, 255, 255, 255, 127 }, out _))
+				|| PresenceRegionManifestBatchCodec.Instance.TryDecode(new byte[] { 2, 0, 0, 0, 0, 255, 255, 255, 127 }, out _)
+				|| PresenceChunkManifestBatchCodec.Instance.TryDecode(new byte[] { 2, 0, 0, 0, 0, 255, 255, 255, 127 }, out _))
 				return UnitTestResult.Fail("Malformed presence manifest blob was accepted");
 
 			return UnitTestResult.Pass("Presence manifests round-trip and reject malformed data");

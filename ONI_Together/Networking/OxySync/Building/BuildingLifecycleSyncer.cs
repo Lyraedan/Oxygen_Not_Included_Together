@@ -6,6 +6,7 @@ using ONI_Together.Misc;
 using ONI_Together.Networking.Components;
 using ONI_Together.Networking.OxySync.Components;
 using ONI_Together.Networking.OxySync.Codecs.Building;
+using ONI_Together.Networking.Orders;
 using ONI_Together.Networking.OxySync.OxyRecon.Codecs;
 using ONI_Together.Networking.OxySync.OxyRecon;
 using Shared.OxySync;
@@ -704,7 +705,8 @@ namespace ONI_Together.Networking.OxySync.Building
 				facadeId ?? "DEFAULT_FACADE",
 				(int)priority.priority_class,
 				priority.priority_value,
-				instantBuild);
+				instantBuild,
+				PlanningOrderOwnership.ResolvePlayerColor(MultiplayerSession.LocalUserID));
 		}
 
 		public static void RequestPlaceUtilityPath(
@@ -729,7 +731,8 @@ namespace ONI_Together.Networking.OxySync.Building
 				facadeId ?? string.Empty,
 				(int)priority.priority_class,
 				priority.priority_value,
-				instantBuild);
+				instantBuild,
+				PlanningOrderOwnership.ResolvePlayerColor(MultiplayerSession.LocalUserID));
 		}
 
 		internal static bool RequestAutoPlumb(global::Building building, AutoPlumberOperation operation)
@@ -857,7 +860,8 @@ namespace ONI_Together.Networking.OxySync.Building
 			string facadeId,
 			int priorityClass,
 			int priorityValue,
-			bool instantBuild)
+			bool instantBuild,
+			Color ownerColor)
 		{
 			if (!isServer)
 				return;
@@ -866,13 +870,24 @@ namespace ONI_Together.Networking.OxySync.Building
 			try
 			{
 				var priority = new PrioritySetting((PriorityScreen.PriorityClass)priorityClass, priorityValue);
-				var result = BuildingLifecycleApplier.HostPlaceBuilding(
-					prefabId, cell, (Orientation)orientation, materialTags, facadeId, priority, instantBuild, out _);
-				ProcessHostDirty();
-				if (result == HostPlacementResult.Rejected)
+				Color resolvedOwnerColor = PlanningOrderOwnership.SanitizeColor(ownerColor);
+				if (resolvedOwnerColor == Color.white)
+					resolvedOwnerColor = PlanningOrderOwnership.ResolvePlayerColor(requesterId);
+				PlanningOrderOwnership.PushPlacement(requesterId, resolvedOwnerColor);
+				try
 				{
-					ReconcileRequesterChunks(
-						requesterId, prefabId, new[] { cell }, (Orientation)orientation);
+					var result = BuildingLifecycleApplier.HostPlaceBuilding(
+						prefabId, cell, (Orientation)orientation, materialTags, facadeId, priority, instantBuild, out _);
+					ProcessHostDirty();
+					if (result == HostPlacementResult.Rejected)
+					{
+						ReconcileRequesterChunks(
+							requesterId, prefabId, new[] { cell }, (Orientation)orientation);
+					}
+				}
+				finally
+				{
+					PlanningOrderOwnership.PopPlacement();
 				}
 			}
 			catch (Exception ex)
@@ -890,7 +905,8 @@ namespace ONI_Together.Networking.OxySync.Building
 			string facadeId,
 			int priorityClass,
 			int priorityValue,
-			bool instantBuild)
+			bool instantBuild,
+			Color ownerColor)
 		{
 			if (!isServer)
 				return;
@@ -899,10 +915,21 @@ namespace ONI_Together.Networking.OxySync.Building
 			try
 			{
 				var priority = new PrioritySetting((PriorityScreen.PriorityClass)priorityClass, priorityValue);
-				BuildingLifecycleApplier.HostPlaceUtilityPath(
-					prefabId, pathChunks, materialTags, facadeId, priority, instantBuild);
-				ProcessHostDirty();
-				ReconcileRequesterChunksFromPath(requesterId, prefabId, pathChunks);
+				Color resolvedOwnerColor = PlanningOrderOwnership.SanitizeColor(ownerColor);
+				if (resolvedOwnerColor == Color.white)
+					resolvedOwnerColor = PlanningOrderOwnership.ResolvePlayerColor(requesterId);
+				PlanningOrderOwnership.PushPlacement(requesterId, resolvedOwnerColor);
+				try
+				{
+					BuildingLifecycleApplier.HostPlaceUtilityPath(
+						prefabId, pathChunks, materialTags, facadeId, priority, instantBuild);
+					ProcessHostDirty();
+					ReconcileRequesterChunksFromPath(requesterId, prefabId, pathChunks);
+				}
+				finally
+				{
+					PlanningOrderOwnership.PopPlacement();
+				}
 			}
 			catch (Exception ex)
 			{

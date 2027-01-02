@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace ONI_Together.Networking.OxySync.Codecs.Building
 {
@@ -74,6 +75,9 @@ namespace ONI_Together.Networking.OxySync.Codecs.Building
 		public float CreationTime = -1f;
 		public bool IsMarkedForDeconstruction;
 		public bool AllowDeconstruction = true;
+		public bool HasOwner;
+		public ulong OwnerId;
+		public Color OwnerColor = Color.white;
 
 		public BuildingLifecycleKey Key => new BuildingLifecycleKey(WorldId, Cell, Layer);
 	}

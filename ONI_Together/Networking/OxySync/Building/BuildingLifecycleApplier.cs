@@ -6,6 +6,7 @@ using ONI_Together.Misc;
 using ONI_Together.Networking;
 using ONI_Together.Networking.Components;
 using ONI_Together.Networking.OxySync.Codecs.Building;
+using ONI_Together.Networking.Orders;
 using ONI_Together.Networking.Packets.Tools.Build;
 using Shared.Profiling;
 using UnityEngine;
@@ -351,6 +352,14 @@ namespace ONI_Together.Networking.OxySync.Building
 			var visualizer = go.GetComponent<KAnimGraphTileVisualizer>();
 			if (visualizer != null)
 				result.UtilityConnections = (int)visualizer.Connections;
+
+			var owner = constructable != null ? go.GetComponent<PlanningOrderOwner>() : null;
+			if (owner != null && owner.HasOwner)
+			{
+				result.HasOwner = true;
+				result.OwnerId = owner.OwnerId;
+				result.OwnerColor = owner.SavedColor;
+			}
 
 			record = result;
 			return true;
@@ -1217,6 +1226,9 @@ namespace ONI_Together.Networking.OxySync.Building
 					constructable.WorkTimeRemaining = record.WorkTimeRemaining;
 					constructable.ShowProgressBar(record.WorkTimeRemaining > 0f && record.WorkTimeRemaining < constructable.GetWorkTime());
 				}
+
+				if (record.HasOwner)
+					PlanningOrderOwnership.Attach(go, record.OwnerId, record.OwnerColor, onlyIfMissing: false);
 			}
 
 			var complete = go.GetComponent<BuildingComplete>();
